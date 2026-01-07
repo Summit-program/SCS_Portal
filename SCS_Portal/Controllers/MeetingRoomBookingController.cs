@@ -100,7 +100,7 @@ namespace SCS_Portal.Controllers
         public IActionResult MyBooking()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
-            ViewBag.MeetingRoomManagement = "active";
+            ViewBag.IndexPersonnel = "active";
             ViewBag.myBooking = "active";
 
             var employee_id_str = HttpContext.Session.GetString("employee_id");

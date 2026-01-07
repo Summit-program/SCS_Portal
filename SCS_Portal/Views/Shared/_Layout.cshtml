@@ -50,11 +50,11 @@
                             </span>
                         </li>
 
-                        <div class="dd-list" style="@((ViewBag.meetingRoomBooking == null && ViewBag.IndexPersonnel == null) ? "display: none;" : "display: block;")">
+                        <div class="dd-list" style="@((ViewBag.IndexPersonnel == null) ? "display: none;" : "display: block;")">
                             <ul>
-                                <li href="#" class="listli ms-3 m-2 @ViewBag.Personnel ">
-                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="Company">
-                                        <span class="ps-2">Company (อย่ากดครับ)</span>
+                                <li class="listli ms-3 m-2 @ViewBag.myBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
+                                        <span class="ps-2">My Bookings</span>
                                     </a>
                                 </li>
                                 @* <li href="#" class="listli ms-3 m-2 @ViewBag.Department">
@@ -133,17 +133,9 @@
                                     </span>
                                 </span>
                             </li>
-                            <div class="dd-list" style="@((ViewBag.myBooking == null
-                                                        && ViewBag.manageRooms == null 
-                                                        && ViewBag.manageEquipments == null
-                                                        && ViewBag.roomBooking == null
-                                                        && ViewBag.manageApproval == null) ? "display: none;" : "display: block;")">
+                            <div class="dd-list" style="@((ViewBag.MeetingRoomManagement == null) ? "display: none;" : "display: block;")">
                                 <ul>
-                                    <li class="listli ms-3 m-2 @ViewBag.myBooking">
-                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
-                                            <span class="ps-2">My Bookings</span>
-                                        </a>
-                                    </li>
+                                    
                                     <li class="listli ms-3 m-2 @ViewBag.manageRooms">
                                         <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageRooms">
                                             <span class="ps-2">Manage Rooms</span>
@@ -271,8 +263,7 @@
                                     <span class="ps-2">Meeting Rooms<i class="bi bi-chevron-down icons"></i></span>
                                 </span>
                             </li>
-                            <div class="dd-list" style="@((ViewBag.myBooking == null
-                                && ViewBag.roomBooking == null) ? "display: none;" : "display: block;")">
+                            <div class="dd-list" style="@((ViewBag.MeetingRoomManagement == null) ? "display: none;" : "display: block;")">
                                 <ul>
                                     <li class="listli ms-3 m-2 @ViewBag.myBooking">
                                         <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
