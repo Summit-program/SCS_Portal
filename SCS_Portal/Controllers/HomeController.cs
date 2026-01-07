@@ -13,7 +13,7 @@ namespace SCS_Portal.Controllers
         private readonly S1DigitalizeDBContext _pgcontext;
         private readonly IConfiguration _config;
 
-        public HomeController(ApplicationDBContext context, S1DigitalizeDBContext pgcontext, IConfiguration config) : base(config, context)
+        public HomeController(ApplicationDBContext context, S1DigitalizeDBContext pgcontext, IConfiguration config) : base(config, context, pgcontext)
         {
             _context = context;
             _pgcontext = pgcontext;

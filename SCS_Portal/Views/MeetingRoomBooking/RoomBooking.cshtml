@@ -530,20 +530,22 @@
                         <input type="date" class="form-control" id="create-from-date" required min="">
                     </div>
                     <div class="col-4">
-                        <select class="form-select" id="create-from-hour" required>
-                            <option value="">HH</option>
+                        <input type="text" class="form-control" id="create-from-hour" list="hours-list" placeholder="HH" required pattern="[0-9]{2}" maxlength="2" min="0" max="23">
+                        <datalist id="hours-list">
                             @for (int i = 0; i < 24; i++)
                             {
-                                <option value="@i.ToString("00")">@i.ToString("00")</option>
+                                <option value="@i.ToString("00")"></option>
                             }
-                        </select>
+                        </datalist>
                     </div>
                     <div class="col-3">
-                        <select class="form-select" id="create-from-minute" required>
-                            <option value="">MM</option>
-                            <option value="00">00</option>
-                            <option value="30">30</option>
-                        </select>
+                        <input type="text" class="form-control" id="create-from-minute" list="minutes-list" placeholder="MM" required pattern="[0-9]{2}" maxlength="2" min="0" max="59">
+                        <datalist id="minutes-list">
+                            <option value="00"></option>
+                            <option value="15"></option>
+                            <option value="30"></option>
+                            <option value="45"></option>
+                        </datalist>
                     </div>
                 </div>
                 <input type="hidden" name="booking_from" id="create-booking-from">
@@ -555,20 +557,10 @@
                         <input type="date" class="form-control" id="create-to-date" required min="">
                     </div>
                     <div class="col-4">
-                        <select class="form-select" id="create-to-hour" required>
-                            <option value="">HH</option>
-                            @for (int i = 0; i < 24; i++)
-                            {
-                                <option value="@i.ToString("00")">@i.ToString("00")</option>
-                            }
-                        </select>
+                        <input type="text" class="form-control" id="create-to-hour" list="hours-list" placeholder="HH" required pattern="[0-9]{2}" maxlength="2" min="0" max="23">
                     </div>
                     <div class="col-3">
-                        <select class="form-select" id="create-to-minute" required>
-                            <option value="">MM</option>
-                            <option value="00">00</option>
-                            <option value="30">30</option>
-                        </select>
+                        <input type="text" class="form-control" id="create-to-minute" list="minutes-list" placeholder="MM" required pattern="[0-9]{2}" maxlength="2" min="0" max="59">
                     </div>
                 </div>
                 <input type="hidden" name="booking_to" id="create-booking-to">
@@ -606,8 +598,18 @@
             <label class="form-label">Booking Reason</label>
             <textarea class="form-control" name="booking_reason" id="create-booking-reason" rows="3" placeholder="Enter booking reason"></textarea>
         </div>
-  
+
     </form>
+    <!-- Room Images Section -->
+    <div id="room-images-container" class="mt-4" style="display: none;">
+        <hr>
+        <h6 class="mb-3">
+            <i class="fas fa-images me-2"></i>Room Images
+        </h6>
+        <div id="room-images-gallery" class="row g-2">
+            <!-- Images will be inserted here -->
+        </div>
+    </div>
     <!-- Equipment Section -->
     <div id="equipment-container" class="mt-4" style="display: none;">
         <hr>
@@ -828,16 +830,74 @@
             }
         }
 
-        // Add event listeners to update hidden fields
+        // Auto-format and validate hour/minute inputs
+        function formatTimeInput(input, max) {
+            input.addEventListener('blur', function() {
+                let value = this.value.trim();
+                if (value === '') return;
+
+                // Convert to number and validate
+                let num = parseInt(value, 10);
+                if (isNaN(num) || num < 0 || num > max) {
+                    this.value = '';
+                    return;
+                }
+
+                // Format with leading zero
+                this.value = num.toString().padStart(2, '0');
+            });
+
+            // Only allow numbers
+            input.addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+        }
+
+        // Apply formatting to all time inputs
+        formatTimeInput(document.getElementById('create-from-hour'), 23);
+        formatTimeInput(document.getElementById('create-from-minute'), 59);
+        formatTimeInput(document.getElementById('create-to-hour'), 23);
+        formatTimeInput(document.getElementById('create-to-minute'), 59);
+
+        // Validate "To" time is >= "From" time
+        function validateToTime() {
+            const fromDate = document.getElementById('create-from-date').value;
+            const fromHour = document.getElementById('create-from-hour').value;
+            const fromMinute = document.getElementById('create-from-minute').value;
+            const toDate = document.getElementById('create-to-date').value;
+            const toHour = document.getElementById('create-to-hour').value;
+            const toMinute = document.getElementById('create-to-minute').value;
+
+            if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) {
+                return true; // Not all fields filled yet
+            }
+
+            const fromDateTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
+            const toDateTime = new Date(`${toDate}T${toHour}:${toMinute}`);
+
+            if (toDateTime < fromDateTime) {
+                document.getElementById('create-to-hour').setCustomValidity('"To" time must be greater than or equal to "From" time');
+                document.getElementById('create-to-minute').setCustomValidity('"To" time must be greater than or equal to "From" time');
+                return false;
+            } else {
+                document.getElementById('create-to-hour').setCustomValidity('');
+                document.getElementById('create-to-minute').setCustomValidity('');
+                return true;
+            }
+        }
+
+        // Add event listeners to update hidden fields and validate
         ['create-from-date', 'create-from-hour', 'create-from-minute'].forEach(id => {
             document.getElementById(id).addEventListener('change', function() {
                 updateDateTime('create-from-date', 'create-from-hour', 'create-from-minute', 'create-booking-from');
+                validateToTime();
             });
         });
 
         ['create-to-date', 'create-to-hour', 'create-to-minute'].forEach(id => {
             document.getElementById(id).addEventListener('change', function() {
                 updateDateTime('create-to-date', 'create-to-hour', 'create-to-minute', 'create-booking-to');
+                validateToTime();
             });
         });
 
@@ -845,29 +905,16 @@
         document.getElementById('createBookingModalSaveBtn').addEventListener('click', function() {
             const form = document.getElementById('createBookingForm');
 
-            // Validate form
-            if (!form.checkValidity()) {
+            // Validate time is >= from time
+            if (!validateToTime()) {
                 form.reportValidity();
                 return;
             }
 
-            // Validate that "To" date/time is later than "From" date/time
-            const fromDateTime = document.getElementById('create-booking-from').value;
-            const toDateTime = document.getElementById('create-booking-to').value;
-
-            if (fromDateTime && toDateTime) {
-                const fromDate = new Date(fromDateTime);
-                const toDate = new Date(toDateTime);
-
-                if (toDate <= fromDate) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Invalid Date/Time',
-                        text: '"To" date/time must be later than "From" date/time',
-                        confirmButtonColor: '#d33'
-                    });
-                    return;
-                }
+            // Validate form
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
             }
 
             const formData = new FormData(form);
@@ -898,7 +945,7 @@
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: response.message || 'Failed to create booking',
+                            text: 'Failed to create booking: Please contact IT Admin',
                             confirmButtonColor: '#d33'
                         });
                     }
@@ -907,7 +954,7 @@
                     Swal.fire({
                         icon: 'error',
                         title: 'Error',
-                        text: 'An error occurred: ' + error,
+                        text: 'An error occurred: Please contact IT Admin',
                         confirmButtonColor: '#d33'
                     });
                 }
@@ -957,7 +1004,7 @@
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error',
-                                        text: response.message || 'Failed to cancel booking',
+                                        text: 'Failed to cancel booking: Please contact IT Admin',
                                         confirmButtonColor: '#d33'
                                     });
                                 }
@@ -966,7 +1013,7 @@
                                 Swal.fire({
                                     icon: 'error',
                                     title: 'Error',
-                                    text: 'An error occurred: ' + error,
+                                    text: 'An error occurred: Please contact IT Admin',
                                     confirmButtonColor: '#d33'
                                 });
                             }
@@ -1169,6 +1216,7 @@
                     // Trigger timeline update if date is already selected
                     updateTimeline();
                     loadEquipmentForRoom(roomId);
+                    loadRoomImages(roomId);
                 });
             });
 
@@ -1190,6 +1238,7 @@
                 // Hide timeline when modal closes
                 document.getElementById('timeline-container').style.display = 'none';
                 document.getElementById('equipment-container').style.display = 'none';
+                document.getElementById('room-images-container').style.display = 'none';
             });
 
             // Update timeline when room or date changes
@@ -1265,8 +1314,70 @@
                 },
                 error: function(xhr, status, error) {
                     equipmentTbody.innerHTML = '<tr><td colspan="3" class="text-center text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Failed to load equipment</td></tr>';
-                    console.error('Error loading equipment:', error);
                 }
+            });
+        }
+
+        // Load room images function
+        function loadRoomImages(roomId) {
+            const imagesContainer = document.getElementById('room-images-container');
+            const imagesGallery = document.getElementById('room-images-gallery');
+
+            // Hide if no room selected
+            if (!roomId) {
+                imagesContainer.style.display = 'none';
+                return;
+            }
+
+            // Find the selected room from ViewBag.Booking
+            const rooms = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.Booking));
+            const selectedRoom = rooms.find(r => r.meeting_room_id == roomId);
+
+            if (!selectedRoom) {
+                imagesContainer.style.display = 'none';
+                return;
+            }
+
+            // Collect all available images
+            const images = [
+                selectedRoom.meeting_room_image,
+                selectedRoom.meeting_room_image2,
+                selectedRoom.meeting_room_image3,
+                selectedRoom.meeting_room_image4,
+                selectedRoom.meeting_room_image5
+            ].filter(img => img && img.trim() !== '');
+
+            // If no images, hide container
+            if (images.length === 0) {
+                imagesContainer.style.display = 'none';
+                return;
+            }
+
+            // Show container and build gallery
+            imagesContainer.style.display = 'block';
+            imagesGallery.innerHTML = '';
+
+            images.forEach((imagePath, index) => {
+                const col = document.createElement('div');
+                col.className = images.length === 1 ? 'col-12' :
+                                images.length === 2 ? 'col-6' :
+                                images.length === 3 ? 'col-4' :
+                                'col-md-4 col-sm-6';
+
+                col.innerHTML = `
+                    <div class="position-relative">
+                        <img src="/${imagePath}"
+                             alt="Room Image ${index + 1}"
+                             class="img-thumbnail w-100"
+                             style="height: 200px; object-fit: cover; cursor: pointer;"
+                             onclick="window.open('/${imagePath}', '_blank')">
+                        <span class="position-absolute top-0 end-0 badge bg-primary m-2">
+                            ${index + 1}
+                        </span>
+                    </div>
+                `;
+
+                imagesGallery.appendChild(col);
             });
         }
 
@@ -1274,7 +1385,8 @@
         document.getElementById('create-meeting-room-id').addEventListener('change', function() {
             const roomId = this.value;
             updateTimeline();
-            loadEquipmentForRoom(roomId); // Add this line
+            loadEquipmentForRoom(roomId);
+            loadRoomImages(roomId);
         });
     </script>
 }

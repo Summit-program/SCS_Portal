@@ -52,7 +52,11 @@
                                 data-location="@room.meeting_room_location"
                                 data-capacity="@room.meeting_room_capacity"
                                 data-isactive="@room.meeting_room_isactive.ToString().ToLower()"
-                                data-image="@room.meeting_room_image">
+                                data-image="@room.meeting_room_image"
+                                data-image2="@room.meeting_room_image2"
+                                data-image3="@room.meeting_room_image3"
+                                data-image4="@room.meeting_room_image4"
+                                data-image5="@room.meeting_room_image5">
                             <i class="bi bi-pencil-square text-primary"></i>
                         </button>
                     </td>
@@ -67,19 +71,11 @@
     </dt-tbody>
 </datatable>
 
-<data-modal id="createRoomModal" title="Create Meeting Room" size="modal-lg" mode="create">
+<data-modal id="createRoomModal" title="Create Meeting Room" size="modal-xl" mode="create">
     <form id="createRoomForm">
         @Html.AntiForgeryToken()
 
         <div class="row mb-3">
-            <div class="col-md-6">
-                <label class="form-label">Image</label>
-                <input type="file" class="form-control" name="meeting_room_image" id="create-room-image" accept="image/*">
-                <small class="form-text text-muted">Optional: Upload room image</small>
-                <div id="create-image-preview" class="mt-2" style="display: none;">
-                    <img id="create-preview-img" src="" alt="Preview" class="img-thumbnail w-100" style="max-height: 250px; object-fit: cover;">
-                </div>
-            </div>
             <div class="col-md-6">
                 <div class="mb-3">
                     <label class="form-label">Room Name <span class="text-danger">*</span></label>
@@ -107,25 +103,57 @@
                     </select>
                 </div>
             </div>
+            <div class="col-md-6">
+                <label class="form-label">Room Images</label>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small">Image 1 <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="meeting_room_image" data-preview="create-preview-img-1" accept="image/*" required>
+                        <div class="mt-1" id="create-image-preview-1" style="display: none;">
+                            <img id="create-preview-img-1" src="" alt="Preview 1" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Image 2</label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="meeting_room_image2" data-preview="create-preview-img-2" accept="image/*">
+                        <div class="mt-1" id="create-image-preview-2" style="display: none;">
+                            <img id="create-preview-img-2" src="" alt="Preview 2" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Image 3</label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="meeting_room_image3" data-preview="create-preview-img-3" accept="image/*">
+                        <div class="mt-1" id="create-image-preview-3" style="display: none;">
+                            <img id="create-preview-img-3" src="" alt="Preview 3" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Image 4</label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="meeting_room_image4" data-preview="create-preview-img-4" accept="image/*">
+                        <div class="mt-1" id="create-image-preview-4" style="display: none;">
+                            <img id="create-preview-img-4" src="" alt="Preview 4" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Image 5</label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="meeting_room_image5" data-preview="create-preview-img-5" accept="image/*">
+                        <div class="mt-1" id="create-image-preview-5" style="display: none;">
+                            <img id="create-preview-img-5" src="" alt="Preview 5" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
     </form>
 </data-modal>
 
-<data-modal id="editRoomModal" title="Edit Meeting Room" size="modal-lg" mode="update">
+<data-modal id="editRoomModal" title="Edit Meeting Room" size="modal-xl" mode="update">
     <form id="editRoomForm">
         @Html.AntiForgeryToken()
         <input type="hidden" name="meeting_room_id" id="edit-room-id">
 
         <div class="row mb-3">
-            <div class="col-md-6">
-                <label class="form-label">Image</label>
-                <input type="file" class="form-control" name="meeting_room_image" id="edit-room-image" accept="image/*">
-                <small class="form-text text-muted">Optional: Upload new image</small>
-                <div id="edit-image-preview" class="mt-2">
-                    <img id="edit-preview-img" src="" alt="Preview" class="img-thumbnail w-100" style="max-height: 250px; object-fit: cover;">
-                </div>
-            </div>
             <div class="col-md-6">
                 <div class="mb-3">
                     <label class="form-label">Room Name <span class="text-danger">*</span></label>
@@ -151,6 +179,46 @@
                         <option value="true">Active</option>
                         <option value="false">Inactive</option>
                     </select>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Room Images</label>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small">Image 1</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="meeting_room_image" data-preview="edit-preview-img-1" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-1">
+                            <img id="edit-preview-img-1" src="" alt="Preview 1" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Image 2</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="meeting_room_image2" data-preview="edit-preview-img-2" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-2">
+                            <img id="edit-preview-img-2" src="" alt="Preview 2" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Image 3</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="meeting_room_image3" data-preview="edit-preview-img-3" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-3">
+                            <img id="edit-preview-img-3" src="" alt="Preview 3" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Image 4</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="meeting_room_image4" data-preview="edit-preview-img-4" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-4">
+                            <img id="edit-preview-img-4" src="" alt="Preview 4" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Image 5</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="meeting_room_image5" data-preview="edit-preview-img-5" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-5">
+                            <img id="edit-preview-img-5" src="" alt="Preview 5" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -213,7 +281,7 @@
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: response.message || 'Failed to create room',
+                            text: 'Failed to create room: Please contact IT Admin',
                             confirmButtonColor: '#d33'
                         });
                     }
@@ -222,38 +290,47 @@
                     Swal.fire({
                         icon: 'error',
                         title: 'Error',
-                        text: 'An error occurred: ' + error,
+                        text: 'An error occurred: Please contact IT Admin',
                         confirmButtonColor: '#d33'
                     });
                 }
             });
         });
 
-        // Image preview for Create modal
-        document.getElementById('create-room-image').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById('create-preview-img').src = e.target.result;
-                    document.getElementById('create-image-preview').style.display = 'block';
-                };
-                reader.readAsDataURL(file);
-            } else {
-                document.getElementById('create-image-preview').style.display = 'none';
-            }
+        // Image preview for Create modal - handle all 5 images
+        document.querySelectorAll('.create-image-input').forEach(input => {
+            input.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                const previewId = this.getAttribute('data-preview');
+                const previewContainer = document.getElementById(previewId).parentElement;
+
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        document.getElementById(previewId).src = e.target.result;
+                        previewContainer.style.display = 'block';
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    previewContainer.style.display = 'none';
+                }
+            });
         });
 
-        // Image preview for Edit modal
-        document.getElementById('edit-room-image').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById('edit-preview-img').src = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            }
+        // Image preview for Edit modal - handle all 5 images
+        document.querySelectorAll('.edit-image-input').forEach(input => {
+            input.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                const previewId = this.getAttribute('data-preview');
+
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        document.getElementById(previewId).src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
         });
 
         // Edit Room - Open modal with data
@@ -264,7 +341,13 @@
                 const location = this.dataset.location;
                 const capacity = this.dataset.capacity;
                 const isactive = this.dataset.isactive;
-                const image = this.dataset.image;
+                const images = [
+                    this.dataset.image,
+                    this.dataset.image2,
+                    this.dataset.image3,
+                    this.dataset.image4,
+                    this.dataset.image5
+                ];
 
                 // Populate form
                 document.getElementById('edit-room-id').value = id;
@@ -273,12 +356,17 @@
                 document.getElementById('edit-room-capacity').value = capacity;
                 document.getElementById('edit-room-status').value = isactive;
 
-                // Show existing image if available
-                if (image) {
-                    document.getElementById('edit-preview-img').src = '/' + image;
-                } else {
-                    document.getElementById('edit-preview-img').src = '';
-                }
+                // Show existing images if available
+                images.forEach((image, index) => {
+                    const previewImg = document.getElementById('edit-preview-img-' + (index + 1));
+                    if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
+                        previewImg.src = '/' + image;
+                        previewImg.parentElement.style.display = 'block';
+                    } else {
+                        previewImg.src = '';
+                        previewImg.parentElement.style.display = 'none';
+                    }
+                });
 
                 // Open modal
                 new bootstrap.Modal(document.getElementById('editRoomModal')).show();
@@ -323,7 +411,7 @@
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: response.message || 'Failed to update room',
+                            text: 'Failed to update room: Please contact IT Admin',
                             confirmButtonColor: '#d33'
                         });
                     }
@@ -332,7 +420,7 @@
                     Swal.fire({
                         icon: 'error',
                         title: 'Error',
-                        text: 'An error occurred: ' + error,
+                        text: 'An error occurred: Please contact IT Admin',
                         confirmButtonColor: '#d33'
                     });
                 }
@@ -383,7 +471,7 @@
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error',
-                                        text: response.message || 'Failed to delete room',
+                                        text: 'Failed to delete room: Please contact IT Admin',
                                         confirmButtonColor: '#d33'
                                     });
                                 }
@@ -392,7 +480,7 @@
                                 Swal.fire({
                                     icon: 'error',
                                     title: 'Error',
-                                    text: 'An error occurred: ' + error,
+                                    text: 'An error occurred: Please contact IT Admin',
                                     confirmButtonColor: '#d33'
                                 });
                             }

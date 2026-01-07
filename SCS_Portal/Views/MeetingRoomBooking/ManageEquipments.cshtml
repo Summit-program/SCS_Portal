@@ -48,7 +48,8 @@
                                 data-roomname="@(room?.meeting_room_name ?? "N/A")"
                                 data-name="@equipment.equipment_name"
                                 data-quantity="@equipment.quantity"
-                                data-remark="@equipment.remark">
+                                data-remark="@equipment.remark"
+                                data-image="@equipment.equipment_image">
                             <i class="bi bi-pencil-square text-primary"></i>
                         </button>
                     </td>
@@ -69,30 +70,43 @@
     <form id="createEquipmentForm">
         @Html.AntiForgeryToken()
 
-        <div class="mb-3">
-            <label class="form-label">Room <span class="text-danger">*</span></label>
-            <select class="form-select" name="meeting_room_id" id="create-room-id" required>
-                <option value="">-- Select Room --</option>
-                @foreach (var room in ViewBag.Rooms)
-                {
-                    <option value="@room.meeting_room_id">@room.meeting_room_name</option>
-                }
-            </select>
-        </div>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Room <span class="text-danger">*</span></label>
+                    <select class="form-select" name="meeting_room_id" id="create-room-id" required>
+                        <option value="">-- Select Room --</option>
+                        @foreach (var room in ViewBag.Rooms)
+                        {
+                            <option value="@room.meeting_room_id">@room.meeting_room_name</option>
+                        }
+                    </select>
+                </div>
 
-        <div class="mb-3">
-            <label class="form-label">Equipment Name <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" name="equipment_name" id="create-equipment-name" required placeholder="Enter equipment name">
-        </div>
+                <div class="mb-3">
+                    <label class="form-label">Equipment Name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="equipment_name" id="create-equipment-name" required placeholder="Enter equipment name">
+                </div>
 
-        <div class="mb-3">
-            <label class="form-label">Quantity</label>
-            <input type="number" class="form-control" name="quantity" id="create-quantity" placeholder="Enter quantity" min="0">
-        </div>
+                <div class="mb-3">
+                    <label class="form-label">Quantity</label>
+                    <input type="number" class="form-control" name="quantity" id="create-quantity" placeholder="Enter quantity" min="0">
+                </div>
 
-        <div class="mb-3">
-            <label class="form-label">Remark</label>
-            <textarea class="form-control" name="remark" id="create-remark" rows="3" placeholder="Enter remark"></textarea>
+                <div class="mb-3">
+                    <label class="form-label">Remark</label>
+                    <textarea class="form-control" name="remark" id="create-remark" rows="3" placeholder="Enter remark"></textarea>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Equipment Image</label>
+                <input type="file" class="form-control" name="equipment_image" id="create-equipment-image" accept="image/*">
+                <small class="form-text text-muted">Optional: Upload equipment image</small>
+                <div id="create-image-preview" class="mt-2" style="display: none;">
+                    <img id="create-preview-img" src="" alt="Preview" class="img-thumbnail w-100" style="max-height: 300px; object-fit: cover;">
+                </div>
+            </div>
         </div>
     </form>
 </data-modal>
@@ -107,30 +121,43 @@
             <input type="number" class="form-control" id="edit-equipment-id-display" disabled>
         </div>
 
-        <div class="mb-3">
-            <label class="form-label">Room <span class="text-danger">*</span></label>
-            <select class="form-select" name="meeting_room_id" id="edit-room-id" required>
-                <option value="">-- Select Room --</option>
-                @foreach (var room in ViewBag.Rooms)
-                {
-                    <option value="@room.meeting_room_id">@room.meeting_room_name</option>
-                }
-            </select>
-        </div>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Room <span class="text-danger">*</span></label>
+                    <select class="form-select" name="meeting_room_id" id="edit-room-id" required>
+                        <option value="">-- Select Room --</option>
+                        @foreach (var room in ViewBag.Rooms)
+                        {
+                            <option value="@room.meeting_room_id">@room.meeting_room_name</option>
+                        }
+                    </select>
+                </div>
 
-        <div class="mb-3">
-            <label class="form-label">Equipment Name <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" name="equipment_name" id="edit-equipment-name" required placeholder="Enter equipment name">
-        </div>
+                <div class="mb-3">
+                    <label class="form-label">Equipment Name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="equipment_name" id="edit-equipment-name" required placeholder="Enter equipment name">
+                </div>
 
-        <div class="mb-3">
-            <label class="form-label">Quantity</label>
-            <input type="number" class="form-control" name="quantity" id="edit-quantity" placeholder="Enter quantity" min="0">
-        </div>
+                <div class="mb-3">
+                    <label class="form-label">Quantity</label>
+                    <input type="number" class="form-control" name="quantity" id="edit-quantity" placeholder="Enter quantity" min="0">
+                </div>
 
-        <div class="mb-3">
-            <label class="form-label">Remark</label>
-            <textarea class="form-control" name="remark" id="edit-remark" rows="3" placeholder="Enter remark"></textarea>
+                <div class="mb-3">
+                    <label class="form-label">Remark</label>
+                    <textarea class="form-control" name="remark" id="edit-remark" rows="3" placeholder="Enter remark"></textarea>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Equipment Image</label>
+                <input type="file" class="form-control" name="equipment_image" id="edit-equipment-image" accept="image/*">
+                <small class="form-text text-muted">Optional: Upload new image to replace</small>
+                <div id="edit-image-preview" class="mt-2">
+                    <img id="edit-preview-img" src="" alt="Preview" class="img-thumbnail w-100" style="max-height: 300px; object-fit: cover;">
+                </div>
+            </div>
         </div>
     </form>
 </data-modal>
@@ -191,7 +218,7 @@
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: response.message || 'Failed to create equipment',
+                            text: 'Failed to create equipment: Please contact IT Admin',
                             confirmButtonColor: '#d33'
                         });
                     }
@@ -207,6 +234,34 @@
             });
         });
 
+        // Image preview for Create modal
+        document.getElementById('create-equipment-image').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('create-preview-img').src = e.target.result;
+                    document.getElementById('create-image-preview').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                document.getElementById('create-image-preview').style.display = 'none';
+            }
+        });
+
+        // Image preview for Edit modal
+        document.getElementById('edit-equipment-image').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('edit-preview-img').src = e.target.result;
+                    document.getElementById('edit-image-preview').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
         // Edit Equipment - Open modal with data
         document.querySelectorAll('.edit-equipment-btn').forEach(btn => {
             btn.addEventListener('click', function() {
@@ -215,6 +270,7 @@
                 const name = this.dataset.name;
                 const quantity = this.dataset.quantity;
                 const remark = this.dataset.remark;
+                const image = this.dataset.image;
 
                 // Populate form
                 document.getElementById('edit-equipment-id').value = equipmentId;
@@ -223,6 +279,15 @@
                 document.getElementById('edit-equipment-name').value = name;
                 document.getElementById('edit-quantity').value = quantity || '';
                 document.getElementById('edit-remark').value = remark || '';
+
+                // Show existing image if available
+                if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
+                    document.getElementById('edit-preview-img').src = '/' + image;
+                    document.getElementById('edit-image-preview').style.display = 'block';
+                } else {
+                    document.getElementById('edit-preview-img').src = '';
+                    document.getElementById('edit-image-preview').style.display = 'none';
+                }
 
                 // Open modal
                 new bootstrap.Modal(document.getElementById('editEquipmentModal')).show();
@@ -267,7 +332,7 @@
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: response.message || 'Failed to update equipment',
+                            text: 'Failed to update equipment: Please contact IT Admin',
                             confirmButtonColor: '#d33'
                         });
                     }
@@ -327,7 +392,7 @@
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error',
-                                        text: response.message || 'Failed to delete equipment',
+                                        text: 'Failed to delete equipment: Please contact IT Admin',
                                         confirmButtonColor: '#d33'
                                     });
                                 }

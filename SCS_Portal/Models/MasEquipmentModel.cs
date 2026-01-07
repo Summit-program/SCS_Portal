@@ -15,5 +15,6 @@ namespace SCS_Portal.Models
         public string equipment_name { get; set; } = string.Empty;
         public int? quantity { get; set; }
         public string? remark { get; set; }
-    }
+        public string? equipment_image { get; set; }
+        }
 }

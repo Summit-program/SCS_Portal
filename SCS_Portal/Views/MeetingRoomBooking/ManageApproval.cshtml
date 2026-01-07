@@ -199,8 +199,8 @@
                     <dt-th col="1" sortable="true">ID</dt-th>
                     <dt-th col="2" sortable="true">Title</dt-th>
                     <dt-th col="1">Room</dt-th>
-                    <dt-th col="2">From</dt-th>
-                    <dt-th col="2">To</dt-th>
+                    <dt-th col="2" sortable="true">From</dt-th>
+                    <dt-th col="2" sortable="true">To</dt-th>
                     <dt-th col="1">Visitor Group</dt-th>
                     <dt-th col="1">Participants</dt-th>
                     <dt-th col="2">Employee</dt-th>
@@ -245,8 +245,8 @@
                     <dt-th col="1" sortable="true">ID</dt-th>
                     <dt-th col="2" sortable="true">Title</dt-th>
                     <dt-th col="1">Room</dt-th>
-                    <dt-th col="2">From</dt-th>
-                    <dt-th col="2">To</dt-th>
+                    <dt-th col="2" sortable="true">From</dt-th>
+                    <dt-th col="2" sortable="true">To</dt-th>
                     <dt-th col="1">Visitor Group</dt-th>
                     <dt-th col="1">Participants</dt-th>
                     <dt-th col="2">Employee</dt-th>
@@ -485,7 +485,7 @@
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error',
-                                        text: response.message || 'Failed to approve booking',
+                                        text: 'Failed to approve booking: Please contact IT Admin',
                                         confirmButtonColor: '#d33'
                                     });
                                 }
@@ -547,7 +547,7 @@
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error',
-                                        text: response.message || 'Failed to reject booking',
+                                        text: 'Failed to reject booking: Please contact IT Admin',
                                         confirmButtonColor: '#d33'
                                     });
                                 }

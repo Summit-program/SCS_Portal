@@ -15,11 +15,13 @@ namespace SCS_Portal.Controllers
     {
         private readonly ApplicationDBContext _contextemp;
         private readonly IConfiguration _config;
+        private readonly S1DigitalizeDBContext _s1context;
 
-        public BaseController(IConfiguration config, ApplicationDBContext contextemp)
+        public BaseController(IConfiguration config, ApplicationDBContext contextemp, S1DigitalizeDBContext s1context)
         {
             _contextemp = contextemp;
             _config = config;
+            _s1context = s1context;
         }
 
         public IActionResult SetSession(string con, string ac, string eid, string id, string text)
@@ -89,7 +91,7 @@ namespace SCS_Portal.Controllers
                 //ViewBag.ListHOD = _contextemp.Masemployee.Where(e => e.status_active == true).ToList();
                 //ViewBag.permisCert = _contextemp.MasCertPermission.ToList();
 
-                //SetNotification();
+                SetNotification();
                 return false;
             }
             else
@@ -99,83 +101,23 @@ namespace SCS_Portal.Controllers
         }
 
 
-        //protected void SetNotification()
-        //{
-        //    string? employee_id = ViewData["employee_id"] as string;
+        protected void SetNotification()
+        {
+            var Role = ViewData["dept"]?.ToString();
 
-        //    //******* Start Notification Leave ******************//
-        //    var checkRole = _contextemp.Masemployee.Select(e => e.report_to).ToList();
+            if (Role == "General Administration")
+            {
+                var countPendingBooking = _s1context.TrnBooking
+                    .Where(b => b.booking_request_status == Models.Enums.booking_request_status_type.pending)
+                    .Count();
 
-        //    var IDHR = _contextemp.Masemployee
-        //        .Join(_contextemp.MasPosition, emp => emp.position_id, pos => pos.position_id, (emp, pos) => new { emp, pos })
-        //        .Join(_contextemp.MasDepartment, join1 => join1.pos.department_id, dept => dept.department_id, (join1, dept) => new { join1.emp, join1.pos, dept })
-        //        .Where(e => e.dept.department_id == 30 && e.dept.company_id == 1)
-        //        .Select(e => e.emp.employee_id)
-        //        .ToList();
-
-        //    var Role = IDHR.Contains(employee_id) ? "HR" : checkRole.Contains(employee_id) ? "HOD" : "Employee";
-
-        //    if (Role == "HOD")
-        //    {
-        //        //------- LEAVE -------//
-        //        var emp_report = _contextemp.Masemployee
-        //            .Where(e => e.status_active == true && e.report_to == employee_id)
-        //            .Select(e => e.employee_id)
-        //            .ToList();
-
-        //        ViewBag.leavenoti = _contextemp.TrnLeave
-        //            .Join(_contextemp.TrnLeaveRemain,
-        //                  detail => detail.leaveremain_id,
-        //                  remain => remain.leaveremain_id,
-        //                  (detail, remain) => new { detail, remain })
-        //            .Count(x => x.detail.leave_status == "pendingHOD" && emp_report.Contains(x.remain.employee_id))
-        //            .ToString();
-
-        //        ////------- TIME & SHIFT -------//
-        //        //int timeReq = _contextemp.TrnTimeRequest
-        //        //    .Count(r => r.timerequest_approval_status == "Request" && emp_report.Contains(r.employee_id));
-
-        //        //ViewBag.timenoti = timeReq.ToString();
-
-
-
-        //        ////------- PErmit -------//
-        //        //int permitCount = _contextemp.TrnPermitRequest
-        //        //    .Count(p => p.permitrequest_status == "PendingHOD" && emp_report.Contains(p.employee_id));
-
-        //        //ViewBag.Permitnoti = permitCount.ToString();
-        //    }
-        //    else if (Role == "HR")
-        //    {
-        //        //------- LEAVE -------//
-        //        ViewBag.leavenoti = _contextemp.TrnLeave
-        //            .Where(e => e.leave_status == "HODApproved")
-        //            .Count()
-        //            .ToString();
-
-        //        ////------- TIME & SHIFT -------//
-        //        //int timeReq = _contextemp.TrnTimeRequest
-        //        //    .Count(r => r.timerequest_approval_status == "HOD Approved");
-
-        //        //int shiftReq = _contextemp.TrnShiftRequest
-        //        //    .Count(r => r.shiftrequest_approval_status == "HOD Approved");
-
-        //        //ViewBag.timenoti = (shiftReq).ToString();
-
-        //        //------- PErmit -------//
-        //        var emp_report = _contextemp.Masemployee
-        //            .Where(e => e.status_active == true && e.report_to == employee_id)
-        //            .Select(e => e.employee_id)
-        //            .ToList();
-        //        //int permitCount = _contextemp.TrnPermitRequest
-        //        //  .Count(p => p.permitrequest_status == "PendingHOD" && emp_report.Contains(p.employee_id));
-
-        //        //int hrpermitCount = _contextemp.TrnPermitRequest
-        //        //  .Count(p => p.permitrequest_status == "HOD Approved");
-
-        //        //ViewBag.Permitnoti = (hrpermitCount).ToString();
-        //    }
-        //}
+                ViewBag.pendingBookingNoti = countPendingBooking;
+            }
+            else
+            {
+                ViewBag.pendingBookingNoti = 0;
+            }
+        }
 
         protected void SentMail(string dear, string email, string cc, string subject, string contant)
         {

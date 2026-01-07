@@ -15,7 +15,7 @@ namespace SCS_Portal.Controllers
         private readonly IConfiguration _config;
         private readonly S1DigitalizeDBContext _pgcontext;
 
-        public MeetingRoomBookingController(ApplicationDBContext context, S1DigitalizeDBContext pgcontext, IConfiguration config) : base(config, context)
+        public MeetingRoomBookingController(ApplicationDBContext context, S1DigitalizeDBContext pgcontext, IConfiguration config) : base(config, context, pgcontext)
         {
             _context = context;
             _pgcontext = pgcontext;
@@ -188,7 +188,8 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult CreateRoom(string meeting_room_name, string meeting_room_location, int meeting_room_capacity, bool meeting_room_isactive, IFormFile? meeting_room_image)
+        public IActionResult CreateRoom(string meeting_room_name, string meeting_room_location, int meeting_room_capacity, bool meeting_room_isactive,
+            IFormFile? meeting_room_image, IFormFile? meeting_room_image2, IFormFile? meeting_room_image3, IFormFile? meeting_room_image4, IFormFile? meeting_room_image5)
         {
             try
             {
@@ -210,28 +211,36 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = $"Invalid location value: '{meeting_room_location}'" });
                 }
 
-                // Handle image upload
-                if (meeting_room_image != null && meeting_room_image.Length > 0)
+                // Create directory if it doesn't exist
+                var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "MeetingRoomImages");
+                if (!Directory.Exists(uploadPath))
                 {
-                    // Create directory if it doesn't exist
-                    var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "MeetingRoomImages");
-                    if (!Directory.Exists(uploadPath))
+                    Directory.CreateDirectory(uploadPath);
+                }
+
+                // Handle all 5 image uploads
+                var images = new[] { meeting_room_image, meeting_room_image2, meeting_room_image3, meeting_room_image4, meeting_room_image5 };
+                var imageProperties = new[] { "meeting_room_image", "meeting_room_image2", "meeting_room_image3", "meeting_room_image4", "meeting_room_image5" };
+
+                for (int i = 0; i < images.Length; i++)
+                {
+                    if (images[i] != null && images[i].Length > 0)
                     {
-                        Directory.CreateDirectory(uploadPath);
+                        // Generate unique filename
+                        var fileName = Guid.NewGuid().ToString() + Path.GetExtension(images[i].FileName);
+                        var filePath = Path.Combine(uploadPath, fileName);
+
+                        // Save file
+                        using (var stream = new FileStream(filePath, FileMode.Create))
+                        {
+                            images[i].CopyTo(stream);
+                        }
+
+                        // Store relative path in model using reflection
+                        var relativePath = $"Images/MeetingRoomImages/{fileName}";
+                        var property = model.GetType().GetProperty(imageProperties[i]);
+                        property?.SetValue(model, relativePath);
                     }
-
-                    // Generate unique filename
-                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(meeting_room_image.FileName);
-                    var filePath = Path.Combine(uploadPath, fileName);
-
-                    // Save file
-                    using (var stream = new FileStream(filePath, FileMode.Create))
-                    {
-                        meeting_room_image.CopyTo(stream);
-                    }
-
-                    // Store relative path in model
-                    model.meeting_room_image = $"Images/MeetingRoomImages/{fileName}";
                 }
 
                 // Set audit fields
@@ -264,7 +273,8 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult UpdateRoom(int meeting_room_id, string meeting_room_name, string meeting_room_location, int meeting_room_capacity, bool meeting_room_isactive, IFormFile? meeting_room_image)
+        public IActionResult UpdateRoom(int meeting_room_id, string meeting_room_name, string meeting_room_location, int meeting_room_capacity, bool meeting_room_isactive,
+            IFormFile? meeting_room_image, IFormFile? meeting_room_image2, IFormFile? meeting_room_image3, IFormFile? meeting_room_image4, IFormFile? meeting_room_image5)
         {
             try
             {
@@ -289,38 +299,49 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = $"Invalid location value: '{meeting_room_location}'" });
                 }
 
-                // Handle image upload if new image provided
-                if (meeting_room_image != null && meeting_room_image.Length > 0)
+                // Create directory if it doesn't exist
+                var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "MeetingRoomImages");
+                if (!Directory.Exists(uploadPath))
                 {
-                    // Delete old image if exists
-                    if (!string.IsNullOrEmpty(room.meeting_room_image))
+                    Directory.CreateDirectory(uploadPath);
+                }
+
+                // Handle all 5 image uploads
+                var images = new[] { meeting_room_image, meeting_room_image2, meeting_room_image3, meeting_room_image4, meeting_room_image5 };
+                var imageProperties = new[] { "meeting_room_image", "meeting_room_image2", "meeting_room_image3", "meeting_room_image4", "meeting_room_image5" };
+
+                for (int i = 0; i < images.Length; i++)
+                {
+                    if (images[i] != null && images[i].Length > 0)
                     {
-                        var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", room.meeting_room_image.TrimStart('/'));
-                        if (System.IO.File.Exists(oldImagePath))
+                        // Get current image path from model
+                        var property = room.GetType().GetProperty(imageProperties[i]);
+                        var currentImagePath = property?.GetValue(room) as string;
+
+                        // Delete old image if exists
+                        if (!string.IsNullOrEmpty(currentImagePath))
                         {
-                            System.IO.File.Delete(oldImagePath);
+                            var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", currentImagePath.TrimStart('/'));
+                            if (System.IO.File.Exists(oldImagePath))
+                            {
+                                System.IO.File.Delete(oldImagePath);
+                            }
                         }
+
+                        // Generate unique filename
+                        var fileName = Guid.NewGuid().ToString() + Path.GetExtension(images[i].FileName);
+                        var filePath = Path.Combine(uploadPath, fileName);
+
+                        // Save file
+                        using (var stream = new FileStream(filePath, FileMode.Create))
+                        {
+                            images[i].CopyTo(stream);
+                        }
+
+                        // Store relative path in model using reflection
+                        var relativePath = $"Images/MeetingRoomImages/{fileName}";
+                        property?.SetValue(room, relativePath);
                     }
-
-                    // Create directory if it doesn't exist
-                    var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "MeetingRoomImages");
-                    if (!Directory.Exists(uploadPath))
-                    {
-                        Directory.CreateDirectory(uploadPath);
-                    }
-
-                    // Generate unique filename
-                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(meeting_room_image.FileName);
-                    var filePath = Path.Combine(uploadPath, fileName);
-
-                    // Save file
-                    using (var stream = new FileStream(filePath, FileMode.Create))
-                    {
-                        meeting_room_image.CopyTo(stream);
-                    }
-
-                    // Store relative path in model
-                    room.meeting_room_image = $"Images/MeetingRoomImages/{fileName}";
                 }
 
                 // Set audit fields
@@ -354,13 +375,21 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "Room not found" });
                 }
 
-                // Delete associated image if exists
-                if (!string.IsNullOrEmpty(room.meeting_room_image))
+                // Delete all associated images if they exist
+                var imageProperties = new[] { "meeting_room_image", "meeting_room_image2", "meeting_room_image3", "meeting_room_image4", "meeting_room_image5" };
+
+                foreach (var propertyName in imageProperties)
                 {
-                    var imagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", room.meeting_room_image.TrimStart('/'));
-                    if (System.IO.File.Exists(imagePath))
+                    var property = room.GetType().GetProperty(propertyName);
+                    var imagePath = property?.GetValue(room) as string;
+
+                    if (!string.IsNullOrEmpty(imagePath))
                     {
-                        System.IO.File.Delete(imagePath);
+                        var fullPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", imagePath.TrimStart('/'));
+                        if (System.IO.File.Exists(fullPath))
+                        {
+                            System.IO.File.Delete(fullPath);
+                        }
                     }
                 }
 
@@ -382,7 +411,7 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult CreateEquipment(int meeting_room_id, string equipment_name, int? quantity, string? remark)
+        public IActionResult CreateEquipment(int meeting_room_id, string equipment_name, int? quantity, string? remark, IFormFile? equipment_image)
         {
             try
             {
@@ -393,6 +422,30 @@ namespace SCS_Portal.Controllers
                     quantity = quantity,
                     remark = remark
                 };
+
+                // Handle image upload
+                if (equipment_image != null && equipment_image.Length > 0)
+                {
+                    // Create directory if it doesn't exist
+                    var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "EquipmentImages");
+                    if (!Directory.Exists(uploadPath))
+                    {
+                        Directory.CreateDirectory(uploadPath);
+                    }
+
+                    // Generate unique filename
+                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(equipment_image.FileName);
+                    var filePath = Path.Combine(uploadPath, fileName);
+
+                    // Save file
+                    using (var stream = new FileStream(filePath, FileMode.Create))
+                    {
+                        equipment_image.CopyTo(stream);
+                    }
+
+                    // Store relative path in model
+                    model.equipment_image = $"Images/EquipmentImages/{fileName}";
+                }
 
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
@@ -418,7 +471,7 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult UpdateEquipment(int equipment_id, int meeting_room_id, string equipment_name, int? quantity, string? remark)
+        public IActionResult UpdateEquipment(int equipment_id, int meeting_room_id, string equipment_name, int? quantity, string? remark, IFormFile? equipment_image)
         {
             try
             {
@@ -433,6 +486,40 @@ namespace SCS_Portal.Controllers
                 equipment.equipment_name = equipment_name;
                 equipment.quantity = quantity;
                 equipment.remark = remark;
+
+                // Handle image upload if new image provided
+                if (equipment_image != null && equipment_image.Length > 0)
+                {
+                    // Delete old image if exists
+                    if (!string.IsNullOrEmpty(equipment.equipment_image))
+                    {
+                        var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", equipment.equipment_image.TrimStart('/'));
+                        if (System.IO.File.Exists(oldImagePath))
+                        {
+                            System.IO.File.Delete(oldImagePath);
+                        }
+                    }
+
+                    // Create directory if it doesn't exist
+                    var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "EquipmentImages");
+                    if (!Directory.Exists(uploadPath))
+                    {
+                        Directory.CreateDirectory(uploadPath);
+                    }
+
+                    // Generate unique filename
+                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(equipment_image.FileName);
+                    var filePath = Path.Combine(uploadPath, fileName);
+
+                    // Save file
+                    using (var stream = new FileStream(filePath, FileMode.Create))
+                    {
+                        equipment_image.CopyTo(stream);
+                    }
+
+                    // Store relative path in model
+                    equipment.equipment_image = $"Images/EquipmentImages/{fileName}";
+                }
 
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
@@ -463,6 +550,16 @@ namespace SCS_Portal.Controllers
                 if (equipment == null)
                 {
                     return Json(new { success = false, message = "Equipment not found" });
+                }
+
+                // Delete associated image if exists
+                if (!string.IsNullOrEmpty(equipment.equipment_image))
+                {
+                    var imagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", equipment.equipment_image.TrimStart('/'));
+                    if (System.IO.File.Exists(imagePath))
+                    {
+                        System.IO.File.Delete(imagePath);
+                    }
                 }
 
                 // Delete equipment from database

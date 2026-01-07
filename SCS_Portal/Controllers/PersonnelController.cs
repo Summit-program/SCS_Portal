@@ -8,11 +8,14 @@ namespace SCS_Portal.Controllers
 
         private readonly ApplicationDBContext _contextemp;
         private readonly IConfiguration _config;
+        private readonly S1DigitalizeDBContext _pgcontext;
 
-        public PersonnelController(ApplicationDBContext contextemp, IConfiguration config) : base(config, contextemp)
+        public PersonnelController(ApplicationDBContext contextemp, IConfiguration config, S1DigitalizeDBContext pgcontext) : base(config, contextemp, pgcontext)
         {
             _contextemp = contextemp;
             _config = config;
+            _pgcontext = pgcontext;
+
         }
 
         //Page Signature view

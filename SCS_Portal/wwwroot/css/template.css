@@ -324,11 +324,32 @@ img {
             max-width: 250px;
         }
 
-        #sidebar.active span {
+        #sidebar.active span.nav-link {
+            display: flex !important;
+            justify-content: center;
+        }
+
+        #sidebar.active span.nav-link > span {
             display: none;
         }
 
+        #sidebar.active span.nav-link > span .badge {
+            display: none;
+        }
+
+        #sidebar.active .dd-list {
+            display: none !important;
+        }
+
+        #sidebar.active .dd-list-set {
+            display: none !important;
+        }
+
         #sidebar.active hr {
+            display: none;
+        }
+
+        #sidebar.active .position-absolute.bottom-0 {
             display: none;
         }
 
@@ -336,15 +357,66 @@ img {
             text-align: center;
         }
 
-        #sidebar.active i {
+        #sidebar.active i:not(.icons) {
             margin-left: 0rem !important;
+            font-size: 1.2rem;
         }
 
-        #sidebar.active:hover span {
+        #sidebar.active i.icons {
+            display: none;
+        }
+
+        /* Show notification dot when sidebar is collapsed */
+        #sidebar.active .dd-btn:has(.badge) .nav-link::after {
+            content: '';
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            width: 8px;
+            height: 8px;
+            background-color: #dc3545;
+            border-radius: 50%;
+            border: 2px solid var(--co-navbar);
+        }
+
+        #sidebar.active .dd-btn {
+            position: relative;
+        }
+
+        #sidebar.active:hover span.nav-link {
+            justify-content: flex-start;
+        }
+
+        #sidebar.active:hover .dd-btn .nav-link::after {
+            display: none;
+        }
+
+        #sidebar.active:hover span.nav-link > span {
             display: inline-block;
         }
 
+        #sidebar.active:hover i:not(.icons) {
+            font-size: 1rem;
+        }
+
+        #sidebar.active:hover i.icons {
+            display: inline;
+        }
+
+        /* Only show dropdowns on hover if they were already open (visible) */
+        #sidebar.active:hover .dd-btn.active + .dd-list[style*="display: block"] {
+            display: block !important;
+        }
+
+        #sidebar.active:hover .dd-btn-set.active + .dd-list-set[style*="display: block"] {
+            display: block !important;
+        }
+
         #sidebar.active:hover hr {
+            display: block;
+        }
+
+        #sidebar.active:hover .position-absolute.bottom-0 {
             display: block;
         }
 
