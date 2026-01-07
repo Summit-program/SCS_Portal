@@ -75,6 +75,33 @@ namespace SCS_Portal.Controllers
         }
         public IActionResult Login()
         {
+            // Check if user already has a session
+            var sessionEmployeeId = HttpContext.Session.GetString("employee_id");
+            if (!string.IsNullOrEmpty(sessionEmployeeId))
+            {
+                // User is already logged in via session
+                return RedirectToAction("Index", "Home");
+            }
+
+            // Check for Remember Me cookie
+            if (HttpContext.Request.Cookies.TryGetValue("employee_id", out var cookieEmployeeId))
+            {
+                // Verify the employee still exists in database
+                var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId);
+                if (employee != null)
+                {
+                    // Restore session from cookie
+                    HttpContext.Session.SetString("employee_id", cookieEmployeeId);
+                    // Redirect to home
+                    return RedirectToAction("Index", "Home");
+                }
+                else
+                {
+                    // Employee not found, delete invalid cookie
+                    Response.Cookies.Delete("employee_id");
+                }
+            }
+
             ViewBag.activeList = "active";
             return View();
         }

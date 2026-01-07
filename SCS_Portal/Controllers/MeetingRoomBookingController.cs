@@ -615,7 +615,14 @@ namespace SCS_Portal.Controllers
                     });
                 }
 
-                
+                if (booking_from < DateTime.Now)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = $"Booking cannot be made for past dates or times."
+                    });
+                }
 
                 var model = new TrnBookingModel
                 {
