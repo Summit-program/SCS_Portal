@@ -1,0 +1,455 @@
+﻿@model dynamic
+@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+    ViewData["Title"] = "My Profile";
+    ViewBag.Employee = "active";
+    ViewBag.IndexPersonnel = "active";
+}
+@*<!-- start page title -->*@
+<div class="row mt-3">
+    <div aria-label="breadcrumb" class="col-lg-12 col-sm-12" id="navlable">
+        <ol class="breadcrumb float-start">
+            <li class="font-blue-two" aria-current="page">My Profile</li>
+        </ol>
+    </div>
+</div>
+@*<!-- start Title  -->*@
+<div class="page-header mb-0">
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="profile-view">
+                    <div class="row">
+                        <div class="col-md-12 col-xl-2 text-center">
+                            <div class="avatar rounded-circle avatar-img text-center" style="background-color: #ccc; width: 200px; height: 200px; overflow: hidden;">
+                                <img src="@Url.Action("Photo", "MeetingRoomBooking", new { empId = ViewData["employee_id"] })"
+                                     alt="Employee photo"
+                                     style="width: 100%; height: 100%; object-fit: cover;">
+                            </div>
+                        </div>
+                        <div class="col-md-12 col-xl-5 profile-info-left">
+                            <div>
+                                <span class="user-name m-t-0 mb-0 fs-2">@Model.PersonName</span>
+                                <small class="text-muted text-center ps-2">
+                                    <span class="badge bg-green-two rounded-pill">Active</span>
+                                </small>
+
+                                <h6 class="text-muted">Department Name</h6>
+                                <small class="text-muted">Position : Job Title</small>
+
+                                <div class="staff-id">Employee ID : @Model.PersonCode</div>
+                                <div class="small doj text-muted">
+                                    Date of Join : <span id="Date_join">01 Jan, 2024</span>
+                                    <span id="Sumdaywork"></span>
+                                </div>
+                                <div class="small doj text-muted">
+                                    Probation : <span class="badge bg-red-two rounded-pill">False</span>
+                                    <span id="Sumdaywork"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12 col-xl-5">
+                            <ul class="personal-info">
+                                <li class="d-flex">
+                                    <div class="col-3 title">Phone:</div>
+                                    <div class="col-9 text R1_tel">
+                                        <a href="#">000-0000000</a>
+                                    </div>
+                                </li>
+
+                                <li class="d-flex">
+                                    <div class="col-3 title">Email:</div>
+                                    <div class="col-9 text R1_tel">
+                                        <a href="">-</a>
+                                    </div>
+                                </li>
+                                <li class="d-flex">
+                                    <div class="col-3 title">Extension:</div>
+                                    <div class="col-9 text"><a href="">-</a></div>
+                                </li>
+                                <li class="d-flex">
+                                    <div class="col-3 title">Present Address:</div>
+                                    <div class="col-9 text">
+                                        -
+                                    </div>
+                                </li>
+                                <li class="d-flex">
+                                    <div class="col-3 title">Gender:</div>
+                                    <div class="col-9 text">-</div>
+                                </li>
+                                <li class="d-flex">
+                                    <div class="col-3 title">Reports to:</div>
+                                    <div class="col-9 text">
+                                        <div class="avatar-box">
+                                            <img src="" alt="" class="avatar-ps avatar-xs">
+                                        </div>
+                                        <a href="">-</a>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@*<!-- end Title  -->*@
+
+<div class="row">
+    @*<!-- start Personal Informations  -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill">
+            <div class="card-body">
+                <h3 class="card-title">Personal Informations</h3>
+                <ul class="personal-info">
+                    <li class="d-flex">
+                        <div class="col-4 title">Name</div>
+                        <div class="col-8 text">@Model.PersonName</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Nick name.</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">ชื่อ - สกุล</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">ชื่อเล่น</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Blood Group</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Tel</div>
+                        <div class="col-9 text R1_tel">
+                            <a href="#">000-0000000</a>
+                        </div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Extension</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <hr />
+
+                    <h3 class="card-title">Vehicle</h3>
+                    <li class="d-flex ">
+                        <div class="col-4 title">Vehicle 1</div>
+                        <div class="col-5 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Vehicle 2</div>
+                        <div class="col-5 text">-</div>
+                    </li>
+                </ul>
+
+                <div class="alert alert-info mt-3">
+                    <i class="bi bi-info-circle"></i> Complete profile information is available through HR. Please contact HR for updates.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @*<!-- start Address  -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill">
+            <div class="card-body">
+                <h3 class="card-title">Address</h3>
+                <ul class="personal-info">
+                    <li class="d-flex">
+                        <div class="col-4 title">Registered Address</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+
+                    <li class="d-flex">
+                        <div class="col-4 title">ที่อยู่</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Registration Country</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Registration Postal</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <hr />
+
+                    <li class="d-flex">
+                        <div class="col-4 title">Present Address</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">ที่อยู่ปัจจุบัน</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Present Country</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Present Postal</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    @*<!-- start ID Card  -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill">
+            <div class="card-body">
+                <h3 class="card-title">ID Card</h3>
+                <ul class="personal-info pt-1">
+                    <li class="d-flex ">
+                        <div class="col-4 title">ID Card No.</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex ">
+                        <div class="col-4 title">Passport No.</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Nationality</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+
+                    <li class="d-flex">
+                        <div class="col-4 title">Birthday</div>
+                        <div class="col-8 text" id="Birthday">-</div>
+                    </li>
+
+                    <li class="d-flex ">
+                        <div class="col-4 title">Age</div>
+                        <div class="col-8 text" id="Age">-</div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    @*<!-- start Emergency Contact  -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill">
+            <div class="card-body">
+                <h3 class="card-title">Emergency Contact</h3>
+                <ul class="personal-info">
+                    <li class="d-flex">
+                        <div class="col-12 text-muted">No emergency contact information available</div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    @*<!-- start Bank information  -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill">
+            <div class="card-body">
+                <h3 class="card-title">Bank information</h3>
+                <ul class="personal-info">
+                    <li class="d-flex ">
+                        <div class="col-4 title">Bank account No.</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex ">
+                        <div class="col-4 title">TAX ID</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+
+                    <li class="d-flex ">
+                        <div class="col-4 title">SSF Date IN</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex ">
+                        <div class="col-4 title">SSF Date OUT</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+
+                    <li class="d-flex ">
+                        <div class="col-4 title">PVD Date IN</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex ">
+                        <div class="col-4 title">PVD Date OUT</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    @*<!-- start Work information  -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill">
+            <div class="card-body">
+                <h3 class="card-title">Work information</h3>
+                <ul class="personal-info">
+                    <li class="d-flex">
+                        <div class="col-4 title">Department</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Position</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+
+                    <li class="d-flex">
+                        <div class="col-4 title">Job Levels</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Employee Type</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+
+                    <li class="d-flex">
+                        <div class="col-4 title">Contract Exp. Date</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Last working day</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Resign Date</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                    <li class="d-flex">
+                        <div class="col-4 title">Reason</div>
+                        <div class="col-8 text">-</div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    @*<!-- start Education Informations -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill mb-0">
+            <div class="card-body">
+                <h3 class="card-title">Education</h3>
+                <div class="experience-box">
+                    <ul class="experience-list">
+                        <li>
+                            <div class="experience-content">
+                                <div class="timeline-content">
+                                    <p class="text-muted">No education information available</p>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @*<!-- start Previous Position -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill mb-0">
+            <div class="card-body">
+                <h3 class="card-title">Previous Position</h3>
+                <div class="experience-box">
+                    <ul class="experience-list">
+                        <li>
+                            <div class="experience-user">
+                                <div class="before-circle bg-success"></div>
+                            </div>
+                            <div class="experience-content">
+                                <div class="timeline-content">
+                                    <p class="name mb-0 font-black-four fw-bold">Current Position</p>
+                                    <p class="name mb-0 font-blue-three fw-bold">Department Name</p>
+                                    <span class="time">Job Title</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @*<!-- start Policy -->*@
+    <div class="col-md-12 col-xl-6 d-flex mb-4">
+        <div class="card profile-box flex-fill mb-0">
+            <div class="card-body d-flex flex-column">
+                <h3 class="card-title">Policy</h3>
+                <div class="policy-list-container flex-grow-1">
+                    <div class="text-muted">No policy information available</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        calculateDateWork();
+    });
+
+    function calculateDateWork() {
+        var Date_joinStr = document.getElementById("Date_join").innerText;
+        var Date_join = new Date(Date_joinStr);
+        var year = Date_join.getFullYear();
+        var month = Date_join.getMonth();
+        var day = Date_join.getDate();
+
+        var today = new Date();
+        var currentYear = today.getFullYear();
+        var currentMonth = today.getMonth();
+        var currentDay = today.getDate();
+
+        if (!isNaN(day) && !isNaN(month) && !isNaN(year)) {
+            var age = currentYear - year;
+            var monthDiff = currentMonth - month;
+            var dayDiff = currentDay - day;
+
+            if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
+                age--;
+                monthDiff += 12;
+            }
+
+            if (dayDiff < 0) {
+                monthDiff--;
+                dayDiff += new Date(currentYear, currentMonth, 0).getDate();
+            }
+
+            document.getElementById("Sumdaywork").innerText = ": " + age + " Year " + Math.abs(monthDiff) + " Month " + Math.abs(dayDiff) + " Day";
+        } else {
+            document.getElementById("Sumdaywork").innerText = "";
+        }
+    }
+</script>
+
+<style>
+    .policy-list-container {
+        max-height: 200px;
+        overflow-y: auto;
+    }
+
+    .policy-row {
+        border-bottom: 1px solid #eee;
+        padding-bottom: 0.5rem;
+    }
+
+    .policy-name {
+        flex: 1 1 auto;
+        min-width: 0;
+        word-break: break-word;
+    }
+
+    .policy-files {
+        gap: 0.5rem;
+    }
+
+        .policy-files a.disabled {
+            pointer-events: none;
+            opacity: 0.4;
+        }
+</style>

@@ -1,0 +1,405 @@
+﻿@addTagHelper *, SCS_Portal
+@model IEnumerable<MasMeetingRoomModel>
+@using SCS_Portal.Models
+@using SCS_Portal.Models.Enums
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Meeting Rooms</h4>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createRoomModal">
+        <i class="bi bi-plus-circle me-1"></i> Create Room
+    </button>
+</div>
+
+<div class="d-flex justify-content-end mb-3">
+    <div class="col-3">
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control" placeholder="Search rooms..." id="manageRoomsTable-search">
+            <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+        </div>
+    </div>
+</div>
+
+<datatable id="manageRoomsTable" sort-direction="asc">
+    <dt-thead>
+        <tr>
+            <dt-th col="2" sortable="true">#</dt-th>
+            <dt-th col="2">Room Name</dt-th>
+            <dt-th col="2" sortable="true">Location</dt-th>
+            <dt-th col="2" sortable="true">Capacity</dt-th>
+            <dt-th col="2" sortable="true">Status</dt-th>
+            <dt-th col="1">Edit</dt-th>
+            <dt-th col="1">Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @{
+            foreach (var room in Model)
+            {
+                <tr>
+                    <td>@room.meeting_room_id</td>
+                    <td>@room.meeting_room_name</td>
+                    <td>@room.meeting_room_location</td>
+                    <td>@room.meeting_room_capacity</td>
+                    <td>
+                        <span class="@(room.meeting_room_isactive ? "text-success" : "text-danger")">
+                            @(room.meeting_room_isactive ? "Active" : "Inactive")
+                        </span>
+                    </td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 edit-room-btn"
+                                data-id="@room.meeting_room_id"
+                                data-name="@room.meeting_room_name"
+                                data-location="@room.meeting_room_location"
+                                data-capacity="@room.meeting_room_capacity"
+                                data-isactive="@room.meeting_room_isactive.ToString().ToLower()"
+                                data-image="@room.meeting_room_image">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                    </td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 delete-room-btn" data-id="@room.meeting_room_id" data-name="@room.meeting_room_name">
+                            <i class="bi bi-trash text-danger"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="createRoomModal" title="Create Meeting Room" size="modal-lg" mode="create">
+    <form id="createRoomForm">
+        @Html.AntiForgeryToken()
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">Image</label>
+                <input type="file" class="form-control" name="meeting_room_image" id="create-room-image" accept="image/*">
+                <small class="form-text text-muted">Optional: Upload room image</small>
+                <div id="create-image-preview" class="mt-2" style="display: none;">
+                    <img id="create-preview-img" src="" alt="Preview" class="img-thumbnail w-100" style="max-height: 250px; object-fit: cover;">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Room Name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="meeting_room_name" id="create-room-name" required placeholder="Enter room name">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Capacity <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" name="meeting_room_capacity" id="create-room-capacity" placeholder="Enter capacity" min="1" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Location <span class="text-danger">*</span></label>
+                    <select class="form-select" name="meeting_room_location" id="create-room-location" required>
+                        <option value="">-- Select Location --</option>
+                        @foreach (var location in Enum.GetValues(typeof(meeting_room_location_type)))
+                        {
+                            <option value="@location.ToString()">@location</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select class="form-select" name="meeting_room_isactive" id="create-room-status">
+                        <option value="true" selected>Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+    </form>
+</data-modal>
+
+<data-modal id="editRoomModal" title="Edit Meeting Room" size="modal-lg" mode="update">
+    <form id="editRoomForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="meeting_room_id" id="edit-room-id">
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">Image</label>
+                <input type="file" class="form-control" name="meeting_room_image" id="edit-room-image" accept="image/*">
+                <small class="form-text text-muted">Optional: Upload new image</small>
+                <div id="edit-image-preview" class="mt-2">
+                    <img id="edit-preview-img" src="" alt="Preview" class="img-thumbnail w-100" style="max-height: 250px; object-fit: cover;">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Room Name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="meeting_room_name" id="edit-room-name" required placeholder="Enter room name">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Capacity <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" name="meeting_room_capacity" id="edit-room-capacity" placeholder="Enter capacity" min="1" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Location <span class="text-danger">*</span></label>
+                    <select class="form-select" name="meeting_room_location" id="edit-room-location" required>
+                        <option value="">-- Select Location --</option>
+                        @foreach (var location in Enum.GetValues(typeof(meeting_room_location_type)))
+                        {
+                            <option value="@location.ToString()">@location</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select class="form-select" name="meeting_room_isactive" id="edit-room-status">
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+
+@section Scripts {
+    <script>
+        // Search functionality
+        document.getElementById('manageRoomsTable-search').addEventListener('keyup', function() {
+            const searchValue = this.value.toLowerCase();
+            const tableRows = document.querySelectorAll('#manageRoomsTableBody tr');
+
+            tableRows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                if (text.includes(searchValue)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+
+        // Create Room
+        document.getElementById('createRoomModalSaveBtn').addEventListener('click', function() {
+            const form = document.getElementById('createRoomForm');
+
+            // Validate form
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const formData = new FormData(form);
+
+            $.ajax({
+                url: '@Url.Action("CreateRoom", "MeetingRoomBooking")',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        // Close modal
+                        bootstrap.Modal.getInstance(document.getElementById('createRoomModal')).hide();
+
+                        // Show success message
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: 'Room created successfully!',
+                            timer: 1000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            // Reload page to show new data
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: response.message || 'Failed to create room',
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'An error occurred: ' + error,
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        });
+
+        // Image preview for Create modal
+        document.getElementById('create-room-image').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('create-preview-img').src = e.target.result;
+                    document.getElementById('create-image-preview').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                document.getElementById('create-image-preview').style.display = 'none';
+            }
+        });
+
+        // Image preview for Edit modal
+        document.getElementById('edit-room-image').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('edit-preview-img').src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Edit Room - Open modal with data
+        document.querySelectorAll('.edit-room-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const id = this.dataset.id;
+                const name = this.dataset.name;
+                const location = this.dataset.location;
+                const capacity = this.dataset.capacity;
+                const isactive = this.dataset.isactive;
+                const image = this.dataset.image;
+
+                // Populate form
+                document.getElementById('edit-room-id').value = id;
+                document.getElementById('edit-room-name').value = name;
+                document.getElementById('edit-room-location').value = location;
+                document.getElementById('edit-room-capacity').value = capacity;
+                document.getElementById('edit-room-status').value = isactive;
+
+                // Show existing image if available
+                if (image) {
+                    document.getElementById('edit-preview-img').src = '/' + image;
+                } else {
+                    document.getElementById('edit-preview-img').src = '';
+                }
+
+                // Open modal
+                new bootstrap.Modal(document.getElementById('editRoomModal')).show();
+            });
+        });
+
+        // Update Room
+        document.getElementById('editRoomModalSaveBtn').addEventListener('click', function() {
+            const form = document.getElementById('editRoomForm');
+
+            // Validate form
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const formData = new FormData(form);
+
+            $.ajax({
+                url: '@Url.Action("UpdateRoom", "MeetingRoomBooking")',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        // Close modal
+                        bootstrap.Modal.getInstance(document.getElementById('editRoomModal')).hide();
+
+                        // Show success message
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: 'Room updated successfully!',
+                            timer: 1000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            // Reload page to show updated data
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: response.message || 'Failed to update room',
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'An error occurred: ' + error,
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        });
+
+        // Delete Room
+        document.querySelectorAll('.delete-room-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const id = this.dataset.id;
+                const name = this.dataset.name;
+
+                // Show confirmation dialog
+                Swal.fire({
+                    title: 'Are you sure?',
+                    text: `Do you want to delete "${name}"? This action cannot be undone!`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Yes, delete it!',
+                    cancelButtonText: 'Cancel'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        // User confirmed, proceed with deletion
+                        const formData = new FormData();
+                        formData.append('meeting_room_id', id);
+                        formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+
+                        $.ajax({
+                            url: '@Url.Action("DeleteRoom", "MeetingRoomBooking")',
+                            type: 'POST',
+                            data: formData,
+                            processData: false,
+                            contentType: false,
+                            success: function(response) {
+                                if (response.success) {
+                                    Swal.fire({
+                                        icon: 'success',
+                                        title: 'Deleted!',
+                                        text: 'Room has been deleted successfully.',
+                                        timer: 1000,
+                                        showConfirmButton: false
+                                    }).then(() => {
+                                        location.reload();
+                                    });
+                                } else {
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Error',
+                                        text: response.message || 'Failed to delete room',
+                                        confirmButtonColor: '#d33'
+                                    });
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: 'An error occurred: ' + error,
+                                    confirmButtonColor: '#d33'
+                                });
+                            }
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+}

@@ -1,0 +1,1280 @@
+@addTagHelper *, SCS_Portal
+@model IEnumerable<TrnBookingModel>
+@using SCS_Portal.Models
+@using SCS_Portal.Models.Enums
+
+@{
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
+
+<style>
+
+    .row.full-height {
+        display: flex;
+        align-items: stretch;
+        height: 100%;
+    }
+
+    .col-lg-4, .col-lg-8 {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+
+    .booking-list-header {
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 1rem;
+        height: auto;
+    }
+
+    .booking-list-header .action-buttons {
+        display: flex;
+        gap: 0.5rem;
+        flex-shrink: 0;
+    }
+
+    .booking-list-header .action-buttons .btn-success {
+        background-color: #28a745;
+        color: #ffffff;
+        font-size: 0.875rem;
+        font-weight: 600;
+        padding: 0.45rem 1rem;
+        border: 2px solid #28a745;
+        border-radius: 6px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        transition: all 0.2s ease-in-out;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        line-height: 1.2;
+    }
+
+    .booking-list-header .action-buttons .btn-success:hover {
+        background-color: #218838;
+        border-color: #218838;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        transform: translateY(-1px);
+    }
+
+    .booking-list-box {
+        flex-grow: 1;
+        overflow-y: auto;
+        background-color: #ffffff;
+        border: 1px solid #dee2e6;
+        border-top: none;
+        border-radius: 0 0 8px 8px;
+        padding: 1rem;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+
+    .booking-list-box li {
+        padding: 0.75rem;
+        margin-bottom: 0.75rem;
+        border-bottom: 1px solid #e9ecef;
+        border-radius: 6px;
+        transition: background-color 0.3s ease;
+    }
+
+    .booking-list-box li.highlight-booking {
+        background-color: #fff3cd !important;
+    }
+
+    #calendar {
+        flex-grow: 1;
+        border-radius: 0 0 8px 8px;
+        border: 1px solid #dee2e6;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+        background-color: #fff;
+        padding: 10px;
+    }
+
+    .fc .fc-daygrid-day-frame {
+        height: 120px !important;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        padding: 4px;
+        overflow: hidden;
+    }
+
+    .fc-day-sat {
+        background-color: #eaf6ff !important;
+    }
+
+    .fc-day-sun {
+        background-color: #fff0f0 !important;
+    }
+
+    .fc .fc-daygrid-event {
+        border-radius: 6px !important;
+        margin-bottom: 4px !important;
+        font-size: 0.8rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .view-header {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        row-gap: 0.75rem;
+        column-gap: 1rem;
+        padding: 0.75rem;
+        height: auto;
+    }
+
+    #currentMonthTitle {
+        font-size: 1.5rem;
+        font-weight: 600;
+        text-align: center;
+        margin: 0;
+    }
+
+    .fc-event-title {
+        white-space: pre-line !important;
+    }
+
+    /* Timeline Styles */
+    .timeline-wrapper {
+        position: relative;
+        margin-top: 10px;
+    }
+
+    .timeline-hours {
+        display: flex;
+        position: relative;
+        height: 30px;
+        border-bottom: 2px solid #dee2e6;
+    }
+
+    .hour-label {
+        flex: 1;
+        position: relative;
+        font-size: 0.7rem;
+        color: #6c757d;
+        text-align: left;
+        padding-left: 2px;
+    }
+
+    .hour-label::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 20px;
+        width: 1px;
+        height: 10px;
+        background-color: #dee2e6;
+    }
+
+    .timeline-track {
+        position: relative;
+        height: 60px;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+        margin-top: 5px;
+    }
+
+    #timeline-bookings {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        top: 0;
+        left: 0;
+    }
+
+    .timeline-booking-block {
+        position: absolute;
+        height: 50px;
+        top: 5px;
+        background-color: #28a745;
+        border: 2px solid #1e7e34;
+        border-radius: 4px;
+        color: white;
+        font-size: 0.75rem;
+        padding: 4px 6px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.2s;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .timeline-booking-block.pending {
+        background-color: #ffc107;
+        border-color: #e0a800;
+    }
+
+    .timeline-booking-block.approved {
+        background-color: #28a745;
+        border-color: #1e7e34;
+    }
+
+    .timeline-booking-block:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        z-index: 10;
+    }
+
+    .timeline-booking-block.pending:hover {
+        background-color: #e0a800;
+    }
+
+    .timeline-booking-block.approved:hover {
+        background-color: #218838;
+    }
+</style>
+
+<div class="container-fluid">
+    <div class="row flex-column-reverse flex-lg-row full-height g-3">
+
+        @* <!-- Left Side - Booking List -->
+        <div class="col-lg-4">
+            <div class="booking-list-header">
+                <div class="fw-bold fs-4 mb-0">Room Bookings</div>
+                <div class="action-buttons">
+                    <button class="btn btn-outline-success d-flex align-items-center px-3 py-1" data-bs-toggle="modal" data-bs-target="#createBookingModal">
+                        <i class="fas fa-plus me-2"></i> Create Booking
+                    </button>
+                </div>
+            </div>
+
+            <!-- Status Tabs -->
+            <ul class="nav nav-tabs px-3 pt-2" style="background-color: #ffffff; border-bottom: 1px solid #dee2e6;">
+                <li class="nav-item">
+                    <a class="nav-link" href="#" data-status="pending">Pending</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link active" href="#" data-status="approved">Approved</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="#" data-status="rejected">Rejected</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="#" data-status="canceled">Canceled</a>
+                </li>
+            </ul>
+
+            <div class="booking-list-box">
+                <ul class="list-unstyled mb-0" id="bookingList">
+                    @foreach (var booking in Model.OrderBy(b => b.booking_from))
+                    {
+                        var currentEmp = int.Parse(ViewData["employee_id"].ToString());
+                        var room = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == booking.meeting_room_id);
+                        var bookingId = "booking-" + booking.booking_id;
+                        var statusColor = booking.booking_request_status == booking_request_status_type.approved ? "success"
+                            : booking.booking_request_status == booking_request_status_type.pending ? "warning"
+                            : booking.booking_request_status == booking_request_status_type.rejected ? "danger"
+                            : "secondary";
+                        var statusText = booking.booking_request_status.ToString();
+                        statusText = char.ToUpper(statusText[0]) + statusText.Substring(1);
+                        var employees = (Dictionary<int, string>)ViewBag.Employees;
+                        var employeeName = employees.ContainsKey(booking.emp_id) ? employees[booking.emp_id] : "Unknown";
+
+                        <li class="booking-item mb-2" id="@bookingId"
+                            data-id="@booking.booking_id"
+                            data-status="@booking.booking_request_status"
+                            data-from="@booking.booking_from.ToString("yyyy-MM-dd HH:mm")"
+                            data-to="@booking.booking_to.ToString("yyyy-MM-dd HH:mm")">
+                            <div class="d-flex align-items-start justify-content-between gap-2">
+                                <div class="d-flex flex-grow-1 gap-2">
+                                    <div class="w-100">
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <div style="font-weight: bold; color: #0d6efd; font-size: 0.9rem;">
+                                                @booking.booking_title
+                                            </div>
+                                            <span class="badge bg-@statusColor">@statusText</span>
+                                        </div>
+                                        <div class="text-secondary" style="font-size: 0.85rem;">
+                                            <i class="fas fa-door-open me-1"></i>@(room?.meeting_room_name ?? "N/A")
+                                        </div>
+                                        <div class="text-secondary" style="font-size: 0.8rem;">
+                                            <i class="fas fa-calendar me-1"></i>@booking.booking_from.ToString("MMM d, yyyy HH:mm", culture) - @booking.booking_to.ToString("HH:mm", culture)
+                                        </div>
+                                        <div class="text-secondary" style="font-size: 0.8rem;">
+                                            <i class="fas fa-users me-1"></i>@booking.booking_participant_number participants (@booking.booking_visitor_group)
+                                        </div>
+                                        @if (currentEmp.Equals(booking.emp_id) && (booking.booking_request_status == booking_request_status_type.pending || booking.booking_request_status == booking_request_status_type.approved))
+                                        {
+                                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                                <div class="text-secondary" style="font-size: 0.8rem;">
+                                                    <i class="fas fa-user me-1"></i>Booked by: @employeeName
+                                                </div>
+                                                <button class="btn btn-sm btn-danger cancel-booking-btn"
+                                                        data-bookingid="@booking.booking_id"
+                                                        data-title="@booking.booking_title">
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="text-secondary" style="font-size: 0.8rem;">
+                                                <i class="fas fa-user me-1"></i>Booked by: @employeeName @currentEmp @booking.emp_id
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div> *@
+
+        <div class="col-lg-4">
+            <div class="booking-list-header">
+                <div class="fw-bold fs-4 mb-0">Rooms</div>
+                <div class="d-flex gap-2">
+                    <div style="width: 100px;">
+                        <select class="form-select form-select-sm" id="room-status-filter">
+                            <option value="all">All</option>
+                            <option value="available">Available</option>
+                            <option value="in-use">In Use</option>
+                            <option value="unavailable">Unavailable</option>
+                        </select>
+                    </div>
+                    <div style="width: 200px;">
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control" placeholder="Search by name..." id="room-status-search">
+                            <div class="btn btn-dark"><i class="fas fa-search"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="booking-list-box">
+                <ul class="list-unstyled mb-0">
+                    @{
+                        var now = DateTime.Now;
+                    }
+
+                    @foreach (var room in (List<MasMeetingRoomModel>)ViewBag.Booking)
+                    {
+
+
+                        var currentBooking = Model
+                        .Where(b => b.meeting_room_id == room.meeting_room_id
+                        && b.booking_request_status == booking_request_status_type.approved
+                        && b.booking_from <= now
+                        && b.booking_to >= now)
+                        .FirstOrDefault();
+
+                        var nextBooking = Model
+                        .Where(b => b.meeting_room_id == room.meeting_room_id
+                        && b.booking_request_status == booking_request_status_type.approved
+                        && b.booking_from > now)
+                        .OrderBy(b => b.booking_from)
+                        .FirstOrDefault();
+
+                        var roomStatus = currentBooking != null ? "in-use" : (room.meeting_room_isactive == false ? "unavailable" : "available");
+
+                        <li class="mb-3 p-3 border rounded room-item"
+                            data-room-name="@room.meeting_room_name.ToLower()"
+                            data-room-status="@roomStatus">
+                            <div class="row g-2">
+                                <!-- LEFT COLUMN: IMAGE -->
+                                <div class="col-4">
+                                    <img src="/@room.meeting_room_image"
+                                         alt="meeting room"
+                                         class="img-thumbnail w-100"
+                                         style="max-height: 150px; object-fit: cover;" />
+                                </div>
+
+                                <!-- RIGHT COLUMN: TITLE + DETAILS -->
+                                <div class="col-6">
+                                    <div class="fw-bold text-primary mb-2">
+                                        <i class="fas fa-door-open me-2"></i>@room.meeting_room_name
+                                    </div>
+
+                                    @if (currentBooking != null)
+                                    {
+                                        var timeRemaining = currentBooking.booking_to - now;
+                                        var hours = (int)timeRemaining.TotalHours;
+                                        var minutes = timeRemaining.Minutes;
+                                        var employees = (Dictionary<int, string>)ViewBag.Employees;
+                                        var employeeName = employees.ContainsKey(currentBooking.emp_id)
+                                        ? employees[currentBooking.emp_id]
+                                        : "Unknown";
+
+                                        <div class="text-secondary small mb-1">
+                                            <i class="fas fa-clock me-1"></i>
+                                            Time Remaining:
+                                            <span id="timer-@currentBooking.booking_id"
+                                                  data-end="@currentBooking.booking_to.ToString("yyyy-MM-dd HH:mm:ss")">
+                                                --
+                                            </span>
+                                        </div>
+
+                                        <div class="text-secondary small mb-1">
+                                            <i class="fas fa-user me-1"></i>By: @employeeName
+                                        </div>
+
+                                        <div class="text-secondary small">
+                                            <i class="fas fa-hourglass-end me-1"></i>
+                                            Until: @currentBooking.booking_to.ToString("HH:mm", culture)
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        @* Only "Available" rooms show future booking details *@
+                                        @if (nextBooking != null)
+                                        {
+                                            var employees = (Dictionary<int, string>)ViewBag.Employees;
+                                            var employeeName = employees.ContainsKey(nextBooking.emp_id)
+                                            ? employees[nextBooking.emp_id]
+                                            : "Unknown";
+
+                                            <div class="text-secondary small mb-1">
+                                                <i class="fas fa-calendar-alt me-1"></i>
+                                                Next: @nextBooking.booking_from.ToString("MMM d, HH:mm", culture)
+                                            </div>
+                                            <div class="text-secondary small mb-1">
+                                                <i class="fas fa-clipboard me-1"></i>@nextBooking.booking_title
+                                            </div>
+                                            <div class="text-secondary small">
+                                                <i class="fas fa-user me-1"></i>By: @employeeName
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="text-secondary small">
+                                                <i class="fas fa-check-circle me-1"></i>No upcoming bookings
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                                @if (room.meeting_room_isactive)
+                                {
+                                    <div class="col-2 d-flex align-items-start justify-content-end">
+                                        <button type="button"
+                                                class="btn btn-outline-success btn-sm open-create-booking"
+                                                data-room-id="@room.meeting_room_id"
+                                                data-room-name="@room.meeting_room_name"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#createBookingModal">
+                                            <i class="fas fa-plus me-1"></i>Book
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+
+                            @if (currentBooking != null)
+                            {
+                                <div class="alert alert-danger mt-2 py-2">
+                                    <div class="fw-bold">🔴 In Use</div>
+                                    <small>@currentBooking.booking_title</small>
+                                </div>
+                            }
+                            else if (room.meeting_room_isactive == false)
+                            {
+                                <div class="alert alert-warning mt-2 py-2">
+                                    <div class="fw-bold">⚠️ Unavailable</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="alert alert-success mt-2 py-2">
+                                    <div class="fw-bold">🟢 Available</div>
+                                </div>
+                            }
+                        </li>
+
+                    }
+                </ul>
+            </div>
+        </div>
+
+
+        <!-- Right Side - Calendar -->
+        <div class="col-lg-8">
+            <div class="view-header d-flex justify-content-between align-items-center flex-wrap gap-2 px-2 py-2">
+                <div class="text-center flex-grow-1">
+                    <h4 id="currentMonthTitle" class="mb-0 fw-bold text-nowrap"></h4>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 justify-content-end">
+                    <button class="btn btn-secondary" onclick="goPrev()">‹</button>
+                    <button class="btn btn-secondary" onclick="goToday()">Today</button>
+                    <button class="btn btn-secondary" onclick="goNext()">›</button>
+                </div>
+            </div>
+
+            <div id="calendar"></div>
+        </div>
+    </div>
+</div>
+
+<data-modal id="createBookingModal" title="Create Room Booking" size="modal-lg" mode="create">
+    <form id="createBookingForm">
+        @Html.AntiForgeryToken()
+
+        <div class="mb-3">
+            <label class="form-label">Booking Title <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="booking_title" id="create-booking-title" required placeholder="Enter booking title">
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">From <span class="text-danger">*</span></label>
+                <div class="row g-2">
+                    <div class="col-5">
+                        <input type="date" class="form-control" id="create-from-date" required min="">
+                    </div>
+                    <div class="col-4">
+                        <select class="form-select" id="create-from-hour" required>
+                            <option value="">HH</option>
+                            @for (int i = 0; i < 24; i++)
+                            {
+                                <option value="@i.ToString("00")">@i.ToString("00")</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <select class="form-select" id="create-from-minute" required>
+                            <option value="">MM</option>
+                            <option value="00">00</option>
+                            <option value="30">30</option>
+                        </select>
+                    </div>
+                </div>
+                <input type="hidden" name="booking_from" id="create-booking-from">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">To <span class="text-danger">*</span></label>
+                <div class="row g-2">
+                    <div class="col-5">
+                        <input type="date" class="form-control" id="create-to-date" required min="">
+                    </div>
+                    <div class="col-4">
+                        <select class="form-select" id="create-to-hour" required>
+                            <option value="">HH</option>
+                            @for (int i = 0; i < 24; i++)
+                            {
+                                <option value="@i.ToString("00")">@i.ToString("00")</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <select class="form-select" id="create-to-minute" required>
+                            <option value="">MM</option>
+                            <option value="00">00</option>
+                            <option value="30">30</option>
+                        </select>
+                    </div>
+                </div>
+                <input type="hidden" name="booking_to" id="create-booking-to">
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Meeting Room <span class="text-danger">*</span></label>
+            <select class="form-select" name="meeting_room_id" id="create-meeting-room-id" required>
+                <option value="">-- Select Room --</option>
+                @foreach (var room in ViewBag.Booking)
+                {
+                    <option value="@room.meeting_room_id">@room.meeting_room_name</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Visitor Group <span class="text-danger">*</span></label>
+            <select class="form-select" name="booking_visitor_group" id="create-visitor-group" required>
+                <option value="">-- Select Visitor Group --</option>
+                @foreach (var group in Enum.GetValues(typeof(booking_visitor_group_type)))
+                {
+                    <option value="@group.ToString()">@group</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Number of Participants <span class="text-danger">*</span></label>
+            <input type="number" class="form-control" name="booking_participant_number" id="create-participant-number" required placeholder="Enter number of participants" min="1">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Booking Reason</label>
+            <textarea class="form-control" name="booking_reason" id="create-booking-reason" rows="3" placeholder="Enter booking reason"></textarea>
+        </div>
+  
+    </form>
+    <!-- Equipment Section -->
+    <div id="equipment-container" class="mt-4" style="display: none;">
+        <hr>
+        <h6 class="mb-3">
+            <i class="fas fa-tools me-2"></i>Available Equipment
+        </h6>
+        <div id="equipment-list" class="table-responsive">
+            <table class="table table-sm table-bordered">
+                <thead class="table-light">
+                    <tr>
+                        <th>Equipment Name</th>
+                        <th>Quantity</th>
+                        <th>Remark</th>
+                    </tr>
+                </thead>
+                <tbody id="equipment-tbody">
+                    <!-- Equipment rows will be inserted here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <!-- Timeline Section -->
+    <div id="timeline-container" class="mt-4" style="display: none;">
+        <hr>
+        <h6 class="mb-3">Approved Bookings Timeline</h6>
+        <div id="timeline-date-info" class="text-muted small mb-2"></div>
+        <div class="timeline-wrapper">
+            <div class="timeline-hours">
+                <div class="hour-label" data-hour="0">00:00</div>
+                <div class="hour-label" data-hour="1">01:00</div>
+                <div class="hour-label" data-hour="2">02:00</div>
+                <div class="hour-label" data-hour="3">03:00</div>
+                <div class="hour-label" data-hour="4">04:00</div>
+                <div class="hour-label" data-hour="5">05:00</div>
+                <div class="hour-label" data-hour="6">06:00</div>
+                <div class="hour-label" data-hour="7">07:00</div>
+                <div class="hour-label" data-hour="8">08:00</div>
+                <div class="hour-label" data-hour="9">09:00</div>
+                <div class="hour-label" data-hour="10">10:00</div>
+                <div class="hour-label" data-hour="11">11:00</div>
+                <div class="hour-label" data-hour="12">12:00</div>
+                <div class="hour-label" data-hour="13">13:00</div>
+                <div class="hour-label" data-hour="14">14:00</div>
+                <div class="hour-label" data-hour="15">15:00</div>
+                <div class="hour-label" data-hour="16">16:00</div>
+                <div class="hour-label" data-hour="17">17:00</div>
+                <div class="hour-label" data-hour="18">18:00</div>
+                <div class="hour-label" data-hour="19">19:00</div>
+                <div class="hour-label" data-hour="20">20:00</div>
+                <div class="hour-label" data-hour="21">21:00</div>
+                <div class="hour-label" data-hour="22">22:00</div>
+                <div class="hour-label" data-hour="23">23:00</div>
+            </div>
+            <div class="timeline-track">
+                <div id="timeline-bookings"></div>
+            </div>
+        </div>
+        <div class="text-muted small mt-2">
+            <i class="fas fa-info-circle me-1"></i>
+            <span class="badge" style="background-color: #28a745;">Approved</span>
+            <span class="badge" style="background-color: #ffc107; color: #000;">Pending</span>
+        </div>
+    </div>
+</data-modal>
+
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+
+    <script>
+        let calendar;
+        const realToday = new Date();
+        let currentDate = new Date(realToday);
+
+        let bookings = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
+            Model.Select(b => new
+            {
+                id = b.booking_id,
+                title = b.booking_title,
+                start = b.booking_from.ToString("yyyy-MM-ddTHH:mm:ss"),
+                end = b.booking_to.ToString("yyyy-MM-ddTHH:mm:ss"),
+                booking_from = b.booking_from.ToString("MMM d, yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                booking_to = b.booking_to.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                room_id = b.meeting_room_id,
+                room_name = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == b.meeting_room_id)?.meeting_room_name ?? "N/A",
+                status = b.booking_request_status.ToString()
+            })));
+
+        function updateCalendarTitle() {
+            document.getElementById("currentMonthTitle").innerText = calendar.view.title;
+        }
+
+        function goToday() {
+            currentDate = new Date(realToday);
+            calendar.today();
+            updateCalendarTitle();
+        }
+
+        function goPrev() {
+            calendar.prev();
+            updateCalendarTitle();
+        }
+
+        function goNext() {
+            calendar.next();
+            updateCalendarTitle();
+        }
+
+        function scrollToBooking(scrollId) {
+            const el = document.getElementById(scrollId);
+            if (el) {
+                el.scrollIntoView({ behavior: "smooth", block: "center" });
+                el.classList.add("highlight-booking");
+                setTimeout(() => el.classList.remove("highlight-booking"), 1500);
+            }
+        }
+
+        // Tab filtering
+        function filterByStatus(selectedStatus) {
+            // Filter booking items
+            document.querySelectorAll('.booking-item').forEach(item => {
+                const itemStatus = item.dataset.status;
+                if (itemStatus === selectedStatus) {
+                    item.style.display = '';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            // Set minimum date to today for date inputs
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('create-from-date').setAttribute('min', today);
+            document.getElementById('create-to-date').setAttribute('min', today);
+
+            // Update "To" date minimum when "From" date changes
+            document.getElementById('create-from-date').addEventListener('change', function() {
+                const fromDate = this.value;
+                if (fromDate) {
+                    document.getElementById('create-to-date').setAttribute('min', fromDate);
+
+                    // If "To" date is already selected and is before "From" date, clear it
+                    const toDate = document.getElementById('create-to-date').value;
+                    if (toDate && toDate < fromDate) {
+                        document.getElementById('create-to-date').value = '';
+                        document.getElementById('create-to-hour').value = '';
+                        document.getElementById('create-to-minute').value = '';
+                        document.getElementById('create-booking-to').value = '';
+                    }
+                }
+            });
+
+            // Setup tab filtering after DOM is ready
+            document.querySelectorAll('.nav-tabs .nav-link').forEach(tab => {
+                tab.addEventListener('click', function(e) {
+                    e.preventDefault();
+
+                    // Update active tab
+                    document.querySelectorAll('.nav-tabs .nav-link').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+
+                    // Filter by selected status
+                    filterByStatus(this.dataset.status);
+                });
+            });
+            calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
+                initialView: 'dayGridMonth',
+                height: 'auto',
+                fixedWeekCount: true,
+                headerToolbar: false,
+                eventTimeFormat: {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false
+                },
+                events: bookings.filter(b => b.status === 'approved').map(b => ({
+                    title: "📌 " + b.room_name,
+                    start: b.start,
+                    end: b.end,
+                    backgroundColor: '#28a745',
+                    borderColor: '#28a745',
+                    extendedProps: {
+                        bookingId: b.id
+                    }
+                })),
+                dayCellClassNames: function (arg) {
+                    const day = arg.date.getDay();
+                    return [
+                        day === 0 ? "fc-day-sun" : "",
+                        day === 6 ? "fc-day-sat" : ""
+                    ].filter(Boolean);
+                },
+                datesSet: function () {
+                    updateCalendarTitle();
+                },
+                eventClick: function (info) {
+                    const bookingId = "booking-" + info.event.extendedProps.bookingId;
+                    scrollToBooking(bookingId);
+                }
+            });
+
+            calendar.render();
+            updateCalendarTitle();
+
+            // Initialize with approved status filter
+            filterByStatus('approved');
+        });
+
+        // Combine date and time inputs into hidden datetime fields
+        function updateDateTime(dateId, hourId, minuteId, hiddenId) {
+            const date = document.getElementById(dateId).value;
+            const hour = document.getElementById(hourId).value;
+            const minute = document.getElementById(minuteId).value;
+
+            if (date && hour && minute) {
+                document.getElementById(hiddenId).value = `${date}T${hour}:${minute}`;
+            }
+        }
+
+        // Add event listeners to update hidden fields
+        ['create-from-date', 'create-from-hour', 'create-from-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', function() {
+                updateDateTime('create-from-date', 'create-from-hour', 'create-from-minute', 'create-booking-from');
+            });
+        });
+
+        ['create-to-date', 'create-to-hour', 'create-to-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', function() {
+                updateDateTime('create-to-date', 'create-to-hour', 'create-to-minute', 'create-booking-to');
+            });
+        });
+
+        // Create Booking
+        document.getElementById('createBookingModalSaveBtn').addEventListener('click', function() {
+            const form = document.getElementById('createBookingForm');
+
+            // Validate form
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            // Validate that "To" date/time is later than "From" date/time
+            const fromDateTime = document.getElementById('create-booking-from').value;
+            const toDateTime = document.getElementById('create-booking-to').value;
+
+            if (fromDateTime && toDateTime) {
+                const fromDate = new Date(fromDateTime);
+                const toDate = new Date(toDateTime);
+
+                if (toDate <= fromDate) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Invalid Date/Time',
+                        text: '"To" date/time must be later than "From" date/time',
+                        confirmButtonColor: '#d33'
+                    });
+                    return;
+                }
+            }
+
+            const formData = new FormData(form);
+
+            $.ajax({
+                url: '@Url.Action("CreateBooking", "MeetingRoomBooking")',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        // Close modal
+                        bootstrap.Modal.getInstance(document.getElementById('createBookingModal')).hide();
+
+                        // Show success message
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: 'Booking created successfully!',
+                            timer: 1000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            // Reload page to show new data
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: response.message || 'Failed to create booking',
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'An error occurred: ' + error,
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        });
+
+        // Cancel Booking - using event delegation
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.cancel-booking-btn')) {
+                const btn = e.target.closest('.cancel-booking-btn');
+                const bookingId = btn.dataset.bookingid;
+                const title = btn.dataset.title;
+
+                Swal.fire({
+                    title: 'Cancel Booking?',
+                    text: `Do you want to cancel "${title}"?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc3545',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Yes, cancel it!',
+                    cancelButtonText: 'Cancel'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const formData = new FormData();
+                        formData.append('booking_id', bookingId);
+                        formData.append('status', 'canceled');
+
+                        $.ajax({
+                            url: '@Url.Action("UpdateBookingStatus", "MeetingRoomBooking")',
+                            type: 'POST',
+                            data: formData,
+                            processData: false,
+                            contentType: false,
+                            success: function(response) {
+                                if (response.success) {
+                                    Swal.fire({
+                                        icon: 'success',
+                                        title: 'Canceled!',
+                                        text: 'Booking has been canceled.',
+                                        timer: 1000,
+                                        showConfirmButton: false
+                                    }).then(() => {
+                                        location.reload();
+                                    });
+                                } else {
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Error',
+                                        text: response.message || 'Failed to cancel booking',
+                                        confirmButtonColor: '#d33'
+                                    });
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: 'An error occurred: ' + error,
+                                    confirmButtonColor: '#d33'
+                                });
+                            }
+                        });
+                    }
+                });
+              }
+        });
+        document.addEventListener("DOMContentLoaded", function () {
+            const timers = document.querySelectorAll("[id^='timer-']");
+            let hasRefreshed = false;
+
+            timers.forEach(timer => {
+                const endTime = new Date(timer.dataset.end).getTime();
+
+                function updateTimer() {
+                    const now = new Date().getTime();
+                    let diff = endTime - now;
+
+                    if (diff <= 0) {
+                        timer.textContent = "0 min 00 sec";
+
+                        if (!hasRefreshed) {
+                            hasRefreshed = true;
+                            setTimeout(() => location.reload(), 2000);
+                        }
+                        return;
+                    }
+
+                    let minutes = Math.floor(diff / 1000 / 60);
+                    let seconds = Math.floor((diff / 1000) % 60);
+
+                    timer.textContent =
+                        `${minutes} min ${seconds.toString().padStart(2, '0')} sec`;
+                }
+
+                updateTimer();
+                setInterval(updateTimer, 1000);
+            });
+        });
+                document.addEventListener("DOMContentLoaded", function () {
+            // Timeline functionality (defined first so it can be called elsewhere)
+            function updateTimeline() {
+                const roomId = document.getElementById('create-meeting-room-id').value;
+                const fromDate = document.getElementById('create-from-date').value;
+
+                // Hide timeline if no room is selected
+                if (!roomId) {
+                    document.getElementById('timeline-container').style.display = 'none';
+                    return;
+                }
+
+                // Show timeline container when room is selected
+                document.getElementById('timeline-container').style.display = 'block';
+
+                // Clear existing timeline blocks
+                const timelineContainer = document.getElementById('timeline-bookings');
+                timelineContainer.innerHTML = '';
+
+                let roomBookings;
+
+                // If no date selected, show TODAY's bookings for this room
+                if (!fromDate) {
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+
+                    const tomorrow = new Date(today);
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+
+                    const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                    document.getElementById('timeline-date-info').textContent = `Today: ${todayStr}`;
+
+                    roomBookings = bookings.filter(b => {
+                        const bookingDate = new Date(b.start);
+                        return b.room_id == roomId &&
+                               (b.status === 'approved' || b.status === 'pending') &&
+                               bookingDate >= today &&
+                               bookingDate < tomorrow;
+                    });
+
+                    // Add booking blocks to timeline
+                    roomBookings.forEach(booking => {
+                        const startTime = new Date(booking.start);
+                        const endTime = new Date(booking.end);
+
+                        const startHour = startTime.getHours() + startTime.getMinutes() / 60;
+                        const endHour = endTime.getHours() + endTime.getMinutes() / 60;
+
+                        const leftPercent = (startHour / 24) * 100;
+                        const widthPercent = ((endHour - startHour) / 24) * 100;
+
+                        const block = document.createElement('div');
+                        block.className = 'timeline-booking-block ' + booking.status;
+                        block.style.left = leftPercent + '%';
+                        block.style.width = widthPercent + '%';
+                        block.innerHTML = '&nbsp;'; // Ensure block renders
+
+                        const timeStr = `${startTime.getHours().toString().padStart(2, '0')}:${startTime.getMinutes().toString().padStart(2, '0')} - ${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`;
+                        block.title = `${booking.title}\n${timeStr}\nStatus: ${booking.status}`;
+
+                        timelineContainer.appendChild(block);
+                    });
+
+                    if (roomBookings.length === 0) {
+                        const noBooking = document.createElement('div');
+                        noBooking.style.textAlign = 'center';
+                        noBooking.style.padding = '20px';
+                        noBooking.style.color = '#6c757d';
+                        noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for today';
+                        timelineContainer.appendChild(noBooking);
+                    }
+
+                    return;
+                }
+
+                // If date is selected, show bookings only for that specific date
+                const dateObj = new Date(fromDate);
+                const dateStr = dateObj.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                document.getElementById('timeline-date-info').textContent = `Showing bookings for: ${dateStr}`;
+
+                const selectedDate = new Date(fromDate);
+                selectedDate.setHours(0, 0, 0, 0);
+
+                const nextDate = new Date(selectedDate);
+                nextDate.setDate(nextDate.getDate() + 1);
+
+                roomBookings = bookings.filter(b => {
+                    const bookingDate = new Date(b.start);
+                    return b.room_id == roomId &&
+                           (b.status === 'approved' || b.status === 'pending') &&
+                           bookingDate >= selectedDate &&
+                           bookingDate < nextDate;
+                });
+
+                // Add booking blocks to timeline
+                roomBookings.forEach(booking => {
+                    const startTime = new Date(booking.start);
+                    const endTime = new Date(booking.end);
+
+                    const startHour = startTime.getHours() + startTime.getMinutes() / 60;
+                    const endHour = endTime.getHours() + endTime.getMinutes() / 60;
+
+                    const leftPercent = (startHour / 24) * 100;
+                    const widthPercent = ((endHour - startHour) / 24) * 100;
+
+                    const block = document.createElement('div');
+                    block.className = 'timeline-booking-block ' + booking.status;
+                    block.style.left = leftPercent + '%';
+                    block.style.width = widthPercent + '%';
+                    block.innerHTML = '&nbsp;'; // Ensure block renders
+
+                    const timeStr = `${startTime.getHours().toString().padStart(2, '0')}:${startTime.getMinutes().toString().padStart(2, '0')} - ${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`;
+                    block.title = `${booking.title}\n${timeStr}\nStatus: ${booking.status}`;
+
+                    timelineContainer.appendChild(block);
+                });
+
+                // Show message if no bookings
+                if (roomBookings.length === 0) {
+                    const noBooking = document.createElement('div');
+                    noBooking.style.textAlign = 'center';
+                    noBooking.style.padding = '20px';
+                    noBooking.style.color = '#6c757d';
+                    noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for this date';
+                    timelineContainer.appendChild(noBooking);
+                }
+            }
+
+            document.querySelectorAll(".open-create-booking").forEach(btn => {
+                btn.addEventListener("click", function (e) {
+                    e.stopPropagation();
+
+                    const roomId = this.dataset.roomId;
+                    const roomName = this.dataset.roomName;
+
+                    const roomSelect = document.getElementById('create-meeting-room-id');
+                    roomSelect.value = roomId;
+
+                    roomSelect.setAttribute('readonly', true);
+                    roomSelect.style.pointerEvents = 'none'; // Prevent clicks
+                    roomSelect.classList.add('bg-light');
+
+                    // Remove existing hidden input if any
+                    const existingHidden = document.getElementById('hidden-room-id');
+                    if (existingHidden) {
+                        existingHidden.remove();
+                    }
+
+                    // Create new hidden input
+                    const hiddenInput = document.createElement('input');
+                    hiddenInput.type = 'hidden';
+                    hiddenInput.id = 'hidden-room-id';
+                    hiddenInput.name = 'meeting_room_id';
+                    hiddenInput.value = roomId;
+                    document.getElementById('createBookingForm').appendChild(hiddenInput);
+
+                    // Disable the select (visual only, hidden field will submit)
+                    roomSelect.disabled = true;
+
+                    // Trigger timeline update if date is already selected
+                    updateTimeline();
+                    loadEquipmentForRoom(roomId);
+                });
+            });
+
+            // Re-enable when modal is closed
+            document.getElementById('createBookingModal').addEventListener('hidden.bs.modal', function () {
+                const roomSelect = document.getElementById('create-meeting-room-id');
+                roomSelect.disabled = false;
+                roomSelect.removeAttribute('readonly');
+                roomSelect.style.pointerEvents = '';
+                roomSelect.classList.remove('bg-light');
+                roomSelect.value = '';
+
+                // Remove hidden input
+                const hiddenInput = document.getElementById('hidden-room-id');
+                if (hiddenInput) {
+                    hiddenInput.remove();
+                }
+
+                // Hide timeline when modal closes
+                document.getElementById('timeline-container').style.display = 'none';
+                document.getElementById('equipment-container').style.display = 'none';
+            });
+
+            // Update timeline when room or date changes
+            document.getElementById('create-meeting-room-id').addEventListener('change', updateTimeline);
+            document.getElementById('create-from-date').addEventListener('change', updateTimeline);
+
+            // Room Status filter and search functionality
+            function filterRooms() {
+                const searchValue = document.getElementById('room-status-search').value.toLowerCase();
+                const statusFilter = document.getElementById('room-status-filter').value;
+                const roomItems = document.querySelectorAll('.room-item');
+
+                roomItems.forEach(item => {
+                    const roomName = item.getAttribute('data-room-name');
+                    const roomStatus = item.getAttribute('data-room-status');
+
+                    // Check if room name matches search
+                    const matchesSearch = searchValue === '' || roomName.includes(searchValue);
+
+                    // Check if room status matches filter
+                    const matchesStatus = statusFilter === 'all' || roomStatus === statusFilter;
+
+                    // Show item only if both conditions are met
+                    if (matchesSearch && matchesStatus) {
+                        item.style.display = '';
+                    } else {
+                        item.style.display = 'none';
+                    }
+                });
+            }
+
+            // Search by room name
+            document.getElementById('room-status-search').addEventListener('keyup', filterRooms);
+
+            // Filter by status
+            document.getElementById('room-status-filter').addEventListener('change', filterRooms);
+        });
+        function loadEquipmentForRoom(roomId) {
+            const equipmentContainer = document.getElementById('equipment-container');
+            const equipmentTbody = document.getElementById('equipment-tbody');
+
+            // Hide if no room selected
+            if (!roomId) {
+                equipmentContainer.style.display = 'none';
+                return;
+            }
+
+            // Show loading state
+            equipmentContainer.style.display = 'block';
+            equipmentTbody.innerHTML = '<tr><td colspan="3" class="text-center"><i class="fas fa-spinner fa-spin me-2"></i>Loading equipment...</td></tr>';
+
+            // Fetch equipment data
+            $.ajax({
+                url: '@Url.Action("GetEquipmentByRoom", "MeetingRoomBooking")',
+                type: 'GET',
+                data: { roomId: roomId },
+                success: function(response) {
+                    if (response.success && response.data && response.data.length > 0) {
+                        let html = '';
+                        response.data.forEach(equipment => {
+                            html += `
+                                <tr>
+                                    <td>${equipment.equipment_name}</td>
+                                    <td>${equipment.quantity || 0}</td>
+                                    <td>${equipment.remark || '-'}</td>
+                                </tr>
+                            `;
+                        });
+                        equipmentTbody.innerHTML = html;
+                    } else {
+                        equipmentTbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted"><i class="fas fa-info-circle me-2"></i>No equipment available for this room</td></tr>';
+                    }
+                },
+                error: function(xhr, status, error) {
+                    equipmentTbody.innerHTML = '<tr><td colspan="3" class="text-center text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Failed to load equipment</td></tr>';
+                    console.error('Error loading equipment:', error);
+                }
+            });
+        }
+
+        // Update the room change event listener (find and replace the existing one)
+        document.getElementById('create-meeting-room-id').addEventListener('change', function() {
+            const roomId = this.value;
+            updateTimeline();
+            loadEquipmentForRoom(roomId); // Add this line
+        });
+    </script>
+}

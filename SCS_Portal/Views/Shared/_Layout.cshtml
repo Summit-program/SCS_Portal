@@ -1,0 +1,475 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - SCS_Portal</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/css/template.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/SCS_Portal.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+
+    <!-- SweetAlert2 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.1.5/dist/sweetalert2.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.1.5/dist/sweetalert2.min.js"></script>
+</head>
+<style>
+    #ontop {
+        display: none;
+    }
+</style>
+<body class="m-0">
+    @{
+        var showNavbar = true; // ตั้งค่าเริ่มต้นว่าต้องการแสดง Navbar
+        var HideNavbar = ViewData["HideNavbar"];
+
+        if (HideNavbar != null && bool.TryParse(HideNavbar.ToString(), out bool hideNavbarValue))
+        {
+            showNavbar = false; // ถ้ามีข้อมูล ViewData["HideNavbar"] เป็น true กำหนดให้ไม่แสดง Navbar
+        }
+    }
+
+    @if (showNavbar)
+    {
+        <div class="wrapper">
+            @if (ViewData["dept"] != null && ViewData["dept"].ToString() == "General Administration")
+            {
+                <nav id="sidebar" class="bg-navbar">
+                    <div class="sidebar-header text-center">
+                        <img src="~/images/scs_logo.png" class="logo" />
+                    </div>
+
+                    <ul class="list-unstyled components">
+                        <li class="dd-btn list @ViewBag.IndexPersonnel">
+                            <span class="nav-link p-2">
+                                <i class="bi bi-person-fill-gear ms-3"></i>
+                                <span class="ps-2">Personnel <i class="bi bi-chevron-down icons"></i></span>
+                            </span>
+                        </li>
+
+                        <div class="dd-list" style="@((ViewBag.meetingRoomBooking == null && ViewBag.IndexPersonnel == null) ? "display: none;" : "display: block;")">
+                            <ul>
+                                <li href="#" class="listli ms-3 m-2 @ViewBag.Personnel ">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="Company">
+                                        <span class="ps-2">Company (อย่ากดครับ)</span>
+                                    </a>
+                                </li>
+                                @* <li href="#" class="listli ms-3 m-2 @ViewBag.Department">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="Depart">
+                                        <span class="ps-2">Department/Position</span>
+                                    </a>
+                                </li> *@
+                                @* <li href="#" class="listli ms-3 m-2 @ViewBag.Employee ">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="Employee">
+                                        <span class="ps-2">Personnal Information</span>
+                                    </a>
+                                </li> *@
+
+
+                                
+                                @* <li class="listli ms-3 m-2 @ViewBag.meetingRoomBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Index">
+                                        <span class="ps-2">test</span>
+                                    </a>
+                                </li> *@
+
+                                @*                                 <li class="listli ms-3 m-2 @ViewBag.Evaluate">
+                                    <a class="nav-link p-0" asp-controller="Probation" asp-action="MyEvaluationRedirect">
+                                        <span class="ps-2">Probation</span>
+                                    </a>
+                                </li> *@
+
+                                @* <li href="#" class="listli ms-3 m-2 @ViewBag.RequestApproval">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="RequestApproval">
+                                        <span class="ps-2">Approve Data Request</span>
+                                    </a>
+                                </li>
+
+                                <li href="#" class="listli ms-3 m-2 @ViewBag.Verify">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="verifyExam">
+                                        <span class="ps-2">Verify ลย. 01</span>
+                                    </a>
+                                </li>
+
+                                <li href="#" class="dd-btn-set listli ms-3 m-2 @ViewBag.setting">
+                                    <span class="nav-link p-0 @(ViewBag.newEmp == "active" ? "disabled" : "")">
+                                        <span class="ps-2">Setting <i class="bi bi-chevron-down icons"></i></span>
+                                    </span>
+                                </li>
+                                <div class="dd-list-set" style="@((ViewBag.addgroup == null && ViewBag.Deduct == null) ? "display: none;" : "display: block;")">
+                                    <ul>
+                                        <li href="#" class="listli ms-3 m-2 @ViewBag.addgroup">
+                                            <a class="nav-link p-0" asp-action="group" asp-controller="Permission">
+                                                <span class="ps-2">Personnel Document</span>
+                                            </a>
+                                        </li>
+
+                                        <li href="#" class="listli ms-3 m-2  @ViewBag.Deduct">
+                                            <a class="nav-link p-0" asp-action="Exemption" asp-controller="Permission">
+                                                <span class="ps-2">ลย. 01</span>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div> *@
+
+                              
+                            </ul>
+                            
+                        </div>
+                        <ul class="list-unstyled components">
+                            <li class="dd-btn list @ViewBag.MeetingRoomManagement">
+                                <span class="nav-link p-2">
+                                    <i class="bi bi-door-open ms-3"></i>
+                                    <span class="ps-2">Meeting Rooms<i class="bi bi-chevron-down icons"></i></span>
+                                </span>
+                            </li>
+                            <div class="dd-list" style="@((ViewBag.myBooking == null
+                                                        && ViewBag.manageRooms == null 
+                                                        && ViewBag.manageEquipments == null
+                                                        && ViewBag.roomBooking == null
+                                                        && ViewBag.manageApproval == null) ? "display: none;" : "display: block;")">
+                                <ul>
+                                    <li class="listli ms-3 m-2 @ViewBag.myBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
+                                            <span class="ps-2">My Bookings</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.manageRooms">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageRooms">
+                                            <span class="ps-2">Manage Rooms</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.manageEquipments">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageEquipments">
+                                            <span class="ps-2">Manage Equipments</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.roomBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
+                                            <span class="ps-2">Room Booking</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.manageApproval">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageApproval">
+                                            <span class="ps-2">Manage Approval</span>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </ul>
+                        <div class="position-absolute width250 bottom-0 start-0 px-4 mb-4 mt-0 text-center">
+                            <hr>
+                            <span>@ViewData["dept"]</span>
+                            <hr>
+                        </div>
+                </nav>
+            }
+            else
+            {
+                <nav id="sidebar" class="bg-navbar">
+                    <div class="sidebar-header text-center">
+                        <img src="~/images/scs_logo.png" class="logo" />
+                    </div>
+
+                    <ul class="list-unstyled components">
+                        <li class="dd-btn list @ViewBag.IndexPersonnel">
+                            <span class="nav-link p-2">
+                                <i class="bi bi-person-fill-gear ms-3"></i>
+                                <span class="ps-2">Personnel <i class="bi bi-chevron-down icons"></i></span>
+                            </span>
+                        </li>
+
+                        <div class="dd-list" style="@((ViewBag.meetingRoomBooking == null && ViewBag.IndexPersonnel == null) ? "display: none;" : "display: block;")">
+                            <ul>
+                                <li href="#" class="listli ms-3 m-2 @ViewBag.Personnel ">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="Company">
+                                        <span class="ps-2">Company</span>
+                                    </a>
+                                </li>
+                                @* <li href="#" class="listli ms-3 m-2 @ViewBag.Department">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="Depart">
+                                        <span class="ps-2">Department/Position</span>
+                                    </a>
+                                </li> *@
+                                @* <li href="#" class="listli ms-3 m-2 @ViewBag.Employee ">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="Employee">
+                                        <span class="ps-2">Personnal Information</span>
+                                    </a>
+                                </li> *@
+
+
+
+                                @* <li class="listli ms-3 m-2 @ViewBag.meetingRoomBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Index">
+                                        <span class="ps-2">test</span>
+                                    </a>
+                                </li> *@
+
+                                @*                                 <li class="listli ms-3 m-2 @ViewBag.Evaluate">
+                                    <a class="nav-link p-0" asp-controller="Probation" asp-action="MyEvaluationRedirect">
+                                        <span class="ps-2">Probation</span>
+                                    </a>
+                                </li> *@
+
+                                @* <li href="#" class="listli ms-3 m-2 @ViewBag.RequestApproval">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="RequestApproval">
+                                        <span class="ps-2">Approve Data Request</span>
+                                    </a>
+                                </li>
+
+                                <li href="#" class="listli ms-3 m-2 @ViewBag.Verify">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="verifyExam">
+                                        <span class="ps-2">Verify ลย. 01</span>
+                                    </a>
+                                </li>
+
+                                <li href="#" class="dd-btn-set listli ms-3 m-2 @ViewBag.setting">
+                                    <span class="nav-link p-0 @(ViewBag.newEmp == "active" ? "disabled" : "")">
+                                        <span class="ps-2">Setting <i class="bi bi-chevron-down icons"></i></span>
+                                    </span>
+                                </li>
+                                <div class="dd-list-set" style="@((ViewBag.addgroup == null && ViewBag.Deduct == null) ? "display: none;" : "display: block;")">
+                                    <ul>
+                                        <li href="#" class="listli ms-3 m-2 @ViewBag.addgroup">
+                                            <a class="nav-link p-0" asp-action="group" asp-controller="Permission">
+                                                <span class="ps-2">Personnel Document</span>
+                                            </a>
+                                        </li>
+
+                                        <li href="#" class="listli ms-3 m-2  @ViewBag.Deduct">
+                                            <a class="nav-link p-0" asp-action="Exemption" asp-controller="Permission">
+                                                <span class="ps-2">ลย. 01</span>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div> *@
+
+
+                            </ul>
+
+                        </div>
+                        <ul class="list-unstyled components">
+                            <li class="dd-btn list @ViewBag.MeetingRoomManagement">
+                                <span class="nav-link p-2">
+                                    <i class="bi bi-door-open ms-3"></i>
+                                    <span class="ps-2">Meeting Rooms<i class="bi bi-chevron-down icons"></i></span>
+                                </span>
+                            </li>
+                            <div class="dd-list" style="@((ViewBag.myBooking == null
+                                && ViewBag.roomBooking == null) ? "display: none;" : "display: block;")">
+                                <ul>
+                                    <li class="listli ms-3 m-2 @ViewBag.myBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
+                                            <span class="ps-2">My Bookings</span>
+                                        </a>
+                                    </li>                                                               
+                                    <li class="listli ms-3 m-2 @ViewBag.roomBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
+                                            <span class="ps-2">Room Booking</span>
+                                        </a>
+                                    </li>
+                                    
+                                </ul>
+                            </div>
+                        </ul>
+                        <div class="position-absolute width250 bottom-0 start-0 px-4 mb-4 mt-0 text-center">
+                            <hr>
+                            <span>@ViewData["dept"]</span>
+                            <hr>
+                        </div>
+                </nav>
+            }
+
+            <div id="content" class="bg-background @(ViewBag.Organization == "active" ? "overflow-x-auto" : "")">
+                <nav class="navbar bg-white shadow-sm p-0">
+                    <div class="container-fluid">
+                        <button type="button" id="sidebarCollapse" class="button-toggle-menu">
+                            <i class="bi bi-list fs-3"></i>
+                        </button>
+                        <div class="dropdown">
+                            <a href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" class="d-flex font-black-two profile p-2" style="cursor: pointer; text-decoration: none;">
+                                <span class="p-2">
+                                    <img src="@Url.Action("Photo", "MeetingRoomBooking", new { empId = ViewData["employee_id"] })" alt="Employee photo" width="32" class="rounded-circle">
+                                </span>
+                                <span class="d-lg-flex flex-column gap-1 d-none mt-2">
+                                    <h5 class="fw-bold my-0 fs-6">@ViewData["name_en"]</h5>
+                                    <h6 class="my-0 fs-6">@ViewData["employee_id"]</h6>
+                                </span>
+                            </a>
+                            <div class="dropdown-menu dropdown-menu-end bg-white p-3" id="showpro" style="min-width: 250px; z-index: 9999;">
+                                <a class="pt-2 pb-2 ps-3 btndrowdownprofile text-decoration-none rounded-3" asp-controller="Personnel" asp-action="Myprofile">
+                                    <div class="row">
+                                        <div class="col-auto pe-2">
+                                            <img src="@Url.Action("Photo", "MeetingRoomBooking", new { empId = ViewData["employee_id"] })" alt="Employee photo" width="60" class="rounded-3">
+                                        </div>
+                                        <div class="col-auto ">
+                                            <p class="text-decoration-none p-0 m-0 fw-bold">@ViewData["name_en"]</p>
+                                            <p class="text-decoration-none p-0 m-0">@ViewData["employee_id"]</p>
+                                        </div>
+                                    </div>
+                                </a>
+                                <a class="pt-2 pb-2 ps-3 btndrowdownprofile text-decoration-none rounded-3" asp-controller="Personnel" asp-action="MyProfile">
+                                    <i class="bi bi-person-fill"></i>
+                                    <span class="ps-2 text-decoration-none">My Profile</span>
+                                </a>
+                                <a class="pt-2 pb-2 ps-3 btndrowdownprofile text-decoration-none rounded-3" asp-controller="Home" asp-action="Logout">
+                                    <i class="bi bi-box-arrow-in-right"></i>
+                                    <span class="ps-2 text-decoration-none">Sign out</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </nav>
+                <div class="container-fluid px-4 mt-4 pb-5 mb-5">
+                    <main role="main">
+                        @RenderBody()
+                    </main>
+                </div>
+
+                <footer class="footer">
+                    <div class="container-fluid">
+                        <div class="row">
+                            <div class="col-md-12 bottom-0 pb-3 position-absolute">
+                                <script>document.write(new Date().getFullYear())</script> © Summit Chugoku Seira Company Limited
+                            </div>
+                        </div>
+                    </div>
+                </footer>
+                <a class="rounded-circle btn bg-blue-three  position-fixed bottom-0 end-0 me-4 me-lg-7 mb-5 zindextop" role="button" id="ontop" onclick="window.scrollTo(0, 0);">
+                    <i class="bi bi-caret-up-fill"></i>
+                </a>
+            </div>
+        </div>
+        
+    }
+    else
+    {
+        <div class="container-fluid m-0 p-0">
+            <main role="main" class="pb-3">
+                @RenderBody()
+            </main>
+        </div>
+    }
+
+    @* <partial name="~/Views/Shared/_ModalLayout.cshtml" /> *@
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.js"></script>
+
+    <script>
+        $(document).ready(function () {
+
+            $('[data-bs-toggle="tooltip"]').tooltip();
+
+            //------------------------ Button scroll top ------------------------
+            $(window).scroll(function () {
+                if ($(this).scrollTop() === 0) {
+                    $('#ontop').hide();
+                } else {
+                    $('#ontop').show();
+                }
+            });
+
+            //------------------------ Sidebar ------------------------
+            $('#sidebarCollapse').on('click', function () {
+                $('#sidebar').toggleClass('active');
+                $('#content').toggleClass('active');
+
+                // Force reflow on mobile to prevent layout shift
+                if ($(window).width() <= 768) {
+                    $('#sidebar')[0].offsetHeight; // Trigger reflow
+                }
+            });
+
+            // Close sidebar when clicking outside on mobile
+            $(document).on('click', function(e) {
+                if ($(window).width() <= 768) {
+                    if ($('#sidebar').hasClass('active')) {
+                        if (!$(e.target).closest('#sidebar').length && !$(e.target).closest('#sidebarCollapse').length) {
+                            $('#sidebar').removeClass('active');
+                            $('#content').removeClass('active');
+                        }
+                    }
+                }
+            });
+
+            $('.dd-btn').on('click', function () {
+                $('.list').removeClass('active');
+                $(this).toggleClass('active');
+                var ddbtn = $(this).next('.dd-list');
+                var icon = $(this).find('i.icons');
+                if (ddbtn.is(':visible')) {
+                    ddbtn.hide();
+                    icon.removeClass('bi-chevron-up').addClass('bi-chevron-down');
+                } else {
+                    ddbtn.show();
+                    icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
+                }
+            });
+
+            $('.dd-btn.active').each(function () {
+                var icon = $(this).find('i.icons');
+                icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
+            });
+
+            $('.dd-btn-set').on('click', function () {
+                $('.list').removeClass('active');
+                $(this).toggleClass('active');
+                var ddbtn = $(this).next('.dd-list-set');
+                var icon = $(this).find('i.icons');
+                if (ddbtn.is(':visible')) {
+                    ddbtn.hide();
+                    icon.removeClass('bi-chevron-up').addClass('bi-chevron-down');
+                } else {
+                    ddbtn.show();
+                    icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
+                }
+            });
+
+            $('.dd-btn-set.active').each(function () {
+                var icon = $(this).find('i.icons');
+                icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
+            });
+
+
+            $(".listli").click(function () {
+                e.stopPropagation();
+                $(".listli").removeClass("active");
+                $(this).addClass("active");
+            });
+
+            // Prevent clicks inside dd-list from bubbling
+            $('.dd-list').on('click', function(e) {
+                e.stopPropagation();
+            });
+
+            // Prevent clicks inside dd-list-set from bubbling
+            $('.dd-list-set').on('click', function(e) {
+                e.stopPropagation();
+            });
+
+            // เมื่อคลิกที่ปุ่ม Close
+            $(".btn-secondary").click(function () {
+                $(".listli").removeClass("active");
+            });
+        });
+         $(document).ready(function () {
+            var message = '@TempData["AlertMessage"]';
+            if (message) {
+                Swal.fire({
+                    title: 'warning',
+                    html: message,
+                    icon: 'warning',
+                    confirmButtonText: 'Ok'
+                });
+            }
+        });
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

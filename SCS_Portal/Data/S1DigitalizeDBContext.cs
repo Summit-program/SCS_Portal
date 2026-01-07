@@ -1,0 +1,35 @@
+﻿using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Models;
+using SCS_Portal.Models.Enums;
+
+namespace SCS_Portal.Data
+{
+    public class S1DigitalizeDBContext : DbContext
+    {
+        public S1DigitalizeDBContext(DbContextOptions<S1DigitalizeDBContext> options) : base(options)
+        {
+        }
+        public DbSet<MasMeetingRoomModel> MasMeetingRoom { get; set; }
+        public DbSet<MasEquipmentModel> MasEquipment { get; set; }
+        public DbSet<TrnBookingModel> TrnBooking { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            // Convert enum to string when saving to database
+            modelBuilder.Entity<MasMeetingRoomModel>()
+                .Property(e => e.meeting_room_location)
+                .HasConversion<string>();
+
+            // Convert booking enums to string when saving to database
+            modelBuilder.Entity<TrnBookingModel>()
+                .Property(e => e.booking_request_status)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<TrnBookingModel>()
+                .Property(e => e.booking_visitor_group)
+                .HasConversion<string>();
+        }
+
+
+    }
+}

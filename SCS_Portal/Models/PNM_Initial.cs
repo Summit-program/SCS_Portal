@@ -1,0 +1,13 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
+
+namespace SCS_Portal.Models
+{
+    public class PNM_Initial
+    {
+        [Key]
+        public decimal InitialID { get; set; }
+        public string? InitialE { get; set; }
+    }
+}

@@ -1,0 +1,15 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
+
+namespace SCS_Portal.Models
+{
+    public class PNT_PersonDetail
+    {
+        [Key]
+        public decimal PersonDetailID { get; set; }
+        public decimal? PersonID { get; set; }
+        public string? Tel { get; set; }
+        public string? Email { get; set; }
+    }
+}
