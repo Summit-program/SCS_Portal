@@ -21,7 +21,7 @@ namespace SCS_Portal.Controllers
         //Page Signature view
         public IActionResult SignatureCapture()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             var employee_id = HttpContext.Session.GetString("employee_id");
             var employee = _contextemp.PNT_Person.FirstOrDefault(e => e.PersonCode == employee_id);
@@ -40,7 +40,7 @@ namespace SCS_Portal.Controllers
 
         public IActionResult MyProfile()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             var employee_id = HttpContext.Session.GetString("employee_id");
 
             var per_emp = (from person in _contextemp.PNT_Person
@@ -57,7 +57,7 @@ namespace SCS_Portal.Controllers
 
             if (per_emp == null)
             {
-                return RedirectToAction("Error", "Home");
+                return RedirectToAction("Login", "Home");
             }
 
             ViewData["employee_id"] = per_emp.PersonCode;

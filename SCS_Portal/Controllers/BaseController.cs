@@ -44,7 +44,7 @@ namespace SCS_Portal.Controllers
             catch (Exception ex)
             {
                 writeEventLog(ex.Message);
-                return RedirectToAction("Error", "Home");
+                return RedirectToAction("Login", "Home");
             }
         }
         protected bool SetLoginNameInViewData()

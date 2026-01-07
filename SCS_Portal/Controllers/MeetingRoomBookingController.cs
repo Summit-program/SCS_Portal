@@ -29,7 +29,7 @@ namespace SCS_Portal.Controllers
 
         public IActionResult ManageRooms()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.manageRooms = "active";
@@ -40,7 +40,7 @@ namespace SCS_Portal.Controllers
 
         public IActionResult ManageEquipments()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.manageEquipments = "active";
@@ -52,7 +52,7 @@ namespace SCS_Portal.Controllers
 
         public IActionResult ManageApproval()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.manageApproval = "active";
@@ -73,7 +73,7 @@ namespace SCS_Portal.Controllers
 
         public IActionResult RoomBooking()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.roomBooking = "active";
@@ -99,16 +99,17 @@ namespace SCS_Portal.Controllers
 
         public IActionResult MyBooking()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             ViewBag.IndexPersonnel = "active";
             ViewBag.myBooking = "active";
+
 
             var employee_id_str = HttpContext.Session.GetString("employee_id");
 
             // Parse string to int
             if (string.IsNullOrEmpty(employee_id_str) || !int.TryParse(employee_id_str, out int employee_id))
             {
-                return RedirectToAction("Error", "Home");
+                return RedirectToAction("Login", "Home");
             }
 
             var bookings = _pgcontext.TrnBooking

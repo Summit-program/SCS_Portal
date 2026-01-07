@@ -26,7 +26,7 @@ namespace SCS_Portal.Controllers
             {
                 ViewData["dept"] = "General Administration";
             }
-            if (SetLoginNameInViewData()) return RedirectToAction("Error", "Home");
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             var employee_id = HttpContext.Session.GetString("employee_id");
             var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == employee_id);
