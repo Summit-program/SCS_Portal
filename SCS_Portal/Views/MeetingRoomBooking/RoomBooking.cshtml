@@ -859,7 +859,7 @@
         formatTimeInput(document.getElementById('create-to-hour'), 23);
         formatTimeInput(document.getElementById('create-to-minute'), 59);
 
-        // Validate "To" time is > "From" time (strictly later)
+        // Validate "To" time is >= "From" time
         function validateToTime() {
             const fromDate = document.getElementById('create-from-date').value;
             const fromHour = document.getElementById('create-from-hour').value;
@@ -875,9 +875,9 @@
             const fromDateTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
             const toDateTime = new Date(`${toDate}T${toHour}:${toMinute}`);
 
-            if (toDateTime <= fromDateTime) {
-                document.getElementById('create-to-hour').setCustomValidity('"To" time must be later than "From" time');
-                document.getElementById('create-to-minute').setCustomValidity('"To" time must be later than "From" time');
+            if (toDateTime < fromDateTime) {
+                document.getElementById('create-to-hour').setCustomValidity('"To" time must be greater than or equal to "From" time');
+                document.getElementById('create-to-minute').setCustomValidity('"To" time must be greater than or equal to "From" time');
                 return false;
             } else {
                 document.getElementById('create-to-hour').setCustomValidity('');
