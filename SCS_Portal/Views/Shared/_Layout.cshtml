@@ -189,9 +189,9 @@
 
                         <div class="dd-list" style="@((ViewBag.meetingRoomBooking == null && ViewBag.IndexPersonnel == null) ? "display: none;" : "display: block;")">
                             <ul>
-                                <li href="#" class="listli ms-3 m-2 @ViewBag.Personnel ">
-                                    <a class="nav-link p-0" asp-area="" asp-controller="Personnel" asp-action="Company">
-                                        <span class="ps-2">Company</span>
+                                <li class="listli ms-3 m-2 @ViewBag.myBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
+                                        <span class="ps-2">My Bookings</span>
                                     </a>
                                 </li>
                                 @* <li href="#" class="listli ms-3 m-2 @ViewBag.Department">
@@ -264,12 +264,7 @@
                                 </span>
                             </li>
                             <div class="dd-list" style="@((ViewBag.MeetingRoomManagement == null) ? "display: none;" : "display: block;")">
-                                <ul>
-                                    <li class="listli ms-3 m-2 @ViewBag.myBooking">
-                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
-                                            <span class="ps-2">My Bookings</span>
-                                        </a>
-                                    </li>                                                               
+                                <ul>                                                                                               
                                     <li class="listli ms-3 m-2 @ViewBag.roomBooking">
                                         <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
                                             <span class="ps-2">Room Booking</span>

@@ -247,7 +247,7 @@ namespace SCS_Portal.Controllers
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
                 model.created_by = employee_id;
-                model.created_date = DateTime.UtcNow;
+                model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
                 model.modified_by = null;
                 model.modified_date = null;
 
@@ -348,7 +348,7 @@ namespace SCS_Portal.Controllers
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
                 room.modified_by = employee_id;
-                room.modified_date = DateTime.UtcNow;
+                room.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
                 _pgcontext.SaveChanges();
 
@@ -451,7 +451,7 @@ namespace SCS_Portal.Controllers
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
                 model.created_by = employee_id;
-                model.created_date = DateTime.UtcNow;
+                model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
                 model.modified_by = null;
                 model.modified_date = null;
 
@@ -525,7 +525,7 @@ namespace SCS_Portal.Controllers
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
                 equipment.modified_by = employee_id;
-                equipment.modified_date = DateTime.UtcNow;
+                equipment.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
                 _pgcontext.SaveChanges();
 
@@ -642,7 +642,7 @@ namespace SCS_Portal.Controllers
 
                 // Set audit fields
                 model.created_by = employee_id_str;
-                model.created_date = DateTime.UtcNow;
+                model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
                 model.modified_by = null;
                 model.modified_date = null;
 
@@ -672,6 +672,11 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "Booking not found" });
                 }
 
+                if (booking.booking_from <= DateTime.Now)
+                {
+                    return Json(new { success = false, message = "Cannot cancel a booking that has already started or passed" });
+                }
+
                 // Parse and update status
                 if (Enum.TryParse<booking_request_status_type>(status, out var newStatus))
                 {
@@ -683,9 +688,10 @@ namespace SCS_Portal.Controllers
                     {
                         booking.booking_approved_by = empId;
                     }
-                    booking.booking_approved_on = DateTime.UtcNow;
+                    var now = DateTime.Now;
+                    booking.booking_approved_on = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
                     booking.modified_by = employee_id;
-                    booking.modified_date = DateTime.UtcNow;
+                    booking.modified_date = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
 
                     _pgcontext.SaveChanges();
 

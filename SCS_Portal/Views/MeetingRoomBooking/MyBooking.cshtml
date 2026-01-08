@@ -69,21 +69,31 @@
                 @foreach (var booking in pendingBookings)
                 {
                     var room = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == booking.meeting_room_id);
+                    var canCancel = booking.booking_from > DateTime.Now;
 
                     <tr class="pending-row">
                         <td>@booking.booking_id</td>
                         <td>@booking.booking_title</td>
                         <td>@(room?.meeting_room_name ?? "N/A")</td>
-                        <td>@booking.booking_from.ToString("MMM d, yyyy HH:mm", culture)</td>
-                        <td>@booking.booking_to.ToString("MMM d, yyyy HH:mm", culture)</td>
+                        <td>@booking.booking_from.ToString("d MMM  yy HH:mm", culture)</td>
+                        <td>@booking.booking_to.ToString("d MMM yy HH:mm", culture)</td>
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
                         <td>
-                            <button class="btn btn-sm btn-danger cancel-btn"
-                                    data-bookingid="@booking.booking_id"
-                                    data-title="@booking.booking_title">
-                                <i class="bi bi-x-circle"></i> Cancel
-                            </button>
+                            @if (canCancel)
+                            {
+                                <button class="btn btn-sm btn-danger cancel-btn"
+                                        data-bookingid="@booking.booking_id"
+                                        data-title="@booking.booking_title">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled title="Cannot cancel past or ongoing bookings">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
                         </td>
                     </tr>
                 }
@@ -114,6 +124,7 @@
                     <dt-th col="1">Participants</dt-th>
                     <dt-th col="1">Approved By</dt-th>
                     <dt-th col="1">Approved Date</dt-th>
+                    <th class="col-1">Actions</th>
                 </tr>
             </dt-thead>
             <dt-tbody>
@@ -124,17 +135,34 @@
                     var approverName = (booking.booking_approved_by.HasValue && employees.TryGetValue(booking.booking_approved_by.Value, out var name))
                     ? name
                     : "Unknown";
+                    var canCancel = booking.booking_from > DateTime.Now;
 
                     <tr class="approved-row">
                         <td>@booking.booking_id</td>
                         <td>@booking.booking_title</td>
                         <td>@(room?.meeting_room_name ?? "N/A")</td>
-                        <td>@booking.booking_from.ToString("MMM d, yyyy HH:mm", culture)</td>
-                        <td>@booking.booking_to.ToString("MMM d, yyyy HH:mm", culture)</td>
+                        <td>@booking.booking_from.ToString("d MMM  yy HH:mm", culture)</td>
+                        <td>@booking.booking_to.ToString("d MMM yy HH:mm", culture)</td>
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
                         <td>@approverName</td>
-                        <td>@booking.booking_approved_on?.ToString("MMM d, yyyy HH:mm", culture)</td>
+                        <td>@booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>
+                            @if (canCancel)
+                            {
+                                <button class="btn btn-sm btn-danger cancel-btn"
+                                        data-bookingid="@booking.booking_id"
+                                        data-title="@booking.booking_title">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled title="Cannot cancel past or ongoing bookings">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                        </td>
                     </tr>
                 }
             </dt-tbody>
@@ -178,8 +206,8 @@
                         <td>@booking.booking_id</td>
                         <td>@booking.booking_title</td>
                         <td>@(room?.meeting_room_name ?? "N/A")</td>
-                        <td>@booking.booking_from.ToString("MMM d, yyyy HH:mm", culture)</td>
-                        <td>@booking.booking_to.ToString("MMM d, yyyy HH:mm", culture)</td>
+                        <td>@booking.booking_from.ToString("d MMM  yy HH:mm", culture)</td>
+                        <td>@booking.booking_to.ToString("d MMM yy HH:mm", culture)</td>
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
                         <td>@rejectorName</td>
@@ -222,11 +250,11 @@
                         <td>@booking.booking_id</td>
                         <td>@booking.booking_title</td>
                         <td>@(room?.meeting_room_name ?? "N/A")</td>
-                        <td>@booking.booking_from.ToString("MMM d, yyyy HH:mm", culture)</td>
-                        <td>@booking.booking_to.ToString("MMM d, yyyy HH:mm", culture)</td>
+                        <td>@booking.booking_from.ToString("d MMM  yy HH:mm", culture)</td>
+                        <td>@booking.booking_to.ToString("d MMM yy HH:mm", culture)</td>
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
-                        <td>@booking.booking_approved_on?.ToString("MMM d, yyyy HH:mm", culture)</td>
+                        <td>@booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture)</td>
                     </tr>
                 }
             </dt-tbody>
@@ -320,7 +348,7 @@
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error',
-                                        text: 'Failed to cancel booking: Please contact IT Admin',
+                                        text: 'Failed to cancel booking: '+response.message,
                                         confirmButtonColor: '#d33'
                                     });
                                 }

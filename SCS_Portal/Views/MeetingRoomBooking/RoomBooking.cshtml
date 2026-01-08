@@ -11,6 +11,7 @@
 
 <style>
 
+    /* Layout Styles */
     .row.full-height {
         display: flex;
         align-items: stretch;
@@ -23,6 +24,7 @@
         height: 100%;
     }
 
+    /* Header Styles */
     .booking-list-header {
         display: flex;
         flex-direction: row;
@@ -33,35 +35,36 @@
         height: auto;
     }
 
-    .booking-list-header .action-buttons {
-        display: flex;
-        gap: 0.5rem;
-        flex-shrink: 0;
-    }
+        .booking-list-header .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
 
-    .booking-list-header .action-buttons .btn-success {
-        background-color: #28a745;
-        color: #ffffff;
-        font-size: 0.875rem;
-        font-weight: 600;
-        padding: 0.45rem 1rem;
-        border: 2px solid #28a745;
-        border-radius: 6px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-        transition: all 0.2s ease-in-out;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        line-height: 1.2;
-    }
+            .booking-list-header .action-buttons .btn-success {
+                background-color: #28a745;
+                color: #ffffff;
+                font-size: 0.875rem;
+                font-weight: 600;
+                padding: 0.45rem 1rem;
+                border: 2px solid #28a745;
+                border-radius: 6px;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+                transition: all 0.2s ease-in-out;
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+                line-height: 1.2;
+            }
 
-    .booking-list-header .action-buttons .btn-success:hover {
-        background-color: #218838;
-        border-color: #218838;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        transform: translateY(-1px);
-    }
+                .booking-list-header .action-buttons .btn-success:hover {
+                    background-color: #218838;
+                    border-color: #218838;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                    transform: translateY(-1px);
+                }
 
+    /* Booking List Box */
     .booking-list-box {
         flex-grow: 1;
         overflow-y: auto;
@@ -73,18 +76,19 @@
         box-shadow: 0 2px 6px rgba(0,0,0,0.05);
     }
 
-    .booking-list-box li {
-        padding: 0.75rem;
-        margin-bottom: 0.75rem;
-        border-bottom: 1px solid #e9ecef;
-        border-radius: 6px;
-        transition: background-color 0.3s ease;
-    }
+        .booking-list-box li {
+            padding: 0.75rem;
+            margin-bottom: 0.75rem;
+            border-bottom: 1px solid #e9ecef;
+            border-radius: 6px;
+            transition: background-color 0.3s ease;
+        }
 
-    .booking-list-box li.highlight-booking {
-        background-color: #fff3cd !important;
-    }
+            .booking-list-box li.highlight-booking {
+                background-color: #fff3cd !important;
+            }
 
+    /* Calendar Container */
     #calendar {
         flex-grow: 1;
         border-radius: 0 0 8px 8px;
@@ -92,15 +96,39 @@
         box-shadow: 0 2px 12px rgba(0,0,0,0.04);
         background-color: #fff;
         padding: 10px;
+        overflow-x: auto;
+        overflow-y: auto;
+        min-height: 600px;
     }
 
+    /* Month View - Day Grid */
     .fc .fc-daygrid-day-frame {
         height: 120px !important;
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
         padding: 4px;
-        overflow: hidden;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    /* Scrollbar for day cells */
+    .fc .fc-daygrid-day-frame::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .fc .fc-daygrid-day-frame::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 3px;
+    }
+
+    .fc .fc-daygrid-day-frame::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 3px;
+    }
+
+    .fc .fc-daygrid-day-frame::-webkit-scrollbar-thumb:hover {
+        background: #555;
     }
 
     .fc-day-sat {
@@ -117,8 +145,42 @@
         font-size: 0.8rem;
         overflow: hidden;
         text-overflow: ellipsis;
+        cursor: pointer;
+        background-color: #28a745 !important;
+        border: 1px solid #1e7e34 !important;
+        color: white !important;
+        padding: 2px 6px !important;
     }
 
+    .fc .fc-daygrid-event:hover {
+        background-color: #218838 !important;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    /* Make sure events container can scroll */
+    .fc .fc-daygrid-day-events {
+        overflow: visible !important;
+        position: relative !important;
+    }
+
+    .fc .fc-daygrid-event-harness {
+        position: relative !important;
+    }
+
+    .fc-timegrid-event {
+        background-color: #28a745 !important;
+        border: 1px solid #1e7e34 !important;
+        text-overflow: ellipsis;
+        color: white !important;
+        cursor: pointer;
+    }
+    .fc-timegrid-event:hover {
+        background-color: #218838 !important;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        cursor: pointer;
+    }
+
+    /* View Header */
     .view-header {
         display: flex;
         flex-direction: row;
@@ -142,7 +204,118 @@
         white-space: pre-line !important;
     }
 
-    /* Timeline Styles */
+    .view-toggle-btn.active {
+        background-color: #0d6efd !important;
+        color: white !important;
+    }
+
+    /* Event Preview Modal Styles */
+    #eventPreviewModal .modal-content {
+        border-radius: 12px;
+        max-width: 450px;
+    }
+
+    #eventPreviewModal .modal-header {
+        padding: 1.5rem 1.5rem 0.5rem;
+    }
+
+    #eventPreviewModal .modal-body {
+        padding: 0.5rem 1.5rem 1.5rem;
+    }
+
+    #eventPreviewModal .modal-title {
+        font-size: 1.5rem;
+        color: #202124;
+    }
+
+    #eventPreviewModal i {
+        width: 20px;
+        font-size: 1rem;
+    }
+
+    #previewDateTime {
+        color: #202124;
+        line-height: 1.5;
+    }
+
+    /* Week/Day View - Time Grid Styles */
+    .fc-timegrid-slot {
+        height: 40px !important;
+    }
+
+    .fc-timegrid-slot-label {
+        font-size: 0.85rem;
+        font-weight: 500;
+        vertical-align: top;
+        padding-top: 4px;
+    }
+
+    /* Time grid column headers */
+    .fc-timegrid .fc-col-header {
+        background-color: #f8f9fa;
+    }
+
+    .fc-timegrid .fc-col-header-cell {
+        font-weight: 600;
+        padding: 10px 5px;
+        border-color: #dee2e6;
+    }
+
+    /* Day columns - wide enough for multiple side-by-side events */
+    .fc-timegrid-col {
+        min-width: 180px !important;
+    }
+
+    /* Time grid events */
+    .fc-timegrid-event {
+        padding: 4px 6px !important;
+        font-size: 0.8rem;
+        border-radius: 4px;
+    }
+
+        .fc-timegrid-event .fc-event-main {
+            padding: 2px 4px;
+        }
+
+        .fc-timegrid-event .fc-event-time {
+            font-weight: 600;
+        }
+
+        .fc-timegrid-event .fc-event-title {
+            font-weight: 500;
+        }
+
+    /* Allow events to stack side-by-side within time slots */
+    .fc-timegrid-event-harness {
+        margin-right: 2px;
+    }
+
+    /* Divider styles */
+    .fc-timegrid-divider {
+        width: 2px;
+    }
+
+    /* Scrollbar styling for better UX */
+    #calendar::-webkit-scrollbar {
+        height: 10px;
+        width: 10px;
+    }
+
+    #calendar::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 5px;
+    }
+
+    #calendar::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 5px;
+    }
+
+        #calendar::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+    /* Timeline Styles (for booking modal) */
     .timeline-wrapper {
         position: relative;
         margin-top: 10px;
@@ -164,15 +337,15 @@
         padding-left: 2px;
     }
 
-    .hour-label::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 20px;
-        width: 1px;
-        height: 10px;
-        background-color: #dee2e6;
-    }
+        .hour-label::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 20px;
+            width: 1px;
+            height: 10px;
+            background-color: #dee2e6;
+        }
 
     .timeline-track {
         position: relative;
@@ -208,29 +381,29 @@
         box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     }
 
-    .timeline-booking-block.pending {
-        background-color: #ffc107;
-        border-color: #e0a800;
-    }
+        .timeline-booking-block.pending {
+            background-color: #ffc107;
+            border-color: #e0a800;
+        }
 
-    .timeline-booking-block.approved {
-        background-color: #28a745;
-        border-color: #1e7e34;
-    }
+        .timeline-booking-block.approved {
+            background-color: #28a745;
+            border-color: #1e7e34;
+        }
 
-    .timeline-booking-block:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
-        z-index: 10;
-    }
+        .timeline-booking-block:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            z-index: 10;
+        }
 
-    .timeline-booking-block.pending:hover {
-        background-color: #e0a800;
-    }
+        .timeline-booking-block.pending:hover {
+            background-color: #e0a800;
+        }
 
-    .timeline-booking-block.approved:hover {
-        background-color: #218838;
-    }
+        .timeline-booking-block.approved:hover {
+            background-color: #218838;
+        }
 </style>
 
 <div class="container-fluid">
@@ -339,7 +512,6 @@
                             <option value="all">All</option>
                             <option value="available">Available</option>
                             <option value="in-use">In Use</option>
-                            <option value="unavailable">Unavailable</option>
                         </select>
                     </div>
                     <div style="width: 200px;">
@@ -357,7 +529,7 @@
                         var now = DateTime.Now;
                     }
 
-                    @foreach (var room in (List<MasMeetingRoomModel>)ViewBag.Booking)
+                    @foreach (var room in ((List<MasMeetingRoomModel>)ViewBag.Booking).Where(r => r.meeting_room_isactive == true))
                     {
 
 
@@ -375,7 +547,7 @@
                         .OrderBy(b => b.booking_from)
                         .FirstOrDefault();
 
-                        var roomStatus = currentBooking != null ? "in-use" : (room.meeting_room_isactive == false ? "unavailable" : "available");
+                        var roomStatus = currentBooking != null ? "in-use" : "available";
 
                         <li class="mb-3 p-3 border rounded room-item"
                             data-room-name="@room.meeting_room_name.ToLower()"
@@ -435,7 +607,7 @@
 
                                             <div class="text-secondary small mb-1">
                                                 <i class="fas fa-calendar-alt me-1"></i>
-                                                Next: @nextBooking.booking_from.ToString("MMM d, HH:mm", culture)
+                                                Next: @nextBooking.booking_from.ToString("d MMM, HH:mm", culture)
                                             </div>
                                             <div class="text-secondary small mb-1">
                                                 <i class="fas fa-clipboard me-1"></i>@nextBooking.booking_title
@@ -452,19 +624,16 @@
                                         }
                                     }
                                 </div>
-                                @if (room.meeting_room_isactive)
-                                {
-                                    <div class="col-2 d-flex align-items-start justify-content-end">
-                                        <button type="button"
-                                                class="btn btn-outline-success btn-sm open-create-booking"
-                                                data-room-id="@room.meeting_room_id"
-                                                data-room-name="@room.meeting_room_name"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#createBookingModal">
-                                            <i class="fas fa-plus me-1"></i>Book
-                                        </button>
-                                    </div>
-                                }
+                                <div class="col-2 d-flex align-items-start justify-content-end">
+                                    <button type="button"
+                                            class="btn btn-outline-success btn-sm open-create-booking"
+                                            data-room-id="@room.meeting_room_id"
+                                            data-room-name="@room.meeting_room_name"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#createBookingModal">
+                                        <i class="fas fa-plus me-1"></i>Book
+                                    </button>
+                                </div>
                             </div>
 
                             @if (currentBooking != null)
@@ -472,12 +641,6 @@
                                 <div class="alert alert-danger mt-2 py-2">
                                     <div class="fw-bold">🔴 In Use</div>
                                     <small>@currentBooking.booking_title</small>
-                                </div>
-                            }
-                            else if (room.meeting_room_isactive == false)
-                            {
-                                <div class="alert alert-warning mt-2 py-2">
-                                    <div class="fw-bold">⚠️ Unavailable</div>
                                 </div>
                             }
                             else
@@ -501,7 +664,15 @@
                     <h4 id="currentMonthTitle" class="mb-0 fw-bold text-nowrap"></h4>
                 </div>
 
-                <div class="d-flex flex-wrap gap-2 justify-content-end">
+                <div class="d-flex flex-wrap gap-2 justify-content-end align-items-center">
+                    <!-- View Toggle Buttons -->
+                    <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-outline-primary view-toggle-btn active" data-view="dayGridMonth">Month</button>
+                        <button type="button" class="btn btn-outline-primary view-toggle-btn" data-view="timeGridWeek">Week</button>
+                        <button type="button" class="btn btn-outline-primary view-toggle-btn" data-view="timeGridDay">Day</button>
+                    </div>
+
+                    <!-- Navigation Buttons -->
                     <button class="btn btn-secondary" onclick="goPrev()">‹</button>
                     <button class="btn btn-secondary" onclick="goToday()">Today</button>
                     <button class="btn btn-secondary" onclick="goNext()">›</button>
@@ -509,6 +680,51 @@
             </div>
 
             <div id="calendar"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Event Preview Modal (Google Calendar Style) -->
+<div class="modal fade" id="eventPreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="previewTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <div class="mb-3">
+                    <div class="d-flex align-items-start mb-2">
+                        <i class="fas fa-clock text-muted me-3 mt-1"></i>
+                        <div>
+                            <div id="previewDateTime" class="fw-semibold"></div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-start mb-2">
+                        <i class="fas fa-door-open text-muted me-3 mt-1"></i>
+                        <div id="previewRoom"></div>
+                    </div>
+                    <div class="d-flex align-items-start mb-2" id="previewReasonContainer" style="display: none;">
+                        <i class="fas fa-align-left text-muted me-3 mt-1"></i>
+                        <div id="previewReason" class="text-muted"></div>
+                    </div>
+                    <div class="d-flex align-items-start mb-2">
+                        <i class="fas fa-users text-muted me-3 mt-1"></i>
+                        <div id="previewParticipants"></div>
+                    </div>
+                    <div class="d-flex align-items-start mb-2">
+                        <i class="fas fa-user-friends text-muted me-3 mt-1"></i>
+                        <div id="previewVisitorGroup"></div>
+                    </div>
+                    <div class="d-flex align-items-start">
+                        <i class="fas fa-user text-muted me-3 mt-1"></i>
+                        <div>
+                            <span class="text-muted">Booked by:</span>
+                            <span id="previewBooker" class="fw-semibold ms-1"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -675,7 +891,6 @@
     </div>
 </data-modal>
 
-
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
 
@@ -683,6 +898,13 @@
         let calendar;
         const realToday = new Date();
         let currentDate = new Date(realToday);
+
+        let rooms = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
+            ((List<MasMeetingRoomModel>)ViewBag.Booking).Where(r => r.meeting_room_isactive == true).Select(r => new
+            {
+                id = r.meeting_room_id.ToString(),
+                title = r.meeting_room_name
+            })));
 
         let bookings = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
             Model.Select(b => new
@@ -695,7 +917,14 @@
                 booking_to = b.booking_to.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                 room_id = b.meeting_room_id,
                 room_name = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == b.meeting_room_id)?.meeting_room_name ?? "N/A",
-                status = b.booking_request_status.ToString()
+                status = b.booking_request_status.ToString(),
+                booking_reason = b.booking_reason,
+                booking_participant_number = b.booking_participant_number,
+                booking_visitor_group = b.booking_visitor_group.ToString(),
+                emp_id = b.emp_id,
+                booker_name = ((Dictionary<int, string>)ViewBag.Employees).ContainsKey(b.emp_id)
+                    ? ((Dictionary<int, string>)ViewBag.Employees)[b.emp_id]
+                    : "Unknown"
             })));
 
         function updateCalendarTitle() {
@@ -776,47 +1005,150 @@
                     filterByStatus(this.dataset.status);
                 });
             });
-            calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
-                initialView: 'dayGridMonth',
-                height: 'auto',
-                fixedWeekCount: true,
-                headerToolbar: false,
-                eventTimeFormat: {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false
-                },
-                events: bookings.filter(b => b.status === 'approved').map(b => ({
-                    title: "📌 " + b.room_name,
-                    start: b.start,
-                    end: b.end,
-                    backgroundColor: '#28a745',
-                    borderColor: '#28a745',
-                    extendedProps: {
-                        bookingId: b.id
-                    }
-                })),
-                dayCellClassNames: function (arg) {
-                    const day = arg.date.getDay();
-                    return [
-                        day === 0 ? "fc-day-sun" : "",
-                        day === 6 ? "fc-day-sat" : ""
-                    ].filter(Boolean);
-                },
-                datesSet: function () {
-                    updateCalendarTitle();
-                },
-                eventClick: function (info) {
-                    const bookingId = "booking-" + info.event.extendedProps.bookingId;
-                    scrollToBooking(bookingId);
+                    // Replace your calendar initialization with this improved version
+
+                // Google Calendar-style week view configuration
+
+        calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
+            initialView: 'dayGridMonth',
+            height: 'auto',
+            fixedWeekCount: true,
+            headerToolbar: false,
+
+            // Week/Day view settings - NO RESOURCES
+            slotMinTime: '06:00:00',
+            slotMaxTime: '22:00:00',
+            slotDuration: '00:30:00',
+            allDaySlot: false,
+
+            // Time grid settings
+            slotLabelInterval: '01:00:00',
+            slotLabelFormat: {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            },
+
+            scrollTime: '08:00:00',
+
+            eventTimeFormat: {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            },
+
+            // Events WITHOUT resourceId - this makes them stack side-by-side like Google Calendar
+            events: bookings.filter(b => b.status === 'approved').map(b => ({
+                title: b.title,
+                start: b.start,
+                end: b.end,
+                extendedProps: {
+                    bookingId: b.id,
+                    roomName: b.room_name
                 }
-            });
+            })),
+
+            dayCellClassNames: function (arg) {
+                const day = arg.date.getDay();
+                return [
+                    day === 0 ? "fc-day-sun" : "",
+                    day === 6 ? "fc-day-sat" : ""
+                ].filter(Boolean);
+            },
+
+            datesSet: function () {
+                updateCalendarTitle();
+            },
+
+            eventClick: function (info) {
+                info.jsEvent.preventDefault();
+
+                // Find the full booking data
+                const booking = bookings.find(b => b.id === info.event.extendedProps.bookingId);
+                if (!booking) return;
+
+                // Populate the preview modal
+                document.getElementById('previewTitle').textContent = booking.title;
+
+                // Format date and time
+                const startDate = new Date(booking.start);
+                const endDate = new Date(booking.end);
+
+                const day = startDate.getDate();
+                const month = startDate.toLocaleDateString('en-US', { month: 'long' });
+                const year = startDate.getFullYear();
+
+                const startTime = `${startDate.getHours().toString().padStart(2, '0')}:${startDate.getMinutes().toString().padStart(2, '0')}`;
+                const endTime = `${endDate.getHours().toString().padStart(2, '0')}:${endDate.getMinutes().toString().padStart(2, '0')}`;
+
+                const dateTimeStr = `${day} ${month} ${year} ${startTime} - ${endTime}`;
+                document.getElementById('previewDateTime').textContent = dateTimeStr;
+
+                document.getElementById('previewRoom').textContent = booking.room_name;
+
+                // Show reason if exists
+                if (booking.booking_reason) {
+                    document.getElementById('previewReasonContainer').style.display = 'flex';
+                    document.getElementById('previewReason').textContent = booking.booking_reason;
+                } else {
+                    document.getElementById('previewReasonContainer').style.display = 'none';
+                }
+
+                document.getElementById('previewParticipants').textContent = `${booking.booking_participant_number || 0} participants`;
+                document.getElementById('previewVisitorGroup').textContent = booking.booking_visitor_group || 'N/A';
+
+                // Booker name
+                document.getElementById('previewBooker').textContent = booking.booker_name || 'Unknown';
+
+                // Show the modal
+                const modal = new bootstrap.Modal(document.getElementById('eventPreviewModal'));
+                modal.show();
+            },
+
+            eventContent: function(arg) {
+                const startTime = arg.event.start;
+                const timeStr = startTime.getHours().toString().padStart(2, '0') + ':' +
+                               startTime.getMinutes().toString().padStart(2, '0');
+
+                // For month view
+                if (calendar.view.type === 'dayGridMonth') {
+                    return {
+                        html: '<div class="p-1"><span class="fw-bold">' + timeStr + '</span><br>' +
+                              '<small>📌 ' + arg.event.extendedProps.roomName + '</small></div>'
+                    };
+                }
+
+                // For week/day views - show time, title, and room
+                return {
+                    html: '<div class="p-1">' +
+                          '<div class="fw-bold small">' + timeStr + '</div>' +
+                          '<div class="small text-truncate">' + arg.event.title + '</div>' +
+                          '<div class="small">📌 ' + arg.event.extendedProps.roomName + '</div>' +
+                          '</div>'
+                };
+            }
+        });
 
             calendar.render();
             updateCalendarTitle();
 
             // Initialize with approved status filter
             filterByStatus('approved');
+
+            // View toggle functionality
+            document.querySelectorAll('.view-toggle-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const viewType = this.dataset.view;
+
+                    // Update active button
+                    document.querySelectorAll('.view-toggle-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+
+                    // Change calendar view
+                    calendar.changeView(viewType);
+                    updateCalendarTitle();
+                });
+            });
         });
 
         // Combine date and time inputs into hidden datetime fields
@@ -1034,7 +1366,7 @@
                     let diff = endTime - now;
 
                     if (diff <= 0) {
-                        timer.textContent = "0 min 00 sec";
+                        timer.textContent = "0 hr 0 min 00 sec";
 
                         if (!hasRefreshed) {
                             hasRefreshed = true;
@@ -1043,11 +1375,21 @@
                         return;
                     }
 
-                    let minutes = Math.floor(diff / 1000 / 60);
+                    let hours = Math.floor(diff / 1000 / 60 / 60);
+                    let minutes = Math.floor((diff / 1000 / 60) % 60);
                     let seconds = Math.floor((diff / 1000) % 60);
 
-                    timer.textContent =
-                        `${minutes} min ${seconds.toString().padStart(2, '0')} sec`;
+                    // Build the time string dynamically, only showing non-zero parts
+                    let timeString = '';
+                    if (hours > 0) {
+                        timeString += `${hours} hr `;
+                    }
+                    if (minutes > 0) {
+                        timeString += `${minutes} min `;
+                    }
+                    timeString += `${seconds.toString().padStart(2, '0')} sec`;
+
+                    timer.textContent = timeString;
                 }
 
                 updateTimer();
