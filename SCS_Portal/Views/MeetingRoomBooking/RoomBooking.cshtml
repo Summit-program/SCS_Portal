@@ -404,6 +404,7 @@
         .timeline-booking-block.approved:hover {
             background-color: #218838;
         }
+
 </style>
 
 <div class="container-fluid">
@@ -854,12 +855,6 @@
         <div id="timeline-date-info" class="text-muted small mb-2"></div>
         <div class="timeline-wrapper">
             <div class="timeline-hours">
-                <div class="hour-label" data-hour="0">00:00</div>
-                <div class="hour-label" data-hour="1">01:00</div>
-                <div class="hour-label" data-hour="2">02:00</div>
-                <div class="hour-label" data-hour="3">03:00</div>
-                <div class="hour-label" data-hour="4">04:00</div>
-                <div class="hour-label" data-hour="5">05:00</div>
                 <div class="hour-label" data-hour="6">06:00</div>
                 <div class="hour-label" data-hour="7">07:00</div>
                 <div class="hour-label" data-hour="8">08:00</div>
@@ -877,7 +872,6 @@
                 <div class="hour-label" data-hour="20">20:00</div>
                 <div class="hour-label" data-hour="21">21:00</div>
                 <div class="hour-label" data-hour="22">22:00</div>
-                <div class="hour-label" data-hour="23">23:00</div>
             </div>
             <div class="timeline-track">
                 <div id="timeline-bookings"></div>
@@ -1398,96 +1392,47 @@
         });
                 document.addEventListener("DOMContentLoaded", function () {
             // Timeline functionality (defined first so it can be called elsewhere)
-            function updateTimeline() {
-                const roomId = document.getElementById('create-meeting-room-id').value;
-                const fromDate = document.getElementById('create-from-date').value;
+                    function updateTimeline() {
+            const roomId = document.getElementById('create-meeting-room-id').value;
+            const fromDate = document.getElementById('create-from-date').value;
 
-                // Hide timeline if no room is selected
-                if (!roomId) {
-                    document.getElementById('timeline-container').style.display = 'none';
-                    return;
-                }
+            // Hide timeline if no room is selected
+            if (!roomId) {
+                document.getElementById('timeline-container').style.display = 'none';
+                return;
+            }
 
-                // Show timeline container when room is selected
-                document.getElementById('timeline-container').style.display = 'block';
+            // Show timeline container when room is selected
+            document.getElementById('timeline-container').style.display = 'block';
 
-                // Clear existing timeline blocks
-                const timelineContainer = document.getElementById('timeline-bookings');
-                timelineContainer.innerHTML = '';
+            // Clear existing timeline blocks
+            const timelineContainer = document.getElementById('timeline-bookings');
+            timelineContainer.innerHTML = '';
 
-                let roomBookings;
+            // Timeline configuration (06:00 to 22:00)
+            const timelineStartHour = 6;
+            const timelineEndHour = 22;
+            const timelineHours = timelineEndHour - timelineStartHour;
 
-                // If no date selected, show TODAY's bookings for this room
-                if (!fromDate) {
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
+            let roomBookings;
 
-                    const tomorrow = new Date(today);
-                    tomorrow.setDate(tomorrow.getDate() + 1);
+            // If no date selected, show TODAY's bookings for this room
+            if (!fromDate) {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
 
-                    const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-                    document.getElementById('timeline-date-info').textContent = `Today: ${todayStr}`;
+                const tomorrow = new Date(today);
+                tomorrow.setDate(tomorrow.getDate() + 1);
 
-                    roomBookings = bookings.filter(b => {
-                        const bookingDate = new Date(b.start);
-                        return b.room_id == roomId &&
-                               (b.status === 'approved' || b.status === 'pending') &&
-                               bookingDate >= today &&
-                               bookingDate < tomorrow;
-                    });
-
-                    // Add booking blocks to timeline
-                    roomBookings.forEach(booking => {
-                        const startTime = new Date(booking.start);
-                        const endTime = new Date(booking.end);
-
-                        const startHour = startTime.getHours() + startTime.getMinutes() / 60;
-                        const endHour = endTime.getHours() + endTime.getMinutes() / 60;
-
-                        const leftPercent = (startHour / 24) * 100;
-                        const widthPercent = ((endHour - startHour) / 24) * 100;
-
-                        const block = document.createElement('div');
-                        block.className = 'timeline-booking-block ' + booking.status;
-                        block.style.left = leftPercent + '%';
-                        block.style.width = widthPercent + '%';
-                        block.innerHTML = '&nbsp;'; // Ensure block renders
-
-                        const timeStr = `${startTime.getHours().toString().padStart(2, '0')}:${startTime.getMinutes().toString().padStart(2, '0')} - ${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`;
-                        block.title = `${booking.title}\n${timeStr}\nStatus: ${booking.status}`;
-
-                        timelineContainer.appendChild(block);
-                    });
-
-                    if (roomBookings.length === 0) {
-                        const noBooking = document.createElement('div');
-                        noBooking.style.textAlign = 'center';
-                        noBooking.style.padding = '20px';
-                        noBooking.style.color = '#6c757d';
-                        noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for today';
-                        timelineContainer.appendChild(noBooking);
-                    }
-
-                    return;
-                }
-
-                // If date is selected, show bookings only for that specific date
-                const dateObj = new Date(fromDate);
-                const dateStr = dateObj.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-                document.getElementById('timeline-date-info').textContent = `Showing bookings for: ${dateStr}`;
-
-                const selectedDate = new Date(fromDate);
-                selectedDate.setHours(0, 0, 0, 0);
-
-                const nextDate = new Date(selectedDate);
-                nextDate.setDate(nextDate.getDate() + 1);
+                const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                document.getElementById('timeline-date-info').textContent = `Today: ${todayStr}`;
 
                 roomBookings = bookings.filter(b => {
                     const bookingDate = new Date(b.start);
                     return b.room_id == roomId &&
                            (b.status === 'approved' || b.status === 'pending') &&
-                           bookingDate >= selectedDate &&
-                           bookingDate < nextDate;
+                           bookingDate >= today &&
+                           bookingDate < tomorrow;
                 });
 
                 // Add booking blocks to timeline
@@ -1498,8 +1443,13 @@
                     const startHour = startTime.getHours() + startTime.getMinutes() / 60;
                     const endHour = endTime.getHours() + endTime.getMinutes() / 60;
 
-                    const leftPercent = (startHour / 24) * 100;
-                    const widthPercent = ((endHour - startHour) / 24) * 100;
+                    // Adjust hours relative to timeline start
+                    const adjustedStartHour = startHour - timelineStartHour;
+                    const adjustedEndHour = endHour - timelineStartHour;
+
+                    // Calculate percentages based on visible timeline hours
+                    const leftPercent = (adjustedStartHour / timelineHours) * 100;
+                    const widthPercent = ((adjustedEndHour - adjustedStartHour) / timelineHours) * 100;
 
                     const block = document.createElement('div');
                     block.className = 'timeline-booking-block ' + booking.status;
@@ -1513,16 +1463,75 @@
                     timelineContainer.appendChild(block);
                 });
 
-                // Show message if no bookings
                 if (roomBookings.length === 0) {
                     const noBooking = document.createElement('div');
                     noBooking.style.textAlign = 'center';
                     noBooking.style.padding = '20px';
                     noBooking.style.color = '#6c757d';
-                    noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for this date';
+                    noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for today';
                     timelineContainer.appendChild(noBooking);
                 }
+
+                return;
             }
+
+            // If date is selected, show bookings only for that specific date
+            const dateObj = new Date(fromDate);
+            const dateStr = dateObj.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('timeline-date-info').textContent = `Showing bookings for: ${dateStr}`;
+
+            const selectedDate = new Date(fromDate);
+            selectedDate.setHours(0, 0, 0, 0);
+
+            const nextDate = new Date(selectedDate);
+            nextDate.setDate(nextDate.getDate() + 1);
+
+            roomBookings = bookings.filter(b => {
+                const bookingDate = new Date(b.start);
+                return b.room_id == roomId &&
+                       (b.status === 'approved' || b.status === 'pending') &&
+                       bookingDate >= selectedDate &&
+                       bookingDate < nextDate;
+            });
+
+            // Add booking blocks to timeline
+            roomBookings.forEach(booking => {
+                const startTime = new Date(booking.start);
+                const endTime = new Date(booking.end);
+
+                const startHour = startTime.getHours() + startTime.getMinutes() / 60;
+                const endHour = endTime.getHours() + endTime.getMinutes() / 60;
+
+                // Adjust hours relative to timeline start
+                const adjustedStartHour = startHour - timelineStartHour;
+                const adjustedEndHour = endHour - timelineStartHour;
+
+                // Calculate percentages based on visible timeline hours
+                const leftPercent = (adjustedStartHour / timelineHours) * 100;
+                const widthPercent = ((adjustedEndHour - adjustedStartHour) / timelineHours) * 100;
+
+                const block = document.createElement('div');
+                block.className = 'timeline-booking-block ' + booking.status;
+                block.style.left = leftPercent + '%';
+                block.style.width = widthPercent + '%';
+                block.innerHTML = '&nbsp;'; // Ensure block renders
+
+                const timeStr = `${startTime.getHours().toString().padStart(2, '0')}:${startTime.getMinutes().toString().padStart(2, '0')} - ${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`;
+                block.title = `${booking.title}\n${timeStr}\nStatus: ${booking.status}`;
+
+                timelineContainer.appendChild(block);
+            });
+
+            // Show message if no bookings
+            if (roomBookings.length === 0) {
+                const noBooking = document.createElement('div');
+                noBooking.style.textAlign = 'center';
+                noBooking.style.padding = '20px';
+                noBooking.style.color = '#6c757d';
+                noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for this date';
+                timelineContainer.appendChild(noBooking);
+            }
+        }
 
             document.querySelectorAll(".open-create-booking").forEach(btn => {
                 btn.addEventListener("click", function (e) {

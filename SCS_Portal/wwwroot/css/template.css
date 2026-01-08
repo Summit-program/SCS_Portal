@@ -1307,3 +1307,68 @@ input.dropfile::file-selector-button {
         background-color: var(--co-blue-two);
         border-color: var(--co-blue-two);
     }
+
+/* Timeline responsive styles for mobile */
+@media (max-width: 768px) {
+    .timeline-wrapper {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .timeline-hours {
+        min-width: 800px; /* Ensure timeline doesn't collapse */
+    }
+
+    .hour-label {
+        font-size: 0.6rem !important;
+        padding-left: 1px !important;
+    }
+
+    .timeline-track {
+        min-width: 800px;
+        height: 50px !important;
+    }
+
+    .timeline-booking-block {
+        height: 40px !important;
+        font-size: 0.65rem !important;
+        padding: 2px 4px !important;
+    }
+
+    /* Style the scrollbar for better UX on mobile */
+    .timeline-wrapper::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    .timeline-wrapper::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 3px;
+    }
+
+    .timeline-wrapper::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 3px;
+    }
+
+        .timeline-wrapper::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+    /* Add a hint message for mobile users */
+    #timeline-container::after {
+        content: '← Swipe to see full timeline →';
+        display: block;
+        text-align: center;
+        font-size: 0.7rem;
+        color: #6c757d;
+        margin-top: 0.5rem;
+        font-style: italic;
+    }
+}
+
+/* Hide swipe hint on desktop */
+@media (min-width: 769px) {
+    #timeline-container::after {
+        display: none;
+    }
+}
