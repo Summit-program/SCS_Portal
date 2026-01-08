@@ -145,7 +145,7 @@
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
                     <dt-th col="2" sortable="true">Title</dt-th>
-                    <dt-th col="2">Room</dt-th>
+                    <dt-th col="1">Room</dt-th>
                     <dt-th col="1" sortable="true">From</dt-th>
                     <dt-th col="1" sortable="true">To</dt-th>
                     <dt-th col="1">Visitor Group</dt-th>
@@ -153,6 +153,7 @@
                     <dt-th col="1">Employee</dt-th>
                     <dt-th col="1">Approved By</dt-th>
                     <dt-th col="1">Approved Date</dt-th>
+                    <th class="col-1">Actions</th>
                 </tr>
             </dt-thead>
             <dt-tbody>
@@ -164,6 +165,7 @@
                     var approverName = (booking.booking_approved_by.HasValue && employees.TryGetValue(booking.booking_approved_by.Value, out var name))
                     ? name
                     : "Unknown";
+                    var canCancel = booking.booking_from > DateTime.Now;
 
                     <tr class="approved-row">
                         <td>@booking.booking_id</td>
@@ -176,6 +178,22 @@
                         <td>@employeeName</td>
                         <td>@approverName</td>
                         <td>@booking.booking_approved_on?.ToString("MMM d, yyyy HH:mm", culture)</td>
+                        <td>
+                            @if (canCancel)
+                            {
+                                <button class="btn btn-sm btn-danger cancel-btn"
+                                        data-bookingid="@booking.booking_id"
+                                        data-title="@booking.booking_title">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled title="Cannot cancel past or ongoing bookings">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                        </td>
                     </tr>
                 }
             </dt-tbody>
@@ -441,8 +459,69 @@
             });
         }  
 
-        // Approve Booking
-                // Approve Booking - using event delegation
+        // Cancel Booking - using event delegation
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.cancel-btn')) {
+                const btn = e.target.closest('.cancel-btn');
+                const bookingId = btn.dataset.bookingid;
+                const title = btn.dataset.title;
+
+                Swal.fire({
+                    title: 'Cancel Booking?',
+                    text: `Do you want to cancel "${title}"?`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#28a745',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Yes, cancel it!',
+                    cancelButtonText: 'Cancel'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const formData = new FormData();
+                        formData.append('booking_id', bookingId);
+                        formData.append('status', 'canceled');
+
+                        $.ajax({
+                            url: '@Url.Action("UpdateBookingStatus", "MeetingRoomBooking")',
+                            type: 'POST',
+                            data: formData,
+                            processData: false,
+                            contentType: false,
+                            success: function(response) {
+                                if (response.success) {
+                                    Swal.fire({
+                                        icon: 'success',
+                                        title: 'Canceled!',
+                                        text: 'Booking has been canceled successfully.',
+                                        timer: 1000,
+                                        showConfirmButton: false
+                                    }).then(() => {
+                                        location.reload();
+                                    });
+                                } else {
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Error',
+                                        text: 'Failed to cancel booking: '+respone.message,
+                                        confirmButtonColor: '#d33'
+                                    });
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: 'An error occurred: ' + error,
+                                    confirmButtonColor: '#d33'
+                                });
+                            }
+                        });
+                    }
+                });
+            }
+        });
+
+        // Approve Booking - using event delegation
         document.addEventListener('click', function(e) {
             if (e.target.closest('.approve-btn')) {
                 const btn = e.target.closest('.approve-btn');
