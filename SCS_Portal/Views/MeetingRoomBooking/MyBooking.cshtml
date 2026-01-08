@@ -117,13 +117,14 @@
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
                     <dt-th col="2" sortable="true">Title</dt-th>
-                    <dt-th col="2">Room</dt-th>
+                    <dt-th col="1">Room</dt-th>
                     <dt-th col="1" sortable="true">From</dt-th>
                     <dt-th col="1" sortable="true">To</dt-th>
                     <dt-th col="1">Visitor Group</dt-th>
                     <dt-th col="1">Participants</dt-th>
                     <dt-th col="2">Approved By</dt-th>
-                    <dt-th col="1">Approved Date</dt-th>
+                    <dt-th col="1" sortable="true">Approved Date</dt-th>
+                    <th class="col-1">Actions</th>
 
                 </tr>
             </dt-thead>
@@ -135,6 +136,7 @@
                     var approverName = (booking.booking_approved_by.HasValue && employees.TryGetValue(booking.booking_approved_by.Value, out var name))
                     ? name
                     : "Unknown";
+                    var canCancel = booking.booking_from > DateTime.Now;
 
                     <tr class="approved-row">
                         <td>@booking.booking_id</td>
@@ -145,7 +147,23 @@
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
                         <td>@approverName</td>
-                        <td>@booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@(booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-")</td>
+                        <td>
+                            @if (canCancel)
+                            {
+                                <button class="btn btn-sm btn-danger cancel-btn"
+                                        data-bookingid="@booking.booking_id"
+                                        data-title="@booking.booking_title">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled title="Cannot cancel past or ongoing bookings">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                        </td>
                     </tr>
                 }
             </dt-tbody>
@@ -169,11 +187,12 @@
                     <dt-th col="1" sortable="true">ID</dt-th>
                     <dt-th col="2" sortable="true">Title</dt-th>
                     <dt-th col="1">Room</dt-th>
-                    <dt-th col="2">From</dt-th>
-                    <dt-th col="2">To</dt-th>
+                    <dt-th col="2" sortable="true">From</dt-th>
+                    <dt-th col="2" sortable="true">To</dt-th>
                     <dt-th col="1">Visitor Group</dt-th>
                     <dt-th col="1">Participants</dt-th>
                     <dt-th col="1">Rejected By</dt-th>
+                    <dt-th col="1" sortable="true">Rejected Date</dt-th>
                 </tr>
             </dt-thead>
             <dt-tbody>
@@ -194,6 +213,7 @@
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
                         <td>@rejectorName</td>
+                        <td>@booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-"</td>
                     </tr>
                 }
             </dt-tbody>
@@ -217,11 +237,11 @@
                     <dt-th col="1" sortable="true">ID</dt-th>
                     <dt-th col="2" sortable="true">Title</dt-th>
                     <dt-th col="1">Room</dt-th>
-                    <dt-th col="2">From</dt-th>
-                    <dt-th col="2">To</dt-th>
+                    <dt-th col="2" sortable="true">From</dt-th>
+                    <dt-th col="2" sortable="true">To</dt-th>
                     <dt-th col="1">Visitor Group</dt-th>
                     <dt-th col="1">Participants</dt-th>
-                    <dt-th col="1">Canceled On</dt-th>
+                    <dt-th col="1" sortable="true">Canceled On</dt-th>
                 </tr>
             </dt-thead>
             <dt-tbody>

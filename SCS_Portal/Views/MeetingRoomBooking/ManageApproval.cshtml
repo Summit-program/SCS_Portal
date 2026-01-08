@@ -152,7 +152,7 @@
                     <dt-th col="1">Participants</dt-th>
                     <dt-th col="1">Employee</dt-th>
                     <dt-th col="1">Approved By</dt-th>
-                    <dt-th col="1">Approved Date</dt-th>
+                    <dt-th col="1" sortable="true">Approved Date</dt-th>
                     <th class="col-1">Actions</th>
                 </tr>
             </dt-thead>
@@ -177,7 +177,7 @@
                         <td>@booking.booking_participant_number</td>
                         <td>@employeeName</td>
                         <td>@approverName</td>
-                        <td>@booking.booking_approved_on?.ToString("MMM d, yyyy HH:mm", culture)</td>
+                        <td>@booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture)</td>
                         <td>
                             @if (canCancel)
                             {
@@ -217,11 +217,13 @@
                     <dt-th col="1" sortable="true">ID</dt-th>
                     <dt-th col="2" sortable="true">Title</dt-th>
                     <dt-th col="1">Room</dt-th>
-                    <dt-th col="2" sortable="true">From</dt-th>
-                    <dt-th col="2" sortable="true">To</dt-th>
+                    <dt-th col="1" sortable="true">From</dt-th>
+                    <dt-th col="1" sortable="true">To</dt-th>
                     <dt-th col="1">Visitor Group</dt-th>
                     <dt-th col="1">Participants</dt-th>
                     <dt-th col="2">Employee</dt-th>
+                    <dt-th col="1">Rejected By</dt-th>
+                    <dt-th col="1" sortable="true">Rejected Date</dt-th>
                 </tr>
             </dt-thead>
             <dt-tbody>
@@ -230,6 +232,9 @@
                     var room = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == booking.meeting_room_id);
                     var employees = (Dictionary<int, string>)ViewBag.Employees;
                     var employeeName = employees.ContainsKey(booking.emp_id) ? employees[booking.emp_id] : "Unknown";
+                    var rejectorName = (booking.booking_approved_by.HasValue && employees.TryGetValue(booking.booking_approved_by.Value, out var name))
+                    ? name
+                    : "Unknown";
 
                     <tr class="rejected-row">
                         <td>@booking.booking_id</td>
@@ -240,6 +245,8 @@
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
                         <td>@employeeName</td>
+                        <td>@rejectorName</td>
+                        <td>@(booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-")</td>
                     </tr>
                 }
             </dt-tbody>
@@ -263,11 +270,12 @@
                     <dt-th col="1" sortable="true">ID</dt-th>
                     <dt-th col="2" sortable="true">Title</dt-th>
                     <dt-th col="1">Room</dt-th>
-                    <dt-th col="2" sortable="true">From</dt-th>
-                    <dt-th col="2" sortable="true">To</dt-th>
+                    <dt-th col="1" sortable="true">From</dt-th>
+                    <dt-th col="1" sortable="true">To</dt-th>
                     <dt-th col="1">Visitor Group</dt-th>
                     <dt-th col="1">Participants</dt-th>
                     <dt-th col="2">Employee</dt-th>
+                    <dt-th col="2" sortable="true">Canceled Date</dt-th>
                 </tr>
             </dt-thead>
             <dt-tbody>
@@ -286,6 +294,7 @@
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
                         <td>@employeeName</td>
+                        <td>@(booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-")</td>
                     </tr>
                 }
             </dt-tbody>
