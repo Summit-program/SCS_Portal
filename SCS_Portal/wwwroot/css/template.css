@@ -633,67 +633,96 @@ a.profile {
         height: 100vh;
         z-index: 9999;
         transition: left 0.3s;
+        min-width: 250px !important;
+        max-width: 250px !important;
     }
 
-        #sidebar hr {
-            display: none;
-        }
-
-        #sidebar span {
-            display: none;
-        }
-
-        #sidebar i {
-            padding-left: 1rem !important;
-        }
-
+        /* Force full width on mobile - override desktop collapsed styles */
         #sidebar.active {
             left: 0;
-            min-width: 250px;
+            min-width: 250px !important;
+            max-width: 250px !important;
             transform: translateZ(0);
         }
 
-            #sidebar.active span {
-                display: inline-block;
+            /* Override desktop collapsed icon-only styles for mobile */
+            #sidebar span.nav-link,
+            #sidebar.active span.nav-link {
+                display: flex !important;
+                justify-content: flex-start !important;
             }
 
+                #sidebar span.nav-link > span,
+                #sidebar.active span.nav-link > span {
+                    display: inline-block !important;
+                }
+
+            #sidebar i.icons,
+            #sidebar.active i.icons {
+                display: inline !important;
+            }
+
+            #sidebar .dd-list,
+            #sidebar.active .dd-list {
+                display: block !important;
+            }
+
+            #sidebar hr,
             #sidebar.active hr {
-                display: block;
+                display: block !important;
+            }
+
+            #sidebar .position-absolute.bottom-0,
+            #sidebar.active .position-absolute.bottom-0 {
+                display: block !important;
+            }
+
+            /* Override desktop notification dot on mobile */
+            #sidebar .dd-btn .nav-link::after,
+            #sidebar.active .dd-btn .nav-link::after {
+                display: none !important;
             }
 
             #sidebar.active a {
                 text-align: left;
             }
 
-        #sidebar:hover i {
+        #sidebar i {
+            padding-left: 1rem !important;
             margin-left: 0rem !important;
-        }
-
-        #sidebar.active:hover i {
-            padding-right: 0rem !important;
         }
 
         #sidebar.active .logo {
             height: 90px;
         }
 
-    /* Overlay when sidebar is open */
-    #sidebar.active::before {
-        content: '';
-        position: fixed;
-        top: 0;
-        left: 250px;
-        right: 0;
-        bottom: 0;
-        background-color: rgba(0, 0, 0, 0.5);
-        z-index: -1;
-    }
+        /* Overlay when sidebar is open */
+        #sidebar.active::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 250px;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: -1;
+        }
 
     #sidebarCollapse span {
         display: none;
     }
-}
 
+    /* Ensure dropdowns show properly based on their inline styles */
+    #sidebar .dd-list[style*="display: none"],
+    #sidebar.active .dd-list[style*="display: none"] {
+        display: none !important;
+    }
+
+    #sidebar .dd-list[style*="display: block"],
+    #sidebar.active .dd-list[style*="display: block"] {
+        display: block !important;
+    }
+}
 
 
 /* ---------------------------------------------------
