@@ -76,22 +76,22 @@
         </div>
 
         <datatable id="pendingTable" items-per-page="10" sort-direction="desc">
-            <dt-thead>
-                <tr>
-                    <th class="col-1">
-                        <input type="checkbox" id="selectAllPending" onclick="toggleSelectAll(this)" disabled>
-                    </th>
-                    <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="2" sortable="true">Title</dt-th>
-                    <dt-th col="1">Room</dt-th>
-                    <dt-th col="1" sortable="true">From</dt-th>
-                    <dt-th col="1" sortable="true">To</dt-th>
-                    <dt-th col="1">Visitor Group</dt-th>
-                    <dt-th col="1">Participants</dt-th>
-                    <dt-th col="2">Employee</dt-th>
-                    <th class="col-2">Actions</th>
-                </tr>
-            </dt-thead>
+                <dt-thead>
+                    <tr>
+                        <th class="col-1">
+                            <input type="checkbox" id="selectAllPending" onclick="toggleSelectAll(this)" disabled>
+                        </th>
+                        <dt-th col="1" sortable="true">ID</dt-th>
+                        <dt-th col="2" sortable="true">Title</dt-th>
+                        <dt-th col="1">Room</dt-th>
+                        <dt-th col="1" sortable="true">From</dt-th>
+                        <dt-th col="1" sortable="true">To</dt-th>
+                        <dt-th col="1">Visitor Group</dt-th>
+                        <dt-th col="1">Participants</dt-th>
+                        <dt-th col="2">Employee</dt-th>
+                        <th class="col-2">Actions</th>
+                    </tr>
+                </dt-thead>
             <dt-tbody>
                 @foreach (var booking in pendingBookings)
                 {
@@ -144,7 +144,7 @@
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="2" sortable="true">Title</dt-th>
+                    <dt-th col="1" sortable="true">Title</dt-th>
                     <dt-th col="1">Room</dt-th>
                     <dt-th col="1" sortable="true">From</dt-th>
                     <dt-th col="1" sortable="true">To</dt-th>
@@ -304,44 +304,88 @@
 
 @section Scripts {
     <script>
-        // Search functionality - searches ALL columns in each row
+        // Tab state persistence
+        document.addEventListener('DOMContentLoaded', function() {
+            // Restore active tab from sessionStorage
+            const activeTab = sessionStorage.getItem('manageApprovalActiveTab');
+            if (activeTab) {
+                const tabTrigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
+                if (tabTrigger) {
+                    const tab = new bootstrap.Tab(tabTrigger);
+                    tab.show();
+                }
+            }
+
+            // Save active tab to sessionStorage when tab is clicked
+            document.querySelectorAll('#approvalTabs button[data-bs-toggle="tab"]').forEach(button => {
+                button.addEventListener('shown.bs.tab', function(e) {
+                    sessionStorage.setItem('manageApprovalActiveTab', e.target.getAttribute('data-bs-target'));
+                });
+            });
+        });
+
+        // Search functionality - searches ALL columns in each row and card
         document.getElementById('pendingTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('.pending-row');
+            const cards = document.querySelectorAll('#pendingTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('approvedTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('.approved-row');
+            const cards = document.querySelectorAll('#approvedTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('rejectedTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('.rejected-row');
+            const cards = document.querySelectorAll('#rejectedTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('canceledTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('.canceled-row');
+            const cards = document.querySelectorAll('#canceledTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
             });
         });
 

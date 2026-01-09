@@ -53,23 +53,25 @@
         </div>
 
         <datatable id="pendingTable" items-per-page="10" sort-direction="desc">
-            <dt-thead>
-                <tr>
-                    <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="2" sortable="true">Title</dt-th>
-                    <dt-th col="1">Room</dt-th>
-                    <dt-th col="1" sortable="true">From</dt-th>
-                    <dt-th col="1" sortable="true">To</dt-th>
-                    <dt-th col="1">Visitor Group</dt-th>
-                    <dt-th col="1">Participants</dt-th>
-                    <th class="col-1">Actions</th>
-                </tr>
-            </dt-thead>
+                <dt-thead>
+                    <tr>
+                        <dt-th col="1" sortable="true">ID</dt-th>
+                        <dt-th col="2" sortable="true">Title</dt-th>
+                        <dt-th col="2">Room</dt-th>
+                        <dt-th col="1" sortable="true">From</dt-th>
+                        <dt-th col="1" sortable="true">To</dt-th>
+                        <dt-th col="2">Visitor Group</dt-th>
+                        <dt-th col="1">Participants</dt-th>
+                        <th class="col-1">Edit</th>
+                        <th class="col-1">Cancel</th>
+                    </tr>
+                </dt-thead>
             <dt-tbody>
                 @foreach (var booking in pendingBookings)
                 {
                     var room = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == booking.meeting_room_id);
                     var canCancel = booking.booking_from > DateTime.Now;
+                    var canEdit = booking.booking_to > DateTime.Now;
 
                     <tr class="pending-row">
                         <td>@booking.booking_id</td>
@@ -79,6 +81,29 @@
                         <td>@booking.booking_to.ToString("d MMM yy HH:mm", culture)</td>
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
+                        <td>
+                                    @if(canEdit)
+                                    {
+                                    <button class="btn btn-sm btn-primary edit-btn"
+                                            data-booking-id="@booking.booking_id"
+                                            data-booking-title="@booking.booking_title"
+                                            data-booking-from="@booking.booking_from.ToString("yyyy-MM-ddTHH:mm")"
+                                            data-booking-to="@booking.booking_to.ToString("yyyy-MM-ddTHH:mm")"
+                                            data-booking-reason="@booking.booking_reason"
+                                            data-visitor-group="@booking.booking_visitor_group.ToString()"
+                                            data-participant-number="@booking.booking_participant_number"
+                                            data-room-name="@(room?.meeting_room_name ?? "N/A")"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#editBookingModal">
+                                        <i class="bi bi-pencil-square"></i> Edit
+                                    </button>
+                                    } else
+                                    {
+                                    <button class="btn btn-sm btn-primary edit-btn" disabled title="Cannot edit past bookings">
+                                          <i class="bi bi-pencil-square"></i> Edit
+                                    </button>
+                                    }
+                                </td>
                         <td>
                             @if (canCancel)
                             {
@@ -113,21 +138,21 @@
         </div>
 
         <datatable id="approvedTable" items-per-page="10" sort-direction="desc">
-            <dt-thead>
-                <tr>
-                    <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="2" sortable="true">Title</dt-th>
-                    <dt-th col="1">Room</dt-th>
-                    <dt-th col="1" sortable="true">From</dt-th>
-                    <dt-th col="1" sortable="true">To</dt-th>
-                    <dt-th col="1">Visitor Group</dt-th>
-                    <dt-th col="1">Participants</dt-th>
-                    <dt-th col="2">Approved By</dt-th>
-                    <dt-th col="1" sortable="true">Approved Date</dt-th>
-                    <th class="col-1">Actions</th>
+                <dt-thead>
+                    <tr>
+                        <dt-th col="1" sortable="true">ID</dt-th>
+                        <dt-th col="2" sortable="true">Title</dt-th>
+                        <dt-th col="1">Room</dt-th>
+                        <dt-th col="1" sortable="true">From</dt-th>
+                        <dt-th col="1" sortable="true">To</dt-th>
+                        <dt-th col="1">Visitor Group</dt-th>
+                        <dt-th col="1">Participants</dt-th>
+                        <dt-th col="2">Approved By</dt-th>
+                        <dt-th col="1" sortable="true">Approved Date</dt-th>
+                        <th class="col-1">Actions</th>
 
-                </tr>
-            </dt-thead>
+                    </tr>
+                </dt-thead>
             <dt-tbody>
                 @foreach (var booking in approvedBookings)
                 {
@@ -213,7 +238,7 @@
                         <td>@booking.booking_visitor_group</td>
                         <td>@booking.booking_participant_number</td>
                         <td>@rejectorName</td>
-                        <td>@booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-"</td>
+                        <td>@(booking.booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-")</td>
                     </tr>
                 }
             </dt-tbody>
@@ -265,46 +290,373 @@
     </div>
 </div>
 
+<!-- Edit Booking Modal -->
+<data-modal id="editBookingModal" title="Edit Booking" size="modal-lg" mode="edit">
+    <form id="editBookingForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="edit-booking-id" name="booking_id">
+
+        <div class="mb-3">
+            <label class="form-label">Booking Title <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="booking_title" id="edit-booking-title" required placeholder="Enter booking title">
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">From <span class="text-danger">*</span></label>
+                <div class="row g-2">
+                    <div class="col-5">
+                        <input type="date" class="form-control" id="edit-from-date" required>
+                    </div>
+                    <div class="col-4">
+                        <input type="text" class="form-control" id="edit-from-hour" list="hours-list" placeholder="HH" required pattern="[0-9]{2}" maxlength="2" min="0" max="23">
+                        <datalist id="hours-list">
+                            @for (int i = 0; i < 24; i++)
+                            {
+                                <option value="@i.ToString("00")"></option>
+                            }
+                        </datalist>
+                    </div>
+                    <div class="col-3">
+                        <input type="text" class="form-control" id="edit-from-minute" list="minutes-list" placeholder="MM" required pattern="[0-9]{2}" maxlength="2" min="0" max="59">
+                        <datalist id="minutes-list">
+                            <option value="00"></option>
+                            <option value="15"></option>
+                            <option value="30"></option>
+                            <option value="45"></option>
+                        </datalist>
+                    </div>
+                </div>
+                <input type="hidden" name="booking_from" id="edit-booking-from">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">To <span class="text-danger">*</span></label>
+                <div class="row g-2">
+                    <div class="col-5">
+                        <input type="date" class="form-control" id="edit-to-date" required>
+                    </div>
+                    <div class="col-4">
+                        <input type="text" class="form-control" id="edit-to-hour" list="hours-list" placeholder="HH" required pattern="[0-9]{2}" maxlength="2" min="0" max="23">
+                    </div>
+                    <div class="col-3">
+                        <input type="text" class="form-control" id="edit-to-minute" list="minutes-list" placeholder="MM" required pattern="[0-9]{2}" maxlength="2" min="0" max="59">
+                    </div>
+                </div>
+                <input type="hidden" name="booking_to" id="edit-booking-to">
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Meeting Room <span class="text-danger">*</span></label>
+            <input type="text" class="form-control bg-light" id="edit-room-name" readonly disabled>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Visitor Group <span class="text-danger">*</span></label>
+            <select class="form-select" name="booking_visitor_group" id="edit-visitor-group" required>
+                <option value="">-- Select Visitor Group --</option>
+                @foreach (var group in Enum.GetValues(typeof(booking_visitor_group_type)))
+                {
+                    <option value="@group.ToString()">@group</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Number of Participants <span class="text-danger">*</span></label>
+            <input type="number" class="form-control" name="booking_participant_number" id="edit-participant-number" required placeholder="Enter number of participants" min="1">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Booking Reason</label>
+            <textarea class="form-control" name="booking_reason" id="edit-booking-reason" rows="3" placeholder="Enter booking reason"></textarea>
+        </div>
+    </form>
+</data-modal>
+
 @section Scripts {
     <script>
-        // Search functionality
+        // Tab state persistence
+        document.addEventListener('DOMContentLoaded', function() {
+            // Restore active tab from sessionStorage
+            const activeTab = sessionStorage.getItem('myBookingActiveTab');
+            if (activeTab) {
+                const tabTrigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
+                if (tabTrigger) {
+                    const tab = new bootstrap.Tab(tabTrigger);
+                    tab.show();
+                }
+            }
+
+            // Save active tab to sessionStorage when tab is clicked
+            document.querySelectorAll('#myBookingTabs button[data-bs-toggle="tab"]').forEach(button => {
+                button.addEventListener('shown.bs.tab', function(e) {
+                    sessionStorage.setItem('myBookingActiveTab', e.target.getAttribute('data-bs-target'));
+                });
+            });
+        });
+
+        // Search functionality - works for both table and card view
         document.getElementById('pendingTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('.pending-row');
+            const cards = document.querySelectorAll('#pendingTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('approvedTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('.approved-row');
+            const cards = document.querySelectorAll('#approvedTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('rejectedTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('.rejected-row');
+            const cards = document.querySelectorAll('#rejectedTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('canceledTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('.canceled-row');
+            const cards = document.querySelectorAll('#canceledTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+        });
+
+        // Edit Booking - populate modal
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.edit-btn')) {
+                const btn = e.target.closest('.edit-btn');
+
+                // Populate form fields
+                document.getElementById('edit-booking-id').value = btn.dataset.bookingId;
+                document.getElementById('edit-booking-title').value = btn.dataset.bookingTitle;
+
+                // Parse and set date/time fields
+                const fromDateTime = new Date(btn.dataset.bookingFrom);
+                const toDateTime = new Date(btn.dataset.bookingTo);
+
+                document.getElementById('edit-from-date').value = fromDateTime.toISOString().split('T')[0];
+                document.getElementById('edit-from-hour').value = fromDateTime.getHours().toString().padStart(2, '0');
+                document.getElementById('edit-from-minute').value = fromDateTime.getMinutes().toString().padStart(2, '0');
+
+                document.getElementById('edit-to-date').value = toDateTime.toISOString().split('T')[0];
+                document.getElementById('edit-to-hour').value = toDateTime.getHours().toString().padStart(2, '0');
+                document.getElementById('edit-to-minute').value = toDateTime.getMinutes().toString().padStart(2, '0');
+
+                // Set room name (readonly)
+                document.getElementById('edit-room-name').value = btn.dataset.roomName;
+
+                // Set visitor group
+                document.getElementById('edit-visitor-group').value = btn.dataset.visitorGroup;
+
+                // Set participant number
+                document.getElementById('edit-participant-number').value = btn.dataset.participantNumber;
+
+                // Set booking reason
+                document.getElementById('edit-booking-reason').value = btn.dataset.bookingReason || '';
+
+                // Set minimum date to today for date inputs
+                const today = new Date().toISOString().split('T')[0];
+                document.getElementById('edit-from-date').setAttribute('min', today);
+                document.getElementById('edit-to-date').setAttribute('min', today);
+
+                // Update hidden fields
+                updateEditDateTime();
+            }
+        });
+
+        // Auto-format and validate hour/minute inputs for edit form
+        function formatEditTimeInput(input, max) {
+            input.addEventListener('blur', function() {
+                let value = this.value.trim();
+                if (value === '') return;
+
+                let num = parseInt(value, 10);
+                if (isNaN(num) || num < 0 || num > max) {
+                    this.value = '';
+                    return;
+                }
+
+                this.value = num.toString().padStart(2, '0');
+            });
+
+            input.addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+        }
+
+        formatEditTimeInput(document.getElementById('edit-from-hour'), 23);
+        formatEditTimeInput(document.getElementById('edit-from-minute'), 59);
+        formatEditTimeInput(document.getElementById('edit-to-hour'), 23);
+        formatEditTimeInput(document.getElementById('edit-to-minute'), 59);
+
+        // Update edit date/time hidden fields
+        function updateEditDateTime() {
+            const fromDate = document.getElementById('edit-from-date').value;
+            const fromHour = document.getElementById('edit-from-hour').value;
+            const fromMinute = document.getElementById('edit-from-minute').value;
+            const toDate = document.getElementById('edit-to-date').value;
+            const toHour = document.getElementById('edit-to-hour').value;
+            const toMinute = document.getElementById('edit-to-minute').value;
+
+            if (fromDate && fromHour && fromMinute) {
+                document.getElementById('edit-booking-from').value = `${fromDate}T${fromHour}:${fromMinute}`;
+            }
+            if (toDate && toHour && toMinute) {
+                document.getElementById('edit-booking-to').value = `${toDate}T${toHour}:${toMinute}`;
+            }
+        }
+
+        // Add event listeners to update hidden fields
+        ['edit-from-date', 'edit-from-hour', 'edit-from-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', updateEditDateTime);
+        });
+
+        ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', updateEditDateTime);
+        });
+
+        // Validate edit "To" time is >= "From" time
+        function validateEditToTime() {
+            const fromDate = document.getElementById('edit-from-date').value;
+            const fromHour = document.getElementById('edit-from-hour').value;
+            const fromMinute = document.getElementById('edit-from-minute').value;
+            const toDate = document.getElementById('edit-to-date').value;
+            const toHour = document.getElementById('edit-to-hour').value;
+            const toMinute = document.getElementById('edit-to-minute').value;
+
+            if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) {
+                return true;
+            }
+
+            const fromDateTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
+            const toDateTime = new Date(`${toDate}T${toHour}:${toMinute}`);
+
+            if (toDateTime < fromDateTime) {
+                document.getElementById('edit-to-hour').setCustomValidity('"To" time must be greater than or equal to "From" time');
+                document.getElementById('edit-to-minute').setCustomValidity('"To" time must be greater than or equal to "From" time');
+                return false;
+            } else {
+                document.getElementById('edit-to-hour').setCustomValidity('');
+                document.getElementById('edit-to-minute').setCustomValidity('');
+                return true;
+            }
+        }
+
+        // Update "To" date minimum when "From" date changes
+        document.getElementById('edit-from-date').addEventListener('change', function() {
+            const fromDate = this.value;
+            if (fromDate) {
+                document.getElementById('edit-to-date').setAttribute('min', fromDate);
+
+                const toDate = document.getElementById('edit-to-date').value;
+                if (toDate && toDate < fromDate) {
+                    document.getElementById('edit-to-date').value = '';
+                    document.getElementById('edit-to-hour').value = '';
+                    document.getElementById('edit-to-minute').value = '';
+                    document.getElementById('edit-booking-to').value = '';
+                }
+            }
+            validateEditToTime();
+        });
+
+        ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', validateEditToTime);
+        });
+
+        // Submit edit booking
+        document.getElementById('editBookingModalSaveBtn').addEventListener('click', function() {
+            const form = document.getElementById('editBookingForm');
+
+            // Validate time
+            if (!validateEditToTime()) {
+                form.reportValidity();
+                return;
+            }
+
+            // Validate form
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const formData = new FormData(form);
+
+            $.ajax({
+                url: '@Url.Action("UpdateBooking", "MeetingRoomBooking")',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('editBookingModal')).hide();
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: 'Booking updated successfully!',
+                            timer: 1000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Failed to update booking: ' + response.message,
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'An error occurred: Please contact IT Admin',
+                        confirmButtonColor: '#d33'
+                    });
+                }
             });
         });
 

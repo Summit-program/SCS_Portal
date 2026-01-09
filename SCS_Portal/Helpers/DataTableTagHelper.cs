@@ -15,9 +15,13 @@ namespace SCS_Portal.Helpers
         [HtmlAttributeName("sort-direction")]
         public string SortDirection { get; set; } = "asc";
 
+        [HtmlAttributeName("enable-card-view")]
+        public bool EnableCardView { get; set; } = true;
+
         public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
         {
             context.Items["TableId"] = Id;
+            context.Items["EnableCardView"] = EnableCardView;
 
             var childContent = await output.GetChildContentAsync();
             var innerContent = childContent.GetContent();
@@ -28,10 +32,18 @@ namespace SCS_Portal.Helpers
 
             var html = new StringBuilder();
 
+            // Table view (desktop)
+            html.AppendLine($@"<div class=""table-view"">");
             html.AppendLine(@"<div class=""table-responsive"">");
             html.AppendLine($@"<table class=""table table-striped table-hover align-middle mb-0 small"" id=""{Id}"">");
             html.AppendLine(innerContent);
-            html.AppendLine("</table></div>");
+            html.AppendLine("</table></div></div>");
+
+            // Card view (mobile) - only if enabled
+            if (EnableCardView)
+            {
+                html.AppendLine($@"<div class=""card-view"" id=""{Id}-cards""></div>");
+            }
 
             html.AppendLine($@"
                 <div class=""d-flex justify-content-between align-items-center mt-3"">
@@ -51,7 +63,7 @@ namespace SCS_Portal.Helpers
                 </div>");
 
             html.AppendLine(GenerateJavaScript(Id, ItemsPerPage, SortDirection));
-            html.AppendLine(GenerateCSS(Id));
+            html.AppendLine(GenerateCSS(Id, context));
 
             output.Content.SetHtmlContent(html.ToString());
         }
@@ -72,6 +84,7 @@ namespace SCS_Portal.Helpers
     var sortedColumn = -1;
     var sortAsc = false;
     var defaultSortAsc = {defaultSortAsc};
+    var headerTexts = [];
 
     function init() {{
         var tbody = document.getElementById(bodyId);
@@ -79,26 +92,35 @@ namespace SCS_Portal.Helpers
             console.error('tbody not found:', bodyId);
             return;
         }}
-        
+
         originalRows = Array.from(tbody.querySelectorAll('tr'));
-        
-        // Attach sort handlers dynamically based on actual DOM position
+
+        // Get header texts for card view
         var table = document.getElementById(tableId);
-        var headers = table.querySelectorAll('thead th[sortable=""true""]');
-        
+        var headers = table.querySelectorAll('thead th');
         headers.forEach(function(th) {{
+            var text = th.textContent.trim();
+            // Remove sort icons from text
+            text = text.replace(/[▲▼]/g, '').trim();
+            headerTexts.push(text);
+        }});
+
+        // Attach sort handlers dynamically based on actual DOM position
+        var sortableHeaders = table.querySelectorAll('thead th[sortable=""true""]');
+
+        sortableHeaders.forEach(function(th) {{
             var colIndex = Array.from(th.parentElement.children).indexOf(th);
             var sortTrigger = th.querySelector('.sort-trigger');
-            
+
             if (sortTrigger) {{
                 sortTrigger.onclick = function() {{
                     sortColumn(colIndex);
                 }};
             }}
         }});
-        
-        if (headers.length > 0) {{
-            var firstSortableHeader = headers[0];
+
+        if (sortableHeaders.length > 0) {{
+            var firstSortableHeader = sortableHeaders[0];
             var firstSortableColIndex = Array.from(firstSortableHeader.parentElement.children).indexOf(firstSortableHeader);
             sortColumn(firstSortableColIndex);
         }} else {{
@@ -123,12 +145,19 @@ namespace SCS_Portal.Helpers
         var start = (currentPage - 1) * itemsPerPage;
         var rowsToShow = filtered.slice(start, start + itemsPerPage);
 
+        // Update table view
         var tbody = document.getElementById(bodyId);
         tbody.innerHTML = '';
         rowsToShow.forEach(function(row) {{
-            tbody.appendChild(row);
+            tbody.appendChild(row.cloneNode(true));
         }});
-        
+
+        // Update card view
+        var cardsContainer = document.getElementById(tableId + '-cards');
+        if (cardsContainer) {{
+            renderCards(rowsToShow, cardsContainer);
+        }}
+
         var paginationInfo = document.getElementById(tableId + '-paginationInfo');
         if (filtered.length > 0) {{
             paginationInfo.textContent = 'Showing ' + (start + 1) + '-' + (start + rowsToShow.length) + ' of ' + filtered.length;
@@ -138,6 +167,30 @@ namespace SCS_Portal.Helpers
 
         var totalPages = Math.ceil(filtered.length / itemsPerPage);
         renderPagination(totalPages);
+    }}
+
+    function renderCards(rows, container) {{
+        container.innerHTML = '';
+
+        rows.forEach(function(row) {{
+            var cells = Array.from(row.cells);
+            var card = document.createElement('div');
+            card.className = 'data-card';
+
+            var cardContent = '';
+            cells.forEach(function(cell, index) {{
+                if (headerTexts[index]) {{
+                    var cellHtml = cell.innerHTML;
+                    cardContent += '<div class=""card-row"">';
+                    cardContent += '<div class=""card-label"">' + headerTexts[index] + '</div>';
+                    cardContent += '<div class=""card-value"">' + cellHtml + '</div>';
+                    cardContent += '</div>';
+                }}
+            }});
+
+            card.innerHTML = cardContent;
+            container.appendChild(card);
+        }});
     }}
 
     function renderPagination(totalPages) {{
@@ -243,9 +296,96 @@ namespace SCS_Portal.Helpers
 </script>";
         }
 
-        private string GenerateCSS(string tableId)
+        private string GenerateCSS(string tableId, TagHelperContext context)
         {
+            var cardGlobalCss = @"
+<style id='datatable-card-global-css'>
+/* Card View Styles - Global */
+.card-view {
+    display: none;
+}
+
+.data-card {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    transition: box-shadow 0.2s;
+}
+
+.data-card:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.card-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.card-row:last-child {
+    border-bottom: none;
+}
+
+.card-label {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: #495057;
+    flex: 0 0 40%;
+}
+
+.card-value {
+    font-size: 0.875rem;
+    color: #212529;
+    flex: 1;
+    text-align: right;
+}
+
+/* Responsive behavior */
+@media screen and (max-width: 768px) {
+    .datatable-wrapper > .table-view {
+        display: none !important;
+    }
+
+    .datatable-wrapper > .card-view {
+        display: block !important;
+    }
+
+    .datatable-wrapper .pagination {
+        justify-content: center !important;
+        margin-top: 1rem;
+    }
+
+    .datatable-wrapper #paginationInfo {
+        margin-bottom: 0.5rem;
+    }
+}
+
+@media screen and (min-width: 769px) {
+    .datatable-wrapper > .table-view {
+        display: block !important;
+    }
+
+    .datatable-wrapper > .card-view {
+        display: none !important;
+    }
+}
+</style>";
+
+            // Only add global CSS once
+            var globalCssOutput = "";
+            if (!context.Items.ContainsKey("CardCssAdded"))
+            {
+                context.Items["CardCssAdded"] = true;
+                globalCssOutput = cardGlobalCss;
+            }
+
             return $@"
+{globalCssOutput}
 <style>
 #{tableId} th, #{tableId} td {{ vertical-align: middle; text-align: center; white-space: normal; word-break: break-word; border-color: #dee2e6; }}
 #{tableId} thead th {{ background-color: #f8f9fa; font-weight: 600; font-size: 0.9rem; white-space: nowrap; }}

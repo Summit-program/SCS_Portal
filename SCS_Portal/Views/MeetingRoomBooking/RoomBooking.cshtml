@@ -26,14 +26,37 @@
 
     /* Header Styles */
     .booking-list-header {
-        display: flex;
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.5rem;
+        background-color: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 8px 8px 0 0;
         padding: 1rem;
-        height: auto;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
     }
+
+        .booking-list-header .header-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #202124;
+            margin-bottom: 0.75rem;
+        }
+
+        .booking-list-header .filter-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        @@media (max-width: 576px) {
+            .booking-list-header .filter-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .booking-list-header .filter-controls > div {
+                width: 100% !important;
+            }
+        }
 
         .booking-list-header .action-buttons {
             display: flex;
@@ -179,15 +202,11 @@
 
     /* View Header */
     .view-header {
-        display: flex;
-        flex-direction: row;
-        align-items: stretch;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        row-gap: 0.75rem;
-        column-gap: 1rem;
-        padding: 0.75rem;
-        height: auto;
+        background-color: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 8px 8px 0 0;
+        padding: 0.75rem 1rem;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
     }
 
     #currentMonthTitle {
@@ -195,6 +214,38 @@
         font-weight: 600;
         text-align: center;
         margin: 0;
+        color: #202124;
+    }
+
+    @@media (max-width: 768px) {
+        #currentMonthTitle {
+            font-size: 1.25rem;
+        }
+
+        .view-header .btn {
+            font-size: 0.875rem;
+            padding: 0.375rem 0.75rem;
+        }
+    }
+
+    @@media (max-width: 576px) {
+        .view-header {
+            padding: 0.5rem;
+        }
+
+        #currentMonthTitle {
+            font-size: 1rem;
+            width: 100%;
+            margin-bottom: 0.5rem;
+        }
+
+        .view-header .btn-group {
+            width: 100%;
+        }
+
+        .view-header .btn-group .btn {
+            flex: 1;
+        }
     }
 
     .fc-event-title {
@@ -407,115 +458,25 @@
 <div class="container-fluid">
     <div class="row flex-column-reverse flex-lg-row full-height g-3">
 
-        @* <!-- Left Side - Booking List -->
         <div class="col-lg-4">
             <div class="booking-list-header">
-                <div class="fw-bold fs-4 mb-0">Room Bookings</div>
-                <div class="action-buttons">
-                    <button class="btn btn-outline-success d-flex align-items-center px-3 py-1" data-bs-toggle="modal" data-bs-target="#createBookingModal">
-                        <i class="fas fa-plus me-2"></i> Create Booking
-                    </button>
+                <div class="header-title">
+                    <i class="fas fa-door-open me-2"></i>Meeting Rooms
                 </div>
-            </div>
-
-            <!-- Status Tabs -->
-            <ul class="nav nav-tabs px-3 pt-2" style="background-color: #ffffff; border-bottom: 1px solid #dee2e6;">
-                <li class="nav-item">
-                    <a class="nav-link" href="#" data-status="pending">Pending</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link active" href="#" data-status="approved">Approved</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" href="#" data-status="rejected">Rejected</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" href="#" data-status="canceled">Canceled</a>
-                </li>
-            </ul>
-
-            <div class="booking-list-box">
-                <ul class="list-unstyled mb-0" id="bookingList">
-                    @foreach (var booking in Model.OrderBy(b => b.booking_from))
-                    {
-                        var currentEmp = int.Parse(ViewData["employee_id"].ToString());
-                        var room = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == booking.meeting_room_id);
-                        var bookingId = "booking-" + booking.booking_id;
-                        var statusColor = booking.booking_request_status == booking_request_status_type.approved ? "success"
-                            : booking.booking_request_status == booking_request_status_type.pending ? "warning"
-                            : booking.booking_request_status == booking_request_status_type.rejected ? "danger"
-                            : "secondary";
-                        var statusText = booking.booking_request_status.ToString();
-                        statusText = char.ToUpper(statusText[0]) + statusText.Substring(1);
-                        var employees = (Dictionary<int, string>)ViewBag.Employees;
-                        var employeeName = employees.ContainsKey(booking.emp_id) ? employees[booking.emp_id] : "Unknown";
-
-                        <li class="booking-item mb-2" id="@bookingId"
-                            data-id="@booking.booking_id"
-                            data-status="@booking.booking_request_status"
-                            data-from="@booking.booking_from.ToString("yyyy-MM-dd HH:mm")"
-                            data-to="@booking.booking_to.ToString("yyyy-MM-dd HH:mm")">
-                            <div class="d-flex align-items-start justify-content-between gap-2">
-                                <div class="d-flex flex-grow-1 gap-2">
-                                    <div class="w-100">
-                                        <div class="d-flex justify-content-between align-items-start mb-1">
-                                            <div style="font-weight: bold; color: #0d6efd; font-size: 0.9rem;">
-                                                @booking.booking_title
-                                            </div>
-                                            <span class="badge bg-@statusColor">@statusText</span>
-                                        </div>
-                                        <div class="text-secondary" style="font-size: 0.85rem;">
-                                            <i class="fas fa-door-open me-1"></i>@(room?.meeting_room_name ?? "N/A")
-                                        </div>
-                                        <div class="text-secondary" style="font-size: 0.8rem;">
-                                            <i class="fas fa-calendar me-1"></i>@booking.booking_from.ToString("MMM d, yyyy HH:mm", culture) - @booking.booking_to.ToString("HH:mm", culture)
-                                        </div>
-                                        <div class="text-secondary" style="font-size: 0.8rem;">
-                                            <i class="fas fa-users me-1"></i>@booking.booking_participant_number participants (@booking.booking_visitor_group)
-                                        </div>
-                                        @if (currentEmp.Equals(booking.emp_id) && (booking.booking_request_status == booking_request_status_type.pending || booking.booking_request_status == booking_request_status_type.approved))
-                                        {
-                                            <div class="d-flex justify-content-between align-items-start mb-1">
-                                                <div class="text-secondary" style="font-size: 0.8rem;">
-                                                    <i class="fas fa-user me-1"></i>Booked by: @employeeName
-                                                </div>
-                                                <button class="btn btn-sm btn-danger cancel-booking-btn"
-                                                        data-bookingid="@booking.booking_id"
-                                                        data-title="@booking.booking_title">
-                                                    Cancel
-                                                </button>
-                                            </div>
-                                        }
-                                        else
-                                        {
-                                            <div class="text-secondary" style="font-size: 0.8rem;">
-                                                <i class="fas fa-user me-1"></i>Booked by: @employeeName @currentEmp @booking.emp_id
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
-                            </div>
-                        </li>
-                    }
-                </ul>
-            </div>
-        </div> *@
-
-        <div class="col-lg-4">
-            <div class="booking-list-header">
-                <div class="fw-bold fs-4 mb-0">Rooms</div>
-                <div class="d-flex gap-2">
-                    <div style="width: 100px;">
+                <div class="filter-controls">
+                    <div class="flex-shrink-0" style="min-width: 100px;">
                         <select class="form-select form-select-sm" id="room-status-filter">
                             <option value="all">All</option>
                             <option value="available">Available</option>
                             <option value="in-use">In Use</option>
                         </select>
                     </div>
-                    <div style="width: 200px;">
+                    <div class="flex-grow-1" style="min-width: 200px;">
                         <div class="input-group input-group-sm">
                             <input type="text" class="form-control" placeholder="Search by name..." id="room-status-search">
-                            <div class="btn btn-dark"><i class="fas fa-search"></i></div>
+                            <span class="input-group-text bg-dark text-white border-dark">
+                                <i class="fas fa-search"></i>
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -657,23 +618,31 @@
 
         <!-- Right Side - Calendar -->
         <div class="col-lg-8">
-            <div class="view-header d-flex justify-content-between align-items-center flex-wrap gap-2 px-2 py-2">
-                <div class="text-center flex-grow-1">
-                    <h4 id="currentMonthTitle" class="mb-0 fw-bold text-nowrap"></h4>
-                </div>
-
-                <div class="d-flex flex-wrap gap-2 justify-content-end align-items-center">
-                    <!-- View Toggle Buttons -->
-                    <div class="btn-group" role="group">
-                        <button type="button" class="btn btn-outline-primary view-toggle-btn active" data-view="dayGridMonth">Month</button>
-                        <button type="button" class="btn btn-outline-primary view-toggle-btn" data-view="timeGridWeek">Week</button>
-                        <button type="button" class="btn btn-outline-primary view-toggle-btn" data-view="timeGridDay">Day</button>
+            <div class="view-header">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="flex-grow-1 text-center order-1 order-md-2">
+                        <h4 id="currentMonthTitle" class="mb-0 fw-bold"></h4>
                     </div>
 
-                    <!-- Navigation Buttons -->
-                    <button class="btn btn-secondary" onclick="goPrev()">‹</button>
-                    <button class="btn btn-secondary" onclick="goToday()">Today</button>
-                    <button class="btn btn-secondary" onclick="goNext()">›</button>
+                    <div class="d-flex flex-wrap gap-2 justify-content-center justify-content-md-start align-items-center order-2 order-md-1">
+                        <!-- View Toggle Buttons -->
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-primary view-toggle-btn active" data-view="dayGridMonth">Month</button>
+                            <button type="button" class="btn btn-outline-primary view-toggle-btn" data-view="timeGridWeek">Week</button>
+                            <button type="button" class="btn btn-outline-primary view-toggle-btn" data-view="timeGridDay">Day</button>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 justify-content-center justify-content-md-end align-items-center order-3">
+                        <!-- Navigation Buttons -->
+                        <button class="btn btn-sm btn-secondary" onclick="goPrev()">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button class="btn btn-sm btn-secondary" onclick="goToday()">Today</button>
+                        <button class="btn btn-sm btn-secondary" onclick="goNext()">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -908,6 +877,7 @@
                 booking_to = b.booking_to.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                 room_id = b.meeting_room_id,
                 room_name = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == b.meeting_room_id)?.meeting_room_name ?? "N/A",
+                room_shortname = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == b.meeting_room_id)?.meeting_room_shortname ?? "N/A",
                 status = b.booking_request_status.ToString(),
                 booking_reason = b.booking_reason,
                 booking_participant_number = b.booking_participant_number,
@@ -1035,7 +1005,7 @@
                 end: b.end,
                 extendedProps: {
                     bookingId: b.id,
-                    roomName: b.room_name
+                    roomShortname: b.room_shortname
                 }
             })),
 
@@ -1104,8 +1074,8 @@
                 // For month view
                 if (calendar.view.type === 'dayGridMonth') {
                     return {
-                        html: '<div class="p-1"><span class="fw-bold">' + timeStr + '</span><br>' +
-                              '<small>📌 ' + arg.event.extendedProps.roomName + '</small></div>'
+                        html: '<div class="p-1"><span class="fw-bold">' + timeStr + '</span>' +
+                              '<small>📌 ' + arg.event.extendedProps.roomShortname + '</small></div>'
                     };
                 }
 
@@ -1114,7 +1084,7 @@
                     html: '<div class="p-1">' +
                           '<div class="fw-bold small">' + timeStr + '</div>' +
                           '<div class="small text-truncate">' + arg.event.title + '</div>' +
-                          '<div class="small">📌 ' + arg.event.extendedProps.roomName + '</div>' +
+                          '<div class="small">📌 ' + arg.event.extendedProps.roomShortname + '</div>' +
                           '</div>'
                 };
             }

@@ -375,7 +375,9 @@
             });
 
             //------------------------ Sidebar ------------------------
-            $('#sidebarCollapse').on('click', function () {
+            $('#sidebarCollapse').on('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
                 $('#sidebar').toggleClass('active');
                 $('#content').toggleClass('active');
 
@@ -384,6 +386,13 @@
                     $('#sidebar')[0].offsetHeight; // Trigger reflow
                 }
             });
+
+            // Stop ALL propagation from sidebar on mobile
+            if ($(window).width() <= 768) {
+                $('#sidebar').on('click', function(e) {
+                    e.stopPropagation();
+                });
+            }
 
             // Close sidebar when clicking outside on mobile
             $(document).on('click', function(e) {
@@ -397,19 +406,29 @@
                 }
             });
 
-            // Fixed: Added 'e' parameter here
+            // Fixed: Don't toggle the parent active class on mobile
             $('.dd-btn').on('click', function (e) {
                 e.stopPropagation();
 
-                $('.list').removeClass('active');
+                // Only remove active from OTHER dd-btn elements, not the sidebar itself
+                if ($(window).width() > 768) {
+                    $('.dd-btn').not(this).removeClass('active');
+                }
+
                 $(this).toggleClass('active');
                 var ddbtn = $(this).next('.dd-list');
                 var icon = $(this).find('i.icons');
+
                 if (ddbtn.is(':visible')) {
-                    ddbtn.hide();
+                    ddbtn.slideUp(200);
                     icon.removeClass('bi-chevron-up').addClass('bi-chevron-down');
                 } else {
-                    ddbtn.show();
+                    // Close other dropdowns on desktop only
+                    if ($(window).width() > 768) {
+                        $('.dd-list').slideUp(200);
+                        $('.dd-btn i.icons').removeClass('bi-chevron-up').addClass('bi-chevron-down');
+                    }
+                    ddbtn.slideDown(200);
                     icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
                 }
             });
@@ -419,19 +438,28 @@
                 icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
             });
 
-            // Fixed: Added 'e' parameter here
             $('.dd-btn-set').on('click', function (e) {
                 e.stopPropagation();
 
-                $('.list').removeClass('active');
+                // Only remove active from OTHER dd-btn-set elements, not the sidebar
+                if ($(window).width() > 768) {
+                    $('.dd-btn-set').not(this).removeClass('active');
+                }
+
                 $(this).toggleClass('active');
                 var ddbtn = $(this).next('.dd-list-set');
                 var icon = $(this).find('i.icons');
+
                 if (ddbtn.is(':visible')) {
-                    ddbtn.hide();
+                    ddbtn.slideUp(200);
                     icon.removeClass('bi-chevron-up').addClass('bi-chevron-down');
                 } else {
-                    ddbtn.show();
+                    // Close other dropdowns on desktop only
+                    if ($(window).width() > 768) {
+                        $('.dd-list-set').slideUp(200);
+                        $('.dd-btn-set i.icons').removeClass('bi-chevron-up').addClass('bi-chevron-down');
+                    }
+                    ddbtn.slideDown(200);
                     icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
                 }
             });
@@ -441,26 +469,22 @@
                 icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
             });
 
-            // Fixed: Added 'e' parameter here
             $(".listli").click(function (e) {
                 e.stopPropagation();
-                $(".listli").removeClass("active");
                 $(this).addClass("active");
-            });
-
-            // Prevent clicks inside dd-list from bubbling
-            $('.dd-list').on('click', function(e) {
-                e.stopPropagation();
-            });
-
-            // Prevent clicks inside dd-list-set from bubbling
-            $('.dd-list-set').on('click', function(e) {
-                e.stopPropagation();
             });
 
             // เมื่อคลิกที่ปุ่ม Close
             $(".btn-secondary").click(function () {
                 $(".listli").removeClass("active");
+            });
+
+            // Handle window resize
+            $(window).resize(function() {
+                if ($(window).width() > 768) {
+                    $('#sidebar').removeClass('active');
+                    $('#content').removeClass('active');
+                }
             });
         });
 

@@ -24,9 +24,10 @@
         <tr>
             <dt-th col="2" sortable="true">#</dt-th>
             <dt-th col="2">Room Name</dt-th>
+            <dt-th col="1" sortable="true">Short name</dt-th>
             <dt-th col="2" sortable="true">Location</dt-th>
             <dt-th col="2" sortable="true">Capacity</dt-th>
-            <dt-th col="2" sortable="true">Status</dt-th>
+            <dt-th col="1" sortable="true">Status</dt-th>
             <dt-th col="1">Edit</dt-th>
             <dt-th col="1">Delete</dt-th>
         </tr>
@@ -38,6 +39,7 @@
                 <tr>
                     <td>@room.meeting_room_id</td>
                     <td>@room.meeting_room_name</td>
+                    <td>@room.meeting_room_shortname</td>
                     <td>@room.meeting_room_location</td>
                     <td>@room.meeting_room_capacity</td>
                     <td>
@@ -49,6 +51,7 @@
                         <button class="border-0 bg-transparent p-0 edit-room-btn"
                                 data-id="@room.meeting_room_id"
                                 data-name="@room.meeting_room_name"
+                                data-shortname="@room.meeting_room_shortname"
                                 data-location="@room.meeting_room_location"
                                 data-capacity="@room.meeting_room_capacity"
                                 data-isactive="@room.meeting_room_isactive.ToString().ToLower()"
@@ -80,6 +83,10 @@
                 <div class="mb-3">
                     <label class="form-label">Room Name <span class="text-danger">*</span></label>
                     <input type="text" class="form-control" name="meeting_room_name" id="create-room-name" required placeholder="Enter room name">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Room Shortname </label>
+                    <input type="text" class="form-control" name="meeting_room_shortname" id="create-room-shortname" placeholder="Enter room shortname">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Capacity <span class="text-danger">*</span></label>
@@ -160,6 +167,10 @@
                     <input type="text" class="form-control" name="meeting_room_name" id="edit-room-name" required placeholder="Enter room name">
                 </div>
                 <div class="mb-3">
+                    <label class="form-label">Room Shortname </label>
+                    <input type="text" class="form-control" name="meeting_room_shortname" id="edit-room-shortname" placeholder="Enter room shortname">
+                </div>
+                <div class="mb-3">
                     <label class="form-label">Capacity <span class="text-danger">*</span></label>
                     <input type="number" class="form-control" name="meeting_room_capacity" id="edit-room-capacity" placeholder="Enter capacity" min="1" required>
                 </div>
@@ -228,10 +239,11 @@
 
 @section Scripts {
     <script>
-        // Search functionality
+        // Search functionality - works for both table and card view
         document.getElementById('manageRoomsTable-search').addEventListener('keyup', function() {
             const searchValue = this.value.toLowerCase();
             const tableRows = document.querySelectorAll('#manageRoomsTableBody tr');
+            const cards = document.querySelectorAll('#manageRoomsTable-cards .data-card');
 
             tableRows.forEach(row => {
                 const text = row.innerText.toLowerCase();
@@ -239,6 +251,15 @@
                     row.style.display = '';
                 } else {
                     row.style.display = 'none';
+                }
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                if (text.includes(searchValue)) {
+                    card.style.display = '';
+                } else {
+                    card.style.display = 'none';
                 }
             });
         });
@@ -333,44 +354,47 @@
             });
         });
 
-        // Edit Room - Open modal with data
-        document.querySelectorAll('.edit-room-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const id = this.dataset.id;
-                const name = this.dataset.name;
-                const location = this.dataset.location;
-                const capacity = this.dataset.capacity;
-                const isactive = this.dataset.isactive;
-                const images = [
-                    this.dataset.image,
-                    this.dataset.image2,
-                    this.dataset.image3,
-                    this.dataset.image4,
-                    this.dataset.image5
-                ];
+        // Edit Room - Open modal with data (using event delegation for dynamically created cards)
+        document.addEventListener('click', function(e) {
+            const btn = e.target.closest('.edit-room-btn');
+            if (!btn) return;
 
-                // Populate form
-                document.getElementById('edit-room-id').value = id;
-                document.getElementById('edit-room-name').value = name;
-                document.getElementById('edit-room-location').value = location;
-                document.getElementById('edit-room-capacity').value = capacity;
-                document.getElementById('edit-room-status').value = isactive;
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+            const shortname = btn.dataset.shortname;
+            const location = btn.dataset.location;
+            const capacity = btn.dataset.capacity;
+            const isactive = btn.dataset.isactive;
+            const images = [
+                btn.dataset.image,
+                btn.dataset.image2,
+                btn.dataset.image3,
+                btn.dataset.image4,
+                btn.dataset.image5
+            ];
 
-                // Show existing images if available
-                images.forEach((image, index) => {
-                    const previewImg = document.getElementById('edit-preview-img-' + (index + 1));
-                    if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
-                        previewImg.src = '/' + image;
-                        previewImg.parentElement.style.display = 'block';
-                    } else {
-                        previewImg.src = '';
-                        previewImg.parentElement.style.display = 'none';
-                    }
-                });
+            // Populate form
+            document.getElementById('edit-room-id').value = id;
+            document.getElementById('edit-room-name').value = name;
+            document.getElementById('edit-room-shortname').value = shortname;
+            document.getElementById('edit-room-location').value = location;
+            document.getElementById('edit-room-capacity').value = capacity;
+            document.getElementById('edit-room-status').value = isactive;
 
-                // Open modal
-                new bootstrap.Modal(document.getElementById('editRoomModal')).show();
+            // Show existing images if available
+            images.forEach((image, index) => {
+                const previewImg = document.getElementById('edit-preview-img-' + (index + 1));
+                if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
+                    previewImg.src = '/' + image;
+                    previewImg.parentElement.style.display = 'block';
+                } else {
+                    previewImg.src = '';
+                    previewImg.parentElement.style.display = 'none';
+                }
             });
+
+            // Open modal
+            new bootstrap.Modal(document.getElementById('editRoomModal')).show();
         });
 
         // Update Room
@@ -427,66 +451,67 @@
             });
         });
 
-        // Delete Room
-        document.querySelectorAll('.delete-room-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const id = this.dataset.id;
-                const name = this.dataset.name;
+        // Delete Room (using event delegation for dynamically created cards)
+        document.addEventListener('click', function(e) {
+            const btn = e.target.closest('.delete-room-btn');
+            if (!btn) return;
 
-                // Show confirmation dialog
-                Swal.fire({
-                    title: 'Are you sure?',
-                    text: `Do you want to delete "${name}"? This action cannot be undone!`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#d33',
-                    cancelButtonColor: '#3085d6',
-                    confirmButtonText: 'Yes, delete it!',
-                    cancelButtonText: 'Cancel'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        // User confirmed, proceed with deletion
-                        const formData = new FormData();
-                        formData.append('meeting_room_id', id);
-                        formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
 
-                        $.ajax({
-                            url: '@Url.Action("DeleteRoom", "MeetingRoomBooking")',
-                            type: 'POST',
-                            data: formData,
-                            processData: false,
-                            contentType: false,
-                            success: function(response) {
-                                if (response.success) {
-                                    Swal.fire({
-                                        icon: 'success',
-                                        title: 'Deleted!',
-                                        text: 'Room has been deleted successfully.',
-                                        timer: 1000,
-                                        showConfirmButton: false
-                                    }).then(() => {
-                                        location.reload();
-                                    });
-                                } else {
-                                    Swal.fire({
-                                        icon: 'error',
-                                        title: 'Error',
-                                        text: 'Failed to delete room: Please contact IT Admin',
-                                        confirmButtonColor: '#d33'
-                                    });
-                                }
-                            },
-                            error: function(xhr, status, error) {
+            // Show confirmation dialog
+            Swal.fire({
+                title: 'Are you sure?',
+                text: `Do you want to delete "${name}"? This action cannot be undone!`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // User confirmed, proceed with deletion
+                    const formData = new FormData();
+                    formData.append('meeting_room_id', id);
+                    formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+
+                    $.ajax({
+                        url: '@Url.Action("DeleteRoom", "MeetingRoomBooking")',
+                        type: 'POST',
+                        data: formData,
+                        processData: false,
+                        contentType: false,
+                        success: function(response) {
+                            if (response.success) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Deleted!',
+                                    text: 'Room has been deleted successfully.',
+                                    timer: 1000,
+                                    showConfirmButton: false
+                                }).then(() => {
+                                    location.reload();
+                                });
+                            } else {
                                 Swal.fire({
                                     icon: 'error',
                                     title: 'Error',
-                                    text: 'An error occurred: Please contact IT Admin',
+                                    text: 'Failed to delete room: Please contact IT Admin',
                                     confirmButtonColor: '#d33'
                                 });
                             }
-                        });
-                    }
-                });
+                        },
+                        error: function(xhr, status, error) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: 'An error occurred: Please contact IT Admin',
+                                confirmButtonColor: '#d33'
+                            });
+                        }
+                    });
+                }
             });
         });
     </script>

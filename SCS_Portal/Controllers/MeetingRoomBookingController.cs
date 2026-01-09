@@ -189,7 +189,7 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult CreateRoom(string meeting_room_name, string meeting_room_location, int meeting_room_capacity, bool meeting_room_isactive,
+        public IActionResult CreateRoom(string meeting_room_name, string? meeting_room_shortname, string meeting_room_location, int meeting_room_capacity, bool meeting_room_isactive,
             IFormFile? meeting_room_image, IFormFile? meeting_room_image2, IFormFile? meeting_room_image3, IFormFile? meeting_room_image4, IFormFile? meeting_room_image5)
         {
             try
@@ -198,6 +198,7 @@ namespace SCS_Portal.Controllers
                 var model = new MasMeetingRoomModel
                 {
                     meeting_room_name = meeting_room_name,
+                    meeting_room_shortname = meeting_room_shortname,
                     meeting_room_capacity = meeting_room_capacity,
                     meeting_room_isactive = meeting_room_isactive
                 };
@@ -274,7 +275,7 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult UpdateRoom(int meeting_room_id, string meeting_room_name, string meeting_room_location, int meeting_room_capacity, bool meeting_room_isactive,
+        public IActionResult UpdateRoom(int meeting_room_id, string meeting_room_name, string? meeting_room_shortname,string meeting_room_location, int meeting_room_capacity, bool meeting_room_isactive,
             IFormFile? meeting_room_image, IFormFile? meeting_room_image2, IFormFile? meeting_room_image3, IFormFile? meeting_room_image4, IFormFile? meeting_room_image5)
         {
             try
@@ -287,6 +288,7 @@ namespace SCS_Portal.Controllers
 
                 // Update basic fields
                 room.meeting_room_name = meeting_room_name;
+                room.meeting_room_shortname = meeting_room_shortname;
                 room.meeting_room_capacity = meeting_room_capacity;
                 room.meeting_room_isactive = meeting_room_isactive;
 
@@ -650,6 +652,88 @@ namespace SCS_Portal.Controllers
                 _pgcontext.SaveChanges();
 
                 return Json(new { success = true, message = "Booking created successfully" });
+            }
+            catch (Exception ex)
+            {
+                var innerMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                return Json(new {
+                    success = false,
+                    message = $"{ex.Message} | Inner: {innerMessage}"
+                });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult UpdateBooking(int booking_id, string booking_title, DateTime booking_from, DateTime booking_to, string? booking_reason, string booking_visitor_group, int booking_participant_number)
+        {
+            try
+            {
+                var culture = System.Globalization.CultureInfo.InvariantCulture;
+                var booking = _pgcontext.TrnBooking.Find(booking_id);
+                if (booking == null)
+                {
+                    return Json(new { success = false, message = "Booking not found" });
+                }
+
+                // Parse visitor group enum from string
+                if (!Enum.TryParse<booking_visitor_group_type>(booking_visitor_group, true, out var visitorGroupEnum))
+                {
+                    return Json(new { success = false, message = $"Invalid visitor group value: '{booking_visitor_group}'" });
+                }
+
+                // Validate booking_from is not in the past
+                if (booking_from < DateTime.Now)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = $"Booking cannot be made for past dates or times."
+                    });
+                }
+
+                if (booking_to < DateTime.Now)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = $"Booking cannot be updated. The booking has already ended."
+                    });
+                }
+
+                // Check for time overlap with pending or approved bookings for the same room (excluding current booking)
+                var overlappingBooking = _pgcontext.TrnBooking
+                     .Where(b => b.meeting_room_id == booking.meeting_room_id)
+                     .Where(b => b.booking_id != booking_id) // Exclude current booking
+                     .Where(b => b.booking_request_status == booking_request_status_type.pending ||
+                                 b.booking_request_status == booking_request_status_type.approved)
+                     .Where(b => b.booking_from < booking_to && b.booking_to > booking_from)
+                     .FirstOrDefault();
+
+                if (overlappingBooking != null)
+                {
+                    return Json(new {
+                        success = false,
+                        message = $"This room is already booked from {overlappingBooking.booking_from.ToString("d MMM, HH:mm yyyy", culture)} to {overlappingBooking.booking_to.ToString("d MMM, HH:mm yyyy", culture)}. Please choose a different time."
+                    });
+                }
+
+                // Update booking fields
+                booking.booking_title = booking_title;
+                booking.booking_from = booking_from;
+                booking.booking_to = booking_to;
+                booking.booking_reason = booking_reason;
+                booking.booking_visitor_group = visitorGroupEnum;
+                booking.booking_participant_number = booking_participant_number;
+
+                // Set audit fields
+                var employee_id_str = HttpContext.Session.GetString("employee_id");
+                booking.modified_by = employee_id_str;
+                booking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+
+                _pgcontext.SaveChanges();
+
+                return Json(new { success = true, message = "Booking updated successfully" });
             }
             catch (Exception ex)
             {

@@ -1,4 +1,4 @@
-﻿@import url('https://fonts.googleapis.com/css2?family=Kanit:wght@100;200;300&display=swap');
+﻿﻿@import url('https://fonts.googleapis.com/css2?family=Kanit:wght@100;200;300&display=swap');
 
 * {
     margin: 0;
@@ -313,6 +313,8 @@ img {
     max-width: 250px;
     color: #d3e9ff;
     transition: all 0.3s;
+    overflow-y: auto;
+    max-height: 100vh; 
 }
 
     #sidebar.active {
@@ -329,13 +331,13 @@ img {
             justify-content: center;
         }
 
-        #sidebar.active span.nav-link > span {
-            display: none;
-        }
+            #sidebar.active span.nav-link > span {
+                display: none;
+            }
 
-        #sidebar.active span.nav-link > span .badge {
-            display: none;
-        }
+                #sidebar.active span.nav-link > span .badge {
+                    display: none;
+                }
 
         #sidebar.active .dd-list {
             display: none !important;
@@ -392,8 +394,13 @@ img {
         }
 
         #sidebar.active:hover span.nav-link > span {
-            display: inline-block;
+            display: inline-flex !important;
+            align-items: center;
+            gap: 0.25rem;
+            white-space: nowrap;
+            flex-wrap: nowrap;
         }
+
 
         #sidebar.active:hover i:not(.icons) {
             font-size: 1rem;
@@ -401,6 +408,7 @@ img {
 
         #sidebar.active:hover i.icons {
             display: inline;
+            flex-shrink: 0;
         }
 
         /* Only show dropdowns on hover if they were already open (visible) */
@@ -635,7 +643,15 @@ a.profile {
         transition: left 0.3s;
         min-width: 250px !important;
         max-width: 250px !important;
+        overflow-y: auto; 
+        overflow-x: hidden; 
     }
+
+        #sidebar .badge,
+        #sidebar.active .badge,
+        #sidebar.active span.nav-link > span .badge {
+            display: inline-block !important;
+        }
 
         /* Force full width on mobile - override desktop collapsed styles */
         #sidebar.active {
@@ -655,6 +671,7 @@ a.profile {
                 #sidebar span.nav-link > span,
                 #sidebar.active span.nav-link > span {
                     display: inline-block !important;
+
                 }
 
             #sidebar i.icons,
@@ -671,6 +688,7 @@ a.profile {
             #sidebar.active hr {
                 display: block !important;
             }
+
 
             #sidebar .position-absolute.bottom-0,
             #sidebar.active .position-absolute.bottom-0 {
@@ -742,10 +760,10 @@ a.profile {
         transition: none;
     }
 
-    #content.active {
-        max-width: 100% !important;
-        width: 100% !important;
-    }
+        #content.active {
+            max-width: 100% !important;
+            width: 100% !important;
+        }
 }
 
 .dropdown-option {
@@ -1371,4 +1389,41 @@ input.dropfile::file-selector-button {
     #timeline-container::after {
         display: none;
     }
+}
+
+/* Fix chevron wrapping on all states */
+#sidebar span.nav-link > span {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+    flex-wrap: nowrap;
+    width: auto;
+    max-width: 100%;
+}
+
+#sidebar .dd-btn span.nav-link {
+    display: flex !important;
+    align-items: center;
+    width: 100%;
+}
+
+#sidebar i.icons {
+    flex-shrink: 0;
+    display: inline-block;
+    margin-left: auto;
+}
+
+/* Force proper display on hover */
+#sidebar.active:hover span.nav-link > span {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+    flex-wrap: nowrap;
+}
+
+#sidebar.active:hover i.icons {
+    flex-shrink: 0;
+    display: inline-block !important;
 }
