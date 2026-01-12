@@ -314,7 +314,6 @@ img {
     color: #d3e9ff;
     transition: all 0.3s;
     overflow-y: auto;
-    max-height: 100vh; 
 }
 
     #sidebar.active {
