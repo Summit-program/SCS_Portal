@@ -617,7 +617,7 @@
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error',
-                                        text: 'Failed to approve booking: Please contact IT Admin',
+                                        text: 'Failed to approve booking: '+response.message,
                                         confirmButtonColor: '#d33'
                                     });
                                 }
@@ -679,7 +679,7 @@
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error',
-                                        text: 'Failed to reject booking: Please contact IT Admin',
+                                        text: 'Failed to reject booking: '+response.message,
                                         confirmButtonColor: '#d33'
                                     });
                                 }
