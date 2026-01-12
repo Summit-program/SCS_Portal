@@ -453,6 +453,14 @@ img {
         padding: 20px;
     }
 
+    #sidebar.active span:not(.badge) {
+        display: none !important;
+    }
+
+    #sidebar.active:hover span:not(.badge) {
+        display: inline-block !important;
+    }
+
     #sidebar ul p {
         color: var(--bs-white);
         padding: 10px;

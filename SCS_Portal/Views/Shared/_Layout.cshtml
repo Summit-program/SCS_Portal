@@ -387,6 +387,20 @@
                 }
             });
 
+            // Show text on hover when sidebar is collapsed
+            $('#sidebar').on('mouseenter', function() {
+                if ($(this).hasClass('active')) {
+                    $('#sidebar ul.components li span.nav-link > span').show();
+                }
+            });
+
+            // Hide text when mouse leaves if sidebar is still collapsed
+            $('#sidebar').on('mouseleave', function() {
+                if ($(this).hasClass('active')) {
+                    $('#sidebar ul.components li span.nav-link > span').hide();
+                }
+            });
+
             // Stop ALL propagation from sidebar on mobile
             if ($(window).width() <= 768) {
                 $('#sidebar').on('click', function(e) {
