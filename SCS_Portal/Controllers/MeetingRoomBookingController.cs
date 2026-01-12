@@ -756,40 +756,38 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "Booking not found" });
                 }
 
-                if (booking.booking_from <= DateTime.Now)
+                if (!Enum.TryParse<booking_request_status_type>(status, out var newStatus))
+                {
+                    return Json(new { success = false, message = "Invalid status value" });
+                }
+
+                if (newStatus == booking_request_status_type.canceled && booking.booking_from <= DateTime.Now)
                 {
                     return Json(new { success = false, message = "Cannot cancel a booking that has already started or passed" });
                 }
 
-                // Parse and update status
-                if (Enum.TryParse<booking_request_status_type>(status, out var newStatus))
+                booking.booking_request_status = newStatus;
+
+                var employee_id = HttpContext.Session.GetString("employee_id");
+                if (int.TryParse(employee_id, out int empId))
                 {
-                    booking.booking_request_status = newStatus;
-
-                    // Set audit fields
-                    var employee_id = HttpContext.Session.GetString("employee_id");
-                    if (int.TryParse(employee_id, out int empId))
-                    {
-                        booking.booking_approved_by = empId;
-                    }
-                    var now = DateTime.Now;
-                    booking.booking_approved_on = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
-                    booking.modified_by = employee_id;
-                    booking.modified_date = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
-
-                    _pgcontext.SaveChanges();
-
-                    return Json(new { success = true, message = $"Booking status updated to {status}" });
+                    booking.booking_approved_by = empId;
                 }
-                else
-                {
-                    return Json(new { success = false, message = "Invalid status value" });
-                }
+
+                var now = DateTime.Now;
+                booking.booking_approved_on = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
+                booking.modified_by = employee_id;
+                booking.modified_date = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
+
+                _pgcontext.SaveChanges();
+
+                return Json(new { success = true, message = $"Booking status updated to {status}" });
             }
             catch (Exception ex)
             {
                 var innerMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
-                return Json(new {
+                return Json(new
+                {
                     success = false,
                     message = $"{ex.Message} | Inner: {innerMessage}"
                 });
