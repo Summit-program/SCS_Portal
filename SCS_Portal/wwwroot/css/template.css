@@ -454,12 +454,12 @@ img {
     }
 
     #sidebar.active span:not(.badge) {
-        display: none !important;
-    }
+    display: none !important;
+}
 
-    #sidebar.active:hover span:not(.badge) {
-        display: inline-block !important;
-    }
+#sidebar.active:hover span:not(.badge) {
+    display: inline-block !important;
+}
 
     #sidebar ul p {
         color: var(--bs-white);
