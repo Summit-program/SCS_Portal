@@ -1,8 +1,630 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@{
+    ViewData["Title"] = "S1 - Digitalize";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<style>
+    /* Hero Section */
+    .s1-hero {
+        background: linear-gradient(135deg, #002838 0%, #036986 50%, #19A6CE 100%);
+        color: white;
+        padding: 5rem 2rem;
+        border-radius: 24px;
+        margin-bottom: 2.5rem;
+        position: relative;
+        overflow: hidden;
+        text-align: center;
+    }
+
+    .s1-hero::before {
+        content: '';
+        position: absolute;
+        top: -100px;
+        right: -100px;
+        width: 400px;
+        height: 400px;
+        background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+        animation: float 6s ease-in-out infinite;
+    }
+
+    .s1-hero::after {
+        content: '';
+        position: absolute;
+        bottom: -150px;
+        left: -100px;
+        width: 500px;
+        height: 500px;
+        background: radial-gradient(circle, rgba(22,199,155,0.15) 0%, transparent 70%);
+        animation: float 8s ease-in-out infinite reverse;
+    }
+
+    @@keyframes float {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        50% { transform: translateY(-20px) rotate(5deg); }
+    }
+
+    @@keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(30px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @@keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+    }
+
+    @@keyframes shimmer {
+        0% { background-position: -200% center; }
+        100% { background-position: 200% center; }
+    }
+
+    .s1-hero-content {
+        position: relative;
+        z-index: 1;
+        animation: fadeInUp 0.8s ease-out;
+    }
+
+    .s1-hero .badge-new {
+        background: linear-gradient(135deg, #16C79B, #3AD0AA);
+        padding: 0.5rem 1.5rem;
+        border-radius: 50px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        display: inline-block;
+        margin-bottom: 1.5rem;
+        animation: pulse 2s ease-in-out infinite;
+    }
+
+    .s1-hero h1 {
+        font-size: 4rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+        background: linear-gradient(90deg, #fff, #67C5E0, #fff);
+        background-size: 200% auto;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        animation: shimmer 3s linear infinite;
+    }
+
+    .s1-hero h2 {
+        font-size: 1.6rem;
+        font-weight: 300;
+        opacity: 0.95;
+        margin-bottom: 2rem;
+    }
+
+    .s1-tagline {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin-top: 2rem;
+    }
+
+    .s1-tagline span {
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        padding: 0.75rem 2rem;
+        border-radius: 50px;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+    }
+
+    .s1-tagline span:hover {
+        background: rgba(255, 255, 255, 0.25);
+        transform: translateY(-3px);
+    }
+
+    /* Stats Section */
+    .s1-stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1.5rem;
+        margin-bottom: 2.5rem;
+    }
+
+    .stat-card {
+        background: white;
+        border-radius: 20px;
+        padding: 2rem 1.5rem;
+        text-align: center;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, var(--co-blue-two), var(--co-green-two));
+    }
+
+    .stat-card:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    }
+
+    .stat-card i {
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+        background: linear-gradient(135deg, var(--co-blue-two), var(--co-green-two));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .stat-card h4 {
+        font-size: 0.95rem;
+        color: var(--co-black-two);
+        margin: 0;
+        font-weight: 500;
+    }
+
+    /* Section Cards */
+    .s1-section {
+        background: white;
+        border-radius: 24px;
+        padding: 3rem;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.06);
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .s1-section::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, transparent 0%, rgba(25, 166, 206, 0.03) 100%);
+        pointer-events: none;
+    }
+
+    .s1-section:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 25px 80px rgba(0, 0, 0, 0.12);
+    }
+
+    .s1-section-header {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .s1-section-icon {
+        width: 70px;
+        height: 70px;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        position: relative;
+        flex-shrink: 0;
+    }
+
+    .s1-section-icon::after {
+        content: '';
+        position: absolute;
+        inset: -3px;
+        border-radius: 22px;
+        background: inherit;
+        opacity: 0.3;
+        z-index: -1;
+    }
+
+    .s1-section h3 {
+        font-size: 1.75rem;
+        font-weight: 600;
+        color: var(--co-black-one);
+        margin: 0;
+    }
+
+    .s1-section p {
+        color: var(--co-black-three);
+        line-height: 1.9;
+        font-size: 1.05rem;
+    }
+
+    /* Highlight Pills */
+    .s1-highlight {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin: 1.5rem 0;
+    }
+
+    .s1-highlight span {
+        background: linear-gradient(135deg, var(--co-blue-four), #e8f7fc);
+        color: var(--co-blue-one);
+        padding: 0.6rem 1.25rem;
+        border-radius: 12px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        border: 1px solid rgba(25, 166, 206, 0.2);
+        transition: all 0.3s ease;
+    }
+
+    .s1-highlight span:hover {
+        transform: scale(1.05);
+        box-shadow: 0 5px 20px rgba(25, 166, 206, 0.3);
+    }
+
+    /* Pain Points */
+    .pain-points {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+        margin: 1.5rem 0;
+    }
+
+    .pain-point {
+        background: linear-gradient(135deg, #fff5f5, #ffe8e8);
+        border: 1px solid rgba(242, 76, 76, 0.2);
+        color: var(--co-red-one);
+        padding: 1.25rem;
+        border-radius: 16px;
+        text-align: center;
+        font-weight: 600;
+        font-size: 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        transition: all 0.3s ease;
+    }
+
+    .pain-point:hover {
+        transform: scale(1.02);
+        box-shadow: 0 5px 20px rgba(242, 76, 76, 0.2);
+    }
+
+    .pain-point i {
+        font-size: 1.2rem;
+    }
+
+    /* Transform Arrows */
+    .s1-transform {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin: 1rem 0;
+        flex-wrap: wrap;
+    }
+
+    .s1-transform .from {
+        background: linear-gradient(135deg, #727881, #545A64);
+        color: white;
+        padding: 0.75rem 1.5rem;
+        border-radius: 12px;
+        font-size: 0.95rem;
+        font-weight: 500;
+    }
+
+    .s1-transform .arrow {
+        width: 40px;
+        height: 40px;
+        background: linear-gradient(135deg, var(--co-blue-two), var(--co-green-two));
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 1.2rem;
+        animation: pulse 2s ease-in-out infinite;
+    }
+
+    .s1-transform .to {
+        background: linear-gradient(135deg, var(--co-blue-two), var(--co-green-two));
+        color: white;
+        padding: 0.75rem 1.5rem;
+        border-radius: 12px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        box-shadow: 0 5px 20px rgba(25, 166, 206, 0.3);
+    }
+
+    /* Benefits List */
+    .s1-list {
+        list-style: none;
+        padding: 0;
+        margin: 1.5rem 0;
+    }
+
+    .s1-list li {
+        padding: 1rem 0;
+        padding-left: 3rem;
+        position: relative;
+        color: var(--co-black-two);
+        font-size: 1.05rem;
+        border-bottom: 1px solid rgba(0,0,0,0.05);
+    }
+
+    .s1-list li:last-child {
+        border-bottom: none;
+    }
+
+    .s1-list li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 24px;
+        height: 24px;
+        background: linear-gradient(135deg, var(--co-green-two), var(--co-green-three));
+        border-radius: 50%;
+    }
+
+    .s1-list li::after {
+        content: '\2713';
+        position: absolute;
+        left: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: white;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+
+    /* Info Box */
+    .s1-info-box {
+        background: linear-gradient(135deg, #e8f7fc, #f0fdf4);
+        border: 2px solid rgba(25, 166, 206, 0.2);
+        border-radius: 20px;
+        padding: 2.5rem;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .s1-info-box::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -50%;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(circle, rgba(22,199,155,0.1) 0%, transparent 70%);
+    }
+
+    .s1-info-box i {
+        font-size: 3rem;
+        background: linear-gradient(135deg, var(--co-blue-two), var(--co-green-two));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 1rem;
+        display: block;
+    }
+
+    .s1-info-box p {
+        font-size: 1.15rem;
+        color: var(--co-black-two);
+        margin: 0;
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Footer */
+    .s1-footer {
+        background: linear-gradient(135deg, #002838 0%, #036986 50%, #008563 100%);
+        color: white;
+        padding: 4rem 2rem;
+        border-radius: 24px;
+        text-align: center;
+        margin-top: 2.5rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .s1-footer::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .s1-footer h3 {
+        font-size: 2.5rem;
+        font-weight: 300;
+        margin-bottom: 1.5rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .s1-footer .quote {
+        font-size: 1.3rem;
+        font-style: italic;
+        padding: 1.5rem 3rem;
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 16px;
+        display: inline-block;
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Responsive */
+    @@media (max-width: 992px) {
+        .s1-stats {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .s1-hero h1 {
+            font-size: 2.5rem;
+        }
+
+        .s1-hero h2 {
+            font-size: 1.2rem;
+        }
+
+        .s1-section {
+            padding: 2rem;
+        }
+
+        .s1-stats {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .pain-points {
+            grid-template-columns: 1fr;
+        }
+
+        .s1-section-header {
+            flex-direction: column;
+            text-align: center;
+        }
+
+        .s1-footer .quote {
+            padding: 1rem 1.5rem;
+            font-size: 1.1rem;
+        }
+    }
+</style>
+
+<!-- Hero Section -->
+<div class="s1-hero">
+    <div class="s1-hero-content">
+        <span class="badge-new">Digital Transformation 2025</span>
+        <h1>S1 – Digitalize</h1>
+        <h2>SCS One Digitalize Portal</h2>
+        <div class="s1-tagline">
+            <span><i class="bi bi-building me-2"></i>One Company</span>
+            <span><i class="bi bi-grid-3x3-gap me-2"></i>One Platform</span>
+            <span><i class="bi bi-arrow-repeat me-2"></i>One Way of Working</span>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Section -->
+<div class="s1-stats">
+    <div class="stat-card">
+        <i class="bi bi-people-fill"></i>
+        <h4>People</h4>
+    </div>
+    <div class="stat-card">
+        <i class="bi bi-database-fill"></i>
+        <h4>Data</h4>
+    </div>
+    <div class="stat-card">
+        <i class="bi bi-gear-fill"></i>
+        <h4>Systems</h4>
+    </div>
+    <div class="stat-card">
+        <i class="bi bi-robot"></i>
+        <h4>AI</h4>
+    </div>
+</div>
+
+<!-- Main Content -->
+<div class="row mb-4 g-4">
+    <div class="col-lg-6">
+        <div class="s1-section h-100">
+            <div class="s1-section-header">
+                <div class="s1-section-icon bg-blue-two text-white">
+                    <i class="bi bi-question-circle-fill"></i>
+                </div>
+                <h3>What is S1?</h3>
+            </div>
+            <p>S1 คือพื้นที่ทำงานดิจิทัลหนึ่งเดียวของ SCS ที่รวมทุกสิ่งเข้าด้วยกัน</p>
+            <div class="s1-highlight">
+                <span><i class="bi bi-people me-1"></i>คน</span>
+                <span><i class="bi bi-bar-chart me-1"></i>ข้อมูล</span>
+                <span><i class="bi bi-cpu me-1"></i>ระบบ</span>
+                <span><i class="bi bi-stars me-1"></i>AI</span>
+            </div>
+            <p>ให้ทำงานร่วมกันแบบไร้รอยต่อ</p>
+            <div class="mt-4 p-3 rounded-4" style="background: linear-gradient(135deg, #f8f9fa, #e9ecef);">
+                <p class="mb-0">
+                    <strong>จากองค์กรที่ทำงานแยกส่วน</strong><br>
+                    <span class="font-blue-two fs-5">สู่บริษัทที่เคลื่อนไหวเป็น <strong>"หนึ่งเดียว"</strong></span>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="s1-section h-100">
+            <div class="s1-section-header">
+                <div class="s1-section-icon bg-orange-two text-white">
+                    <i class="bi bi-lightbulb-fill"></i>
+                </div>
+                <h3>Why S1?</h3>
+            </div>
+            <p>เพราะวิธีทำงานแบบเดิม...</p>
+            <div class="pain-points">
+                <div class="pain-point"><i class="bi bi-hourglass-split"></i> ช้า</div>
+                <div class="pain-point"><i class="bi bi-arrow-repeat"></i> ซ้ำ</div>
+                <div class="pain-point"><i class="bi bi-diagram-3"></i> ข้อมูลไม่เชื่อมกัน</div>
+                <div class="pain-point"><i class="bi bi-exclamation-triangle"></i> เสี่ยงต่อความผิดพลาด</div>
+            </div>
+            <p class="mt-4"><strong>S1 จะเปลี่ยนวิธีทำงานของ SCS</strong></p>
+            <div class="s1-transform">
+                <span class="from">Manual</span>
+                <span class="arrow"><i class="bi bi-arrow-right"></i></span>
+                <span class="to">Digital</span>
+            </div>
+            <div class="s1-transform">
+                <span class="from">ต่างคนต่างทำ</span>
+                <span class="arrow"><i class="bi bi-arrow-right"></i></span>
+                <span class="to">One Integrated System</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- What it means section -->
+<div class="s1-section">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-6">
+            <div class="s1-section-header">
+                <div class="s1-section-icon bg-green-two text-white">
+                    <i class="bi bi-person-check-fill"></i>
+                </div>
+                <h3>What it means for you</h3>
+            </div>
+            <p>S1 ทำให้พนักงาน</p>
+            <ul class="s1-list">
+                <li>เข้าถึงทุกข้อมูลจากจุดเดียว</li>
+                <li>ใช้ AI ช่วยคิด ช่วยสรุป ช่วยทำงาน</li>
+                <li>ทำงานเร็วขึ้น แม่นยำขึ้น</li>
+                <li>มีเวลาทำงานที่มีมูลค่าสูงขึ้น</li>
+            </ul>
+        </div>
+        <div class="col-lg-6">
+            <div class="s1-info-box">
+                <i class="bi bi-lightbulb"></i>
+                <p>
+                    <strong style="font-size: 1.3rem;">S1 ไม่ได้แทนที่คุณ</strong><br><br>
+                    แต่ช่วยให้คุณ<br>
+                    <span class="font-blue-two" style="font-size: 1.4rem; font-weight: 600;">เก่งขึ้น เร็วขึ้น</span><br>
+                    และ <span class="font-green-two" style="font-size: 1.4rem; font-weight: 600;">มีคุณค่ามากขึ้น</span>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Footer -->
+<div class="s1-footer">
+    <h3>S1 = Digital Workplace of SCS</h3>
+    <div class="quote">
+        "เมื่อทุกคนอยู่บน S1<br>SCS จะทำงานเป็นหนึ่งเดียว"
+    </div>
 </div>

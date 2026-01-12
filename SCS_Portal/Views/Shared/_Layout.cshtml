@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - SCS_Portal</title>
+    <title>S1 - Digitalize</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/css/template.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
@@ -39,7 +39,9 @@
             {
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
-                        <img src="~/images/scs_logo.png" class="logo" />
+                        <a asp-controller="Home" asp-action="Index">
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
+                        </a>
                     </div>
 
                     <ul class="list-unstyled components">
@@ -176,7 +178,9 @@
             {
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
-                        <img src="~/images/scs_logo.png" class="logo" />
+                        <a asp-controller="Home" asp-action="Index">
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
+                        </a>
                     </div>
 
                     <ul class="list-unstyled components">
@@ -387,20 +391,6 @@
                 }
             });
 
-
-            // Show text on hover when sidebar is collapsed
-            $('#sidebar').on('mouseenter', function() {
-                if ($(this).hasClass('active')) {
-                    $('#sidebar ul.components li span.nav-link > span').show();
-                }
-            });
-
-            // Hide text when mouse leaves if sidebar is still collapsed
-            $('#sidebar').on('mouseleave', function() {
-                if ($(this).hasClass('active')) {
-                    $('#sidebar ul.components li span.nav-link > span').hide();
-                }
-            });
 
             // Stop ALL propagation from sidebar on mobile
             if ($(window).width() <= 768) {

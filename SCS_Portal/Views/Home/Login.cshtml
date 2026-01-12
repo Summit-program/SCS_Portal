@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - SCS Portal</title>
+    <title>S1 - Digitalize</title>
 
 @{
     Layout = null;
@@ -118,7 +118,7 @@
 
             if (data.success) {
                 const empIdBase64 = btoa(data.employee_id);
-                const baseUrl = '@Url.Action("RoomBooking", "MeetingRoomBooking")';
+                const baseUrl = '@Url.Action("Index", "Home")';
 
                 Swal.fire({
                     title: 'Login Successful!',

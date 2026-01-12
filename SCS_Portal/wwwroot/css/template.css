@@ -331,7 +331,7 @@ img {
         }
 
             #sidebar.active span.nav-link > span {
-                display: none;
+                display: none !important;
             }
 
                 #sidebar.active span.nav-link > span .badge {
@@ -451,14 +451,6 @@ img {
     #sidebar .sidebar-header {
         padding: 20px;
     }
-
-    #sidebar.active span:not(.badge) {
-    display: none !important;
-}
-
-#sidebar.active:hover span:not(.badge) {
-    display: inline-block !important;
-}
 
     #sidebar ul p {
         color: var(--bs-white);
@@ -650,8 +642,8 @@ a.profile {
         transition: left 0.3s;
         min-width: 250px !important;
         max-width: 250px !important;
-        overflow-y: auto; 
-        overflow-x: hidden; 
+        overflow-y: auto;
+        overflow-x: hidden;
     }
 
         #sidebar .badge,
@@ -678,7 +670,6 @@ a.profile {
                 #sidebar span.nav-link > span,
                 #sidebar.active span.nav-link > span {
                     display: inline-block !important;
-
                 }
 
             #sidebar i.icons,
@@ -689,6 +680,10 @@ a.profile {
             #sidebar .dd-list,
             #sidebar.active .dd-list {
                 display: block !important;
+            }
+
+            .dd-list:not([style*="display: block"]) {
+                display: none;
             }
 
             #sidebar hr,
