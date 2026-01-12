@@ -153,9 +153,9 @@ namespace SCS_Portal.Controllers
             {
                 var cookieOptions = new CookieOptions
                 {
-                    Expires = DateTimeOffset.Now.AddYears(10), // Cookie lasts 10 years
+                    Expires = DateTimeOffset.Now.AddDays(30),
                     HttpOnly = true,
-                    Secure = true,
+                    Secure = HttpContext.Request.IsHttps,
                     SameSite = SameSiteMode.Lax
                 };
                 Response.Cookies.Append("employee_id", user.PersonCode, cookieOptions);

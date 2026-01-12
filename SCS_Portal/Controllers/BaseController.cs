@@ -54,7 +54,8 @@ namespace SCS_Portal.Controllers
             // If session is empty, check for Remember Me cookie
             if (string.IsNullOrEmpty(employee_id))
             {
-                if (HttpContext.Request.Cookies.TryGetValue("employee_id", out var cookieValue))
+                if (HttpContext.Request.Cookies.TryGetValue("employee_id", out var cookieValue)
+                    && !string.IsNullOrEmpty(cookieValue))
                 {
                     employee_id = cookieValue;
                     // Restore session from cookie
