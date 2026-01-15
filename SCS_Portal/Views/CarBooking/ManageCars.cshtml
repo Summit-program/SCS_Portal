@@ -1,0 +1,832 @@
+@addTagHelper *, SCS_Portal
+@model IEnumerable<MasCarModel>
+@using SCS_Portal.Models
+@using SCS_Portal.Models.Enums
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Cars</h4>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCarModal">
+        <i class="bi bi-plus-circle me-1"></i> Create Car
+    </button>
+</div>
+
+<div class="d-flex justify-content-end mb-3">
+    <div class="col-3">
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control" placeholder="Search cars..." id="manageCarsTable-search">
+            <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+        </div>
+    </div>
+</div>
+
+<datatable id="manageCarsTable" sort-direction="asc">
+    <dt-thead>
+        <tr>
+            <dt-th col="1" sortable="true">#</dt-th>
+            <dt-th col="2" sortable="true">License Plate</dt-th>
+            <dt-th col="2">Make</dt-th>
+            <dt-th col="2">Model</dt-th>
+            <dt-th col="1" sortable="true">Seats</dt-th>
+            <dt-th col="1">Transmission</dt-th>
+            <dt-th col="1">Fuel Type</dt-th>
+            <dt-th col="1" sortable="true">Status</dt-th>
+            <dt-th col="1">Edit</dt-th>
+            <dt-th col="1">Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @{
+            foreach (var car in Model)
+            {
+                <tr>
+                    <td>@car.car_id</td>
+                    <td>
+                        <a href="#" class="view-car-btn text-decoration-none"
+                           data-id="@car.car_id"
+                           data-licenseplate="@car.car_license_plate"
+                           data-category="@car.car_category"
+                           data-make="@car.car_make"
+                           data-model="@car.car_model"
+                           data-year="@car.car_year"
+                           data-vin="@car.car_vin"
+                           data-color="@car.car_color"
+                           data-seat="@car.car_seat"
+                           data-transmission="@car.car_transmission"
+                           data-fueltype="@car.car_fuel_type"
+                           data-isactive="@car.car_isactive.ToString().ToLower()"
+                           data-image="@car.car_image"
+                           data-image2="@car.car_image2"
+                           data-image3="@car.car_image3"
+                           data-image4="@car.car_image4"
+                           data-image5="@car.car_image5"
+                           data-latestmaintenance="@car.car_latest_maintenance?.ToString("yyyy-MM-dd")"
+                           data-nextmaintenance="@car.car_next_maintenance?.ToString("yyyy-MM-dd")"
+                           data-nextmaintenancemileage="@car.car_next_maintenance_mileage"
+                           data-firstmileage="@car.car_first_mileage">
+                            @car.car_license_plate
+                        </a>
+                        @{
+                            var carsNeedingMaintenanceIds = ViewBag.CarsNeedingMaintenanceIds as List<int>;
+                            if (carsNeedingMaintenanceIds != null && carsNeedingMaintenanceIds.Contains(car.car_id))
+                            {
+                                <span class="badge text-bg-warning text-dark ms-2">                                   
+                                    <i class="bi bi-exclamation-triangle"></i>
+                                </span>
+                            }
+                        }
+                    </td>
+                    <td>@car.car_make</td>
+                    <td>@car.car_model</td>
+                    <td>@car.car_seat</td>
+                    <td>@car.car_transmission</td>
+                    <td>@car.car_fuel_type</td>
+                    <td>
+                        <span class="@(car.car_isactive ? "text-success" : "text-danger")">
+                            @(car.car_isactive ? "Active" : "Inactive")
+                        </span>
+                    </td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 edit-car-btn"
+                                data-id="@car.car_id"
+                                data-licenseplate="@car.car_license_plate"
+                                data-category="@car.car_category"
+                                data-make="@car.car_make"
+                                data-model="@car.car_model"
+                                data-year="@car.car_year"
+                                data-vin="@car.car_vin"
+                                data-color="@car.car_color"
+                                data-seat="@car.car_seat"
+                                data-transmission="@car.car_transmission"
+                                data-fueltype="@car.car_fuel_type"
+                                data-isactive="@car.car_isactive.ToString().ToLower()"
+                                data-image="@car.car_image"
+                                data-image2="@car.car_image2"
+                                data-image3="@car.car_image3"
+                                data-image4="@car.car_image4"
+                                data-image5="@car.car_image5"
+                                data-latestmaintenance="@car.car_latest_maintenance?.ToString("yyyy-MM-dd")"
+                                data-nextmaintenance="@car.car_next_maintenance?.ToString("yyyy-MM-dd")"
+                                data-nextmaintenancemileage="@car.car_next_maintenance_mileage"
+                                data-firstmileage="@car.car_first_mileage">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                    </td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 delete-car-btn" data-id="@car.car_id" data-name="@car.car_license_plate">
+                            <i class="bi bi-trash text-danger"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="createCarModal" title="Create Car" size="modal-xl" mode="create">
+    <form id="createCarForm">
+        @Html.AntiForgeryToken()
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">License Plate <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="car_license_plate" id="create-car-licenseplate" required placeholder="Enter license plate">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Category <span class="text-danger">*</span></label>
+                    <select class="form-select" name="car_category" id="create-car-category" required>
+                        <option value="">-- Select Category --</option>
+                        @foreach (var category in Enum.GetValues(typeof(car_category_type)))
+                        {
+                            <option value="@category.ToString()">@category</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Make <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="car_make" id="create-car-make" placeholder="Enter make (e.g., Toyota)" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Model <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="car_model" id="create-car-model" placeholder="Enter model (e.g., Camry)" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Year</label>
+                    <input type="number" class="form-control" name="car_year" id="create-car-year" placeholder="Enter year" min="1900" max="2100">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">VIN</label>
+                    <input type="text" class="form-control" name="car_vin" id="create-car-vin" placeholder="Enter VIN">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Color</label>
+                    <input type="text" class="form-control" name="car_color" id="create-car-color" placeholder="Enter color">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Seats</label>
+                    <input type="number" class="form-control" name="car_seat" id="create-car-seat" placeholder="Enter number of seats" min="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Transmission <span class="text-danger">*</span></label>
+                    <select class="form-select" name="car_transmission" id="create-car-transmission" required>
+                        <option value="">-- Select Transmission --</option>
+                        @foreach (var transmission in Enum.GetValues(typeof(car_transmission_type)))
+                        {
+                            <option value="@transmission.ToString()">@transmission</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Fuel Type <span class="text-danger">*</span></label>
+                    <select class="form-select" name="car_fuel_type" id="create-car-fueltype" required>
+                        <option value="">-- Select Fuel Type --</option>
+                        @foreach (var fuelType in Enum.GetValues(typeof(car_fuel_type)))
+                        {
+                            <option value="@fuelType.ToString()">@fuelType</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Latest Maintenance</label>
+                    <input type="date" class="form-control" name="car_latest_maintenance" id="create-car-latestmaintenance">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Next Maintenance</label>
+                    <input type="date" class="form-control" name="car_next_maintenance" id="create-car-nextmaintenance">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Next Maintenance Mileage</label>
+                    <input type="number" class="form-control" name="car_next_maintenance_mileage" id="create-car-nextmaintenancemileage" placeholder="Enter Next Maintenance Mileage">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">First Mileage <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" name="car_first_mileage" id="create-car-firstmileage" placeholder="Enter first mileage" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select class="form-select" name="car_isactive" id="create-car-status">
+                        <option value="true" selected>Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col-12">
+                <label class="form-label">Car Images</label>
+                <div class="row g-2">
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 1 <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="car_image" data-preview="create-preview-img-1" accept="image/*" required>
+                        <div class="mt-1" id="create-image-preview-1" style="display: none;">
+                            <img id="create-preview-img-1" src="" alt="Preview 1" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 2</label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="car_image2" data-preview="create-preview-img-2" accept="image/*">
+                        <div class="mt-1" id="create-image-preview-2" style="display: none;">
+                            <img id="create-preview-img-2" src="" alt="Preview 2" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 3</label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="car_image3" data-preview="create-preview-img-3" accept="image/*">
+                        <div class="mt-1" id="create-image-preview-3" style="display: none;">
+                            <img id="create-preview-img-3" src="" alt="Preview 3" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 4</label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="car_image4" data-preview="create-preview-img-4" accept="image/*">
+                        <div class="mt-1" id="create-image-preview-4" style="display: none;">
+                            <img id="create-preview-img-4" src="" alt="Preview 4" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 5</label>
+                        <input type="file" class="form-control form-control-sm create-image-input" name="car_image5" data-preview="create-preview-img-5" accept="image/*">
+                        <div class="mt-1" id="create-image-preview-5" style="display: none;">
+                            <img id="create-preview-img-5" src="" alt="Preview 5" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editCarModal" title="Edit Car" size="modal-xl" mode="update">
+    <form id="editCarForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="car_id" id="edit-car-id">
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">License Plate <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="car_license_plate" id="edit-car-licenseplate" required placeholder="Enter license plate">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Category <span class="text-danger">*</span></label>
+                    <select class="form-select" name="car_category" id="edit-car-category" required>
+                        <option value="">-- Select Category --</option>
+                        @foreach (var category in Enum.GetValues(typeof(car_category_type)))
+                        {
+                            <option value="@category.ToString()">@category</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Make <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="car_make" id="edit-car-make" placeholder="Enter make (e.g., Toyota)" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Model <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="car_model" id="edit-car-model" placeholder="Enter model (e.g., Camry)" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Year</label>
+                    <input type="number" class="form-control" name="car_year" id="edit-car-year" placeholder="Enter year" min="1900" max="2100">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">VIN</label>
+                    <input type="text" class="form-control" name="car_vin" id="edit-car-vin" placeholder="Enter VIN">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Color</label>
+                    <input type="text" class="form-control" name="car_color" id="edit-car-color" placeholder="Enter color">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Seats</label>
+                    <input type="number" class="form-control" name="car_seat" id="edit-car-seat" placeholder="Enter number of seats" min="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Transmission <span class="text-danger">*</span></label>
+                    <select class="form-select" name="car_transmission" id="edit-car-transmission" required>
+                        <option value="">-- Select Transmission --</option>
+                        @foreach (var transmission in Enum.GetValues(typeof(car_transmission_type)))
+                        {
+                            <option value="@transmission.ToString()">@transmission</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Fuel Type <span class="text-danger">*</span></label>
+                    <select class="form-select" name="car_fuel_type" id="edit-car-fueltype" required>
+                        <option value="">-- Select Fuel Type --</option>
+                        @foreach (var fuelType in Enum.GetValues(typeof(car_fuel_type)))
+                        {
+                            <option value="@fuelType.ToString()">@fuelType</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Latest Maintenance</label>
+                    <input type="date" class="form-control" name="car_latest_maintenance" id="edit-car-latestmaintenance">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Next Maintenance</label>
+                    <input type="date" class="form-control" name="car_next_maintenance" id="edit-car-nextmaintenance">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Next Maintenance Mileage</label>
+                    <input type="number" class="form-control" name="car_next_maintenance_mileage" id="edit-car-nextmaintenancemileage" placeholder="Enter Next Maintenance Mileage">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">First Mileage <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" name="car_first_mileage" id="edit-car-firstmileage" placeholder="Enter first mileage" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select class="form-select" name="car_isactive" id="edit-car-status">
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col-12">
+                <label class="form-label">Car Images</label>
+                <div class="row g-2">
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 1</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="car_image" data-preview="edit-preview-img-1" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-1">
+                            <img id="edit-preview-img-1" src="" alt="Preview 1" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 2</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="car_image2" data-preview="edit-preview-img-2" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-2">
+                            <img id="edit-preview-img-2" src="" alt="Preview 2" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 3</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="car_image3" data-preview="edit-preview-img-3" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-3">
+                            <img id="edit-preview-img-3" src="" alt="Preview 3" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 4</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="car_image4" data-preview="edit-preview-img-4" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-4">
+                            <img id="edit-preview-img-4" src="" alt="Preview 4" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label class="form-label small">Image 5</label>
+                        <input type="file" class="form-control form-control-sm edit-image-input" name="car_image5" data-preview="edit-preview-img-5" accept="image/*">
+                        <div class="mt-1" id="edit-image-preview-5">
+                            <img id="edit-preview-img-5" src="" alt="Preview 5" class="img-thumbnail w-100" style="max-height: 120px; object-fit: cover;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<!-- View Car Modal -->
+<div class="modal fade" id="viewCarModal" tabindex="-1" aria-labelledby="viewCarModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewCarModalLabel">Car Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-borderless">
+                            <tr><th width="40%">License Plate</th><td id="view-licenseplate"></td></tr>
+                            <tr><th>Category</th><td id="view-category"></td></tr>
+                            <tr><th>Make</th><td id="view-make"></td></tr>
+                            <tr><th>Model</th><td id="view-model"></td></tr>
+                            <tr><th>Year</th><td id="view-year"></td></tr>
+                            <tr><th>VIN</th><td id="view-vin"></td></tr>
+                            <tr><th>Color</th><td id="view-color"></td></tr>
+                            <tr><th>Seats</th><td id="view-seat"></td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-borderless">
+                            <tr><th width="40%">Transmission</th><td id="view-transmission"></td></tr>
+                            <tr><th>Fuel Type</th><td id="view-fueltype"></td></tr>
+                            <tr><th>Status</th><td id="view-status"></td></tr>
+                            <tr><th>First Mileage</th><td id="view-firstmileage"></td></tr>
+                            <tr><th>Latest Maintenance</th><td id="view-latestmaintenance"></td></tr>
+                            <tr>
+                                <th>Next Maintenance</th>
+                                <td>
+                                    <span id="view-nextmaintenance"></span>
+                                    <span id="view-maintenance-date-warning"></span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Next Maintenance Mileage</th>
+                                <td>
+                                    <span id="view-nextmaintenancemileage"></span>
+                                    <span id="view-maintenance-mileage-warning"></span>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-12">
+                        <label class="form-label fw-bold">Images</label>
+                        <div class="row g-2" id="view-images-container">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Search functionality
+        document.getElementById('manageCarsTable-search').addEventListener('keyup', function() {
+            const searchValue = this.value.toLowerCase();
+            const tableRows = document.querySelectorAll('#manageCarsTableBody tr');
+            const cards = document.querySelectorAll('#manageCarsTable-cards .data-card');
+
+            tableRows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                if (text.includes(searchValue)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                if (text.includes(searchValue)) {
+                    card.style.display = '';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+
+        // View Car - Click on license plate
+        document.addEventListener('click', function(e) {
+            const btn = e.target.closest('.view-car-btn');
+            if (!btn) return;
+            e.preventDefault();
+
+            const carId = parseInt(btn.dataset.id);
+
+            const carsNeedingMaintenanceIds = @Html.Raw(Json.Serialize(ViewBag.CarsNeedingMaintenanceIds ?? new List<int>()));
+            const carsNeedingMaintenanceDateIds = @Html.Raw(Json.Serialize(ViewBag.CarsNeedingMaintenanceDateIds ?? new List<int>()));
+            const carsNeedingMaintenanceMileageIds = @Html.Raw(Json.Serialize(ViewBag.CarsNeedingMaintenanceMileageIds ?? new List<int>()));
+
+            const dateWarning = document.getElementById('view-maintenance-date-warning');
+            const mileageWarning = document.getElementById('view-maintenance-mileage-warning');
+
+
+            document.getElementById('view-licenseplate').textContent = btn.dataset.licenseplate || '-';
+            document.getElementById('view-category').textContent = btn.dataset.category || '-';
+            document.getElementById('view-make').textContent = btn.dataset.make || '-';
+            document.getElementById('view-model').textContent = btn.dataset.model || '-';
+            document.getElementById('view-year').textContent = btn.dataset.year || '-';
+            document.getElementById('view-vin').textContent = btn.dataset.vin || '-';
+            document.getElementById('view-color').textContent = btn.dataset.color || '-';
+            document.getElementById('view-seat').textContent = btn.dataset.seat || '-';
+            document.getElementById('view-transmission').textContent = btn.dataset.transmission || '-';
+            document.getElementById('view-fueltype').textContent = btn.dataset.fueltype || '-';
+            document.getElementById('view-firstmileage').textContent = btn.dataset.firstmileage || '-';
+
+            const latestMaintenanceDate = btn.dataset.latestmaintenance;
+            if (latestMaintenanceDate && latestMaintenanceDate !== '-') {
+                const date = new Date(latestMaintenanceDate);
+                const formatted = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })
+                document.getElementById('view-latestmaintenance').textContent = formatted;
+            } else {
+                document.getElementById('view-latestmaintenance').textContent = '-';
+            }
+
+            const nextMaintenanceDate = btn.dataset.nextmaintenance;
+            if (nextMaintenanceDate && nextMaintenanceDate !== '-') {
+                const date = new Date(nextMaintenanceDate);
+                const formatted = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })
+                document.getElementById('view-nextmaintenance').textContent = formatted;
+            } else {
+                document.getElementById('view-nextmaintenance').textContent = '-';
+            }
+
+            document.getElementById('view-nextmaintenancemileage').textContent = btn.dataset.nextmaintenancemileage || '-';
+
+            const isActive = btn.dataset.isactive === 'true';
+            document.getElementById('view-status').innerHTML = isActive
+                ? '<span class="text-success">Active</span>'
+                : '<span class="text-danger">Inactive</span>';
+
+            // Handle images
+            const images = [btn.dataset.image, btn.dataset.image2, btn.dataset.image3, btn.dataset.image4, btn.dataset.image5];
+            const container = document.getElementById('view-images-container');
+            container.innerHTML = '';
+
+            images.forEach((image, index) => {
+                if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
+                    const col = document.createElement('div');
+                    col.className = 'col-md-2 col-4';
+                    col.innerHTML = `<img src="/${image}" alt="Image ${index + 1}" class="img-thumbnail w-100" style="max-height: 150px; object-fit: cover;">`;
+                    container.appendChild(col);
+                }
+            });
+
+            if (carsNeedingMaintenanceDateIds.includes(carId)) {
+                dateWarning.innerHTML = '<span class="badge text-bg-warning text-dark ms-2"><i class="bi bi-exclamation-triangle"></i> Overdue</span>';
+            } else {
+                dateWarning.innerHTML = '';
+            }
+
+            if (carsNeedingMaintenanceMileageIds.includes(carId)) {
+                mileageWarning.innerHTML = '<span class="badge text-bg-warning text-dark ms-2"><i class="bi bi-exclamation-triangle"></i> Reached</span>';
+            } else {
+                mileageWarning.innerHTML = '';
+            }
+
+            if (container.children.length === 0) {
+                container.innerHTML = '<div class="col-12 text-muted">No images available</div>';
+            }
+
+            new bootstrap.Modal(document.getElementById('viewCarModal')).show();
+        });
+
+        // Create Car
+        document.getElementById('createCarModalSaveBtn').addEventListener('click', function() {
+            const form = document.getElementById('createCarForm');
+
+            // Validate form
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const formData = new FormData(form);
+
+            $.ajax({
+                url: '@Url.Action("CreateCar", "CarBooking")',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('createCarModal')).hide();
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: 'Car created successfully!',
+                            timer: 1000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Failed to create car: '+response.message,
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'An error occurred: '+response.message,
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        });
+
+        // Image preview for Create modal
+        document.querySelectorAll('.create-image-input').forEach(input => {
+            input.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                const previewId = this.getAttribute('data-preview');
+                const previewContainer = document.getElementById(previewId).parentElement;
+
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        document.getElementById(previewId).src = e.target.result;
+                        previewContainer.style.display = 'block';
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    previewContainer.style.display = 'none';
+                }
+            });
+        });
+
+        // Image preview for Edit modal
+        document.querySelectorAll('.edit-image-input').forEach(input => {
+            input.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                const previewId = this.getAttribute('data-preview');
+
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        document.getElementById(previewId).src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        });
+
+        // Edit Car - Open modal with data
+        document.addEventListener('click', function(e) {
+            const btn = e.target.closest('.edit-car-btn');
+            if (!btn) return;
+
+            const id = btn.dataset.id;
+            const licenseplate = btn.dataset.licenseplate;
+            const category = btn.dataset.category;
+            const make = btn.dataset.make;
+            const model = btn.dataset.model;
+            const year = btn.dataset.year;
+            const vin = btn.dataset.vin;
+            const color = btn.dataset.color;
+            const seat = btn.dataset.seat;
+            const transmission = btn.dataset.transmission;
+            const fueltype = btn.dataset.fueltype;
+            const isactive = btn.dataset.isactive;
+            const latestmaintenance = btn.dataset.latestmaintenance;
+            const nextmaintenance = btn.dataset.nextmaintenance;
+            const nextmaintenancemileage = btn.dataset.nextmaintenancemileage;
+            const firstmileage = btn.dataset.firstmileage;
+            const images = [
+                btn.dataset.image,
+                btn.dataset.image2,
+                btn.dataset.image3,
+                btn.dataset.image4,
+                btn.dataset.image5
+            ];
+
+            // Populate form
+            document.getElementById('edit-car-id').value = id;
+            document.getElementById('edit-car-licenseplate').value = licenseplate;
+            document.getElementById('edit-car-category').value = category || '';
+            document.getElementById('edit-car-make').value = make || '';
+            document.getElementById('edit-car-model').value = model || '';
+            document.getElementById('edit-car-year').value = year || '';
+            document.getElementById('edit-car-vin').value = vin || '';
+            document.getElementById('edit-car-color').value = color || '';
+            document.getElementById('edit-car-seat').value = seat || '';
+            document.getElementById('edit-car-transmission').value = transmission || '';
+            document.getElementById('edit-car-fueltype').value = fueltype || '';
+            document.getElementById('edit-car-status').value = isactive;
+            document.getElementById('edit-car-latestmaintenance').value = latestmaintenance;
+            document.getElementById('edit-car-nextmaintenance').value = nextmaintenance;
+            document.getElementById('edit-car-nextmaintenancemileage').value = nextmaintenancemileage || '';
+            document.getElementById('edit-car-firstmileage').value = firstmileage || '';
+
+            // Show existing images if available
+            images.forEach((image, index) => {
+                const previewImg = document.getElementById('edit-preview-img-' + (index + 1));
+                if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
+                    previewImg.src = '/' + image;
+                    previewImg.parentElement.style.display = 'block';
+                } else {
+                    previewImg.src = '';
+                    previewImg.parentElement.style.display = 'none';
+                }
+            });
+
+            // Open modal
+            new bootstrap.Modal(document.getElementById('editCarModal')).show();
+        });
+
+        // Update Car
+        document.getElementById('editCarModalSaveBtn').addEventListener('click', function() {
+            const form = document.getElementById('editCarForm');
+
+            // Validate form
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const formData = new FormData(form);
+
+            $.ajax({
+                url: '@Url.Action("UpdateCar", "CarBooking")',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('editCarModal')).hide();
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: 'Car updated successfully!',
+                            timer: 1000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Failed to update car: Please contact IT Admin',
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'An error occurred: Please contact IT Admin',
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        });
+
+        // Delete Car
+        document.addEventListener('click', function(e) {
+            const btn = e.target.closest('.delete-car-btn');
+            if (!btn) return;
+
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+
+            Swal.fire({
+                title: 'Are you sure?',
+                text: `Do you want to delete "${name}"? This action cannot be undone!`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const formData = new FormData();
+                    formData.append('car_id', id);
+                    formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+
+                    $.ajax({
+                        url: '@Url.Action("DeleteCar", "CarBooking")',
+                        type: 'POST',
+                        data: formData,
+                        processData: false,
+                        contentType: false,
+                        success: function(response) {
+                            if (response.success) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Deleted!',
+                                    text: 'Car has been deleted successfully.',
+                                    timer: 1000,
+                                    showConfirmButton: false
+                                }).then(() => {
+                                    location.reload();
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: 'Failed to delete car: Please contact IT Admin',
+                                    confirmButtonColor: '#d33'
+                                });
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: 'An error occurred: Please contact IT Admin',
+                                confirmButtonColor: '#d33'
+                            });
+                        }
+                    });
+                }
+            });
+        });
+    </script>
+}

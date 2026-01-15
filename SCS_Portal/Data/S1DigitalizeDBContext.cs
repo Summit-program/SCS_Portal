@@ -9,9 +9,14 @@ namespace SCS_Portal.Data
         public S1DigitalizeDBContext(DbContextOptions<S1DigitalizeDBContext> options) : base(options)
         {
         }
+        // Meeting Room Booking
         public DbSet<MasMeetingRoomModel> MasMeetingRoom { get; set; }
         public DbSet<MasEquipmentModel> MasEquipment { get; set; }
         public DbSet<TrnBookingModel> TrnBooking { get; set; }
+        // Car Booking
+        public DbSet<MasCarModel> MasCar { get; set; }
+        public DbSet<TrnCarBookingModel> TrnCarBooking { get; set; }
+
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -20,13 +25,28 @@ namespace SCS_Portal.Data
                 .Property(e => e.meeting_room_location)
                 .HasConversion<string>();
 
-            // Convert booking enums to string when saving to database
             modelBuilder.Entity<TrnBookingModel>()
                 .Property(e => e.booking_request_status)
                 .HasConversion<string>();
 
             modelBuilder.Entity<TrnBookingModel>()
                 .Property(e => e.booking_visitor_group)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<MasCarModel>()
+                .Property(e => e.car_transmission)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<MasCarModel>()
+                .Property(e => e.car_fuel_type)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<MasCarModel>()
+                .Property(e => e.car_category)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<TrnCarBookingModel>()
+                .Property(e => e.car_booking_request_status)
                 .HasConversion<string>();
         }
 

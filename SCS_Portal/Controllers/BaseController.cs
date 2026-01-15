@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Data;
+using SCS_Portal.Models.Enums;
 using System.ComponentModel;
 using System.Data;
 using System.Diagnostics;
@@ -89,9 +90,6 @@ namespace SCS_Portal.Controllers
                     
                 ViewBag.employee_id = employee.Employee.PersonCode;
 
-                //ViewBag.ListHOD = _contextemp.Masemployee.Where(e => e.status_active == true).ToList();
-                //ViewBag.permisCert = _contextemp.MasCertPermission.ToList();
-
                 SetNotification();
                 return false;
             }
@@ -109,14 +107,87 @@ namespace SCS_Portal.Controllers
             if (Role == "General Administration")
             {
                 var countPendingBooking = _s1context.TrnBooking
-                    .Where(b => b.booking_request_status == Models.Enums.booking_request_status_type.pending)
+                    .Join(_s1context.MasMeetingRoom,
+                        booking => booking.meeting_room_id,
+                        room => room.meeting_room_id,
+                        (booking, room) => new { booking, room })
+                    .Where(x => x.booking.booking_request_status == booking_request_status_type.pending
+                        && x.room.meeting_room_isactive == true)
                     .Count();
 
                 ViewBag.pendingBookingNoti = countPendingBooking;
+
+                var countPendingCarBooking = _s1context.TrnCarBooking
+                    .Join(_s1context.MasCar,
+                        booking => booking.car_id,
+                        car => car.car_id,
+                        (booking, car) => new { booking, car })
+                    .Where(x => x.booking.car_booking_request_status == booking_request_status_type.pending
+                        && x.car.car_isactive == true)
+                    .Count();
+
+                ViewBag.carPendingBookingNoti = countPendingCarBooking;
+
+                // Cars needing maintenance by DATE
+                var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
+                    .Join(_s1context.MasCar,
+                        booking => booking.car_id,
+                        car => car.car_id,
+                        (booking, car) => new { booking, car })
+                    .Where(x => x.booking.car_mileage_after > 0
+                        && x.car.car_next_maintenance.HasValue
+                        && x.car.car_next_maintenance <= DateOnly.FromDateTime(DateTime.Today)
+                        && x.car.car_isactive == true)
+                    .Select(x => x.car.car_id)
+                    .Distinct()
+                    .ToList();
+
+                // Cars needing maintenance by MILEAGE
+                var carsNeedingMaintenanceMileageIds = _s1context.TrnCarBooking
+                    .Join(_s1context.MasCar,
+                        booking => booking.car_id,
+                        car => car.car_id,
+                        (booking, car) => new { booking, car })
+                    .Where(x => x.booking.car_mileage_after > 0
+                        && x.car.car_next_maintenance_mileage.HasValue
+                        && x.booking.car_mileage_after >= x.car.car_next_maintenance_mileage
+                        && x.car.car_isactive == true)
+                    .Select(x => x.car.car_id)
+                    .Distinct()
+                    .ToList();
+
+                // COMBINE and count UNIQUE cars (no duplicates)
+                var combinedMaintenanceCount = carsNeedingMaintenanceDateIds
+                    .Union(carsNeedingMaintenanceMileageIds)
+                    .Distinct()
+                    .Count();
+
+                ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
+
             }
             else
             {
                 ViewBag.pendingBookingNoti = 0;
+                ViewBag.carPendingBookingNoti = 0;
+                ViewBag.carNeedMaintenanceNoti = 0;
+            }
+
+            // show on all dept
+            var employee_id_str = HttpContext.Session.GetString("employee_id");
+
+            if (string.IsNullOrEmpty(employee_id_str) || !int.TryParse(employee_id_str, out int employee_id))
+            {
+                ViewBag.countUserCarNotReturned = 0;
+            }
+            else
+            {
+                var countUserCarNotReturned = _s1context.TrnCarBooking
+                    .Where(c => c.car_returned_date == null
+                        && DateTime.Now > c.car_booking_to
+                        && c.emp_id == employee_id) 
+                    .Count();
+
+                ViewBag.countUserCarNotReturned = countUserCarNotReturned;
             }
         }
 

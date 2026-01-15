@@ -1,0 +1,965 @@
+@addTagHelper *, SCS_Portal
+@model IEnumerable<TrnCarBookingModel>
+@using SCS_Portal.Models
+@using SCS_Portal.Models.Enums
+
+@{
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+    var pendingBookings = Model.Where(b => b.car_booking_request_status == booking_request_status_type.pending).ToList();
+    var approvedBookings = Model.Where(b => b.car_booking_request_status == booking_request_status_type.approved).ToList();
+    var rejectedBookings = Model.Where(b => b.car_booking_request_status == booking_request_status_type.rejected).ToList();
+    var canceledBookings = Model.Where(b => b.car_booking_request_status == booking_request_status_type.canceled).ToList();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">My Car Bookings</h4>
+</div>
+
+<!-- Status Tabs -->
+<ul class="nav nav-tabs mb-3" id="myCarBookingTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending" type="button" role="tab">
+            Pending <span class="badge bg-warning text-dark">@pendingBookings.Count</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved" type="button" role="tab">
+            Approved <span class="badge bg-success">@approvedBookings.Count</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="rejected-tab" data-bs-toggle="tab" data-bs-target="#rejected" type="button" role="tab">
+            Rejected <span class="badge bg-danger">@rejectedBookings.Count</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="canceled-tab" data-bs-toggle="tab" data-bs-target="#canceled" type="button" role="tab">
+            Canceled <span class="badge bg-secondary">@canceledBookings.Count</span>
+        </button>
+    </li>
+</ul>
+
+<!-- Tab Content -->
+<div class="tab-content" id="myCarBookingTabsContent">
+    <!-- Pending Tab -->
+    <div class="tab-pane fade show active" id="pending" role="tabpanel">
+        <div class="d-flex justify-content-end mb-3 me-3">
+            <div class="col-3">
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control" placeholder="Search pending bookings..." id="pendingTable-search">
+                    <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+                </div>
+            </div>
+        </div>
+
+        <datatable id="pendingTable" items-per-page="10" sort-direction="desc">
+            <dt-thead>
+                <tr>
+                    <dt-th col="1" sortable="true">ID</dt-th>
+                    <dt-th col="3" sortable="true">Title</dt-th>
+                    <dt-th col="2">Car</dt-th>
+                    <dt-th col="2" sortable="true">From</dt-th>
+                    <dt-th col="2" sortable="true">To</dt-th>
+                    <th class="col-1">Edit</th>
+                    <th class="col-1">Cancel</th>
+                </tr>
+            </dt-thead>
+            <dt-tbody>
+                @foreach (var booking in pendingBookings)
+                {
+                    var car = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == booking.car_id);
+                    var canCancel = booking.car_booking_from > DateTime.Now;
+                    var canEdit = booking.car_booking_to > DateTime.Now;
+
+                    <tr class="pending-row">
+                        <td>@booking.car_booking_id</td>
+                        <td>@booking.car_booking_title</td>
+                        <td>@(car?.car_license_plate ?? "N/A")</td>
+                        <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>
+                            @if (canEdit)
+                            {
+                                <button class="btn btn-sm btn-primary edit-btn"
+                                        data-booking-id="@booking.car_booking_id"
+                                        data-booking-title="@booking.car_booking_title"
+                                        data-booking-from="@booking.car_booking_from.ToString("yyyy-MM-ddTHH:mm")"
+                                        data-booking-to="@booking.car_booking_to.ToString("yyyy-MM-ddTHH:mm")"
+                                        data-booking-reason="@booking.car_booking_reason"
+                                        data-car-name="@(car != null ? $"{car.car_license_plate} - {car.car_make} {car.car_model}" : "N/A")"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#editCarBookingModal">
+                                    <i class="bi bi-pencil-square"></i> Edit
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-primary edit-btn" disabled title="Cannot edit past bookings">
+                                    <i class="bi bi-pencil-square"></i> Edit
+                                </button>
+                            }
+                        </td>
+                        <td>
+                            @if (canCancel)
+                            {
+                                <button class="btn btn-sm btn-danger cancel-btn"
+                                        data-bookingid="@booking.car_booking_id"
+                                        data-title="@booking.car_booking_title">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled title="Cannot cancel past or ongoing bookings">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </dt-tbody>
+        </datatable>
+    </div>
+
+    <!-- Approved Tab -->
+    <div class="tab-pane fade" id="approved" role="tabpanel">
+        <div class="d-flex justify-content-end mb-3 me-3">
+            <div class="col-3">
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control" placeholder="Search approved bookings..." id="approvedTable-search">
+                    <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+                </div>
+            </div>
+        </div>
+
+        <datatable id="approvedTable" items-per-page="10" sort-direction="desc">
+            <dt-thead>
+                <tr>
+                    <dt-th col="1" sortable="true">ID</dt-th>
+                    <dt-th col="2" sortable="true">Title</dt-th>
+                    <dt-th col="1">Car</dt-th>
+                    <dt-th col="1" sortable="true">From</dt-th>
+                    <dt-th col="1" sortable="true">To</dt-th>
+                    <dt-th col="1" sortable="true">Returned on</dt-th>
+                    <dt-th col="1">Mileage</dt-th>
+                    <dt-th col="1">Status</dt-th>
+                    <th class="col-1">Return</th>
+                    <th class="col-1">Cancel</th>
+                </tr>
+            </dt-thead>
+            <dt-tbody>
+                @foreach (var booking in approvedBookings)
+                {
+                    var car = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == booking.car_id);
+                    var employees = (Dictionary<int, string>)ViewBag.Employees;
+                    var canCancel = booking.car_booking_from > DateTime.Now;
+                    var canUpdateReturn = booking.car_mileage_after == 0 && booking.car_booking_from <= DateTime.Now;
+                    var isReturnLate = booking.car_returned_date > booking.car_booking_to;
+                    var isOverdue = booking.car_mileage_after == 0 && booking.car_booking_to < DateTime.Now;
+                    var isOngoing = booking.car_booking_from <= DateTime.Now && booking.car_booking_to >= DateTime.Now && booking.car_mileage_after == 0;
+                    var isCompleted = booking.car_mileage_after > 0;
+                    var isFuture = booking.car_booking_from > DateTime.Now;
+                    var usedMileage = booking.car_mileage_after - booking.car_mileage_before > 0 ? booking.car_mileage_after - booking.car_mileage_before : 0;
+
+
+                    <tr class="approved-row">
+                        <td>@booking.car_booking_id</td>
+                        <td>@booking.car_booking_title</td>
+                        <td>
+                            @(car?.car_license_plate ?? "N/A")
+                            @{
+                                var carsReturnLate = ViewBag.CarsReturnLate as List<int>;
+                                if (carsReturnLate != null && carsReturnLate.Contains(booking.car_booking_id))
+                                {
+                                    <span class="badge text-bg-warning text-dark ms-1" title="Not yet returned - overdue">
+                                        <i class="bi bi-exclamation-triangle"></i>
+                                    </span>
+                                }
+                            }
+                        </td>
+                        <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@booking.car_returned_date?.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@usedMileage.ToString("N0") km</td>
+                        <td>
+                            @if (isReturnLate)
+                            {
+                                <span class="badge text-bg-warning">Returned Late</span>
+                            }
+                            else if (isCompleted)
+                            {
+                                <span class="badge bg-success">Returned</span>
+                            }
+                            else if (isOverdue)
+                            {
+                                <span class="badge bg-danger">Overdue</span>
+                            }
+                            else if (isOngoing)
+                            {
+                                <span class="badge bg-primary">In Use</span>
+                            }
+                            else if (isFuture)
+                            {
+                                <span class="badge bg-info">Upcoming</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">Pending</span>
+                            }
+                        </td>
+                        <td>
+                            @if (canUpdateReturn)
+                            {
+                                <button class="btn btn-sm btn-success return-btn"
+                                        data-booking-id="@booking.car_booking_id"
+                                        data-booking-title="@booking.car_booking_title"
+                                        data-mileage-before="@booking.car_mileage_before"
+                                        data-car-name="@(car != null ? $"{car.car_license_plate} - {car.car_make} {car.car_model}" : "N/A")"
+                                        data-booking-from="@booking.car_booking_from.ToString("yyyy-MM-ddTHH:mm")"
+                                        data-booking-to="@booking.car_booking_to.ToString("yyyy-MM-ddTHH:mm")"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#updateReturnModal">
+                                    <i class="bi bi-box-arrow-in-left"></i> Update
+                                </button>
+                            }
+                            else if (isCompleted)
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled>
+                                    <i class="bi bi-check-circle"></i> Done
+                                </button>
+                            }
+                            else if (isFuture)
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled title="Booking hasn't started yet">
+                                    <i class="bi bi-clock"></i> Not Started
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled>
+                                    <i class="bi bi-dash-circle"></i> N/A
+                                </button>
+                            }
+                        </td>
+                        <td>
+                            @if (canCancel)
+                            {
+                                <button class="btn btn-sm btn-danger cancel-btn"
+                                        data-bookingid="@booking.car_booking_id"
+                                        data-title="@booking.car_booking_title">
+                                    <i class="bi bi-x-circle"></i>
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled title="Cannot cancel past or ongoing bookings">
+                                    <i class="bi bi-x-circle"></i>
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </dt-tbody>
+        </datatable>
+    </div>
+
+    <!-- Rejected Tab -->
+    <div class="tab-pane fade" id="rejected" role="tabpanel">
+        <div class="d-flex justify-content-end mb-3 me-3">
+            <div class="col-3">
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control" placeholder="Search rejected bookings..." id="rejectedTable-search">
+                    <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+                </div>
+            </div>
+        </div>
+
+        <datatable id="rejectedTable" items-per-page="10" sort-direction="desc">
+            <dt-thead>
+                <tr>
+                    <dt-th col="1" sortable="true">ID</dt-th>
+                    <dt-th col="2" sortable="true">Title</dt-th>
+                    <dt-th col="2">Car</dt-th>
+                    <dt-th col="2" sortable="true">From</dt-th>
+                    <dt-th col="2" sortable="true">To</dt-th>
+                    <dt-th col="1">Mileage</dt-th>
+                    <dt-th col="1">Rejected By</dt-th>
+                    <dt-th col="1" sortable="true">Rejected Date</dt-th>
+                </tr>
+            </dt-thead>
+            <dt-tbody>
+                @foreach (var booking in rejectedBookings)
+                {
+                    var car = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == booking.car_id);
+                    var employees = (Dictionary<int, string>)ViewBag.Employees;
+                    var rejectorName = (booking.car_booking_approved_by.HasValue && employees.TryGetValue(booking.car_booking_approved_by.Value, out var name))
+                        ? name
+                        : "Unknown";
+
+                    <tr class="rejected-row">
+                        <td>@booking.car_booking_id</td>
+                        <td>@booking.car_booking_title</td>
+                        <td>@(car?.car_license_plate ?? "N/A")</td>
+                        <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@booking.car_mileage_before.ToString("N0") km</td>
+                        <td>@rejectorName</td>
+                        <td>@(booking.car_booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-")</td>
+                    </tr>
+                }
+            </dt-tbody>
+        </datatable>
+    </div>
+
+    <!-- Canceled Tab -->
+    <div class="tab-pane fade" id="canceled" role="tabpanel">
+        <div class="d-flex justify-content-end mb-3 me-3">
+            <div class="col-3">
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control" placeholder="Search canceled bookings..." id="canceledTable-search">
+                    <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+                </div>
+            </div>
+        </div>
+
+        <datatable id="canceledTable" items-per-page="10" sort-direction="desc">
+            <dt-thead>
+                <tr>
+                    <dt-th col="1" sortable="true">ID</dt-th>
+                    <dt-th col="2" sortable="true">Title</dt-th>
+                    <dt-th col="2">Car</dt-th>
+                    <dt-th col="2" sortable="true">From</dt-th>
+                    <dt-th col="2" sortable="true">To</dt-th>
+                    <dt-th col="1">Mileage</dt-th>
+                    <dt-th col="1" sortable="true">Canceled On</dt-th>
+                </tr>
+            </dt-thead>
+            <dt-tbody>
+                @foreach (var booking in canceledBookings)
+                {
+                    var car = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == booking.car_id);
+
+                    <tr class="canceled-row">
+                        <td>@booking.car_booking_id</td>
+                        <td>@booking.car_booking_title</td>
+                        <td>@(car?.car_license_plate ?? "N/A")</td>
+                        <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>@booking.car_mileage_before.ToString("N0") km</td>
+                        <td>@booking.car_booking_approved_on?.ToString("d MMM yy HH:mm", culture)</td>
+                    </tr>
+                }
+            </dt-tbody>
+        </datatable>
+    </div>
+</div>
+
+<!-- Edit Car Booking Modal -->
+<data-modal id="editCarBookingModal" title="Edit Car Booking" size="modal-lg" mode="edit">
+    <form id="editCarBookingForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="edit-booking-id" name="car_booking_id">
+
+        <div class="mb-3">
+            <label class="form-label">Booking Title <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="car_booking_title" id="edit-booking-title" required placeholder="Enter booking title">
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">From <span class="text-danger">*</span></label>
+                <div class="row g-2">
+                    <div class="col-5">
+                        <input type="date" class="form-control" id="edit-from-date" required>
+                    </div>
+                    <div class="col-4">
+                        <input type="text" class="form-control" id="edit-from-hour" list="hours-list" placeholder="HH" required pattern="[0-9]{2}" maxlength="2" min="0" max="23">
+                        <datalist id="hours-list">
+                            @for (int i = 0; i < 24; i++)
+                            {
+                                <option value="@i.ToString("00")"></option>
+                            }
+                        </datalist>
+                    </div>
+                    <div class="col-3">
+                        <input type="text" class="form-control" id="edit-from-minute" list="minutes-list" placeholder="MM" required pattern="[0-9]{2}" maxlength="2" min="0" max="59">
+                        <datalist id="minutes-list">
+                            <option value="00"></option>
+                            <option value="15"></option>
+                            <option value="30"></option>
+                            <option value="45"></option>
+                        </datalist>
+                    </div>
+                </div>
+                <input type="hidden" name="car_booking_from" id="edit-booking-from">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">To <span class="text-danger">*</span></label>
+                <div class="row g-2">
+                    <div class="col-5">
+                        <input type="date" class="form-control" id="edit-to-date" required>
+                    </div>
+                    <div class="col-4">
+                        <input type="text" class="form-control" id="edit-to-hour" list="hours-list" placeholder="HH" required pattern="[0-9]{2}" maxlength="2" min="0" max="23">
+                    </div>
+                    <div class="col-3">
+                        <input type="text" class="form-control" id="edit-to-minute" list="minutes-list" placeholder="MM" required pattern="[0-9]{2}" maxlength="2" min="0" max="59">
+                    </div>
+                </div>
+                <input type="hidden" name="car_booking_to" id="edit-booking-to">
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Car <span class="text-danger">*</span></label>
+            <input type="text" class="form-control bg-light" id="edit-car-name" readonly disabled>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Booking Reason</label>
+            <textarea class="form-control" name="car_booking_reason" id="edit-booking-reason" rows="3" placeholder="Enter booking reason"></textarea>
+        </div>
+    </form>
+</data-modal>
+
+<!-- Update Return Modal -->
+<data-modal id="updateReturnModal" title="Update Car Return" size="modal-lg" mode="edit">
+    <form id="updateReturnForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="return-booking-id" name="car_booking_id">
+        <input type="hidden" id="return-booking-from" name="car_booking_from">
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">Booking</label>
+                <input type="text" class="form-control bg-light" id="return-booking-title" readonly disabled>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Car</label>
+                <input type="text" class="form-control bg-light" id="return-car-name" readonly disabled>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Return Time <span class="text-danger">*</span></label>
+            <div class="row g-2">
+                <div class="col-4">
+                    <input type="date" class="form-control" id="return-date" name="return_date" required>
+                </div>
+                <div class="col-4">
+                    <input type="text" class="form-control" id="return-hour" list="return-hours-list" placeholder="HH" required pattern="[0-9]{2}" maxlength="2">
+                    <datalist id="return-hours-list">
+                        @for (int i = 0; i < 24; i++)
+                        {
+                            <option value="@i.ToString("00")"></option>
+                        }
+                    </datalist>
+                </div>
+                <div class="col-4">
+                    <input type="text" class="form-control" id="return-minute" list="return-minutes-list" placeholder="MM" required pattern="[0-9]{2}" maxlength="2">
+                    <datalist id="return-minutes-list">
+                        <option value="00"></option>
+                        <option value="15"></option>
+                        <option value="30"></option>
+                        <option value="45"></option>
+                    </datalist>
+                </div>
+            </div>
+            <input type="hidden" name="car_returned_date" id="return-booking-to">
+            <div class="form-text">Actual return time (cannot be after scheduled return time)</div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">Mileage Before</label>
+                <input type="text" class="form-control bg-light" id="return-mileage-before" readonly disabled>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Mileage After <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" name="car_mileage_after" id="return-mileage-after" required placeholder="Enter current mileage" min="1">
+                <div class="form-text">Enter the odometer reading</div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        // Tab state persistence
+        document.addEventListener('DOMContentLoaded', function() {
+            const activeTab = sessionStorage.getItem('myCarBookingActiveTab');
+            if (activeTab) {
+                const tabTrigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
+                if (tabTrigger) {
+                    const tab = new bootstrap.Tab(tabTrigger);
+                    tab.show();
+                }
+            }
+
+            document.querySelectorAll('#myCarBookingTabs button[data-bs-toggle="tab"]').forEach(button => {
+                button.addEventListener('shown.bs.tab', function(e) {
+                    sessionStorage.setItem('myCarBookingActiveTab', e.target.getAttribute('data-bs-target'));
+                });
+            });
+        });
+
+        // Search functionality
+        document.getElementById('pendingTable-search').addEventListener('input', function() {
+            const searchValue = this.value.toLowerCase();
+            const tableRows = document.querySelectorAll('.pending-row');
+            const cards = document.querySelectorAll('#pendingTable-cards .data-card');
+
+            tableRows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+        });
+
+        document.getElementById('approvedTable-search').addEventListener('input', function() {
+            const searchValue = this.value.toLowerCase();
+            const tableRows = document.querySelectorAll('.approved-row');
+            const cards = document.querySelectorAll('#approvedTable-cards .data-card');
+
+            tableRows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+        });
+
+        document.getElementById('rejectedTable-search').addEventListener('input', function() {
+            const searchValue = this.value.toLowerCase();
+            const tableRows = document.querySelectorAll('.rejected-row');
+            const cards = document.querySelectorAll('#rejectedTable-cards .data-card');
+
+            tableRows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+        });
+
+        document.getElementById('canceledTable-search').addEventListener('input', function() {
+            const searchValue = this.value.toLowerCase();
+            const tableRows = document.querySelectorAll('.canceled-row');
+            const cards = document.querySelectorAll('#canceledTable-cards .data-card');
+
+            tableRows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+
+            cards.forEach(card => {
+                const text = card.innerText.toLowerCase();
+                card.style.display = text.includes(searchValue) ? '' : 'none';
+            });
+        });
+
+        // Edit Booking - populate modal
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.edit-btn')) {
+                const btn = e.target.closest('.edit-btn');
+
+                document.getElementById('edit-booking-id').value = btn.dataset.bookingId;
+                document.getElementById('edit-booking-title').value = btn.dataset.bookingTitle;
+
+                const fromDateTime = new Date(btn.dataset.bookingFrom);
+                const toDateTime = new Date(btn.dataset.bookingTo);
+
+                document.getElementById('edit-from-date').value = fromDateTime.toISOString().split('T')[0];
+                document.getElementById('edit-from-hour').value = fromDateTime.getHours().toString().padStart(2, '0');
+                document.getElementById('edit-from-minute').value = fromDateTime.getMinutes().toString().padStart(2, '0');
+
+                document.getElementById('edit-to-date').value = toDateTime.toISOString().split('T')[0];
+                document.getElementById('edit-to-hour').value = toDateTime.getHours().toString().padStart(2, '0');
+                document.getElementById('edit-to-minute').value = toDateTime.getMinutes().toString().padStart(2, '0');
+
+                document.getElementById('edit-car-name').value = btn.dataset.carName;
+                document.getElementById('edit-booking-reason').value = btn.dataset.bookingReason || '';
+
+                const today = new Date().toISOString().split('T')[0];
+                document.getElementById('edit-from-date').setAttribute('min', today);
+                document.getElementById('edit-to-date').setAttribute('min', today);
+
+                updateEditDateTime();
+            }
+        });
+
+        // Auto-format and validate hour/minute inputs
+        function formatEditTimeInput(input, max) {
+            input.addEventListener('blur', function() {
+                let value = this.value.trim();
+                if (value === '') return;
+
+                let num = parseInt(value, 10);
+                if (isNaN(num) || num < 0 || num > max) {
+                    this.value = '';
+                    return;
+                }
+
+                this.value = num.toString().padStart(2, '0');
+            });
+
+            input.addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+        }
+
+        formatEditTimeInput(document.getElementById('edit-from-hour'), 23);
+        formatEditTimeInput(document.getElementById('edit-from-minute'), 59);
+        formatEditTimeInput(document.getElementById('edit-to-hour'), 23);
+        formatEditTimeInput(document.getElementById('edit-to-minute'), 59);
+
+        function updateEditDateTime() {
+            const fromDate = document.getElementById('edit-from-date').value;
+            const fromHour = document.getElementById('edit-from-hour').value;
+            const fromMinute = document.getElementById('edit-from-minute').value;
+            const toDate = document.getElementById('edit-to-date').value;
+            const toHour = document.getElementById('edit-to-hour').value;
+            const toMinute = document.getElementById('edit-to-minute').value;
+
+            if (fromDate && fromHour && fromMinute) {
+                document.getElementById('edit-booking-from').value = `${fromDate}T${fromHour}:${fromMinute}`;
+            }
+            if (toDate && toHour && toMinute) {
+                document.getElementById('edit-booking-to').value = `${toDate}T${toHour}:${toMinute}`;
+            }
+        }
+
+        ['edit-from-date', 'edit-from-hour', 'edit-from-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', updateEditDateTime);
+        });
+
+        ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', updateEditDateTime);
+        });
+
+        function validateEditToTime() {
+            const fromDate = document.getElementById('edit-from-date').value;
+            const fromHour = document.getElementById('edit-from-hour').value;
+            const fromMinute = document.getElementById('edit-from-minute').value;
+            const toDate = document.getElementById('edit-to-date').value;
+            const toHour = document.getElementById('edit-to-hour').value;
+            const toMinute = document.getElementById('edit-to-minute').value;
+
+            if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) {
+                return true;
+            }
+
+            const fromDateTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
+            const toDateTime = new Date(`${toDate}T${toHour}:${toMinute}`);
+
+            if (toDateTime < fromDateTime) {
+                document.getElementById('edit-to-hour').setCustomValidity('"To" time must be greater than or equal to "From" time');
+                document.getElementById('edit-to-minute').setCustomValidity('"To" time must be greater than or equal to "From" time');
+                return false;
+            } else {
+                document.getElementById('edit-to-hour').setCustomValidity('');
+                document.getElementById('edit-to-minute').setCustomValidity('');
+                return true;
+            }
+        }
+
+        document.getElementById('edit-from-date').addEventListener('change', function() {
+            const fromDate = this.value;
+            if (fromDate) {
+                document.getElementById('edit-to-date').setAttribute('min', fromDate);
+
+                const toDate = document.getElementById('edit-to-date').value;
+                if (toDate && toDate < fromDate) {
+                    document.getElementById('edit-to-date').value = '';
+                    document.getElementById('edit-to-hour').value = '';
+                    document.getElementById('edit-to-minute').value = '';
+                    document.getElementById('edit-booking-to').value = '';
+                }
+            }
+            validateEditToTime();
+        });
+
+        ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', validateEditToTime);
+        });
+
+        // Submit edit booking
+        document.getElementById('editCarBookingModalSaveBtn').addEventListener('click', function() {
+            const form = document.getElementById('editCarBookingForm');
+
+            if (!validateEditToTime()) {
+                form.reportValidity();
+                return;
+            }
+
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const formData = new FormData(form);
+
+            $.ajax({
+                url: '@Url.Action("UpdateCarBooking", "CarBooking")',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('editCarBookingModal')).hide();
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: 'Car booking updated successfully!',
+                            timer: 1000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Failed to update booking: ' + response.message,
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'An error occurred: Please contact IT Admin',
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        });
+
+        // Cancel Booking
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.cancel-btn')) {
+                const btn = e.target.closest('.cancel-btn');
+                const bookingId = btn.dataset.bookingid;
+                const title = btn.dataset.title;
+
+                Swal.fire({
+                    title: 'Cancel Booking?',
+                    text: `Do you want to cancel "${title}"?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc3545',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Yes, cancel it!',
+                    cancelButtonText: 'No, keep it'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const formData = new FormData();
+                        formData.append('car_booking_id', bookingId);
+                        formData.append('status', 'canceled');
+
+                        $.ajax({
+                            url: '@Url.Action("UpdateCarBookingStatus", "CarBooking")',
+                            type: 'POST',
+                            data: formData,
+                            processData: false,
+                            contentType: false,
+                            success: function(response) {
+                                if (response.success) {
+                                    Swal.fire({
+                                        icon: 'success',
+                                        title: 'Canceled!',
+                                        text: 'Booking has been canceled.',
+                                        timer: 1000,
+                                        showConfirmButton: false
+                                    }).then(() => {
+                                        location.reload();
+                                    });
+                                } else {
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Error',
+                                        text: 'Failed to cancel booking: ' + response.message,
+                                        confirmButtonColor: '#d33'
+                                    });
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: 'An error occurred: ' + error,
+                                    confirmButtonColor: '#d33'
+                                });
+                            }
+                        });
+                    }
+                });
+            }
+        });
+
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.return-btn')) {
+                const btn = e.target.closest('.return-btn');
+
+                document.getElementById('return-booking-id').value = btn.dataset.bookingId;
+                document.getElementById('return-booking-title').value = btn.dataset.bookingTitle;
+                document.getElementById('return-car-name').value = btn.dataset.carName;
+                document.getElementById('return-mileage-before').value = btn.dataset.mileageBefore + ' km';
+                document.getElementById('return-mileage-after').value = '';
+                document.getElementById('return-mileage-after').min = parseInt(btn.dataset.mileageBefore) + 1;
+
+                // Set return time defaults
+                const bookingTo = new Date(btn.dataset.bookingTo);
+                const bookingFrom = new Date(btn.dataset.bookingFrom);
+                maxReturnDateTime = bookingTo;
+                minReturnDateTime = bookingFrom;
+
+                document.getElementById('return-date').value = bookingTo.toISOString().split('T')[0];
+                document.getElementById('return-hour').value = bookingTo.getHours().toString().padStart(2, '0');
+                document.getElementById('return-minute').value = bookingTo.getMinutes().toString().padStart(2, '0');
+                document.getElementById('return-booking-from').value = btn.dataset.bookingFrom;
+
+                updateReturnDateTime();
+            }
+        });
+
+        // Format return time inputs
+        function formatReturnTimeInput(input, max) {
+            input.addEventListener('blur', function() {
+                let value = this.value.trim();
+                if (value === '') return;
+
+                let num = parseInt(value, 10);
+                if (isNaN(num) || num < 0 || num > max) {
+                    this.value = '';
+                    return;
+                }
+
+                this.value = num.toString().padStart(2, '0');
+            });
+
+            input.addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+        }
+
+        formatReturnTimeInput(document.getElementById('return-hour'), 23);
+        formatReturnTimeInput(document.getElementById('return-minute'), 59);
+
+        function updateReturnDateTime() {
+            const returnDate = document.getElementById('return-date').value;
+            const returnHour = document.getElementById('return-hour').value;
+            const returnMinute = document.getElementById('return-minute').value;
+
+            if (returnDate && returnHour && returnMinute) {
+                document.getElementById('return-booking-to').value = `${returnDate}T${returnHour}:${returnMinute}`;
+            }
+        }
+
+        ['return-date', 'return-hour', 'return-minute'].forEach(id => {
+            document.getElementById(id).addEventListener('change', updateReturnDateTime);
+        });
+
+        function validateReturnTime() {
+            const returnDate = document.getElementById('return-date').value;
+            const returnHour = document.getElementById('return-hour').value;
+            const returnMinute = document.getElementById('return-minute').value;
+
+            if (!returnDate || !returnHour || !returnMinute) {
+                return { valid: false, message: 'Please fill in all return time fields' };
+            }
+
+            const returnDateTime = new Date(`${returnDate}T${returnHour}:${returnMinute}`);
+
+            return { valid: true };
+        }
+
+        // Submit return update
+        document.getElementById('updateReturnModalSaveBtn').addEventListener('click', function() {
+            const form = document.getElementById('updateReturnForm');
+
+            // Validate return time
+            const timeValidation = validateReturnTime();
+            if (!timeValidation.valid) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Invalid Return Time',
+                    text: timeValidation.message,
+                    confirmButtonColor: '#d33'
+                });
+                return;
+            }
+
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const mileageBefore = parseInt(document.getElementById('return-mileage-before').value);
+            const mileageAfter = parseInt(document.getElementById('return-mileage-after').value);
+
+            if (mileageAfter <= mileageBefore) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Invalid Mileage',
+                    text: 'Mileage after must be greater than mileage before',
+                    confirmButtonColor: '#d33'
+                });
+                return;
+            }
+
+            const formData = new FormData(form);
+
+            $.ajax({
+                url: '@Url.Action("UpdateCarReturn", "CarBooking")',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('updateReturnModal')).hide();
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: 'Car return updated successfully!',
+                            timer: 1000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Failed to update return: ' + response.message,
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'An error occurred: Please contact IT Admin',
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        });
+    </script>
+}

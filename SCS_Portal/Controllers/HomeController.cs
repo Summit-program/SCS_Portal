@@ -36,12 +36,6 @@ namespace SCS_Portal.Controllers
                 return View();
             }
 
-            if (employee.PersonPic == null)
-            {
-                TempData["no_signature"] = true;
-                return RedirectToAction("SignatureCapture", "Personnel");
-            }
-
             return View();
         }
 
@@ -134,17 +128,17 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "User not found or inactive" });
             }
 
-            var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
+            //var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
 
-            if (userPassword == null)
-            {
-                return Json(new { success = false, message = "Password not found" });
-            }
+            //if (userPassword == null)
+            //{
+            //    return Json(new { success = false, message = "Password not found" });
+            //}
 
-            if (userPassword.Pws != password)
-            {
-                return Json(new { success = false, message = "Invalid password" });
-            }
+            //if (userPassword.Pws != password)
+            //{
+            //    return Json(new { success = false, message = "Invalid password" });
+            //}
 
             HttpContext.Session.SetString("employee_id", user.PersonCode);
 
@@ -162,6 +156,35 @@ namespace SCS_Portal.Controllers
             }
 
             return Json(new { success = true, employee_id = user.PersonCode });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Photo(string empId)
+        {
+            var photo = await _context.PNT_Person
+                .Where(e => e.PersonCode == empId)
+                .Select(e => e.PersonPic)
+                .FirstOrDefaultAsync();
+
+
+            if (photo == null || photo.Length == 0)
+                return NotFound("No photo");
+
+            var contentType = DetectImageContentType(photo);
+            return File(photo, contentType);
+        }
+
+        private static string DetectImageContentType(byte[] bytes)
+        {
+            if (bytes.Length >= 4 &&
+                bytes[0] == 0xFF && bytes[1] == 0xD8) return "image/jpeg";           // JPEG
+            if (bytes.Length >= 8 &&
+                bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) return "image/png"; // PNG
+            if (bytes.Length >= 6 &&
+                bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) return "image/gif"; // GIF
+            if (bytes.Length >= 2 &&
+                bytes[0] == 0x42 && bytes[1] == 0x4D) return "image/bmp";            // BMP
+            return "application/octet-stream";
         }
 
     }    

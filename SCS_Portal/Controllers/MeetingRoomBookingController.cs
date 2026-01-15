@@ -2,6 +2,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
+using SCS_Portal.Filters;
 using SCS_Portal.Models;
 using SCS_Portal.Models.Enums;
 using System.Data;
@@ -22,11 +23,7 @@ namespace SCS_Portal.Controllers
             _config = config;
         }
 
-        public IActionResult Index()
-        {
-            return View();
-        }
-
+        [AdminOnly]
         public IActionResult ManageRooms()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -38,6 +35,7 @@ namespace SCS_Portal.Controllers
             return View(rooms);
         }
 
+        [AdminOnly]
         public IActionResult ManageEquipments()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -50,6 +48,7 @@ namespace SCS_Portal.Controllers
             return View(equipments);
         }
 
+        [AdminOnly]
         public IActionResult ManageApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -100,7 +99,7 @@ namespace SCS_Portal.Controllers
         public IActionResult MyBooking()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-            ViewBag.IndexPersonnel = "active";
+            ViewBag.IndexPersonnal = "active";
             ViewBag.myBooking = "active";
 
 
@@ -156,35 +155,6 @@ namespace SCS_Portal.Controllers
             {
                 return Json(new { success = false, message = ex.Message });
             }
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Photo(string empId)
-        {
-            var photo = await _context.PNT_Person
-                .Where(e => e.PersonCode == empId)
-                .Select(e => e.PersonPic)
-                .FirstOrDefaultAsync();
-
-
-            if (photo == null || photo.Length == 0)
-                return NotFound("No photo");
-
-            var contentType = DetectImageContentType(photo);
-            return File(photo, contentType);
-        }
-
-        private static string DetectImageContentType(byte[] bytes)
-        {
-            if (bytes.Length >= 4 &&
-                bytes[0] == 0xFF && bytes[1] == 0xD8) return "image/jpeg";           // JPEG
-            if (bytes.Length >= 8 &&
-                bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) return "image/png"; // PNG
-            if (bytes.Length >= 6 &&
-                bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) return "image/gif"; // GIF
-            if (bytes.Length >= 2 &&
-                bytes[0] == 0x42 && bytes[1] == 0x4D) return "image/bmp";            // BMP
-            return "application/octet-stream";
         }
 
         [HttpPost]
