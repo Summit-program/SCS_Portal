@@ -1,25 +1,22 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Data;
 using SCS_Portal.Models;
 using SCS_Portal.Models.Enums;
-using System.Net;
-using System.Net.Mail;
 
 namespace SCS_Portal.Controllers.Api
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class CarBookingApiController : ControllerBase
+    public class CarBookingApiController : BaseController
     {
         private readonly ApplicationDBContext _tigercontext;
         private readonly S1DigitalizeDBContext _s1context;
-        private readonly IConfiguration _config;
 
         public CarBookingApiController(ApplicationDBContext tigercontext, S1DigitalizeDBContext s1context, IConfiguration config)
+            : base(config, tigercontext, s1context)
         {
             _tigercontext = tigercontext;
             _s1context = s1context;
-            _config = config;
         }
 
         [HttpGet("ApproveBooking")]
@@ -168,110 +165,8 @@ namespace SCS_Portal.Controllers.Api
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Failed to send approval notification: {ex.Message}");
+                writeEventLog($"Failed to send approval notification: {ex.Message}");
             }
-        }
-
-        private void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
-        {
-            var smtpHost = _config["EmailSettings:SmtpHost"];
-            var smtpPort = int.Parse(_config["EmailSettings:SmtpPort"]!);
-            var smtpUsername = _config["EmailSettings:SmtpUsername"];
-            var smtpPassword = _config["EmailSettings:SmtpPassword"];
-            var fromEmail = _config["EmailSettings:FromEmail"];
-
-            MailMessage message = new MailMessage();
-            message.From = new MailAddress(fromEmail!);
-            message.To.Add(email);
-
-            if (!string.IsNullOrEmpty(cc))
-            {
-                string[] ccAddresses = cc.Split(',');
-                foreach (var ccAddress in ccAddresses)
-                {
-                    message.CC.Add(ccAddress.Trim());
-                }
-            }
-
-            message.Subject = subject + " | " + systemName;
-            string htmlBody = string.Format(@"<!DOCTYPE html>
-        <html>
-        <head>
-        <style>
-        body {{
-            background-color: #F8F9F9;
-            font-family: Calibri, Arial, Helvetica, sans-serif;
-            font-size: 14px;
-            line-height: 1.4;
-            padding: 0;
-            padding-top: 15px;
-        }}
-        </style>
-        </head>
-        <body>
-            <table align=""center"" bgcolor=""white"" width=""95%"" border=""0"" cellspacing=""0"" cellpadding=""0"" style=""max-width:650px;margin:0 auto;border-width:1px 1px 0 1px;border-style:solid;border-color:#D4D9DD;"">
-                <tbody>
-                    <tr>
-                        <td bgcolor=""white"" style=""padding:1.5em 2em;border-bottom:1px solid #DDE3E7;border-top: 5px solid #0074a5;"">
-                            <table bgcolor=""white"" width=""100%"" border=""0"" cellspacing=""0"" cellpadding=""0"">
-                                <tbody>
-                                    <tr>
-                                        <td valign=""top"">
-                                            <table border=""0"" cellspacing=""0"" cellpadding=""0"" width=""100%"">
-                                                <tbody>
-                                                    <tr>
-                                                        <td>
-                                                            <table>
-                                                                <tbody>
-                                                                    <tr>
-                                                                        <td width=""100%"">
-                                                                            <h4 style=""color:#222222; font-size:20px; margin:0; line-height:25px"">Dear {0} </h4>
-                                                                        </td>
-                                                                        <td bgcolor=""#CDCDCD"" height=""10"" style=""color:white; font-size:12px; border-radius:2px; margin-top:3px; line-height:12px"">
-                                                                            S1
-                                                                        </td>
-                                                                    </tr>
-                                                                </tbody>
-                                                            </table>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td>
-                                                            <br>
-                                                            <p>
-                                                                {1}
-                                                            </p>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td style=""font-size:12px;color:#848484;text-align: right;"">
-                                                            <br>
-                                                            <hr>
-                                                            S1 - Digitalize
-                                                        </td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </body>
-        </html>", dear, content);
-            message.Body = htmlBody;
-            message.IsBodyHtml = true;
-
-            SmtpClient smtp = new SmtpClient();
-            smtp.Host = smtpHost!;
-            smtp.Port = smtpPort;
-            smtp.EnableSsl = true;
-            smtp.UseDefaultCredentials = false;
-            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
-            smtp.Send(message);
         }
 
         private string GenerateHtmlResponse(string title, string message, string type)
