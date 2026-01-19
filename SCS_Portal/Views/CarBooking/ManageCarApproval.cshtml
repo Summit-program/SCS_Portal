@@ -147,6 +147,7 @@
                     <dt-th col="1">Employee</dt-th>
                     <dt-th col="1">Approved By</dt-th>
                     <dt-th col="1" sortable="true">Approved Date</dt-th>
+                    <dt-th col="1">Action</dt-th>
                 </tr>
             </dt-thead>
             <dt-tbody>
@@ -159,6 +160,7 @@
                     ? name
                     : "Unknown";
                     var usedMileage = booking.car_mileage_after - booking.car_mileage_before > 0 ? booking.car_mileage_after - booking.car_mileage_before : 0;
+                    var canCancel = booking.car_booking_from > DateTime.Now;
 
                     <tr class="approved-row">
                         <td>@booking.car_booking_id</td>
@@ -170,6 +172,22 @@
                         <td>@employeeName</td>
                         <td>@approverName</td>
                         <td>@booking.car_booking_approved_on?.ToString("d MMM yy HH:mm", culture)</td>
+                        <td>
+                            @if (canCancel)
+                            {
+                                <button class="btn btn-sm btn-danger cancel-btn"
+                                        data-bookingid="@booking.car_booking_id"
+                                        data-title="@booking.car_booking_title">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary" disabled title="Cannot cancel past or ongoing bookings">
+                                    <i class="bi bi-x-circle"></i> Cancel
+                                </button>
+                            }
+                        </td>
                     </tr>
                 }
             </dt-tbody>
@@ -499,6 +517,56 @@
                                         icon: 'success',
                                         title: 'Rejected!',
                                         text: 'Booking has been rejected.',
+                                        timer: 1000,
+                                        showConfirmButton: false
+                                    }).then(() => location.reload());
+                                } else {
+                                    Swal.fire({ icon: 'error', title: 'Error', text: response.message, confirmButtonColor: '#d33' });
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                Swal.fire({ icon: 'error', title: 'Error', text: error, confirmButtonColor: '#d33' });
+                            }
+                        });
+                    }
+                });
+            }
+        });
+
+        // Cancel Booking
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.cancel-btn')) {
+                const btn = e.target.closest('.cancel-btn');
+                const bookingId = btn.dataset.bookingid;
+                const title = btn.dataset.title;
+
+                Swal.fire({
+                    title: 'Cancel Booking?',
+                    text: `Do you want to cancel "${title}"?`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc3545',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Yes, cancel it!',
+                    cancelButtonText: 'No'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const formData = new FormData();
+                        formData.append('car_booking_id', bookingId);
+                        formData.append('status', 'canceled');
+
+                        $.ajax({
+                            url: '@Url.Action("UpdateCarBookingStatus", "CarBooking")',
+                            type: 'POST',
+                            data: formData,
+                            processData: false,
+                            contentType: false,
+                            success: function(response) {
+                                if (response.success) {
+                                    Swal.fire({
+                                        icon: 'success',
+                                        title: 'Canceled!',
+                                        text: 'Booking has been canceled successfully.',
                                         timer: 1000,
                                         showConfirmButton: false
                                     }).then(() => location.reload());
