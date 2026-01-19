@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Internal;
 
 namespace SCS_Portal.Models
 {
-    public class PNM_Initial
+    public class PNM_InitialModel
     {
         [Key]
         public decimal InitialID { get; set; }

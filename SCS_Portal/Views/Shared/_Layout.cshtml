@@ -35,7 +35,12 @@
     @if (showNavbar)
     {
         <div class="wrapper">
-            @if (ViewData["dept"] != null && ViewData["dept"].ToString() == "General Administration")
+            @{
+                var isGA = ViewData["dept"]?.ToString() == "General Administration";
+                var isAdmin = ViewData["role"]?.ToString() == "Admin";
+                var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
+            }
+            @if (isAdmin && isApprover)
             {
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
@@ -189,7 +194,152 @@
                         </div>
                 </nav>
             }
-            else
+            else if (isAdmin)
+            {
+                <nav id="sidebar" class="bg-navbar">
+                    <div class="sidebar-header text-center">
+                        <a asp-controller="Home" asp-action="Index">
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
+                        </a>
+                    </div>
+
+                    @* Personnal *@
+                    <ul class="list-unstyled components">
+                        <li class="dd-btn list @ViewBag.IndexPersonnal">
+                            <span class="nav-link p-2">
+                                <i class="bi bi-person-fill-gear ms-3"></i>
+                                <span class="ps-2">
+                                    Personnal
+                                    @if (ViewBag.countUserCarNotReturned != null && ViewBag.countUserCarNotReturned > 0)
+                                    {
+                                        <span class="badge text-bg-danger px-2">@ViewBag.countUserCarNotReturned</span>
+                                    }
+                                    <i class="bi bi-chevron-down icons"></i></span>
+                            </span>
+                        </li>
+
+                        <div class="dd-list" style="@((ViewBag.IndexPersonnal == null) ? "display: none;" : "display: block;")">
+                            <ul>
+                                <li class="listli ms-3 m-2 @ViewBag.myBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
+                                        <span class="ps-2">My Room Bookings</span>
+                                    </a>
+                                </li>
+                                <li class="listli ms-3 m-2 @ViewBag.myCarBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="MyCarBooking">
+                                        <span class="ps-2">
+                                            My Car Bookings
+                                            @if (ViewBag.countUserCarNotReturned != null && ViewBag.countUserCarNotReturned > 0)
+                                            {
+                                                <span class="badge text-bg-danger px-2">@ViewBag.countUserCarNotReturned</span>
+                                            }
+                                        </span>
+                                    </a>
+                                </li>
+
+                     </ul>
+                     </div>
+
+                        @* Meeting Room Booking *@
+                        <ul class="list-unstyled components">
+                            <li class="dd-btn list @ViewBag.MeetingRoomManagement">
+                                <span class="nav-link p-2">
+                                    <i class="bi bi-door-open ms-3"></i>
+                                    <span class="ps-2">
+                                        Meeting Rooms
+                                        @if (ViewBag.pendingBookingNoti != null && ViewBag.pendingBookingNoti > 0)
+                                        {
+                                            <span class="badge text-bg-danger px-2">@ViewBag.pendingBookingNoti</span>
+                                        }
+                                        <i class="bi bi-chevron-down icons"></i>
+                                    </span>
+                                </span>
+                            </li>
+                            <div class="dd-list" style="@((ViewBag.MeetingRoomManagement == null) ? "display: none;" : "display: block;")">
+                                <ul>
+
+                                    <li class="listli ms-3 m-2 @ViewBag.manageRooms">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageRooms">
+                                            <span class="ps-2">Manage Rooms</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.manageEquipments">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageEquipments">
+                                            <span class="ps-2">Manage Equipments</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.roomBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
+                                            <span class="ps-2">Room Booking</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.manageApproval">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageApproval">
+                                            <span class="ps-2">
+                                                Manage Approval
+                                                @if (ViewBag.pendingBookingNoti != null && ViewBag.pendingBookingNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.pendingBookingNoti</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </ul>
+
+                        @* CarBooking - NO ManageCarApproval *@
+                        <ul class="list-unstyled components">
+                            <li class="dd-btn list @ViewBag.CarBookingManagement">
+                                <span class="nav-link p-2">
+                                    <i class="bi bi-car-front ms-3"></i>
+                                    <span class="ps-2">
+                                        Cars
+                                        @{
+                                            var totalCarNoti = (ViewBag.carNeedMaintenanceNoti ?? 0);
+                                        }
+                                        @if (totalCarNoti > 0)
+                                        {
+                                            <span class="badge text-bg-danger px-2">@totalCarNoti</span>
+                                        }
+                                        <i class="bi bi-chevron-down icons"></i>
+                                    </span>
+                                </span>
+                            </li>
+                            <div class="dd-list" style="@((ViewBag.CarBookingManagement == null) ? "display: none;" : "display: block;")">
+                                <ul>
+
+                                    <li class="listli ms-3 m-2 @ViewBag.manageCars">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCars">
+                                            <span class="ps-2">
+                                                Manage Cars
+                                                @if (ViewBag.carNeedMaintenanceNoti != null && ViewBag.carNeedMaintenanceNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.carNeedMaintenanceNoti</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.carBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="CarBooking">
+                                            <span class="ps-2">Car Booking</span>
+                                        </a>
+                                    </li>
+                                    @* ManageCarApproval removed for non-approver GA *@
+
+                                </ul>
+                            </div>
+                        </ul>
+
+                        <div class="position-absolute width250 bottom-0 start-0 px-4 mb-4 mt-0 text-center">
+                            <hr>
+                                <span class="userDept">@ViewData["dept"]</span>
+                            <hr>
+                        </div>
+                </nav>
+            }
+            @*Manager but not GA*@
+            else if (isApprover)
             {
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
@@ -257,7 +407,287 @@
                                         <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
                                             <span class="ps-2">Room Booking</span>
                                         </a>
-                                    </li>                               
+                                    </li>
+                                    
+                                </ul>
+                            </div>
+                        </ul>
+
+                        <ul class="list-unstyled components">
+                            <li class="dd-btn list @ViewBag.CarBookingManagement">
+                                <span class="nav-link p-2">
+                                    <i class="bi bi-car-front ms-3"></i>
+                                    <span class="ps-2">
+                                        Cars
+                                        @{
+                                            var totalCarNoti = (ViewBag.carNeedMaintenanceNoti ?? 0);
+                                        }
+                                        @if (totalCarNoti > 0)
+                                        {
+                                            <span class="badge text-bg-danger px-2">@totalCarNoti</span>
+                                        }
+                                        <i class="bi bi-chevron-down icons"></i>
+                                    </span>
+                                </span>
+                            </li>
+                            <div class="dd-list" style="@((ViewBag.CarBookingManagement == null) ? "display: none;" : "display: block;")">
+                                <ul>
+
+                                    <li class="listli ms-3 m-2 @ViewBag.manageCars">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCars">
+                                            <span class="ps-2">
+                                                Manage Cars
+                                                @if (ViewBag.carNeedMaintenanceNoti != null && ViewBag.carNeedMaintenanceNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.carNeedMaintenanceNoti</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.carBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="CarBooking">
+                                            <span class="ps-2">Car Booking</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.manageCarApproval">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCarApproval">
+                                            <span class="ps-2">
+                                                Manage Approval
+                                                @if (ViewBag.carPendingBookingNoti != null && ViewBag.carPendingBookingNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.carPendingBookingNoti</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
+
+                                </ul>
+                            </div>
+                        </ul>
+
+                        <div class="position-absolute width250 bottom-0 start-0 px-4 mb-4 mt-0 text-center">
+                            <hr>
+                            <span class="userDept">@ViewData["dept"]</span>
+                            <hr>
+                        </div>
+                </nav>
+            }
+            // GA
+            else if (isGA)
+            {
+                <nav id="sidebar" class="bg-navbar">
+                    <div class="sidebar-header text-center">
+                        <a asp-controller="Home" asp-action="Index">
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
+                        </a>
+                    </div>
+
+                    @* Personnal *@
+                    <ul class="list-unstyled components">
+                        <li class="dd-btn list @ViewBag.IndexPersonnal">
+                            <span class="nav-link p-2">
+                                <i class="bi bi-person-fill-gear ms-3"></i>
+                                <span class="ps-2">
+                                    Personnal
+                                    @if (ViewBag.countUserCarNotReturned != null && ViewBag.countUserCarNotReturned > 0)
+                                    {
+                                        <span class="badge text-bg-danger px-2">@ViewBag.countUserCarNotReturned</span>
+                                    }
+                                    <i class="bi bi-chevron-down icons"></i>
+                                </span>
+                            </span>
+                        </li>
+
+                        <div class="dd-list" style="@((ViewBag.IndexPersonnal == null) ? "display: none;" : "display: block;")">
+                            <ul>
+                                <li class="listli ms-3 m-2 @ViewBag.myBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
+                                        <span class="ps-2">My Room Bookings</span>
+                                    </a>
+                                </li>
+                                <li class="listli ms-3 m-2 @ViewBag.myCarBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="MyCarBooking">
+                                        <span class="ps-2">
+                                            My Car Bookings
+                                            @if (ViewBag.countUserCarNotReturned != null && ViewBag.countUserCarNotReturned > 0)
+                                            {
+                                                <span class="badge text-bg-danger px-2">@ViewBag.countUserCarNotReturned</span>
+                                            }
+                                        </span>
+                                    </a>
+                                </li>
+
+                            </ul>
+                        </div>
+
+                        @* Meeting Room Booking *@
+                        <ul class="list-unstyled components">
+                            <li class="dd-btn list @ViewBag.MeetingRoomManagement">
+                                <span class="nav-link p-2">
+                                    <i class="bi bi-door-open ms-3"></i>
+                                    <span class="ps-2">
+                                        Meeting Rooms
+                                        @if (ViewBag.pendingBookingNoti != null && ViewBag.pendingBookingNoti > 0)
+                                        {
+                                            <span class="badge text-bg-danger px-2">@ViewBag.pendingBookingNoti</span>
+                                        }
+                                        <i class="bi bi-chevron-down icons"></i>
+                                    </span>
+                                </span>
+                            </li>
+                            <div class="dd-list" style="@((ViewBag.MeetingRoomManagement == null) ? "display: none;" : "display: block;")">
+                                <ul>
+
+                                    <li class="listli ms-3 m-2 @ViewBag.manageRooms">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageRooms">
+                                            <span class="ps-2">Manage Rooms</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.manageEquipments">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageEquipments">
+                                            <span class="ps-2">Manage Equipments</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.roomBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
+                                            <span class="ps-2">Room Booking</span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.manageApproval">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="ManageApproval">
+                                            <span class="ps-2">
+                                                Manage Approval
+                                                @if (ViewBag.pendingBookingNoti != null && ViewBag.pendingBookingNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.pendingBookingNoti</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </ul>
+
+                        @* CarBooking - NO ManageCarApproval *@
+                        <ul class="list-unstyled components">
+                            <li class="dd-btn list @ViewBag.CarBookingManagement">
+                                <span class="nav-link p-2">
+                                    <i class="bi bi-car-front ms-3"></i>
+                                    <span class="ps-2">
+                                        Cars
+                                        @{
+                                            var totalCarNoti = (ViewBag.carNeedMaintenanceNoti ?? 0);
+                                        }
+                                        @if (totalCarNoti > 0)
+                                        {
+                                            <span class="badge text-bg-danger px-2">@totalCarNoti</span>
+                                        }
+                                        <i class="bi bi-chevron-down icons"></i>
+                                    </span>
+                                </span>
+                            </li>
+                            <div class="dd-list" style="@((ViewBag.CarBookingManagement == null) ? "display: none;" : "display: block;")">
+                                <ul>
+
+                                    <li class="listli ms-3 m-2 @ViewBag.manageCars">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCars">
+                                            <span class="ps-2">
+                                                Manage Cars
+                                                @if (ViewBag.carNeedMaintenanceNoti != null && ViewBag.carNeedMaintenanceNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.carNeedMaintenanceNoti</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
+                                    <li class="listli ms-3 m-2 @ViewBag.carBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="CarBooking">
+                                            <span class="ps-2">Car Booking</span>
+                                        </a>
+                                    </li>
+                                    @* ManageCarApproval removed for non-approver GA *@
+
+                                </ul>
+                            </div>
+                        </ul>
+
+                        <div class="position-absolute width250 bottom-0 start-0 px-4 mb-4 mt-0 text-center">
+                            <hr>
+                            <span class="userDept">@ViewData["dept"]</span>
+                            <hr>
+                        </div>
+                </nav>
+            }
+            else
+            {
+                @* Non-admin view *@
+                <nav id="sidebar" class="bg-navbar">
+                    <div class="sidebar-header text-center">
+                        <a asp-controller="Home" asp-action="Index">
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
+                        </a>
+                    </div>
+
+                    @* Personnal *@
+                    <ul class="list-unstyled components">
+                        <li class="dd-btn list @ViewBag.IndexPersonnal">
+                            <span class="nav-link p-2">
+                                <i class="bi bi-person-fill-gear ms-3"></i>
+                                <span class="ps-2">
+                                    Personnal
+                                    @if (ViewBag.countUserCarNotReturned != null && ViewBag.countUserCarNotReturned > 0)
+                                    {
+                                        <span class="badge text-bg-danger px-2">@ViewBag.countUserCarNotReturned</span>
+                                    }
+                                    <i class="bi bi-chevron-down icons"></i>
+                                </span>
+                            </span>
+                        </li>
+
+                        <div class="dd-list" style="@((ViewBag.IndexPersonnal == null) ? "display: none;" : "display: block;")">
+                            <ul>
+                                <li class="listli ms-3 m-2 @ViewBag.myBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
+                                        <span class="ps-2">My Room Bookings</span>
+                                    </a>
+                                </li>
+                                <li class="listli ms-3 m-2 @ViewBag.myCarBooking">
+                                    <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="MyCarBooking">
+                                        <span class="ps-2">
+                                            My Car Bookings
+                                            @if (ViewBag.countUserCarNotReturned != null && ViewBag.countUserCarNotReturned > 0)
+                                            {
+                                                <span class="badge text-bg-danger px-2">@ViewBag.countUserCarNotReturned</span>
+                                            }
+                                        </span>
+                                    </a>
+                                </li>
+
+                            </ul>
+                        </div>
+
+                        @* Meeting Room Booking *@
+                        <ul class="list-unstyled components">
+                            <li class="dd-btn list @ViewBag.MeetingRoomManagement">
+                                <span class="nav-link p-2">
+                                    <i class="bi bi-door-open ms-3"></i>
+                                    <span class="ps-2">
+                                        Meeting Rooms
+                                        @if (ViewBag.pendingBookingNoti != null && ViewBag.pendingBookingNoti > 0)
+                                        {
+                                            <span class="badge text-bg-danger px-2">@ViewBag.pendingBookingNoti</span>
+                                        }
+                                        <i class="bi bi-chevron-down icons"></i>
+                                    </span>
+                                </span>
+                            </li>
+                            <div class="dd-list" style="@((ViewBag.MeetingRoomManagement == null) ? "display: none;" : "display: block;")">
+                                <ul>
+                                    <li class="listli ms-3 m-2 @ViewBag.roomBooking">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
+                                            <span class="ps-2">Room Booking</span>
+                                        </a>
+                                    </li>
                                 </ul>
                             </div>
                         </ul>
@@ -269,13 +699,6 @@
                                     <i class="bi bi-car-front ms-3"></i>
                                     <span class="ps-2">
                                         Cars
-                                        @{
-                                            var totalCarNotifications = (ViewBag.carPendingBookingNoti ?? 0) + (ViewBag.carNeedMaintenanceNoti ?? 0);
-                                        }
-                                        @if (totalCarNotifications > 0)
-                                        {
-                                            <span class="badge text-bg-danger px-2">@totalCarNotifications</span>
-                                        }
                                         <i class="bi bi-chevron-down icons"></i>
                                     </span>
                                 </span>

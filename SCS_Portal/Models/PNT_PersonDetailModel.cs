@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Internal;
 
 namespace SCS_Portal.Models
 {
-    public class PNT_PersonDetail
+    public class PNT_PersonDetailModel
     {
         [Key]
         public decimal PersonDetailID { get; set; }

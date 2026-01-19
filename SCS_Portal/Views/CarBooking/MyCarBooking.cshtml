@@ -5,10 +5,11 @@
 
 @{
     var culture = System.Globalization.CultureInfo.InvariantCulture;
-    var pendingBookings = Model.Where(b => b.car_booking_request_status == booking_request_status_type.pending).ToList();
-    var approvedBookings = Model.Where(b => b.car_booking_request_status == booking_request_status_type.approved).ToList();
-    var rejectedBookings = Model.Where(b => b.car_booking_request_status == booking_request_status_type.rejected).ToList();
-    var canceledBookings = Model.Where(b => b.car_booking_request_status == booking_request_status_type.canceled).ToList();
+
+    var pendingBookings = (List<TrnCarBookingModel>)(ViewBag.PendingBookings ?? new List<TrnCarBookingModel>());
+    var approvedBookings = (List<TrnCarBookingModel>)(ViewBag.ApprovedBookings ?? new List<TrnCarBookingModel>());
+    var rejectedBookings = (List<TrnCarBookingModel>)(ViewBag.RejectedBookings ?? new List<TrnCarBookingModel>());
+    var canceledBookings = (List<TrnCarBookingModel>)(ViewBag.CanceledBookings ?? new List<TrnCarBookingModel>());
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -282,9 +283,8 @@
                     <dt-th col="2">Car</dt-th>
                     <dt-th col="2" sortable="true">From</dt-th>
                     <dt-th col="2" sortable="true">To</dt-th>
-                    <dt-th col="1">Mileage</dt-th>
                     <dt-th col="1">Rejected By</dt-th>
-                    <dt-th col="1" sortable="true">Rejected Date</dt-th>
+                    <dt-th col="2" sortable="true">Rejected Date</dt-th>
                 </tr>
             </dt-thead>
             <dt-tbody>
@@ -302,7 +302,6 @@
                         <td>@(car?.car_license_plate ?? "N/A")</td>
                         <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
                         <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@booking.car_mileage_before.ToString("N0") km</td>
                         <td>@rejectorName</td>
                         <td>@(booking.car_booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-")</td>
                     </tr>
@@ -326,12 +325,11 @@
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="2" sortable="true">Title</dt-th>
+                    <dt-th col="3" sortable="true">Title</dt-th>
                     <dt-th col="2">Car</dt-th>
                     <dt-th col="2" sortable="true">From</dt-th>
                     <dt-th col="2" sortable="true">To</dt-th>
-                    <dt-th col="1">Mileage</dt-th>
-                    <dt-th col="1" sortable="true">Canceled On</dt-th>
+                    <dt-th col="2" sortable="true">Canceled On</dt-th>
                 </tr>
             </dt-thead>
             <dt-tbody>
@@ -344,8 +342,7 @@
                         <td>@booking.car_booking_title</td>
                         <td>@(car?.car_license_plate ?? "N/A")</td>
                         <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@booking.car_mileage_before.ToString("N0") km</td>
+                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td> 
                         <td>@booking.car_booking_approved_on?.ToString("d MMM yy HH:mm", culture)</td>
                     </tr>
                 }
@@ -503,68 +500,32 @@
             });
         });
 
-        // Search functionality
+        // Search functionality for Pending
         document.getElementById('pendingTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('.pending-row');
-            const cards = document.querySelectorAll('#pendingTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(searchValue) ? '' : 'none';
+            document.querySelectorAll('.pending-row').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('approvedTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('.approved-row');
-            const cards = document.querySelectorAll('#approvedTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(searchValue) ? '' : 'none';
+            document.querySelectorAll('.approved-row').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('rejectedTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('.rejected-row');
-            const cards = document.querySelectorAll('#rejectedTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(searchValue) ? '' : 'none';
+            document.querySelectorAll('.rejected-row').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(searchValue) ? '' : 'none';
             });
         });
 
         document.getElementById('canceledTable-search').addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('.canceled-row');
-            const cards = document.querySelectorAll('#canceledTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(searchValue) ? '' : 'none';
+            document.querySelectorAll('.canceled-row').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(searchValue) ? '' : 'none';
             });
         });
 

@@ -76,11 +76,34 @@ namespace SCS_Portal.Controllers
                     })
                 .FirstOrDefault(u => u.Employee.PersonCode == employee_id);
 
+            var admin = _s1context.Authorize
+                .Where(s => s.personID == employee.Employee.PersonID && s.is_active == true
+                        && s.role == "Admin")
+                .FirstOrDefault();
+
             if (employee != null)
             {
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
                 ViewData["dept"] = employee.Department.deptName;
+                ViewData["position"] = employee.Employee.PositionID;
+                ViewData["group"] = employee.Employee.GroupCode;
+
+                if (admin != null)
+                {
+                    ViewData["role"] = "Admin";
+                } 
+                else
+                {
+                    ViewData["role"] = "User";
+                }
+
+                    // Check if user is an approver in TAM_ApproveGroup
+                    var personId = employee.Employee.PersonID;
+                var isApprover = _contextemp.TAM_ApproveGroup
+                    .Any(g => g.personid1 == personId);
+                ViewData["IsApprover"] = isApprover;
+
 
                 if (employee.Employee.PersonPic != null && employee.Employee.PersonPic.Length > 0)
                 {
@@ -102,9 +125,11 @@ namespace SCS_Portal.Controllers
 
         protected void SetNotification()
         {
-            var Role = ViewData["dept"]?.ToString();
+            var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
+            var isAdmin = ViewData["role"]?.ToString() == "Admin";
+            var isGA = ViewData["dept"]?.ToString() == "General Administration";
 
-            if (Role == "General Administration")
+            if (isAdmin && isApprover)
             {
                 var countPendingBooking = _s1context.TrnBooking
                     .Join(_s1context.MasMeetingRoom,
@@ -117,16 +142,160 @@ namespace SCS_Portal.Controllers
 
                 ViewBag.pendingBookingNoti = countPendingBooking;
 
-                var countPendingCarBooking = _s1context.TrnCarBooking
+                // Car pending filter by person1
+                var approverEmpId = HttpContext.Session.GetString("employee_id");
+                int countPendingCarBooking = 0;
+
+                if (!string.IsNullOrEmpty(approverEmpId))
+                {
+                    // Get approver's PersonID
+                    var approverPerson = _contextemp.PNT_Person
+                        .FirstOrDefault(p => p.PersonCode == approverEmpId);
+
+                    if (approverPerson != null)
+                    {
+                        var approverPersonId = approverPerson.PersonID;
+
+                        // Find all approval groups where this user is the approver (person1 only)
+                        var approveGroups = _contextemp.TAM_ApproveGroup
+                            .Where(g => g.personid1 == approverPersonId)
+                            .ToList();
+
+                        // Get all employee IDs from groups this approver manages
+                        var allGroupEmpIds = new List<int>();
+                        foreach (var group in approveGroups)
+                        {
+                            var groupId = _contextemp.PNM_Group
+                                .Where(g => g.GroupCode == group.groupcode)
+                                .Select(g => g.GroupID)
+                                .FirstOrDefault();
+
+                            var groupEmpIds = _contextemp.PNT_Person
+                                .Where(p => p.GroupCode == groupId && p.PersonCode != null)
+                                .Select(p => p.PersonCode)
+                                .ToList()
+                                .Where(code => int.TryParse(code, out _))
+                                .Select(code => int.Parse(code!))
+                                .ToList();
+
+                            allGroupEmpIds.AddRange(groupEmpIds);
+                        }
+                        allGroupEmpIds = allGroupEmpIds.Distinct().ToList();
+
+                        // Count pending car bookings from employees this approver manages
+                        countPendingCarBooking = _s1context.TrnCarBooking
+                            .Join(_s1context.MasCar,
+                                booking => booking.car_id,
+                                car => car.car_id,
+                                (booking, car) => new { booking, car })
+                            .Where(x => x.booking.car_booking_request_status == booking_request_status_type.pending
+                                && x.car.car_isactive == true
+                                && allGroupEmpIds.Contains(x.booking.emp_id)) // Filter by employees in approver's groups
+                            .Count();
+                    }
+                }
+
+                ViewBag.carPendingBookingNoti = countPendingCarBooking;
+
+                // Cars needing maintenance by DATE
+                var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
                     .Join(_s1context.MasCar,
                         booking => booking.car_id,
                         car => car.car_id,
                         (booking, car) => new { booking, car })
-                    .Where(x => x.booking.car_booking_request_status == booking_request_status_type.pending
+                    .Where(x => x.booking.car_mileage_after > 0
+                        && x.car.car_next_maintenance.HasValue
+                        && x.car.car_next_maintenance <= DateOnly.FromDateTime(DateTime.Today)
                         && x.car.car_isactive == true)
+                    .Select(x => x.car.car_id)
+                    .Distinct()
+                    .ToList();
+
+                // Cars needing maintenance by MILEAGE
+                var carsNeedingMaintenanceMileageIds = _s1context.TrnCarBooking
+                    .Join(_s1context.MasCar,
+                        booking => booking.car_id,
+                        car => car.car_id,
+                        (booking, car) => new { booking, car })
+                    .Where(x => x.booking.car_mileage_after > 0
+                        && x.car.car_next_maintenance_mileage.HasValue
+                        && x.booking.car_mileage_after >= x.car.car_next_maintenance_mileage
+                        && x.car.car_isactive == true)
+                    .Select(x => x.car.car_id)
+                    .Distinct()
+                    .ToList();
+
+                // COMBINE and count UNIQUE cars (no duplicates)
+                var combinedMaintenanceCount = carsNeedingMaintenanceDateIds
+                    .Union(carsNeedingMaintenanceMileageIds)
+                    .Distinct()
                     .Count();
 
-                ViewBag.carPendingBookingNoti = countPendingCarBooking;
+                ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
+
+            }
+            else if (isAdmin)
+            {
+                var countPendingBooking = _s1context.TrnBooking
+                    .Join(_s1context.MasMeetingRoom,
+                        booking => booking.meeting_room_id,
+                        room => room.meeting_room_id,
+                        (booking, room) => new { booking, room })
+                    .Where(x => x.booking.booking_request_status == booking_request_status_type.pending
+                        && x.room.meeting_room_isactive == true)
+                    .Count();
+
+                ViewBag.pendingBookingNoti = countPendingBooking;
+
+                // Cars needing maintenance by DATE
+                var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
+                    .Join(_s1context.MasCar,
+                        booking => booking.car_id,
+                        car => car.car_id,
+                        (booking, car) => new { booking, car })
+                    .Where(x => x.booking.car_mileage_after > 0
+                        && x.car.car_next_maintenance.HasValue
+                        && x.car.car_next_maintenance <= DateOnly.FromDateTime(DateTime.Today)
+                        && x.car.car_isactive == true)
+                    .Select(x => x.car.car_id)
+                    .Distinct()
+                    .ToList();
+
+                // Cars needing maintenance by MILEAGE
+                var carsNeedingMaintenanceMileageIds = _s1context.TrnCarBooking
+                    .Join(_s1context.MasCar,
+                        booking => booking.car_id,
+                        car => car.car_id,
+                        (booking, car) => new { booking, car })
+                    .Where(x => x.booking.car_mileage_after > 0
+                        && x.car.car_next_maintenance_mileage.HasValue
+                        && x.booking.car_mileage_after >= x.car.car_next_maintenance_mileage
+                        && x.car.car_isactive == true)
+                    .Select(x => x.car.car_id)
+                    .Distinct()
+                    .ToList();
+
+                // COMBINE and count UNIQUE cars (no duplicates)
+                var combinedMaintenanceCount = carsNeedingMaintenanceDateIds
+                    .Union(carsNeedingMaintenanceMileageIds)
+                    .Distinct()
+                    .Count();
+
+                ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
+
+            }
+            else if (isGA)
+            {
+                var countPendingBooking = _s1context.TrnBooking
+                    .Join(_s1context.MasMeetingRoom,
+                        booking => booking.meeting_room_id,
+                        room => room.meeting_room_id,
+                        (booking, room) => new { booking, room })
+                    .Where(x => x.booking.booking_request_status == booking_request_status_type.pending
+                        && x.room.meeting_room_isactive == true)
+                    .Count();
+
+                ViewBag.pendingBookingNoti = countPendingBooking;
 
                 // Cars needing maintenance by DATE
                 var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
@@ -168,7 +337,6 @@ namespace SCS_Portal.Controllers
             else
             {
                 ViewBag.pendingBookingNoti = 0;
-                ViewBag.carPendingBookingNoti = 0;
                 ViewBag.carNeedMaintenanceNoti = 0;
             }
 
@@ -191,10 +359,17 @@ namespace SCS_Portal.Controllers
             }
         }
 
-        protected void SentMail(string dear, string email, string cc, string subject, string contant)
+        protected void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
         {
+            // Get email settings from appsettings.json
+            var smtpHost = _config["EmailSettings:SmtpHost"];
+            var smtpPort = int.Parse(_config["EmailSettings:SmtpPort"]);
+            var smtpUsername = _config["EmailSettings:SmtpUsername"];
+            var smtpPassword = _config["EmailSettings:SmtpPassword"];
+            var fromEmail = _config["EmailSettings:FromEmail"];
+
             MailMessage message = new MailMessage();
-            message.From = new MailAddress("helpdos@dexon-technology.com");
+            message.From = new MailAddress(fromEmail);
             message.To.Add(email);
 
             // ตรวจสอบว่ามีที่อยู่ CC หรือไม่
@@ -210,206 +385,207 @@ namespace SCS_Portal.Controllers
                 }
             }
 
-            message.Subject = subject + " | HR Management Systems";
+            message.Subject = subject + " | " +systemName;
             string htmlBody = string.Format(@"<!DOCTYPE html>
-                <html>
-                <head>
-                <style>
-                body {{
-                    background-color: #F8F9F9;
-                    font-family: Calibri, Arial, Helvetica, sans-serif;
-                    font-size: 14px;
-                    line-height: 1.4;
-                    padding: 0;
-                    padding-top: 15px;
-                }}
-                </style>
-                </head>
-                <body>
-                    <table align=""center"" bgcolor=""white"" width=""95%"" border=""0"" cellspacing=""0"" cellpadding=""0"" style=""max-width:650px;margin:0 auto;border-width:1px 1px 0 1px;border-style:solid;border-color:#D4D9DD;"">
-                        <tbody>
-                            <tr>
-                                <td bgcolor=""white"" style=""padding:1.5em 2em;border-bottom:1px solid #DDE3E7;border-top: 5px solid #0074a5;"">
-                                    <table bgcolor=""white"" width=""100%"" border=""0"" cellspacing=""0"" cellpadding=""0"">
-                                        <tbody>
-                                            <tr>
-                                                <td valign=""top"">
-                                                    <table border=""0"" cellspacing=""0"" cellpadding=""0"" width=""100%"">
-                                                        <tbody>
-                                                            <tr>
-                                                                <td>
-                                                                    <table>
-                                                                        <tbody>
-                                                                            <tr>
-                                                                                <td width=""100%"">
-                                                                                    <h4 style=""color:#222222; font-size:20px; margin:0; line-height:25px"">Dear {0} </h4>
-                                                                                </td>
-                                                                                <td bgcolor=""#CDCDCD"" height=""10"" style=""color:white; font-size:12px; border-radius:2px; margin-top:3px; line-height:12px"">
-                                                                                    DOS
-                                                                                </td>
-                                                                            </tr>
-                                                                        </tbody>
-                                                                    </table>
-                                                                </td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td>
-                                                                    <br>
-                                                                    <p>
-                                                                        {1}
-                                                                    </p>
-                                                                </td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td style=""font-size:12px;color:#848484;text-align: right;"">
-                                                                    <br>
-                                                                    <hr>
-                                                                    DEXON OMNIA SYSTEM
-                                                                </td>
-                                                            </tr>
-                                                        </tbody>
-                                                    </table>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </body>
-                </html>", dear, contant);
+        <html>
+        <head>
+        <style>
+        body {{
+            background-color: #F8F9F9;
+            font-family: Calibri, Arial, Helvetica, sans-serif;
+            font-size: 14px;
+            line-height: 1.4;
+            padding: 0;
+            padding-top: 15px;
+        }}
+        </style>
+        </head>
+        <body>
+            <table align=""center"" bgcolor=""white"" width=""95%"" border=""0"" cellspacing=""0"" cellpadding=""0"" style=""max-width:650px;margin:0 auto;border-width:1px 1px 0 1px;border-style:solid;border-color:#D4D9DD;"">
+                <tbody>
+                    <tr>
+                        <td bgcolor=""white"" style=""padding:1.5em 2em;border-bottom:1px solid #DDE3E7;border-top: 5px solid #0074a5;"">
+                            <table bgcolor=""white"" width=""100%"" border=""0"" cellspacing=""0"" cellpadding=""0"">
+                                <tbody>
+                                    <tr>
+                                        <td valign=""top"">
+                                            <table border=""0"" cellspacing=""0"" cellpadding=""0"" width=""100%"">
+                                                <tbody>
+                                                    <tr>
+                                                        <td>
+                                                            <table>
+                                                                <tbody>
+                                                                    <tr>
+                                                                        <td width=""100%"">
+                                                                            <h4 style=""color:#222222; font-size:20px; margin:0; line-height:25px"">Dear {0} </h4>
+                                                                        </td>
+                                                                        <td bgcolor=""#CDCDCD"" height=""10"" style=""color:white; font-size:12px; border-radius:2px; margin-top:3px; line-height:12px"">
+                                                                            S1
+                                                                        </td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </table>
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td>
+                                                            <br>
+                                                            <p>
+                                                                {1}
+                                                            </p>
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td style=""font-size:12px;color:#848484;text-align: right;"">
+                                                            <br>
+                                                            <hr>
+                                                            S1 - Digitalize
+                                                        </td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </body>
+        </html>", dear, content);
             message.Body = htmlBody;
             message.IsBodyHtml = true;
 
             SmtpClient smtp = new SmtpClient();
-            smtp.Host = "email-smtp.ap-southeast-1.amazonaws.com";
-            smtp.Port = 587;
+            smtp.Host = smtpHost;
+            smtp.Port = smtpPort;
             smtp.EnableSsl = true;
             smtp.UseDefaultCredentials = false;
-            smtp.Credentials = new NetworkCredential("AKIAXJYY7PZO6IUW26MR", "BFwc7/81bMFVebjGLu4FEu9bv27wf9NS6CnVpdF0BPrn");
+            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
             smtp.Send(message);
         }
-        protected void SentMailLink(string dear, string email, string cc, string subject, string contant, string link, string textlink, string filename)
-        {
-            MailMessage message = new MailMessage();
-            message.From = new MailAddress("helpdos@dexon-technology.com");
-            message.To.Add(email);
 
-            // ตรวจสอบว่ามีที่อยู่ CC หรือไม่
-            if (!string.IsNullOrEmpty(cc))
-            {
-                // แยกที่อยู่ CC ด้วยเครื่องหมายจุลภาค
-                string[] ccAddresses = cc.Split(',');
+        //protected void SentMailLink(string dear, string email, string cc, string subject, string contant, string link, string textlink, string filename)
+        //{
+        //    MailMessage message = new MailMessage();
+        //    message.From = new MailAddress("helpdos@dexon-technology.com");
+        //    message.To.Add(email);
 
-                // สร้างที่อยู่ CC สำหรับแต่ละที่อยู่
-                foreach (var ccAddress in ccAddresses)
-                {
-                    message.CC.Add(ccAddress.Trim());
-                }
-            }
+        //    // ตรวจสอบว่ามีที่อยู่ CC หรือไม่
+        //    if (!string.IsNullOrEmpty(cc))
+        //    {
+        //        // แยกที่อยู่ CC ด้วยเครื่องหมายจุลภาค
+        //        string[] ccAddresses = cc.Split(',');
 
-            message.Subject = subject + " | HR Management Systems";
-            string htmlBody = string.Format(@"<!DOCTYPE html>
-                <html>
-                <head>
-                <style>
-                body {{
-                    background-color: #F8F9F9;
-                    font-family: Calibri, Arial, Helvetica, sans-serif;
-                    font-size: 14px;
-                    line-height: 1.4;
-                    padding: 0;
-                    padding-top: 15px;
-                }}
-                </style>
-                </head>
-                <body>
-                    <table align=""center"" bgcolor=""white"" width=""95%"" border=""0"" cellspacing=""0"" cellpadding=""0"" style=""max-width:650px;margin:0 auto;border-width:1px 1px 0 1px;border-style:solid;border-color:#D4D9DD;"">
-                        <tbody>
-                            <tr>
-                                <td bgcolor=""white"" style=""padding:1.5em 2em;border-bottom:1px solid #DDE3E7;border-top: 5px solid #0074a5;"">
-                                    <table bgcolor=""white"" width=""100%"" border=""0"" cellspacing=""0"" cellpadding=""0"">
-                                        <tbody>
-                                            <tr>
-                                                <td valign=""top"">
-                                                    <table border=""0"" cellspacing=""0"" cellpadding=""0"" width=""100%"">
-                                                        <tbody>
-                                                            <tr>
-                                                                <td>
-                                                                    <table>
-                                                                        <tbody>
-                                                                            <tr>
-                                                                                <td width=""100%"">
-                                                                                    <h4 style=""color:#222222; font-size:20px; margin:0; line-height:25px"">Dear {0} </h4>
-                                                                                </td>
-                                                                                <td bgcolor=""#CDCDCD"" height=""10"" style=""color:white; font-size:12px; border-radius:2px; margin-top:3px; line-height:12px"">
-                                                                                    DOS
-                                                                                </td>
-                                                                            </tr>
-                                                                        </tbody>
-                                                                    </table>
-                                                                </td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td>
-                                                                    <br>
-                                                                    <p>
-                                                                        {1}
-                                                                    </p>
-                                                                </td>
-                                                            </tr>
-                                                            <tr>
-                                                                <table cellspacing=""0"" cellpadding=""6"">
-                                                                    <tbody>
-                                                                        <tr>
-                                                                            <td bgcolor=""#0074a5"" style=""color:white;border-radius:5px;padding:8px 20px;"">
-                                                                            <p style=""color:white;font-size:12px;display:inline;margin:0;padding:0 5px;line-height:18px;"">
-                                                                                <a href=""{2}"" style=""color:#FFF;text-decoration:none;"">{3}
-                                                                            </p>
-                                                                            </td>
-                                                                        </tr>
-                                                                    </tbody>
-                                                                </table>
-                                                            </tr>
-                                                            <tr>
-                                                                <td style=""font-size:12px;color:#848484;text-align: right;"">
-                                                                    <br>
-                                                                    <hr>
-                                                                    DEXON OMNIA SYSTEM
-                                                                </td>
-                                                            </tr>
-                                                        </tbody>
-                                                    </table>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </body>
-                </html>", dear, contant, link, textlink);
-            message.Body = htmlBody;
-            message.IsBodyHtml = true;
+        //        // สร้างที่อยู่ CC สำหรับแต่ละที่อยู่
+        //        foreach (var ccAddress in ccAddresses)
+        //        {
+        //            message.CC.Add(ccAddress.Trim());
+        //        }
+        //    }
 
-            // แนบไฟล์ PDF
-            if (filename != "")
-            {
-                string pdfFilePath = @"C:\File\CrystalReport\" + filename + ".pdf";
-                Attachment pdfAttachment = new Attachment(pdfFilePath, MediaTypeNames.Application.Pdf);
-                message.Attachments.Add(pdfAttachment);
-            }
+        //    message.Subject = subject + " | HR Management Systems";
+        //    string htmlBody = string.Format(@"<!DOCTYPE html>
+        //        <html>
+        //        <head>
+        //        <style>
+        //        body {{
+        //            background-color: #F8F9F9;
+        //            font-family: Calibri, Arial, Helvetica, sans-serif;
+        //            font-size: 14px;
+        //            line-height: 1.4;
+        //            padding: 0;
+        //            padding-top: 15px;
+        //        }}
+        //        </style>
+        //        </head>
+        //        <body>
+        //            <table align=""center"" bgcolor=""white"" width=""95%"" border=""0"" cellspacing=""0"" cellpadding=""0"" style=""max-width:650px;margin:0 auto;border-width:1px 1px 0 1px;border-style:solid;border-color:#D4D9DD;"">
+        //                <tbody>
+        //                    <tr>
+        //                        <td bgcolor=""white"" style=""padding:1.5em 2em;border-bottom:1px solid #DDE3E7;border-top: 5px solid #0074a5;"">
+        //                            <table bgcolor=""white"" width=""100%"" border=""0"" cellspacing=""0"" cellpadding=""0"">
+        //                                <tbody>
+        //                                    <tr>
+        //                                        <td valign=""top"">
+        //                                            <table border=""0"" cellspacing=""0"" cellpadding=""0"" width=""100%"">
+        //                                                <tbody>
+        //                                                    <tr>
+        //                                                        <td>
+        //                                                            <table>
+        //                                                                <tbody>
+        //                                                                    <tr>
+        //                                                                        <td width=""100%"">
+        //                                                                            <h4 style=""color:#222222; font-size:20px; margin:0; line-height:25px"">Dear {0} </h4>
+        //                                                                        </td>
+        //                                                                        <td bgcolor=""#CDCDCD"" height=""10"" style=""color:white; font-size:12px; border-radius:2px; margin-top:3px; line-height:12px"">
+        //                                                                            DOS
+        //                                                                        </td>
+        //                                                                    </tr>
+        //                                                                </tbody>
+        //                                                            </table>
+        //                                                        </td>
+        //                                                    </tr>
+        //                                                    <tr>
+        //                                                        <td>
+        //                                                            <br>
+        //                                                            <p>
+        //                                                                {1}
+        //                                                            </p>
+        //                                                        </td>
+        //                                                    </tr>
+        //                                                    <tr>
+        //                                                        <table cellspacing=""0"" cellpadding=""6"">
+        //                                                            <tbody>
+        //                                                                <tr>
+        //                                                                    <td bgcolor=""#0074a5"" style=""color:white;border-radius:5px;padding:8px 20px;"">
+        //                                                                    <p style=""color:white;font-size:12px;display:inline;margin:0;padding:0 5px;line-height:18px;"">
+        //                                                                        <a href=""{2}"" style=""color:#FFF;text-decoration:none;"">{3}
+        //                                                                    </p>
+        //                                                                    </td>
+        //                                                                </tr>
+        //                                                            </tbody>
+        //                                                        </table>
+        //                                                    </tr>
+        //                                                    <tr>
+        //                                                        <td style=""font-size:12px;color:#848484;text-align: right;"">
+        //                                                            <br>
+        //                                                            <hr>
+        //                                                            DEXON OMNIA SYSTEM
+        //                                                        </td>
+        //                                                    </tr>
+        //                                                </tbody>
+        //                                            </table>
+        //                                        </td>
+        //                                    </tr>
+        //                                </tbody>
+        //                            </table>
+        //                        </td>
+        //                    </tr>
+        //                </tbody>
+        //            </table>
+        //        </body>
+        //        </html>", dear, contant, link, textlink);
+        //    message.Body = htmlBody;
+        //    message.IsBodyHtml = true;
 
-            SmtpClient smtp = new SmtpClient();
-            smtp.Host = "email-smtp.ap-southeast-1.amazonaws.com";
-            smtp.Port = 587;
-            smtp.EnableSsl = true;
-            smtp.UseDefaultCredentials = false;
-            smtp.Credentials = new NetworkCredential("AKIAXJYY7PZO6IUW26MR", "BFwc7/81bMFVebjGLu4FEu9bv27wf9NS6CnVpdF0BPrn");
-            smtp.Send(message);
-        }
+        //    // แนบไฟล์ PDF
+        //    if (filename != "")
+        //    {
+        //        string pdfFilePath = @"C:\File\CrystalReport\" + filename + ".pdf";
+        //        Attachment pdfAttachment = new Attachment(pdfFilePath, MediaTypeNames.Application.Pdf);
+        //        message.Attachments.Add(pdfAttachment);
+        //    }
+
+        //    SmtpClient smtp = new SmtpClient();
+        //    smtp.Host = "email-smtp.ap-southeast-1.amazonaws.com";
+        //    smtp.Port = 587;
+        //    smtp.EnableSsl = true;
+        //    smtp.UseDefaultCredentials = false;
+        //    smtp.Credentials = new NetworkCredential("AKIAXJYY7PZO6IUW26MR", "BFwc7/81bMFVebjGLu4FEu9bv27wf9NS6CnVpdF0BPrn");
+        //    smtp.Send(message);
+        //}
 
         //protected void SendLeaveRequestEmail(Leave_DetailModel leave, MasEmployeeModel employee, string departmentName, string emailHOD, string hodName)
         //{

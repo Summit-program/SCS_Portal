@@ -12,18 +12,18 @@ namespace SCS_Portal.Controllers
 {
     public class MeetingRoomBookingController : BaseController
     {
-        private readonly ApplicationDBContext _context;
+        private readonly ApplicationDBContext _tigercontext;
         private readonly IConfiguration _config;
-        private readonly S1DigitalizeDBContext _pgcontext;
+        private readonly S1DigitalizeDBContext _s1context;
 
-        public MeetingRoomBookingController(ApplicationDBContext context, S1DigitalizeDBContext pgcontext, IConfiguration config) : base(config, context, pgcontext)
+        public MeetingRoomBookingController(ApplicationDBContext tigercontext, S1DigitalizeDBContext s1context, IConfiguration config) : base(config, tigercontext, s1context)
         {
-            _context = context;
-            _pgcontext = pgcontext;
+            _tigercontext = tigercontext;
+            _s1context = s1context;
             _config = config;
         }
 
-        [AdminOnly]
+        [GAOnly]
         public IActionResult ManageRooms()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -31,11 +31,11 @@ namespace SCS_Portal.Controllers
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.manageRooms = "active";
 
-            var rooms = _pgcontext.MasMeetingRoom.ToList();
+            var rooms = _s1context.MasMeetingRoom.ToList();
             return View(rooms);
         }
 
-        [AdminOnly]
+        [GAOnly]
         public IActionResult ManageEquipments()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -43,12 +43,12 @@ namespace SCS_Portal.Controllers
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.manageEquipments = "active";
 
-            var equipments = _pgcontext.MasEquipment.ToList();
-            ViewBag.Rooms = _pgcontext.MasMeetingRoom.ToList();
+            var equipments = _s1context.MasEquipment.ToList();
+            ViewBag.Rooms = _s1context.MasMeetingRoom.ToList();
             return View(equipments);
         }
 
-        [AdminOnly]
+        [GAOnly]
         public IActionResult ManageApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -56,12 +56,12 @@ namespace SCS_Portal.Controllers
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.manageApproval = "active";
 
-            var bookings = _pgcontext.TrnBooking.ToList();
-            ViewBag.Booking = _pgcontext.MasMeetingRoom.ToList();
+            var bookings = _s1context.TrnBooking.ToList();
+            ViewBag.Booking = _s1context.MasMeetingRoom.ToList();
 
             // Get employee names from ApplicationDBContext using PersonCode
             var empCodes = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
-            var employees = _context.PNT_Person
+            var employees = _tigercontext.PNT_Person
                 .Where(p => empCodes.Contains(p.PersonCode))
                 .ToDictionary(p => int.Parse(p.PersonCode), p => p.FnameE + " " + p.LnameE);
 
@@ -77,12 +77,12 @@ namespace SCS_Portal.Controllers
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.roomBooking = "active";
 
-            var bookings = _pgcontext.TrnBooking.ToList();
-            ViewBag.Booking = _pgcontext.MasMeetingRoom.ToList();
+            var bookings = _s1context.TrnBooking.ToList();
+            ViewBag.Booking = _s1context.MasMeetingRoom.ToList();
 
             // Get employee names from ApplicationDBContext using PersonCode
             var empCodes = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
-            var employees = _context.PNT_Person
+            var employees = _tigercontext.PNT_Person
                 .Where(p => empCodes.Contains(p.PersonCode))
                 .Select(p => new
                 {
@@ -111,19 +111,19 @@ namespace SCS_Portal.Controllers
                 return RedirectToAction("Login", "Home");
             }
 
-            var bookings = _pgcontext.TrnBooking
+            var bookings = _s1context.TrnBooking
                 .Where(b => b.emp_id == employee_id)
                 .ToList();
 
             var roomIds = bookings.Select(b => b.meeting_room_id).Distinct().ToList();
 
-            var rooms = _pgcontext.MasMeetingRoom
+            var rooms = _s1context.MasMeetingRoom
                 .Where(m => roomIds.Contains(m.meeting_room_id))
                 .ToList();
 
             ViewBag.Booking = rooms;
 
-            var employees = _context.PNT_Person
+            var employees = _tigercontext.PNT_Person
                 .Where(e => e.PersonCode == employee_id_str)
                 .ToList();
             ViewBag.Employees = employees
@@ -138,7 +138,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var equipment = _pgcontext.MasEquipment
+                var equipment = _s1context.MasEquipment
                     .Where(e => e.meeting_room_id == roomId)
                     .Select(e => new
                     {
@@ -228,8 +228,8 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "Invalid data: " + string.Join(", ", errors) });
                 }
 
-                _pgcontext.MasMeetingRoom.Add(model);
-                _pgcontext.SaveChanges();
+                _s1context.MasMeetingRoom.Add(model);
+                _s1context.SaveChanges();
 
                 return Json(new { success = true, message = "Room created successfully" });
             }
@@ -250,7 +250,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var room = _pgcontext.MasMeetingRoom.Find(meeting_room_id);
+                var room = _s1context.MasMeetingRoom.Find(meeting_room_id);
                 if (room == null)
                 {
                     return Json(new { success = false, message = "Room not found" });
@@ -322,7 +322,7 @@ namespace SCS_Portal.Controllers
                 room.modified_by = employee_id;
                 room.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
-                _pgcontext.SaveChanges();
+                _s1context.SaveChanges();
 
                 return Json(new { success = true, message = "Room updated successfully" });
             }
@@ -342,7 +342,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var room = _pgcontext.MasMeetingRoom.Find(meeting_room_id);
+                var room = _s1context.MasMeetingRoom.Find(meeting_room_id);
                 if (room == null)
                 {
                     return Json(new { success = false, message = "Room not found" });
@@ -367,8 +367,8 @@ namespace SCS_Portal.Controllers
                 }
 
                 // Delete room from database
-                _pgcontext.MasMeetingRoom.Remove(room);
-                _pgcontext.SaveChanges();
+                _s1context.MasMeetingRoom.Remove(room);
+                _s1context.SaveChanges();
 
                 return Json(new { success = true, message = "Room deleted successfully" });
             }
@@ -427,8 +427,8 @@ namespace SCS_Portal.Controllers
                 model.modified_by = null;
                 model.modified_date = null;
 
-                _pgcontext.MasEquipment.Add(model);
-                _pgcontext.SaveChanges();
+                _s1context.MasEquipment.Add(model);
+                _s1context.SaveChanges();
 
                 return Json(new { success = true, message = "Equipment created successfully" });
             }
@@ -448,7 +448,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var equipment = _pgcontext.MasEquipment.Find(equipment_id);
+                var equipment = _s1context.MasEquipment.Find(equipment_id);
                 if (equipment == null)
                 {
                     return Json(new { success = false, message = "Equipment not found" });
@@ -499,7 +499,7 @@ namespace SCS_Portal.Controllers
                 equipment.modified_by = employee_id;
                 equipment.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
-                _pgcontext.SaveChanges();
+                _s1context.SaveChanges();
 
                 return Json(new { success = true, message = "Equipment updated successfully" });
             }
@@ -519,7 +519,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var equipment = _pgcontext.MasEquipment.Find(equipment_id);
+                var equipment = _s1context.MasEquipment.Find(equipment_id);
                 if (equipment == null)
                 {
                     return Json(new { success = false, message = "Equipment not found" });
@@ -536,8 +536,8 @@ namespace SCS_Portal.Controllers
                 }
 
                 // Delete equipment from database
-                _pgcontext.MasEquipment.Remove(equipment);
-                _pgcontext.SaveChanges();
+                _s1context.MasEquipment.Remove(equipment);
+                _s1context.SaveChanges();
 
                 return Json(new { success = true, message = "Equipment deleted successfully" });
             }
@@ -573,7 +573,7 @@ namespace SCS_Portal.Controllers
 
 
                 // Check for time overlap with pending or approved bookings for the same room
-                var overlappingBooking = _pgcontext.TrnBooking
+                var overlappingBooking = _s1context.TrnBooking
                      .Where(b => b.meeting_room_id == meeting_room_id)
                      .Where(b => b.booking_request_status == booking_request_status_type.pending ||
                                  b.booking_request_status == booking_request_status_type.approved)
@@ -618,8 +618,67 @@ namespace SCS_Portal.Controllers
                 model.modified_by = null;
                 model.modified_date = null;
 
-                _pgcontext.TrnBooking.Add(model);
-                _pgcontext.SaveChanges();
+                _s1context.TrnBooking.Add(model);
+                _s1context.SaveChanges();
+
+                // Send email to all users in email_group when booking is created
+                if (model.booking_request_status == booking_request_status_type.pending)
+                {
+                    try
+                    {
+                        // Get all emails from email_group = 'ga@scseira.com'
+                        var emails = _s1context.Authorize
+                            .Where(a => a.email_group == "ga@scseira.com" && a.is_active == true && !string.IsNullOrEmpty(a.email))
+                            .Select(a => a.email)
+                            .Distinct()
+                            .ToList();
+
+                        if (emails.Any())
+                        {
+                            // Get requester name
+                            var requester = _tigercontext.PNT_Person
+                                .FirstOrDefault(p => p.PersonCode == model.emp_id.ToString());
+                            var requesterName = requester != null ? $"{requester.FnameE} {requester.LnameE}" : "User";
+
+                            // Get room info
+                            var room = _s1context.MasMeetingRoom.FirstOrDefault(m => m.meeting_room_id == model.meeting_room_id);
+                            var roomName = room?.meeting_room_name ?? "N/A";
+                            var location = room?.meeting_room_location;
+
+                            var approvalUrl = $"{Request.Scheme}://{Request.Host}/MeetingRoomBooking/ManageApproval";
+
+                            var subject = "Meeting Room Booking Request";
+                            var content = $@"
+                                Meeting room booking is <strong style='color:yellow;'>PENDING</strong>.<br><br>
+                                <strong>Requester:</strong> {requesterName}<br>
+                                <strong>Title:</strong> {model.booking_title}<br>
+                                <strong>Room:</strong> {roomName} - {location}<br>
+                                <strong>From:</strong> {model.booking_from.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)}<br>
+                                <strong>To:</strong> {model.booking_to.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)}<br><br>
+                                <table cellspacing='0' cellpadding='0'>
+                                    <tr>
+                                        <td align='center' bgcolor='#007bff' style='border-radius: 5px;'>
+                                            <a href='{approvalUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
+                                                View Request
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </table>
+                            ";
+
+                            // First email as TO, rest as CC
+                            var toEmail = emails.First();
+                            var ccEmails = emails.Skip(1).ToList();
+                            var cc = ccEmails.Any() ? string.Join(",", ccEmails) : "";
+
+                            SendEmail("General Administration Team", toEmail!, cc, subject, content, "Meeting Room Booking System");
+                        }
+                    }
+                    catch (Exception emailEx)
+                    {
+                        writeEventLog($"Failed to send approval email: {emailEx.Message}");
+                    }
+                }
 
                 return Json(new { success = true, message = "Booking created successfully" });
             }
@@ -640,7 +699,7 @@ namespace SCS_Portal.Controllers
             try
             {
                 var culture = System.Globalization.CultureInfo.InvariantCulture;
-                var booking = _pgcontext.TrnBooking.Find(booking_id);
+                var booking = _s1context.TrnBooking.Find(booking_id);
                 if (booking == null)
                 {
                     return Json(new { success = false, message = "Booking not found" });
@@ -672,7 +731,7 @@ namespace SCS_Portal.Controllers
                 }
 
                 // Check for time overlap with pending or approved bookings for the same room (excluding current booking)
-                var overlappingBooking = _pgcontext.TrnBooking
+                var overlappingBooking = _s1context.TrnBooking
                      .Where(b => b.meeting_room_id == booking.meeting_room_id)
                      .Where(b => b.booking_id != booking_id) // Exclude current booking
                      .Where(b => b.booking_request_status == booking_request_status_type.pending ||
@@ -701,7 +760,7 @@ namespace SCS_Portal.Controllers
                 booking.modified_by = employee_id_str;
                 booking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
-                _pgcontext.SaveChanges();
+                _s1context.SaveChanges();
 
                 return Json(new { success = true, message = "Booking updated successfully" });
             }
@@ -720,7 +779,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var booking = _pgcontext.TrnBooking.Find(booking_id);
+                var booking = _s1context.TrnBooking.Find(booking_id);
                 if (booking == null)
                 {
                     return Json(new { success = false, message = "Booking not found" });
@@ -749,7 +808,7 @@ namespace SCS_Portal.Controllers
                 booking.modified_by = employee_id;
                 booking.modified_date = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
 
-                _pgcontext.SaveChanges();
+                _s1context.SaveChanges();
 
                 return Json(new { success = true, message = $"Booking status updated to {status}" });
             }

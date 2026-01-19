@@ -16,7 +16,7 @@ namespace SCS_Portal.Data
         // Car Booking
         public DbSet<MasCarModel> MasCar { get; set; }
         public DbSet<TrnCarBookingModel> TrnCarBooking { get; set; }
-
+        public DbSet<AuthorizeModel> Authorize { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

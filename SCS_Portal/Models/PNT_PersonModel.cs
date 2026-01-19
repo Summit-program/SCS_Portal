@@ -18,7 +18,10 @@ namespace SCS_Portal.Models
         [Column("Cmb2ID")]
         public decimal deptID { get; set; }
         public DateTime? BirthDate { get; set; }
-
+        [Column("Cmb3ID")]
+        public decimal PositionID { get; set; }
+        [Column("Cmb4ID")]
+        public decimal GroupCode { get; set; }
 
     }
 }

@@ -10,13 +10,13 @@ namespace SCS_Portal.Controllers
     public class HomeController : BaseController
     {
         private readonly ApplicationDBContext _context;
-        private readonly S1DigitalizeDBContext _pgcontext;
+        private readonly S1DigitalizeDBContext _s1context;
         private readonly IConfiguration _config;
 
-        public HomeController(ApplicationDBContext context, S1DigitalizeDBContext pgcontext, IConfiguration config) : base(config, context, pgcontext)
+        public HomeController(ApplicationDBContext context, S1DigitalizeDBContext s1context, IConfiguration config) : base(config, context, s1context)
         {
             _context = context;
-            _pgcontext = pgcontext;
+            _s1context = s1context;
             _config = config;
         }
 
@@ -49,7 +49,7 @@ namespace SCS_Portal.Controllers
             try
             {
                 bool sqlConnected = _context.Database.CanConnect();
-                bool pgConnected = _pgcontext.Database.CanConnect();
+                bool pgConnected = _s1context.Database.CanConnect();
 
                 return Content(
                     $"SQL Server: {(sqlConnected ? "Connected" : "Failed")} | " +
@@ -128,17 +128,17 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "User not found or inactive" });
             }
 
-            //var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
+            var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
 
-            //if (userPassword == null)
-            //{
-            //    return Json(new { success = false, message = "Password not found" });
-            //}
+            if (userPassword == null)
+            {
+                return Json(new { success = false, message = "Password not found" });
+            }
 
-            //if (userPassword.Pws != password)
-            //{
-            //    return Json(new { success = false, message = "Invalid password" });
-            //}
+            if (userPassword.Pws != password)
+            {
+                return Json(new { success = false, message = "Invalid password" });
+            }
 
             HttpContext.Session.SetString("employee_id", user.PersonCode);
 
@@ -186,8 +186,8 @@ namespace SCS_Portal.Controllers
                 bytes[0] == 0x42 && bytes[1] == 0x4D) return "image/bmp";            // BMP
             return "application/octet-stream";
         }
+       
+    }
 
-    }    
 
-    
 }

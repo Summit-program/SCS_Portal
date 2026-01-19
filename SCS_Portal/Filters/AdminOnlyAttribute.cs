@@ -4,6 +4,7 @@ using SCS_Portal.Data;
 
 namespace SCS_Portal.Filters
 {
+    // Admin only
     public class AdminOnlyAttribute : ActionFilterAttribute
     {
         public override void OnActionExecuting(ActionExecutingContext context)
@@ -17,9 +18,99 @@ namespace SCS_Portal.Filters
                 return;
             }
 
-            // Get services from DI
+            var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
+            var s1context = httpContext.RequestServices.GetService<S1DigitalizeDBContext>();
+
+            // Query 1: Get employee from ApplicationDBContext
+            var employee = dbContext.PNT_Person
+                .FirstOrDefault(x => x.PersonCode == employee_id);
+
+            if (employee == null)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            // Query 2: Check if admin in S1DigitalizeDBContext
+            var isAdmin = s1context.Authorize
+                .Any(a => a.personID == employee.PersonID
+                       && a.is_active == true
+                       && a.role == "Admin");
+
+            if (!isAdmin)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            base.OnActionExecuting(context);
+        }
+    }
+
+    // Admin and approver only
+    public class AdminAndApproverOnlyAttribute : ActionFilterAttribute
+    {
+        public override void OnActionExecuting(ActionExecutingContext context)
+        {
+            var httpContext = context.HttpContext;
+            var employee_id = httpContext.Session.GetString("employee_id");
+
+            if (string.IsNullOrEmpty(employee_id))
+            {
+                context.Result = new RedirectToActionResult("Login", "Home", null);
+                return;
+            }
+
+            var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
+            var s1context = httpContext.RequestServices.GetService<S1DigitalizeDBContext>();
+
+            // Query 1: Get employee from ApplicationDBContext
+            var employee = dbContext.PNT_Person
+                .FirstOrDefault(x => x.PersonCode == employee_id);
+
+            if (employee == null)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            // Query 2: Check if admin in S1DigitalizeDBContext
+            var isAdmin = s1context.Authorize
+                .Any(a => a.personID == employee.PersonID
+                       && a.is_active == true
+                       && a.role == "Admin");
+
+            // Query 3: Check if approver in ApplicationDBContext
+            var isApprover = dbContext.TAM_ApproveGroup
+                .Any(g => g.personid1 == employee.PersonID);
+
+            if (!isAdmin || !isApprover)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            base.OnActionExecuting(context);
+        }
+    }
+
+    //  GA only
+    public class GAOnlyAttribute : ActionFilterAttribute
+    {
+        public override void OnActionExecuting(ActionExecutingContext context)
+        {
+            var httpContext = context.HttpContext;
+            var employee_id = httpContext.Session.GetString("employee_id");
+
+            if (string.IsNullOrEmpty(employee_id))
+            {
+                context.Result = new RedirectToActionResult("Login", "Home", null);
+                return;
+            }
+
             var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
 
+            // Query 1: Get employee with department from ApplicationDBContext
             var employee = dbContext.PNT_Person
                 .Join(dbContext.PNM_Dept,
                     emp => emp.deptID,
@@ -27,7 +118,17 @@ namespace SCS_Portal.Filters
                     (emp, dept) => new { emp, dept })
                 .FirstOrDefault(x => x.emp.PersonCode == employee_id);
 
-            if (employee == null || employee.dept.deptName != "General Administration")
+            if (employee == null)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            // Check if department is General Administration
+            var isGA = employee.dept.deptName == "General Administration";
+
+            // Must be BOTH admin AND GA
+            if (!isGA)
             {
                 context.Result = new RedirectToActionResult("Index", "Home", null);
                 return;

@@ -2,7 +2,7 @@
 {
     public enum booking_request_status_type
     {
-        pending,
+        pending,         
         approved,
         rejected,
         canceled

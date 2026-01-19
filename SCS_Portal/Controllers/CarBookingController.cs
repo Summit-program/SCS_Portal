@@ -20,7 +20,7 @@ namespace SCS_Portal.Controllers
             _s1context = s1context;
         }
 
-        [AdminOnly]
+        [GAOnly]
         public IActionResult ManageCars()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -84,7 +84,7 @@ namespace SCS_Portal.Controllers
             return View(bookings);
         }
 
-        [AdminOnly]
+        [AdminAndApproverOnly]
         public IActionResult ManageCarApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -92,17 +92,84 @@ namespace SCS_Portal.Controllers
             ViewBag.CarBookingManagement = "active";
             ViewBag.manageCarApproval = "active";
 
-            var bookings = _s1context.TrnCarBooking.ToList();
+            // Get current approver's employee_id
+            var approverEmpId = HttpContext.Session.GetString("employee_id");
+            if (string.IsNullOrEmpty(approverEmpId))
+            {
+                return RedirectToAction("Login", "Home");
+            }
+
+            // Get approver's PersonID
+            var approverPerson = _tigercontext.PNT_Person
+                .FirstOrDefault(p => p.PersonCode == approverEmpId);
+
+            if (approverPerson == null)
+            {
+                return RedirectToAction("Login", "Home");
+            }
+
+            var approverPersonId = approverPerson.PersonID;
+
+            // Find all approval groups where this user is the approver (person1 only)
+            var approveGroups = _tigercontext.TAM_ApproveGroup
+                .Where(g => g.personid1 == approverPersonId)
+                .ToList();
+
+            // Get all employee IDs from groups this approver manages
+            var allGroupEmpIds = new List<int>();
+            foreach (var group in approveGroups)
+            {
+                var groupId = _tigercontext.PNM_Group
+                    .Where(g => g.GroupCode == group.groupcode)
+                    .Select(g => g.GroupID)
+                    .FirstOrDefault();
+
+                var groupEmpIds = _tigercontext.PNT_Person
+                    .Where(p => p.GroupCode == groupId && p.PersonCode != null)
+                    .Select(p => p.PersonCode)
+                    .ToList()
+                    .Where(code => int.TryParse(code, out _))
+                    .Select(code => int.Parse(code!))
+                    .ToList();
+
+                allGroupEmpIds.AddRange(groupEmpIds);
+            }
+            allGroupEmpIds = allGroupEmpIds.Distinct().ToList();
+
+            // Get ALL bookings from employees in groups this approver manages
+            var allBookings = _s1context.TrnCarBooking
+                .Where(b => allGroupEmpIds.Contains(b.emp_id))
+                .ToList();
+
+            // Separate by status for tabs
+            var pendingBookings = allBookings.Where(b => b.car_booking_request_status == booking_request_status_type.pending).ToList();
+            var approvedBookings = allBookings.Where(b => b.car_booking_request_status == booking_request_status_type.approved).ToList();
+            var rejectedBookings = allBookings.Where(b => b.car_booking_request_status == booking_request_status_type.rejected).ToList();
+            var canceledBookings = allBookings.Where(b => b.car_booking_request_status == booking_request_status_type.canceled).ToList();
+
+            ViewBag.PendingBookings = pendingBookings;
+            ViewBag.ApprovedBookings = approvedBookings;
+            ViewBag.RejectedBookings = rejectedBookings;
+            ViewBag.CanceledBookings = canceledBookings;
+
             ViewBag.Cars = _s1context.MasCar.ToList();
 
-            var empCodes = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
+            // Include both requesters (emp_id) and approvers (car_booking_approved_by)
+            var empCodes = allBookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
+            var approverCodes = allBookings
+                .Where(b => b.car_booking_approved_by.HasValue)
+                .Select(b => b.car_booking_approved_by!.Value.ToString())
+                .Distinct()
+                .ToList();
+            var allEmpCodes = empCodes.Concat(approverCodes).Distinct().ToList();
+
             var employees = _tigercontext.PNT_Person
-                .Where(p => empCodes.Contains(p.PersonCode))
-                .ToDictionary(p => int.Parse(p.PersonCode), p => p.FnameE + " " + p.LnameE);
+                .Where(p => allEmpCodes.Contains(p.PersonCode))
+                .ToDictionary(p => int.Parse(p.PersonCode!), p => p.FnameE + " " + p.LnameE);
 
             ViewBag.Employees = employees;
 
-            return View(bookings);
+            return View(allBookings);
         }
 
         public IActionResult MyCarBooking()
@@ -122,6 +189,17 @@ namespace SCS_Portal.Controllers
             var bookings = _s1context.TrnCarBooking
                 .Where(b => b.emp_id == employee_id)
                 .ToList();
+
+            // Separate bookings by status
+            var pendingBookings = bookings.Where(b => b.car_booking_request_status == booking_request_status_type.pending).ToList();
+            var approvedBookings = bookings.Where(b => b.car_booking_request_status == booking_request_status_type.approved).ToList();
+            var rejectedBookings = bookings.Where(b => b.car_booking_request_status == booking_request_status_type.rejected).ToList();
+            var canceledBookings = bookings.Where(b => b.car_booking_request_status == booking_request_status_type.canceled).ToList();
+
+            ViewBag.PendingBookings = pendingBookings;
+            ViewBag.ApprovedBookings = approvedBookings;
+            ViewBag.RejectedBookings = rejectedBookings;
+            ViewBag.CanceledBookings = canceledBookings;
 
             var carIds = bookings.Select(b => b.car_id).Distinct().ToList();
 
@@ -499,6 +577,89 @@ namespace SCS_Portal.Controllers
                 _s1context.TrnCarBooking.Add(newBooking);
                 _s1context.SaveChanges();
 
+                // Send email to person1(first approver)
+                //try
+                //{
+                //    // Get requester's group
+                //    var requester = _tigercontext.PNT_Person
+                //        .FirstOrDefault(p => p.PersonCode == employee_id_str);
+
+                //    if (requester != null)
+                //    {
+                //        var groupName = _tigercontext.PNM_Group
+                //            .Where(g => g.GroupID == requester.GroupCode)
+                //            .Select(g => g.GroupCode)
+                //            .FirstOrDefault();
+
+                //        var approveGroup = _tigercontext.TAM_ApproveGroup
+                //            .FirstOrDefault(g => g.groupcode == groupName);
+
+                //        if (approveGroup?.personid1 != null)
+                //        {
+                //            // Get person1's email from Authorize table
+                //            var person1Email = _s1context.Authorize
+                //                .Where(a => a.personID == approveGroup.personid1 && a.is_active == true && !string.IsNullOrEmpty(a.email))
+                //                .Select(a => a.email)
+                //                .FirstOrDefault();
+
+                //            if (!string.IsNullOrEmpty(person1Email))
+                //            {
+                //                var requesterName = $"{requester.FnameE} {requester.LnameE}";
+                //                var car = _s1context.MasCar.FirstOrDefault(c => c.car_id == model.car_id);
+                //                var carName = car?.car_license_plate ?? "N/A";
+                //                var carMake = car?.car_make;
+                //                var carModel = car?.car_model;
+
+                //                var approveUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/ApproveBooking?id={newBooking.car_booking_id}";
+                //                var rejectUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/RejectBooking?id={newBooking.car_booking_id}";
+
+                //                var subject = "Car Booking Request - Pending Your Approval";
+                //                var content = $@"
+                //                    A new car booking request requires your approval.<br><br>
+                //                    <strong>Requester:</strong> {requesterName}<br>
+                //                    <strong>Title:</strong> {model.car_booking_title}<br>
+                //                    <strong>Car:</strong> {carName} - {carMake} {carModel}<br>
+                //                    <strong>From:</strong> {model.car_booking_from:dd MMM yyyy HH:mm}<br>
+                //                    <strong>To:</strong> {model.car_booking_to:dd MMM yyyy HH:mm}<br>
+                //                    <strong>Reason:</strong> {model.car_booking_reason ?? "-"}<br><br>
+                //                    <table cellspacing='0' cellpadding='0'>
+                //                        <tr>
+                //                            <td align='center' style='padding-right: 10px;'>
+                //                                <table cellspacing='0' cellpadding='0'>
+                //                                    <tr>
+                //                                        <td align='center' bgcolor='#28a745' style='border-radius: 5px;'>
+                //                                            <a href='{approveUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
+                //                                                ✓ Approve
+                //                                            </a>
+                //                                        </td>
+                //                                    </tr>
+                //                                </table>
+                //                            </td>
+                //                            <td align='center'>
+                //                                <table cellspacing='0' cellpadding='0'>
+                //                                    <tr>
+                //                                        <td align='center' bgcolor='#dc3545' style='border-radius: 5px;'>
+                //                                            <a href='{rejectUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
+                //                                                ✗ Reject
+                //                                            </a>
+                //                                        </td>
+                //                                    </tr>
+                //                                </table>
+                //                            </td>
+                //                        </tr>
+                //                    </table>
+                //                ";
+
+                //                SendEmail("Approver", person1Email, "", subject, content, "Car Booking System");
+                //            }
+                //        }
+                //    }
+                //}
+                //catch (Exception emailEx)
+                //{
+                //    writeEventLog($"Failed to send email to person1: {emailEx.Message}");
+                //}
+
                 return Json(new { success = true, message = "Car booking created successfully" });
             }
             catch (Exception ex)
@@ -685,19 +846,20 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "Booking not found" });
                 }
 
-                if (!Enum.TryParse<booking_request_status_type>(status, out var newStatus))
+                if (!Enum.TryParse<booking_request_status_type>(status, out var requestedStatus))
                 {
                     return Json(new { success = false, message = "Invalid status value" });
                 }
 
-                if (newStatus == booking_request_status_type.canceled && booking.car_booking_from <= DateTime.Now)
+                if (requestedStatus == booking_request_status_type.canceled && booking.car_booking_from <= DateTime.Now)
                 {
                     return Json(new { success = false, message = "Cannot cancel a booking that has already started or passed" });
                 }
 
-                booking.car_booking_request_status = newStatus;
-
                 var employee_id = HttpContext.Session.GetString("employee_id");
+
+                booking.car_booking_request_status = requestedStatus;
+
                 if (int.TryParse(employee_id, out int empId))
                 {
                     booking.car_booking_approved_by = empId;
@@ -710,7 +872,55 @@ namespace SCS_Portal.Controllers
 
                 _s1context.SaveChanges();
 
-                return Json(new { success = true, message = $"Booking status updated to {status}" });
+                // Send email to all users in email_group when booking is approved
+                if (requestedStatus == booking_request_status_type.approved)
+                {
+                    try
+                    {
+                        // Get all emails from email_group = 'ga@scseira.com'
+                        var emails = _s1context.Authorize
+                            .Where(a => a.email_group == "ga@scseira.com" && a.is_active == true && !string.IsNullOrEmpty(a.email))
+                            .Select(a => a.email)
+                            .Distinct()
+                            .ToList();
+
+                        if (emails.Any())
+                        {
+                            // Get requester name
+                            var requester = _tigercontext.PNT_Person
+                                .FirstOrDefault(p => p.PersonCode == booking.emp_id.ToString());
+                            var requesterName = requester != null ? $"{requester.FnameE} {requester.LnameE}" : "User";
+
+                            // Get car info
+                            var car = _s1context.MasCar.FirstOrDefault(c => c.car_id == booking.car_id);
+                            var carName = car?.car_license_plate ?? "N/A";
+
+                            var subject = "Car Booking Approved";
+                            var content = $@"
+                                Car booking request has been <strong style='color:green;'>APPROVED</strong>.<br><br>
+                                <strong>Requester:</strong> {requesterName}<br>
+                                <strong>Title:</strong> {booking.car_booking_title}<br>
+                                <strong>Car:</strong> {carName}<br>
+                                <strong>From:</strong> {booking.car_booking_from.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)}<br>
+                                <strong>To:</strong> {booking.car_booking_to.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)}<br><br>
+                                Please ensure to return the car on time.
+                            ";
+
+                            // First email as TO, rest as CC
+                            var toEmail = emails.First();
+                            var ccEmails = emails.Skip(1).ToList();
+                            var cc = ccEmails.Any() ? string.Join(",", ccEmails) : "";
+
+                            SendEmail("General Administration Team", toEmail!, cc, subject, content, "Car Booking System");
+                        }
+                    }
+                    catch (Exception emailEx)
+                    {
+                        writeEventLog($"Failed to send approval email: {emailEx.Message}");
+                    }
+                }
+
+                return Json(new { success = true, message = $"Booking status updated to {requestedStatus}" });
             }
             catch (Exception ex)
             {
