@@ -217,7 +217,8 @@ namespace SCS_Portal.Controllers
 
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
-                model.created_by = employee_id;
+                var creator = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+                model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
                 model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
                 model.modified_by = null;
                 model.modified_date = null;
@@ -319,7 +320,8 @@ namespace SCS_Portal.Controllers
 
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
-                room.modified_by = employee_id;
+                var modifier = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+                room.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
                 room.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
                 _s1context.SaveChanges();
@@ -422,7 +424,8 @@ namespace SCS_Portal.Controllers
 
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
-                model.created_by = employee_id;
+                var creator = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+                model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
                 model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
                 model.modified_by = null;
                 model.modified_date = null;
@@ -496,7 +499,8 @@ namespace SCS_Portal.Controllers
 
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
-                equipment.modified_by = employee_id;
+                var modifier = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+                equipment.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
                 equipment.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
                 _s1context.SaveChanges();
@@ -613,7 +617,8 @@ namespace SCS_Portal.Controllers
                 };
 
                 // Set audit fields
-                model.created_by = employee_id_str;
+                var creator = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id_str);
+                model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id_str;
                 model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
                 model.modified_by = null;
                 model.modified_date = null;
@@ -757,7 +762,8 @@ namespace SCS_Portal.Controllers
 
                 // Set audit fields
                 var employee_id_str = HttpContext.Session.GetString("employee_id");
-                booking.modified_by = employee_id_str;
+                var modifier = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id_str);
+                booking.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id_str;
                 booking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
                 _s1context.SaveChanges();
@@ -798,6 +804,9 @@ namespace SCS_Portal.Controllers
                 booking.booking_request_status = newStatus;
 
                 var employee_id = HttpContext.Session.GetString("employee_id");
+                var modifier = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+                var modifierName = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
+
                 if (int.TryParse(employee_id, out int empId))
                 {
                     booking.booking_approved_by = empId;
@@ -805,7 +814,7 @@ namespace SCS_Portal.Controllers
 
                 var now = DateTime.Now;
                 booking.booking_approved_on = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
-                booking.modified_by = employee_id;
+                booking.modified_by = modifierName;
                 booking.modified_date = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
 
                 _s1context.SaveChanges();

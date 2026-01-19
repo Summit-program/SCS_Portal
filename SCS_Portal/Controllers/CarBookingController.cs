@@ -332,7 +332,8 @@ namespace SCS_Portal.Controllers
 
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
-                model.created_by = employee_id;
+                var creator = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+                model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
                 model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
                 model.modified_by = null;
                 model.modified_date = null;
@@ -471,7 +472,8 @@ namespace SCS_Portal.Controllers
 
                 // Set audit fields
                 var employee_id = HttpContext.Session.GetString("employee_id");
-                car.modified_by = employee_id;
+                var modifier = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+                car.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
                 car.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
                 _s1context.SaveChanges();
@@ -559,6 +561,9 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "This time slot conflicts with an existing approved booking" });
                 }
 
+                var creator = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id_str);
+                var creatorName = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id_str;
+
                 var newBooking = new TrnCarBookingModel
                 {
                     car_booking_title = model.car_booking_title,
@@ -570,7 +575,7 @@ namespace SCS_Portal.Controllers
                     car_booking_reason = model.car_booking_reason,
                     emp_id = emp_id,
                     car_booking_request_status = booking_request_status_type.pending,
-                    created_by = employee_id_str,
+                    created_by = creatorName,
                     created_date = DateTime.Now
                 };
 
@@ -578,87 +583,87 @@ namespace SCS_Portal.Controllers
                 _s1context.SaveChanges();
 
                 // Send email to person1(first approver)
-                //try
-                //{
-                //    // Get requester's group
-                //    var requester = _tigercontext.PNT_Person
-                //        .FirstOrDefault(p => p.PersonCode == employee_id_str);
+                try
+                {
+                    // Get requester's group
+                    var requester = _tigercontext.PNT_Person
+                        .FirstOrDefault(p => p.PersonCode == employee_id_str);
 
-                //    if (requester != null)
-                //    {
-                //        var groupName = _tigercontext.PNM_Group
-                //            .Where(g => g.GroupID == requester.GroupCode)
-                //            .Select(g => g.GroupCode)
-                //            .FirstOrDefault();
+                    if (requester != null)
+                    {
+                        var groupName = _tigercontext.PNM_Group
+                            .Where(g => g.GroupID == requester.GroupCode)
+                            .Select(g => g.GroupCode)
+                            .FirstOrDefault();
 
-                //        var approveGroup = _tigercontext.TAM_ApproveGroup
-                //            .FirstOrDefault(g => g.groupcode == groupName);
+                        var approveGroup = _tigercontext.TAM_ApproveGroup
+                            .FirstOrDefault(g => g.groupcode == groupName);
 
-                //        if (approveGroup?.personid1 != null)
-                //        {
-                //            // Get person1's email from Authorize table
-                //            var person1Email = _s1context.Authorize
-                //                .Where(a => a.personID == approveGroup.personid1 && a.is_active == true && !string.IsNullOrEmpty(a.email))
-                //                .Select(a => a.email)
-                //                .FirstOrDefault();
+                        if (approveGroup?.personid1 != null)
+                        {
+                            // Get person1's email from Authorize table
+                            var person1Email = _s1context.Authorize
+                                .Where(a => a.personID == approveGroup.personid1 && a.is_active == true && !string.IsNullOrEmpty(a.email))
+                                .Select(a => a.email)
+                                .FirstOrDefault();
 
-                //            if (!string.IsNullOrEmpty(person1Email))
-                //            {
-                //                var requesterName = $"{requester.FnameE} {requester.LnameE}";
-                //                var car = _s1context.MasCar.FirstOrDefault(c => c.car_id == model.car_id);
-                //                var carName = car?.car_license_plate ?? "N/A";
-                //                var carMake = car?.car_make;
-                //                var carModel = car?.car_model;
+                            if (!string.IsNullOrEmpty(person1Email))
+                            {
+                                var requesterName = $"{requester.FnameE} {requester.LnameE}";
+                                var car = _s1context.MasCar.FirstOrDefault(c => c.car_id == model.car_id);
+                                var carName = car?.car_license_plate ?? "N/A";
+                                var carMake = car?.car_make;
+                                var carModel = car?.car_model;
 
-                //                var approveUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/ApproveBooking?id={newBooking.car_booking_id}";
-                //                var rejectUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/RejectBooking?id={newBooking.car_booking_id}";
+                                var approveUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/ApproveBooking?id={newBooking.car_booking_id}";
+                                var rejectUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/RejectBooking?id={newBooking.car_booking_id}";
 
-                //                var subject = "Car Booking Request - Pending Your Approval";
-                //                var content = $@"
-                //                    A new car booking request requires your approval.<br><br>
-                //                    <strong>Requester:</strong> {requesterName}<br>
-                //                    <strong>Title:</strong> {model.car_booking_title}<br>
-                //                    <strong>Car:</strong> {carName} - {carMake} {carModel}<br>
-                //                    <strong>From:</strong> {model.car_booking_from:dd MMM yyyy HH:mm}<br>
-                //                    <strong>To:</strong> {model.car_booking_to:dd MMM yyyy HH:mm}<br>
-                //                    <strong>Reason:</strong> {model.car_booking_reason ?? "-"}<br><br>
-                //                    <table cellspacing='0' cellpadding='0'>
-                //                        <tr>
-                //                            <td align='center' style='padding-right: 10px;'>
-                //                                <table cellspacing='0' cellpadding='0'>
-                //                                    <tr>
-                //                                        <td align='center' bgcolor='#28a745' style='border-radius: 5px;'>
-                //                                            <a href='{approveUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
-                //                                                ✓ Approve
-                //                                            </a>
-                //                                        </td>
-                //                                    </tr>
-                //                                </table>
-                //                            </td>
-                //                            <td align='center'>
-                //                                <table cellspacing='0' cellpadding='0'>
-                //                                    <tr>
-                //                                        <td align='center' bgcolor='#dc3545' style='border-radius: 5px;'>
-                //                                            <a href='{rejectUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
-                //                                                ✗ Reject
-                //                                            </a>
-                //                                        </td>
-                //                                    </tr>
-                //                                </table>
-                //                            </td>
-                //                        </tr>
-                //                    </table>
-                //                ";
+                                var subject = "Car Booking Request - Pending Your Approval";
+                                var content = $@"
+                                    A new car booking request requires your approval.<br><br>
+                                    <strong>Requester:</strong> {requesterName}<br>
+                                    <strong>Title:</strong> {model.car_booking_title}<br>
+                                    <strong>Car:</strong> {carName} - {carMake} {carModel}<br>
+                                    <strong>From:</strong> {model.car_booking_from:dd MMM yyyy HH:mm}<br>
+                                    <strong>To:</strong> {model.car_booking_to:dd MMM yyyy HH:mm}<br>
+                                    <strong>Reason:</strong> {model.car_booking_reason ?? "-"}<br><br>
+                                    <table cellspacing='0' cellpadding='0'>
+                                        <tr>
+                                            <td align='center' style='padding-right: 10px;'>
+                                                <table cellspacing='0' cellpadding='0'>
+                                                    <tr>
+                                                        <td align='center' bgcolor='#28a745' style='border-radius: 5px;'>
+                                                            <a href='{approveUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
+                                                                ✓ Approve
+                                                            </a>
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                            </td>
+                                            <td align='center'>
+                                                <table cellspacing='0' cellpadding='0'>
+                                                    <tr>
+                                                        <td align='center' bgcolor='#dc3545' style='border-radius: 5px;'>
+                                                            <a href='{rejectUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
+                                                                ✗ Reject
+                                                            </a>
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                ";
 
-                //                SendEmail("Approver", person1Email, "", subject, content, "Car Booking System");
-                //            }
-                //        }
-                //    }
-                //}
-                //catch (Exception emailEx)
-                //{
-                //    writeEventLog($"Failed to send email to person1: {emailEx.Message}");
-                //}
+                                SendEmail("Approver", person1Email, "", subject, content, "Car Booking System");
+                            }
+                        }
+                    }
+                }
+                catch (Exception emailEx)
+                {
+                    writeEventLog($"Failed to send email to person1: {emailEx.Message}");
+                }
 
                 return Json(new { success = true, message = "Car booking created successfully" });
             }
@@ -725,7 +730,8 @@ namespace SCS_Portal.Controllers
                 booking.car_booking_from = car_booking_from;
                 booking.car_booking_to = car_booking_to;
                 booking.car_booking_reason = car_booking_reason;
-                booking.modified_by = employee_id_str;
+                var modifier = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id_str);
+                booking.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id_str;
                 booking.modified_date = DateTime.Now;
 
                 _s1context.SaveChanges();
@@ -789,9 +795,12 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "Cannot return in the future" });
                 }
 
+                var modifier = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id_str);
+                var modifierName = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id_str;
+
                 booking.car_mileage_after = car_mileage_after;
                 booking.car_returned_date = car_returned_date;
-                booking.modified_by = employee_id_str;
+                booking.modified_by = modifierName;
                 booking.modified_date = DateTime.Now;
 
                 _s1context.SaveChanges();
@@ -815,7 +824,7 @@ namespace SCS_Portal.Controllers
                     if (latestBeforeFuture != null)
                     {
                         futureBooking.car_mileage_before = latestBeforeFuture.car_mileage_after;
-                        futureBooking.modified_by = employee_id_str;
+                        futureBooking.modified_by = modifierName;
                         futureBooking.modified_date = DateTime.Now;
                     }
                 }
@@ -858,6 +867,11 @@ namespace SCS_Portal.Controllers
 
                 var employee_id = HttpContext.Session.GetString("employee_id");
 
+                // Get approver's full name
+                var approver = _tigercontext.PNT_Person
+                    .FirstOrDefault(p => p.PersonCode == employee_id);
+                var approverName = approver != null ? $"{approver.FnameE} {approver.LnameE}" : employee_id;
+
                 booking.car_booking_request_status = requestedStatus;
 
                 if (int.TryParse(employee_id, out int empId))
@@ -867,7 +881,7 @@ namespace SCS_Portal.Controllers
 
                 var now = DateTime.Now;
                 booking.car_booking_approved_on = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
-                booking.modified_by = employee_id;
+                booking.modified_by = approverName;
                 booking.modified_date = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
 
                 _s1context.SaveChanges();

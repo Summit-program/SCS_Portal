@@ -2,6 +2,8 @@
 using SCS_Portal.Data;
 using SCS_Portal.Models;
 using SCS_Portal.Models.Enums;
+using System.Net;
+using System.Net.Mail;
 
 namespace SCS_Portal.Controllers.Api
 {
@@ -11,11 +13,13 @@ namespace SCS_Portal.Controllers.Api
     {
         private readonly ApplicationDBContext _tigercontext;
         private readonly S1DigitalizeDBContext _s1context;
+        private readonly IConfiguration _config;
 
-        public CarBookingApiController(ApplicationDBContext tigercontext, S1DigitalizeDBContext s1context)
+        public CarBookingApiController(ApplicationDBContext tigercontext, S1DigitalizeDBContext s1context, IConfiguration config)
         {
             _tigercontext = tigercontext;
             _s1context = s1context;
+            _config = config;
         }
 
         [HttpGet("ApproveBooking")]
@@ -60,10 +64,44 @@ namespace SCS_Portal.Controllers.Api
                     ? booking_request_status_type.approved
                     : booking_request_status_type.rejected;
 
+                // Get approver info (person1) based on requester's group
+                string approverName = "Email Action";
+                int? approverId = null;
+
+                var requester = _tigercontext.PNT_Person
+                    .FirstOrDefault(p => p.PersonCode == booking.emp_id.ToString());
+
+                if (requester != null)
+                {
+                    var groupName = _tigercontext.PNM_Group
+                        .Where(g => g.GroupID == requester.GroupCode)
+                        .Select(g => g.GroupCode)
+                        .FirstOrDefault();
+
+                    var approveGroup = _tigercontext.TAM_ApproveGroup
+                        .FirstOrDefault(g => g.groupcode == groupName);
+
+                    if (approveGroup?.personid1 != null)
+                    {
+                        var approver = _tigercontext.PNT_Person
+                            .FirstOrDefault(p => p.PersonID == approveGroup.personid1);
+
+                        if (approver != null)
+                        {
+                            approverName = $"{approver.FnameE} {approver.LnameE}";
+                            if (int.TryParse(approver.PersonCode, out int empId))
+                            {
+                                approverId = empId;
+                            }
+                        }
+                    }
+                }
+
                 booking.car_booking_request_status = newStatus;
+                booking.car_booking_approved_by = approverId;
                 booking.car_booking_approved_on = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
                 booking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
-                booking.modified_by = "Email Action";
+                booking.modified_by = approverName;
 
                 _s1context.SaveChanges();
 
@@ -120,14 +158,120 @@ namespace SCS_Portal.Controllers.Api
                         Please ensure to return the car on time.
                     ";
 
-                    // Note: You'll need to implement SendEmail or use a service
-                    // This is a placeholder - implement based on your existing email service
+                    // First email as TO, rest as CC
+                    var toEmail = emails.First();
+                    var ccEmails = emails.Skip(1).ToList();
+                    var cc = ccEmails.Any() ? string.Join(",", ccEmails) : "";
+
+                    SendEmail("General Administration Team", toEmail!, cc, subject, content, "Car Booking System");
                 }
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"Failed to send approval notification: {ex.Message}");
             }
+        }
+
+        private void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
+        {
+            var smtpHost = _config["EmailSettings:SmtpHost"];
+            var smtpPort = int.Parse(_config["EmailSettings:SmtpPort"]!);
+            var smtpUsername = _config["EmailSettings:SmtpUsername"];
+            var smtpPassword = _config["EmailSettings:SmtpPassword"];
+            var fromEmail = _config["EmailSettings:FromEmail"];
+
+            MailMessage message = new MailMessage();
+            message.From = new MailAddress(fromEmail!);
+            message.To.Add(email);
+
+            if (!string.IsNullOrEmpty(cc))
+            {
+                string[] ccAddresses = cc.Split(',');
+                foreach (var ccAddress in ccAddresses)
+                {
+                    message.CC.Add(ccAddress.Trim());
+                }
+            }
+
+            message.Subject = subject + " | " + systemName;
+            string htmlBody = string.Format(@"<!DOCTYPE html>
+        <html>
+        <head>
+        <style>
+        body {{
+            background-color: #F8F9F9;
+            font-family: Calibri, Arial, Helvetica, sans-serif;
+            font-size: 14px;
+            line-height: 1.4;
+            padding: 0;
+            padding-top: 15px;
+        }}
+        </style>
+        </head>
+        <body>
+            <table align=""center"" bgcolor=""white"" width=""95%"" border=""0"" cellspacing=""0"" cellpadding=""0"" style=""max-width:650px;margin:0 auto;border-width:1px 1px 0 1px;border-style:solid;border-color:#D4D9DD;"">
+                <tbody>
+                    <tr>
+                        <td bgcolor=""white"" style=""padding:1.5em 2em;border-bottom:1px solid #DDE3E7;border-top: 5px solid #0074a5;"">
+                            <table bgcolor=""white"" width=""100%"" border=""0"" cellspacing=""0"" cellpadding=""0"">
+                                <tbody>
+                                    <tr>
+                                        <td valign=""top"">
+                                            <table border=""0"" cellspacing=""0"" cellpadding=""0"" width=""100%"">
+                                                <tbody>
+                                                    <tr>
+                                                        <td>
+                                                            <table>
+                                                                <tbody>
+                                                                    <tr>
+                                                                        <td width=""100%"">
+                                                                            <h4 style=""color:#222222; font-size:20px; margin:0; line-height:25px"">Dear {0} </h4>
+                                                                        </td>
+                                                                        <td bgcolor=""#CDCDCD"" height=""10"" style=""color:white; font-size:12px; border-radius:2px; margin-top:3px; line-height:12px"">
+                                                                            S1
+                                                                        </td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </table>
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td>
+                                                            <br>
+                                                            <p>
+                                                                {1}
+                                                            </p>
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td style=""font-size:12px;color:#848484;text-align: right;"">
+                                                            <br>
+                                                            <hr>
+                                                            S1 - Digitalize
+                                                        </td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </body>
+        </html>", dear, content);
+            message.Body = htmlBody;
+            message.IsBodyHtml = true;
+
+            SmtpClient smtp = new SmtpClient();
+            smtp.Host = smtpHost!;
+            smtp.Port = smtpPort;
+            smtp.EnableSsl = true;
+            smtp.UseDefaultCredentials = false;
+            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
+            smtp.Send(message);
         }
 
         private string GenerateHtmlResponse(string title, string message, string type)
