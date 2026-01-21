@@ -46,42 +46,42 @@
                         var now = DateTime.Now;
                     }
 
-                    @foreach (var car in ((List<MasCarModel>)ViewBag.Cars).Where(c => c.car_isactive == true))
+                    @foreach (var car in ((List<MasCarModel>)ViewBag.Cars))
                     {
                         var currentBooking = Model
-                            .Where(b => b.car_id == car.car_id
-                            && b.car_booking_request_status == booking_request_status_type.approved
-                            && b.car_booking_from <= now
-                            && (b.car_returned_date.HasValue
-                                ? b.car_returned_date >= now
-                                : b.car_booking_to >= now))
-                            .FirstOrDefault();
+                        .Where(b => b.car_id == car.car_id
+                        && b.car_booking_request_status == booking_request_status_type.approved
+                        && b.car_booking_from <= now
+                        && (b.car_returned_date.HasValue
+                        ? b.car_returned_date >= now
+                        : b.car_booking_to >= now))
+                        .FirstOrDefault();
 
 
                         var nextBooking = Model
-                            .Where(b => b.car_id == car.car_id
-                                && b.car_booking_request_status == booking_request_status_type.approved
-                                && b.car_booking_from > now)
-                            .OrderBy(b => b.car_booking_from)
-                            .FirstOrDefault();
+                        .Where(b => b.car_id == car.car_id
+                        && b.car_booking_request_status == booking_request_status_type.approved
+                        && b.car_booking_from > now)
+                        .OrderBy(b => b.car_booking_from)
+                        .FirstOrDefault();
 
                         var carStatus = currentBooking != null ? "in-use" : "available";
 
                         // Overdue: booking ended but car not returned
                         var hasOverdueReturn = Model
-                            .Any(b => b.car_id == car.car_id
-                            && b.car_booking_request_status == booking_request_status_type.approved
-                            && b.car_returned_date == null
-                            && b.car_booking_from <= now
-                            && b.car_booking_to < now);
+                        .Any(b => b.car_id == car.car_id
+                        && b.car_booking_request_status == booking_request_status_type.approved
+                        && b.car_returned_date == null
+                        && b.car_booking_from <= now
+                        && b.car_booking_to < now);
 
                         // In use: currently within booking period and not returned
                         var isCurrentlyInUse = Model
-                            .Any(b => b.car_id == car.car_id
-                            && b.car_booking_request_status == booking_request_status_type.approved
-                            && b.car_returned_date == null
-                            && b.car_booking_from <= now
-                            && b.car_booking_to >= now);
+                        .Any(b => b.car_id == car.car_id
+                        && b.car_booking_request_status == booking_request_status_type.approved
+                        && b.car_returned_date == null
+                        && b.car_booking_from <= now
+                        && b.car_booking_to >= now);
 
                         // Can book if car is active
                         var canBook = car.car_isactive == true;
@@ -339,6 +339,31 @@
         </div>
 
     </form>
+    <!-- Car Details Section -->
+    <div id="car-details-container" class="mt-4" style="display: none;">
+        <hr>
+        <h6 class="mb-3">
+            <i class="fas fa-info-circle me-2"></i>Car Details
+        </h6>
+        <div class="row">
+            <div class="col-md-6">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><th width="40%" class="text-muted">License Plate</th><td id="car-detail-plate" class="fw-bold"></td></tr>
+                    <tr><th class="text-muted">Category</th><td id="car-detail-category"></td></tr>
+                    <tr><th class="text-muted">Make / Model</th><td id="car-detail-make-model"></td></tr>
+                    <tr><th class="text-muted">Year</th><td id="car-detail-year"></td></tr>
+                </table>
+            </div>
+            <div class="col-md-6">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><th width="40%" class="text-muted">Color</th><td id="car-detail-color"></td></tr>
+                    <tr><th class="text-muted">Seats</th><td id="car-detail-seats"></td></tr>
+                    <tr><th class="text-muted">Transmission</th><td id="car-detail-transmission"></td></tr>
+                    <tr><th class="text-muted">Fuel Type</th><td id="car-detail-fuel"></td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
     <!-- Car Images Section -->
     <div id="car-images-container" class="mt-4" style="display: none;">
         <hr>
@@ -388,688 +413,435 @@
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
-
     <script>
-        let calendar;
-        const realToday = new Date();
-        let currentDate = new Date(realToday);
+        // ============================================
+        // CAR BOOKING MODULE
+        // ============================================
+        const CarBooking = {
+            // DATA
+            data: {
+                cars: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
+                    ((List<MasCarModel>)ViewBag.Cars).Select(c => new {
+                        car_id = c.car_id,
+                        car_license_plate = c.car_license_plate,
+                        car_make = c.car_make,
+                        car_model = c.car_model,
+                        car_year = c.car_year,
+                        car_color = c.car_color,
+                        car_seat = c.car_seat,
+                        car_category = c.car_category.ToString(),
+                        car_transmission = c.car_transmission.ToString(),
+                        car_fuel_type = c.car_fuel_type.ToString(),
+                        car_isactive = c.car_isactive,
+                        car_first_mileage = c.car_first_mileage,
+                        car_image = c.car_image,
+                        car_image2 = c.car_image2,
+                        car_image3 = c.car_image3,
+                        car_image4 = c.car_image4,
+                        car_image5 = c.car_image5
+                    }))),
+                bookings: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
+                    Model.Select(b => new {
+                        id = b.car_booking_id,
+                        title = b.car_booking_title,
+                        start = b.car_booking_from.ToString("yyyy-MM-ddTHH:mm:ss"),
+                        end = b.car_booking_to.ToString("yyyy-MM-ddTHH:mm:ss"),
+                        car_id = b.car_id,
+                        car_plate = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id)?.car_license_plate ?? "N/A",
+                        car_name = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id) != null
+                            ? $"{((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id).car_make} {((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id).car_model}"
+                            : "N/A",
+                        status = b.car_booking_request_status.ToString(),
+                        booking_reason = b.car_booking_reason,
+                        mileage_before = b.car_mileage_before,
+                        mileage_after = b.car_mileage_after,
+                        emp_id = b.emp_id
+                    }))),
+                createBookingUrl: '@Url.Action("CreateCarBooking", "CarBooking")'
+            },
 
-        let cars = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
-            ((List<MasCarModel>)ViewBag.Cars).Where(c => c.car_isactive == true).Select(c => new
-            {
-                id = c.car_id.ToString(),
-                title = c.car_license_plate,
-                make = c.car_make,
-                model = c.car_model
-            })));
-
-        let bookings = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
-            Model.Select(b => new
-            {
-                id = b.car_booking_id,
-                title = b.car_booking_title,
-                start = b.car_booking_from.ToString("yyyy-MM-ddTHH:mm:ss"),
-                end = b.car_booking_to.ToString("yyyy-MM-ddTHH:mm:ss"),
-                booking_from = b.car_booking_from.ToString("MMM d, yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                booking_to = b.car_booking_to.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                car_id = b.car_id,
-                car_plate = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id)?.car_license_plate ?? "N/A",
-                car_name = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id) != null
-                    ? $"{((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id).car_make} {((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id).car_model}"
-                    : "N/A",
-                status = b.car_booking_request_status.ToString(),
-                booking_reason = b.car_booking_reason,
-                mileage_before = b.car_mileage_before,
-                mileage_after = b.car_mileage_after,
-                emp_id = b.emp_id
-            })));
-
-        function updateCalendarTitle() {
-            document.getElementById("currentMonthTitle").innerText = calendar.view.title;
-        }
-
-        function goToday() {
-            currentDate = new Date(realToday);
-            calendar.today();
-            updateCalendarTitle();
-        }
-
-        function goPrev() {
-            calendar.prev();
-            updateCalendarTitle();
-        }
-
-        function goNext() {
-            calendar.next();
-            updateCalendarTitle();
-        }
-
-        document.addEventListener("DOMContentLoaded", function () {
-            // Set minimum date to today for date inputs
-            const today = new Date().toISOString().split('T')[0];
-            document.getElementById('create-from-date').setAttribute('min', today);
-            document.getElementById('create-to-date').setAttribute('min', today);
-
-            // Update "To" date minimum when "From" date changes
-            document.getElementById('create-from-date').addEventListener('change', function() {
-                const fromDate = this.value;
-                if (fromDate) {
-                    document.getElementById('create-to-date').setAttribute('min', fromDate);
-
-                    const toDate = document.getElementById('create-to-date').value;
-                    if (toDate && toDate < fromDate) {
-                        document.getElementById('create-to-date').value = '';
-                        document.getElementById('create-to-hour').value = '';
-                        document.getElementById('create-to-minute').value = '';
-                        document.getElementById('create-booking-to').value = '';
-                    }
-                }
-            });
-
-            calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
-                initialView: 'dayGridMonth',
-                height: 'auto',
-                fixedWeekCount: true,
-                headerToolbar: false,
-
-                slotMinTime: '06:00:00',
-                slotMaxTime: '22:00:00',
-                slotDuration: '00:30:00',
-                allDaySlot: false,
-
-                slotLabelInterval: '01:00:00',
-                slotLabelFormat: {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false
-                },
-
-                scrollTime: '08:00:00',
-
-                eventTimeFormat: {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false
-                },
-
-                events: bookings.filter(b => b.status === 'approved').map(b => ({
-                    title: b.title,
-                    start: b.start,
-                    end: b.end,
-                    extendedProps: {
-                        bookingId: b.id,
-                        carPlate: b.car_plate
-                    }
-                })),
-
-                dayCellClassNames: function (arg) {
-                    const day = arg.date.getDay();
-                    return [
-                        day === 0 ? "fc-day-sun" : "",
-                        day === 6 ? "fc-day-sat" : ""
-                    ].filter(Boolean);
-                },
-
-                datesSet: function () {
-                    updateCalendarTitle();
-                },
-
-                eventClick: function (info) {
-                    info.jsEvent.preventDefault();
-
-                    const booking = bookings.find(b => b.id === info.event.extendedProps.bookingId);
-                    if (!booking) return;
-
-                    document.getElementById('previewTitle').textContent = booking.title;
-
-                    const startDate = new Date(booking.start);
-                    const endDate = new Date(booking.end);
-
-                    const day = startDate.getDate();
-                    const month = startDate.toLocaleDateString('en-US', { month: 'long' });
-                    const year = startDate.getFullYear();
-
-                    const startTime = `${startDate.getHours().toString().padStart(2, '0')}:${startDate.getMinutes().toString().padStart(2, '0')}`;
-                    const endTime = `${endDate.getHours().toString().padStart(2, '0')}:${endDate.getMinutes().toString().padStart(2, '0')}`;
-
-                    const dateTimeStr = `${day} ${month} ${year} ${startTime} - ${endTime}`;
-                    document.getElementById('previewDateTime').textContent = dateTimeStr;
-
-                    document.getElementById('previewCar').textContent = `${booking.car_plate} - ${booking.car_name}`;
-
-                    if (booking.booking_reason) {
-                        document.getElementById('previewReasonContainer').style.display = 'flex';
-                        document.getElementById('previewReason').textContent = booking.booking_reason;
-                    } else {
-                        document.getElementById('previewReasonContainer').style.display = 'none';
-                    }
-              
-                    const modal = new bootstrap.Modal(document.getElementById('eventPreviewModal'));
-                    modal.show();
-                },
-
-                eventContent: function(arg) {
-                    const startTime = arg.event.start;
-                    const timeStr = startTime.getHours().toString().padStart(2, '0') + ':' +
-                                   startTime.getMinutes().toString().padStart(2, '0');
-
-                    if (calendar.view.type === 'dayGridMonth') {
-                        return {
-                            html: '<div class="p-1"><span class="fw-bold">' + timeStr + '</span>' +
-                                  '<small>🚗 ' + arg.event.extendedProps.carPlate + '</small></div>'
-                        };
-                    }
-
-                    return {
-                        html: '<div class="p-1">' +
-                              '<div class="fw-bold small">' + timeStr + '</div>' +
-                              '<div class="small text-truncate">' + arg.event.title + '</div>' +
-                              '<div class="small">🚗 ' + arg.event.extendedProps.carPlate + '</div>' +
-                              '</div>'
-                    };
-                }
-            });
-
-            calendar.render();
-            updateCalendarTitle();
-
-            // View toggle functionality
-            document.querySelectorAll('.view-toggle-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
-                    const viewType = this.dataset.view;
-
-                    document.querySelectorAll('.view-toggle-btn').forEach(b => b.classList.remove('active'));
-                    this.classList.add('active');
-
-                    calendar.changeView(viewType);
-                    updateCalendarTitle();
-                });
-            });
-        });
-
-        // Combine date and time inputs into hidden datetime fields
-        function updateDateTime(dateId, hourId, minuteId, hiddenId) {
-            const date = document.getElementById(dateId).value;
-            const hour = document.getElementById(hourId).value;
-            const minute = document.getElementById(minuteId).value;
-
-            if (date && hour && minute) {
-                document.getElementById(hiddenId).value = `${date}T${hour}:${minute}`;
-            }
-        }
-
-        // Auto-format and validate hour/minute inputs
-        function formatTimeInput(input, max) {
-            input.addEventListener('blur', function() {
-                let value = this.value.trim();
-                if (value === '') return;
-
-                let num = parseInt(value, 10);
-                if (isNaN(num) || num < 0 || num > max) {
-                    this.value = '';
-                    return;
-                }
-
-                this.value = num.toString().padStart(2, '0');
-            });
-
-            input.addEventListener('input', function() {
-                this.value = this.value.replace(/[^0-9]/g, '');
-            });
-        }
-
-        formatTimeInput(document.getElementById('create-from-hour'), 23);
-        formatTimeInput(document.getElementById('create-from-minute'), 59);
-        formatTimeInput(document.getElementById('create-to-hour'), 23);
-        formatTimeInput(document.getElementById('create-to-minute'), 59);
-
-        function validateToTime() {
-            const fromDate = document.getElementById('create-from-date').value;
-            const fromHour = document.getElementById('create-from-hour').value;
-            const fromMinute = document.getElementById('create-from-minute').value;
-            const toDate = document.getElementById('create-to-date').value;
-            const toHour = document.getElementById('create-to-hour').value;
-            const toMinute = document.getElementById('create-to-minute').value;
-
-            if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) {
-                return true;
-            }
-
-            const fromDateTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
-            const toDateTime = new Date(`${toDate}T${toHour}:${toMinute}`);
-
-            if (toDateTime < fromDateTime) {
-                document.getElementById('create-to-hour').setCustomValidity('"To" time must be greater than or equal to "From" time');
-                document.getElementById('create-to-minute').setCustomValidity('"To" time must be greater than or equal to "From" time');
-                return false;
-            } else {
-                document.getElementById('create-to-hour').setCustomValidity('');
-                document.getElementById('create-to-minute').setCustomValidity('');
-                return true;
-            }
-        }
-
-        ['create-from-date', 'create-from-hour', 'create-from-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', function() {
-                updateDateTime('create-from-date', 'create-from-hour', 'create-from-minute', 'create-booking-from');
-                validateToTime();
-            });
-        });
-
-        ['create-to-date', 'create-to-hour', 'create-to-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', function() {
-                updateDateTime('create-to-date', 'create-to-hour', 'create-to-minute', 'create-booking-to');
-                validateToTime();
-            });
-        });
-
-        // Create Car Booking
-        document.getElementById('createCarBookingModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('createCarBookingForm');
-
-            if (!validateToTime()) {
-                form.reportValidity();
-                return;
-            }
-
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("CreateCarBooking", "CarBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        bootstrap.Modal.getInstance(document.getElementById('createCarBookingModal')).hide();
-
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Car booking created successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to create car booking: ' + response.message,
-                            confirmButtonColor: '#d33'
-                        });
-                    }
-                },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: Please contact IT Admin',
-                        confirmButtonColor: '#d33'
-                    });
-                }
-            });
-        });
-
-        // Timer functionality
-        document.addEventListener("DOMContentLoaded", function () {
-            const timers = document.querySelectorAll("[id^='timer-']");
-            let hasRefreshed = false;
-
-            timers.forEach(timer => {
-                const endTime = new Date(timer.dataset.end).getTime();
-
-                function updateTimer() {
-                    const now = new Date().getTime();
-                    let diff = endTime - now;
-
-                    if (diff <= 0) {
-                        timer.textContent = "0 hr 0 min 00 sec";
-
-                        if (!hasRefreshed) {
-                            hasRefreshed = true;
-                            setTimeout(() => location.reload(), 2000);
+            // CALENDAR
+            calendar: {
+                instance: null,
+                init: function() {
+                    const self = this;
+                    this.instance = new FullCalendar.Calendar(document.getElementById("calendar"), {
+                        initialView: 'dayGridMonth',
+                        height: 'auto',
+                        fixedWeekCount: true,
+                        headerToolbar: false,
+                        slotMinTime: '06:00:00',
+                        slotMaxTime: '22:00:00',
+                        slotDuration: '00:30:00',
+                        allDaySlot: false,
+                        slotLabelInterval: '01:00:00',
+                        slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                        scrollTime: '08:00:00',
+                        eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                        events: CarBooking.data.bookings.filter(b => b.status === 'approved').map(b => ({
+                            title: b.title, start: b.start, end: b.end,
+                            extendedProps: { bookingId: b.id, carPlate: b.car_plate }
+                        })),
+                        dayCellClassNames: arg => [arg.date.getDay() === 0 ? "fc-day-sun" : "", arg.date.getDay() === 6 ? "fc-day-sat" : ""].filter(Boolean),
+                        datesSet: () => self.updateTitle(),
+                        eventClick: info => { info.jsEvent.preventDefault(); self.showPreview(info.event.extendedProps.bookingId); },
+                        eventContent: arg => {
+                            const timeStr = CarBooking.utils.formatTime(arg.event.start);
+                            if (self.instance.view.type === 'dayGridMonth') {
+                                return { html: '<div class="p-1"><span class="fw-bold">' + timeStr + '</span><small>🚗 ' + arg.event.extendedProps.carPlate + '</small></div>' };
+                            }
+                            return { html: '<div class="p-1"><div class="fw-bold small">' + timeStr + '</div><div class="small text-truncate">' + arg.event.title + '</div><div class="small">🚗 ' + arg.event.extendedProps.carPlate + '</div></div>' };
                         }
-                        return;
-                    }
-
-                    let hours = Math.floor(diff / 1000 / 60 / 60);
-                    let minutes = Math.floor((diff / 1000 / 60) % 60);
-                    let seconds = Math.floor((diff / 1000) % 60);
-
-                    let timeString = '';
-                    if (hours > 0) {
-                        timeString += `${hours} hr `;
-                    }
-                    if (minutes > 0) {
-                        timeString += `${minutes} min `;
-                    }
-                    timeString += `${seconds.toString().padStart(2, '0')} sec`;
-
-                    timer.textContent = timeString;
-                }
-
-                updateTimer();
-                setInterval(updateTimer, 1000);
-            });
-        });
-
-        // Timeline and car selection functionality
-        document.addEventListener("DOMContentLoaded", function () {
-            function updateTimeline() {
-                const carId = document.getElementById('create-car-id').value;
-                const fromDate = document.getElementById('create-from-date').value;
-
-                if (!carId) {
-                    document.getElementById('timeline-container').style.display = 'none';
-                    return;
-                }
-
-                document.getElementById('timeline-container').style.display = 'block';
-
-                const timelineContainer = document.getElementById('timeline-bookings');
-                timelineContainer.innerHTML = '';
-
-                const timelineStartHour = 6;
-                const timelineEndHour = 22;
-                const timelineHours = timelineEndHour - timelineStartHour;
-
-                let carBookings;
-
-                if (!fromDate) {
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
-
-                    const tomorrow = new Date(today);
-                    tomorrow.setDate(tomorrow.getDate() + 1);
-
-                    const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-                    document.getElementById('timeline-date-info').textContent = `Today: ${todayStr}`;
-
-                    carBookings = bookings.filter(b => {
-                        const bookingDate = new Date(b.start);
-                        return b.car_id == carId &&
-                               (b.status === 'approved' || b.status === 'pending') &&
-                               bookingDate >= today &&
-                               bookingDate < tomorrow;
                     });
-                } else {
-                    const dateObj = new Date(fromDate);
-                    const dateStr = dateObj.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-                    document.getElementById('timeline-date-info').textContent = `Showing bookings for: ${dateStr}`;
+                    this.instance.render();
+                    this.updateTitle();
+                    this.initViewToggle();
+                },
+                updateTitle: function() { document.getElementById("currentMonthTitle").innerText = this.instance.view.title; },
+                goToday: function() { this.instance.today(); this.updateTitle(); },
+                goPrev: function() { this.instance.prev(); this.updateTitle(); },
+                goNext: function() { this.instance.next(); this.updateTitle(); },
+                initViewToggle: function() {
+                    const self = this;
+                    document.querySelectorAll('.view-toggle-btn').forEach(btn => {
+                        btn.addEventListener('click', function() {
+                            document.querySelectorAll('.view-toggle-btn').forEach(b => b.classList.remove('active'));
+                            this.classList.add('active');
+                            self.instance.changeView(this.dataset.view);
+                            self.updateTitle();
+                        });
+                    });
+                },
+                showPreview: function(bookingId) {
+                    const booking = CarBooking.data.bookings.find(b => b.id === bookingId);
+                    if (!booking) return;
+                    document.getElementById('previewTitle').textContent = booking.title;
+                    const startDate = new Date(booking.start), endDate = new Date(booking.end);
+                    document.getElementById('previewDateTime').textContent = `${startDate.getDate()} ${startDate.toLocaleDateString('en-US', { month: 'long' })} ${startDate.getFullYear()} ${CarBooking.utils.formatTime(startDate)} - ${CarBooking.utils.formatTime(endDate)}`;
+                    document.getElementById('previewCar').textContent = `${booking.car_plate} - ${booking.car_name}`;
+                    const reasonContainer = document.getElementById('previewReasonContainer');
+                    if (booking.booking_reason) { reasonContainer.style.display = 'flex'; document.getElementById('previewReason').textContent = booking.booking_reason; }
+                    else { reasonContainer.style.display = 'none'; }
+                    new bootstrap.Modal(document.getElementById('eventPreviewModal')).show();
+                }
+            },
 
-                    const selectedDate = new Date(fromDate);
-                    selectedDate.setHours(0, 0, 0, 0);
-
-                    const nextDate = new Date(selectedDate);
-                    nextDate.setDate(nextDate.getDate() + 1);
-
-                    carBookings = bookings.filter(b => {
-                        const bookingDate = new Date(b.start);
-                        return b.car_id == carId &&
-                               (b.status === 'approved' || b.status === 'pending') &&
-                               bookingDate >= selectedDate &&
-                               bookingDate < nextDate;
+            // TIMER
+            timer: {
+                hasRefreshed: false,
+                init: function() {
+                    const self = this;
+                    document.querySelectorAll("[id^='timer-']").forEach(timer => {
+                        const endTime = new Date(timer.dataset.end).getTime();
+                        const update = function() {
+                            const diff = endTime - Date.now();
+                            if (diff <= 0) {
+                                timer.textContent = "0 hr 0 min 00 sec";
+                                if (!self.hasRefreshed) { self.hasRefreshed = true; setTimeout(() => location.reload(), 2000); }
+                                return;
+                            }
+                            const hours = Math.floor(diff / 3600000), minutes = Math.floor((diff % 3600000) / 60000), seconds = Math.floor((diff % 60000) / 1000);
+                            timer.textContent = (hours > 0 ? hours + ' hr ' : '') + (minutes > 0 ? minutes + ' min ' : '') + seconds.toString().padStart(2, '0') + ' sec';
+                        };
+                        update();
+                        setInterval(update, 1000);
                     });
                 }
+            },
 
-                carBookings.forEach(booking => {
-                    const startTime = new Date(booking.start);
-                    const endTime = new Date(booking.end);
-
-                    const startHour = startTime.getHours() + startTime.getMinutes() / 60;
-                    const endHour = endTime.getHours() + endTime.getMinutes() / 60;
-
-                    const adjustedStartHour = startHour - timelineStartHour;
-                    const adjustedEndHour = endHour - timelineStartHour;
-
-                    const leftPercent = (adjustedStartHour / timelineHours) * 100;
-                    const widthPercent = ((adjustedEndHour - adjustedStartHour) / timelineHours) * 100;
-
-                    const block = document.createElement('div');
-                    block.className = 'timeline-booking-block ' + booking.status;
-                    block.style.left = leftPercent + '%';
-                    block.style.width = widthPercent + '%';
-                    block.innerHTML = '&nbsp;';
-
-                    const timeStr = `${startTime.getHours().toString().padStart(2, '0')}:${startTime.getMinutes().toString().padStart(2, '0')} - ${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`;
-                    block.title = `${booking.title}\n${timeStr}\nStatus: ${booking.status}`;
-
-                    timelineContainer.appendChild(block);
-                });
-
-                if (carBookings.length === 0) {
-                    const noBooking = document.createElement('div');
-                    noBooking.style.textAlign = 'center';
-                    noBooking.style.padding = '20px';
-                    noBooking.style.color = '#6c757d';
-                    noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for this date';
-                    timelineContainer.appendChild(noBooking);
+            // FILTER
+            filter: {
+                init: function() {
+                    document.getElementById('car-status-search').addEventListener('keyup', this.apply);
+                    document.getElementById('car-status-filter').addEventListener('change', this.apply);
+                    document.getElementById('car-category-filter').addEventListener('change', this.apply);
+                },
+                apply: function() {
+                    const search = document.getElementById('car-status-search').value.toLowerCase();
+                    const status = document.getElementById('car-status-filter').value;
+                    const category = document.getElementById('car-category-filter').value;
+                    document.querySelectorAll('.car-item').forEach(item => {
+                        const match = (!search || item.dataset.carName.includes(search)) &&
+                                      (status === 'all' || item.dataset.carStatus === status) &&
+                                      (category === 'all' || item.dataset.carCategory === category);
+                        item.style.display = match ? '' : 'none';
+                    });
                 }
-            }
+            },
 
-            function loadCarImages(carId) {
-                const imagesContainer = document.getElementById('car-images-container');
-                const imagesGallery = document.getElementById('car-images-gallery');
-
-                if (!carId) {
-                    imagesContainer.style.display = 'none';
-                    return;
-                }
-
-                const carsData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.Cars));
-                const selectedCar = carsData.find(c => c.car_id == carId);
-
-                if (!selectedCar) {
-                    imagesContainer.style.display = 'none';
-                    return;
-                }
-
-                const images = [
-                    selectedCar.car_image,
-                    selectedCar.car_image2,
-                    selectedCar.car_image3,
-                    selectedCar.car_image4,
-                    selectedCar.car_image5
-                ].filter(img => img && img.trim() !== '');
-
-                if (images.length === 0) {
-                    imagesContainer.style.display = 'none';
-                    return;
-                }
-
-                imagesContainer.style.display = 'block';
-                imagesGallery.innerHTML = '';
-
-                images.forEach((imagePath, index) => {
-                    const col = document.createElement('div');
-                    col.className = images.length === 1 ? 'col-12' :
-                                    images.length === 2 ? 'col-6' :
-                                    images.length === 3 ? 'col-4' :
-                                    'col-md-4 col-sm-6';
-
-                    col.innerHTML = `
-                        <div class="position-relative">
-                            <img src="/${imagePath}"
-                                 alt="Car Image ${index + 1}"
-                                 class="img-thumbnail w-100"
-                                 style="height: 200px; object-fit: cover; cursor: pointer;"
-                                 onclick="window.open('/${imagePath}', '_blank')">
-                            <span class="position-absolute top-0 end-0 badge bg-primary m-2">
-                                ${index + 1}
-                            </span>
-                        </div>
-                    `;
-
-                    imagesGallery.appendChild(col);
-                });
-            }
-
-            document.querySelectorAll(".open-create-booking").forEach(btn => {
-                btn.addEventListener("click", function (e) {
-                    e.stopPropagation();
-
-                    const carId = this.dataset.carId;
-
-                    const carSelect = document.getElementById('create-car-id');
-                    carSelect.value = carId;
-
-                    carSelect.setAttribute('readonly', true);
-                    carSelect.style.pointerEvents = 'none';
-                    carSelect.classList.add('bg-light');
-
-                    const existingHidden = document.getElementById('hidden-car-id');
-                    if (existingHidden) {
-                        existingHidden.remove();
+            // FORM
+            form: {
+                init: function() {
+                    this.initDateInputs();
+                    this.initTimeInputs();
+                    this.initSubmit();
+                    this.initCarSelection();
+                    this.initModalReset();
+                },
+                initDateInputs: function() {
+                    const today = new Date().toISOString().split('T')[0];
+                    const fromDate = document.getElementById('create-from-date');
+                    const toDate = document.getElementById('create-to-date');
+                    fromDate.setAttribute('min', today);
+                    toDate.setAttribute('min', today);
+                    fromDate.addEventListener('change', function() {
+                        if (this.value) {
+                            toDate.setAttribute('min', this.value);
+                            if (toDate.value && toDate.value < this.value) {
+                                toDate.value = '';
+                                document.getElementById('create-to-hour').value = '';
+                                document.getElementById('create-to-minute').value = '';
+                                document.getElementById('create-booking-to').value = '';
+                            }
+                        }
+                    });
+                },
+                initTimeInputs: function() {
+                    const self = this;
+                    ['create-from-hour', 'create-to-hour'].forEach(id => this.setupTimeInput(id, 23));
+                    ['create-from-minute', 'create-to-minute'].forEach(id => this.setupTimeInput(id, 59));
+                    ['create-from-date', 'create-from-hour', 'create-from-minute'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => {
+                            self.updateHidden('create-from-date', 'create-from-hour', 'create-from-minute', 'create-booking-from');
+                            self.validateToTime();
+                            CarBooking.mileage.update();
+                        });
+                    });
+                    ['create-to-date', 'create-to-hour', 'create-to-minute'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => {
+                            self.updateHidden('create-to-date', 'create-to-hour', 'create-to-minute', 'create-booking-to');
+                            self.validateToTime();
+                        });
+                    });
+                },
+                setupTimeInput: function(id, max) {
+                    const input = document.getElementById(id);
+                    input.addEventListener('blur', function() {
+                        if (!this.value.trim()) return;
+                        const num = parseInt(this.value, 10);
+                        this.value = (isNaN(num) || num < 0 || num > max) ? '' : num.toString().padStart(2, '0');
+                    });
+                    input.addEventListener('input', function() { this.value = this.value.replace(/[^0-9]/g, ''); });
+                },
+                updateHidden: function(dateId, hourId, minuteId, hiddenId) {
+                    const d = document.getElementById(dateId).value, h = document.getElementById(hourId).value, m = document.getElementById(minuteId).value;
+                    if (d && h && m) document.getElementById(hiddenId).value = `${d}T${h}:${m}`;
+                },
+                validateToTime: function() {
+                    const fromDate = document.getElementById('create-from-date').value, fromHour = document.getElementById('create-from-hour').value, fromMinute = document.getElementById('create-from-minute').value;
+                    const toDate = document.getElementById('create-to-date').value, toHour = document.getElementById('create-to-hour').value, toMinute = document.getElementById('create-to-minute').value;
+                    if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) return true;
+                    const valid = new Date(`${toDate}T${toHour}:${toMinute}`) >= new Date(`${fromDate}T${fromHour}:${fromMinute}`);
+                    const msg = valid ? '' : '"To" time must be >= "From" time';
+                    document.getElementById('create-to-hour').setCustomValidity(msg);
+                    document.getElementById('create-to-minute').setCustomValidity(msg);
+                    return valid;
+                },
+                initSubmit: function() {
+                    const self = this;
+                    document.getElementById('createCarBookingModalSaveBtn').addEventListener('click', function() {
+                        const form = document.getElementById('createCarBookingForm');
+                        if (!self.validateToTime() || !form.checkValidity()) { form.reportValidity(); return; }
+                        $.ajax({
+                            url: CarBooking.data.createBookingUrl,
+                            type: 'POST',
+                            data: new FormData(form),
+                            processData: false,
+                            contentType: false,
+                            success: function(res) {
+                                if (res.success) {
+                                    bootstrap.Modal.getInstance(document.getElementById('createCarBookingModal')).hide();
+                                    Swal.fire({ icon: 'success', title: 'Success!', text: 'Car booking created!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                                } else {
+                                    Swal.fire({ icon: 'error', title: 'Error', text: 'Failed: ' + res.message, confirmButtonColor: '#d33' });
+                                }
+                            },
+                            error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
+                        });
+                    });
+                },
+                initCarSelection: function() {
+                    document.querySelectorAll(".open-create-booking").forEach(btn => {
+                        btn.addEventListener("click", function(e) {
+                            e.stopPropagation();
+                            CarBooking.form.setSelectedCar(this.dataset.carId, true);
+                        });
+                    });
+                    document.getElementById('create-car-id').addEventListener('change', function() {
+                        CarBooking.timeline.update();
+                        CarBooking.carDetails.load(this.value);
+                        CarBooking.carImages.load(this.value);
+                        CarBooking.mileage.update();
+                    });
+                    document.getElementById('create-from-date').addEventListener('change', () => CarBooking.timeline.update());
+                },
+                setSelectedCar: function(carId, lock) {
+                    const select = document.getElementById('create-car-id');
+                    select.value = carId;
+                    if (lock) {
+                        select.setAttribute('readonly', true);
+                        select.style.pointerEvents = 'none';
+                        select.classList.add('bg-light');
+                        select.disabled = true;
+                        CarBooking.utils.removeElement('hidden-car-id');
+                        const hidden = document.createElement('input');
+                        hidden.type = 'hidden'; hidden.id = 'hidden-car-id'; hidden.name = 'car_id'; hidden.value = carId;
+                        document.getElementById('createCarBookingForm').appendChild(hidden);
                     }
-
-                    const hiddenInput = document.createElement('input');
-                    hiddenInput.type = 'hidden';
-                    hiddenInput.id = 'hidden-car-id';
-                    hiddenInput.name = 'car_id';
-                    hiddenInput.value = carId;
-                    document.getElementById('createCarBookingForm').appendChild(hiddenInput);
-
-                    carSelect.disabled = true;
-
-                    updateTimeline();
-                    loadCarImages(carId);
-                    updateMileageBefore(carId);
-                });
-            });
-
-            document.getElementById('createCarBookingModal').addEventListener('hidden.bs.modal', function () {
-                const carSelect = document.getElementById('create-car-id');
-                carSelect.disabled = false;
-                carSelect.removeAttribute('readonly');
-                carSelect.style.pointerEvents = '';
-                carSelect.classList.remove('bg-light');
-                carSelect.value = '';
-
-                const hiddenInput = document.getElementById('hidden-car-id');
-                if (hiddenInput) {
-                    hiddenInput.remove();
+                    CarBooking.timeline.update();
+                    CarBooking.carDetails.load(carId);
+                    CarBooking.carImages.load(carId);
+                    CarBooking.mileage.update();
+                },
+                initModalReset: function() {
+                    document.getElementById('createCarBookingModal').addEventListener('hidden.bs.modal', function() {
+                        const select = document.getElementById('create-car-id');
+                        select.disabled = false;
+                        select.removeAttribute('readonly');
+                        select.style.pointerEvents = '';
+                        select.classList.remove('bg-light');
+                        select.value = '';
+                        CarBooking.utils.removeElement('hidden-car-id');
+                        CarBooking.utils.removeElement('hidden-mileage-before');
+                        document.getElementById('timeline-container').style.display = 'none';
+                        document.getElementById('car-details-container').style.display = 'none';
+                        document.getElementById('car-images-container').style.display = 'none';
+                    });
                 }
+            },
 
-                // Remove hidden mileage input
-                const hiddenMileage = document.getElementById('hidden-mileage-before');
-                if (hiddenMileage) {
-                    hiddenMileage.remove();
-                }
+            // TIMELINE
+            timeline: {
+                update: function() {
+                    const carId = document.getElementById('create-car-id').value;
+                    const fromDate = document.getElementById('create-from-date').value;
+                    const container = document.getElementById('timeline-container');
+                    const bookingsEl = document.getElementById('timeline-bookings');
+                    if (!carId) { container.style.display = 'none'; return; }
+                    container.style.display = 'block';
+                    bookingsEl.innerHTML = '';
 
-                document.getElementById('timeline-container').style.display = 'none';
-                document.getElementById('car-images-container').style.display = 'none';
-            });
-
-            document.getElementById('create-car-id').addEventListener('change', function() {
-                const carId = this.value;
-                updateTimeline();
-                loadCarImages(carId);
-                updateMileageBefore(carId);
-            });
-
-            document.getElementById('create-from-date').addEventListener('change', updateTimeline);
-
-            // Car Status filter and search functionality
-            function filterCars() {
-                const searchValue = document.getElementById('car-status-search').value.toLowerCase();
-                const statusFilter = document.getElementById('car-status-filter').value;
-                const categoryFilter = document.getElementById('car-category-filter').value;
-                const carItems = document.querySelectorAll('.car-item');
-
-                carItems.forEach(item => {
-                    const carName = item.getAttribute('data-car-name');
-                    const carStatus = item.getAttribute('data-car-status');
-                    const carCategory = item.getAttribute('data-car-category');
-
-                    const matchesSearch = searchValue === '' || carName.includes(searchValue);
-                    const matchesStatus = statusFilter === 'all' || carStatus === statusFilter;
-                    const matchesCategory = categoryFilter === 'all' || carCategory === categoryFilter;
-
-                    if (matchesSearch && matchesStatus && matchesCategory) {
-                        item.style.display = '';
+                    let startDate, endDate, dateStr;
+                    if (!fromDate) {
+                        startDate = new Date(); startDate.setHours(0,0,0,0);
+                        dateStr = 'Today: ' + startDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
                     } else {
-                        item.style.display = 'none';
+                        startDate = new Date(fromDate); startDate.setHours(0,0,0,0);
+                        dateStr = 'Showing bookings for: ' + startDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
                     }
-                });
-            }
+                    endDate = new Date(startDate); endDate.setDate(endDate.getDate() + 1);
+                    document.getElementById('timeline-date-info').textContent = dateStr;
 
-            document.getElementById('car-status-search').addEventListener('keyup', filterCars);
-            document.getElementById('car-status-filter').addEventListener('change', filterCars);
-            document.getElementById('car-category-filter').addEventListener('change', filterCars);
-        });
-        function updateMileageBefore(carId) {
-            // Remove existing hidden input
-            const existingHidden = document.getElementById('hidden-mileage-before');
-            if (existingHidden) {
-                existingHidden.remove();
-            }
+                    const filtered = CarBooking.data.bookings.filter(b => {
+                        const d = new Date(b.start);
+                        return b.car_id == carId && (b.status === 'approved' || b.status === 'pending') && d >= startDate && d < endDate;
+                    });
 
-            if (!carId) return;
+                    const startHour = 6, endHour = 22, totalHours = endHour - startHour;
+                    filtered.forEach(b => {
+                        const st = new Date(b.start), et = new Date(b.end);
+                        const sH = st.getHours() + st.getMinutes()/60 - startHour;
+                        const eH = et.getHours() + et.getMinutes()/60 - startHour;
+                        const block = document.createElement('div');
+                        block.className = 'timeline-booking-block ' + b.status;
+                        block.style.left = (sH/totalHours*100) + '%';
+                        block.style.width = ((eH-sH)/totalHours*100) + '%';
+                        block.innerHTML = '&nbsp;';
+                        block.title = `${b.title}\n${CarBooking.utils.formatTime(st)} - ${CarBooking.utils.formatTime(et)}\nStatus: ${b.status}`;
+                        bookingsEl.appendChild(block);
+                    });
 
-            // Get car data
-            const carsData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.Cars));
-            const selectedCar = carsData.find(c => c.car_id == carId);
-
-            if (!selectedCar) return;
-
-            // Get the booking start time from the form
-            const fromDate = document.getElementById('create-from-date').value;
-            const fromHour = document.getElementById('create-from-hour').value;
-            const fromMinute = document.getElementById('create-from-minute').value;
-
-            let bookingStartTime;
-            if (fromDate && fromHour && fromMinute) {
-                bookingStartTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
-            } else {
-                bookingStartTime = new Date();
-            }
-
-            // Get completed bookings that ended BEFORE this booking's start time
-            const carBookingsForCar = bookings.filter(b =>
-                b.car_id == carId &&
-                b.mileage_after != null &&
-                b.mileage_after > 0 &&
-                new Date(b.end) <= bookingStartTime
-            );
-
-            let mileageBefore;
-
-            if (carBookingsForCar.length === 0) {
-                mileageBefore = selectedCar.car_first_mileage || 0;
-            } else {
-                const latestBooking = carBookingsForCar.reduce((latest, booking) => {
-                    const bookingEnd = new Date(booking.end);
-                    const latestEnd = new Date(latest.end);
-                    return bookingEnd > latestEnd ? booking : latest;
-                });
-                mileageBefore = latestBooking.mileage_after;
-            }
-
-            // Create hidden input for form submission
-            const hiddenInput = document.createElement('input');
-            hiddenInput.type = 'hidden';
-            hiddenInput.id = 'hidden-mileage-before';
-            hiddenInput.name = 'car_mileage_before';
-            hiddenInput.value = mileageBefore;
-            document.getElementById('createCarBookingForm').appendChild(hiddenInput);
-        }
-
-        // Update mileage when date/time changes
-        ['create-from-date', 'create-from-hour', 'create-from-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', function() {
-                const carId = document.getElementById('create-car-id').value;
-                if (carId) {
-                    updateMileageBefore(carId);
+                    if (filtered.length === 0) {
+                        const noBooking = document.createElement('div');
+                        noBooking.style.cssText = 'text-align:center;padding:20px;color:#6c757d';
+                        noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for this date';
+                        bookingsEl.appendChild(noBooking);
+                    }
                 }
-            });
-        });
+            },
+
+            // CAR DETAILS
+            carDetails: {
+                load: function(carId) {
+                    const container = document.getElementById('car-details-container');
+                    if (!carId) { container.style.display = 'none'; return; }
+                    const car = CarBooking.data.cars.find(c => c.car_id == carId);
+                    if (!car) { container.style.display = 'none'; return; }
+                    container.style.display = 'block';
+                    document.getElementById('car-detail-plate').textContent = car.car_license_plate || '-';
+                    document.getElementById('car-detail-category').textContent = car.car_category || '-';
+                    document.getElementById('car-detail-make-model').textContent = `${car.car_make || ''} ${car.car_model || ''}`.trim() || '-';
+                    document.getElementById('car-detail-year').textContent = car.car_year || '-';
+                    document.getElementById('car-detail-color').textContent = car.car_color || '-';
+                    document.getElementById('car-detail-seats').textContent = car.car_seat ? car.car_seat + ' seats' : '-';
+                    document.getElementById('car-detail-transmission').textContent = car.car_transmission || '-';
+                    document.getElementById('car-detail-fuel').textContent = car.car_fuel_type || '-';
+                }
+            },
+
+            // CAR IMAGES
+            carImages: {
+                load: function(carId) {
+                    const container = document.getElementById('car-images-container');
+                    const gallery = document.getElementById('car-images-gallery');
+                    if (!carId) { container.style.display = 'none'; return; }
+                    const car = CarBooking.data.cars.find(c => c.car_id == carId);
+                    if (!car) { container.style.display = 'none'; return; }
+                    const images = [car.car_image, car.car_image2, car.car_image3, car.car_image4, car.car_image5].filter(img => img && img.trim());
+                    if (images.length === 0) { container.style.display = 'none'; return; }
+                    container.style.display = 'block';
+                    gallery.innerHTML = '';
+                    const colClass = images.length === 1 ? 'col-12' : images.length === 2 ? 'col-6' : images.length === 3 ? 'col-4' : 'col-md-4 col-sm-6';
+                    images.forEach((path, i) => {
+                        const col = document.createElement('div');
+                        col.className = colClass;
+                        col.innerHTML = `<div class="position-relative"><img src="/${path}" alt="Car Image ${i+1}" class="img-thumbnail w-100" style="height:200px;object-fit:cover;cursor:pointer" onclick="window.open('/${path}','_blank')"><span class="position-absolute top-0 end-0 badge bg-primary m-2">${i+1}</span></div>`;
+                        gallery.appendChild(col);
+                    });
+                }
+            },
+
+            // MILEAGE
+            mileage: {
+                update: function() {
+                    CarBooking.utils.removeElement('hidden-mileage-before');
+                    const carId = document.getElementById('create-car-id').value;
+                    if (!carId) return;
+                    const car = CarBooking.data.cars.find(c => c.car_id == carId);
+                    if (!car) return;
+                    const fromDate = document.getElementById('create-from-date').value;
+                    const fromHour = document.getElementById('create-from-hour').value;
+                    const fromMinute = document.getElementById('create-from-minute').value;
+                    const bookingStart = (fromDate && fromHour && fromMinute) ? new Date(`${fromDate}T${fromHour}:${fromMinute}`) : new Date();
+                    const completed = CarBooking.data.bookings.filter(b => b.car_id == carId && b.mileage_after > 0 && new Date(b.end) <= bookingStart);
+                    const mileage = completed.length === 0 ? (car.car_first_mileage || 0) : completed.reduce((a,b) => new Date(a.end) > new Date(b.end) ? a : b).mileage_after;
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden'; hidden.id = 'hidden-mileage-before'; hidden.name = 'car_mileage_before'; hidden.value = mileage;
+                    document.getElementById('createCarBookingForm').appendChild(hidden);
+                }
+            },
+
+            // UTILS
+            utils: {
+                formatTime: d => d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0'),
+                removeElement: id => { const el = document.getElementById(id); if (el) el.remove(); }
+            },
+
+            // INIT
+            init: function() {
+                this.calendar.init();
+                this.timer.init();
+                this.filter.init();
+                this.form.init();
+            }
+        };
+
+        // Global functions for HTML onclick
+        function goToday() { CarBooking.calendar.goToday(); }
+        function goPrev() { CarBooking.calendar.goPrev(); }
+        function goNext() { CarBooking.calendar.goNext(); }
+
+        // Start
+        document.addEventListener('DOMContentLoaded', () => CarBooking.init());
     </script>
 }

@@ -108,10 +108,10 @@ namespace SCS_Portal.Controllers.Api
                     SendApprovalNotification(booking);
                 }
 
-                var actionText = action == "approve" ? "approved" : "rejected";
+                var actionText = action == "approve" ? "Approved" : "Rejected";
                 return Content(GenerateHtmlResponse(
-                    "Success",
-                    $"The car booking request has been {actionText} successfully.",
+                    $"{actionText} | Car Booking",
+                    $"{booking.car_booking_title}",
                     "success"
                 ), "text/html");
             }
@@ -150,8 +150,8 @@ namespace SCS_Portal.Controllers.Api
                         <strong>Requester:</strong> {requesterName}<br>
                         <strong>Title:</strong> {booking.car_booking_title}<br>
                         <strong>Car:</strong> {carName}<br>
-                        <strong>From:</strong> {booking.car_booking_from:dd MMM yyyy HH:mm}<br>
-                        <strong>To:</strong> {booking.car_booking_to:dd MMM yyyy HH:mm}<br><br>
+                        <strong>From:</strong> {booking.car_booking_from.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)}<br>
+                        <strong>To:</strong> {booking.car_booking_to.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)}<br><br>
                         Please ensure to return the car on time.
                     ";
 

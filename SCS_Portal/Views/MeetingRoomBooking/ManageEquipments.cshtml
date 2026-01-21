@@ -18,7 +18,7 @@
     </div>
 </div>
 
-<datatable id="manageEquipmentsTable" sort-direction="asc">
+<datatable id="manageEquipmentsTable" items-per-page="10" sort-direction="asc">
     <dt-thead>
         <tr>
             <dt-th col="2" sortable="true">#</dt-th>
@@ -165,262 +165,171 @@
 
 @section Scripts {
     <script>
-        // Search functionality - works for both table and card view
-        document.getElementById('manageEquipmentsTable-search').addEventListener('keyup', function() {
-            const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('#manageEquipmentsTableBody tr');
-            const cards = document.querySelectorAll('#manageEquipmentsTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                if (text.includes(searchValue)) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
+        const ManageEquipments = {
+            // DATA
+            data: {
+                urls: {
+                    create: '@Url.Action("CreateEquipment", "MeetingRoomBooking")',
+                    update: '@Url.Action("UpdateEquipment", "MeetingRoomBooking")',
+                    delete: '@Url.Action("DeleteEquipment", "MeetingRoomBooking")'
                 }
-            });
+            },
 
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                if (text.includes(searchValue)) {
-                    card.style.display = '';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-        });
-
-        // Create Equipment
-        document.getElementById('createEquipmentModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('createEquipmentForm');
-
-            // Validate form
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("CreateEquipment", "MeetingRoomBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        // Close modal
-                        bootstrap.Modal.getInstance(document.getElementById('createEquipmentModal')).hide();
-
-                        // Show success message
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Equipment created successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            // Reload page to show new data
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to create equipment: Please contact IT Admin',
-                            confirmButtonColor: '#d33'
-                        });
-                    }
+            // SEARCH
+            search: {
+                init: function() {
+                    document.getElementById('manageEquipmentsTable-search').addEventListener('keyup', this.filter);
                 },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: ' + error,
-                        confirmButtonColor: '#d33'
+                filter: function() {
+                    const value = this.value.toLowerCase();
+                    document.querySelectorAll('#manageEquipmentsTableBody tr').forEach(row => {
+                        row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
+                    });
+                    document.querySelectorAll('#manageEquipmentsTable-cards .data-card').forEach(card => {
+                        card.style.display = card.innerText.toLowerCase().includes(value) ? '' : 'none';
                     });
                 }
-            });
-        });
+            },
 
-        // Image preview for Create modal
-        document.getElementById('create-equipment-image').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById('create-preview-img').src = e.target.result;
-                    document.getElementById('create-image-preview').style.display = 'block';
-                };
-                reader.readAsDataURL(file);
-            } else {
-                document.getElementById('create-image-preview').style.display = 'none';
-            }
-        });
-
-        // Image preview for Edit modal
-        document.getElementById('edit-equipment-image').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById('edit-preview-img').src = e.target.result;
-                    document.getElementById('edit-image-preview').style.display = 'block';
-                };
-                reader.readAsDataURL(file);
-            }
-        });
-
-        // Edit Equipment - Open modal with data (using event delegation for dynamically created cards)
-        document.addEventListener('click', function(e) {
-            const btn = e.target.closest('.edit-equipment-btn');
-            if (!btn) return;
-
-            const equipmentId = btn.dataset.equipmentid;
-            const roomId = btn.dataset.roomid;
-            const name = btn.dataset.name;
-            const quantity = btn.dataset.quantity;
-            const remark = btn.dataset.remark;
-            const image = btn.dataset.image;
-
-            // Populate form
-            document.getElementById('edit-equipment-id').value = equipmentId;
-            document.getElementById('edit-equipment-id-display').value = equipmentId;
-            document.getElementById('edit-room-id').value = roomId;
-            document.getElementById('edit-equipment-name').value = name;
-            document.getElementById('edit-quantity').value = quantity || '';
-            document.getElementById('edit-remark').value = remark || '';
-
-            // Show existing image if available
-            if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
-                document.getElementById('edit-preview-img').src = '/' + image;
-                document.getElementById('edit-image-preview').style.display = 'block';
-            } else {
-                document.getElementById('edit-preview-img').src = '';
-                document.getElementById('edit-image-preview').style.display = 'none';
-            }
-
-            // Open modal
-            new bootstrap.Modal(document.getElementById('editEquipmentModal')).show();
-        });
-
-        // Update Equipment
-        document.getElementById('editEquipmentModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('editEquipmentForm');
-
-            // Validate form
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("UpdateEquipment", "MeetingRoomBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        // Close modal
-                        bootstrap.Modal.getInstance(document.getElementById('editEquipmentModal')).hide();
-
-                        // Show success message
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Equipment updated successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            // Reload page to show updated data
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to update equipment: Please contact IT Admin',
-                            confirmButtonColor: '#d33'
-                        });
-                    }
+            // CREATE
+            create: {
+                init: function() {
+                    document.getElementById('createEquipmentModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initImagePreview();
                 },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: ' + error,
-                        confirmButtonColor: '#d33'
-                    });
-                }
-            });
-        });
-
-        // Delete Equipment (using event delegation for dynamically created cards)
-        document.addEventListener('click', function(e) {
-            const btn = e.target.closest('.delete-equipment-btn');
-            if (!btn) return;
-
-            const equipmentId = btn.dataset.equipmentid;
-            const name = btn.dataset.name;
-
-            // Show confirmation dialog
-            Swal.fire({
-                title: 'Are you sure?',
-                text: `Do you want to delete "${name}"? This action cannot be undone!`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Yes, delete it!',
-                cancelButtonText: 'Cancel'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    // User confirmed, proceed with deletion
-                    const formData = new FormData();
-                    formData.append('equipment_id', equipmentId);
-                    formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
-
+                submit: function() {
+                    const form = document.getElementById('createEquipmentForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
                     $.ajax({
-                        url: '@Url.Action("DeleteEquipment", "MeetingRoomBooking")',
-                        type: 'POST',
-                        data: formData,
-                        processData: false,
-                        contentType: false,
-                        success: function(response) {
-                            if (response.success) {
-                                Swal.fire({
-                                    icon: 'success',
-                                    title: 'Deleted!',
-                                    text: 'Equipment has been deleted successfully.',
-                                    timer: 1000,
-                                    showConfirmButton: false
-                                }).then(() => {
-                                    location.reload();
-                                });
+                        url: ManageEquipments.data.urls.create, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('createEquipmentModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Equipment created!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
                             } else {
-                                Swal.fire({
-                                    icon: 'error',
-                                    title: 'Error',
-                                    text: 'Failed to delete equipment: Please contact IT Admin',
-                                    confirmButtonColor: '#d33'
-                                });
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed. Contact IT Admin', confirmButtonColor: '#d33' });
                             }
                         },
-                        error: function(xhr, status, error) {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: 'An error occurred: ' + error,
-                                confirmButtonColor: '#d33'
-                            });
+                        error: (xhr, s, err) => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred: ' + err, confirmButtonColor: '#d33' })
+                    });
+                },
+                initImagePreview: function() {
+                    document.getElementById('create-equipment-image').addEventListener('change', function(e) {
+                        const file = e.target.files[0];
+                        if (file) {
+                            const reader = new FileReader();
+                            reader.onload = e => { document.getElementById('create-preview-img').src = e.target.result; document.getElementById('create-image-preview').style.display = 'block'; };
+                            reader.readAsDataURL(file);
+                        } else { document.getElementById('create-image-preview').style.display = 'none'; }
+                    });
+                }
+            },
+
+            // EDIT
+            edit: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-equipment-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('editEquipmentModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initImagePreview();
+                },
+                open: function(btn) {
+                    document.getElementById('edit-equipment-id').value = btn.dataset.equipmentid;
+                    document.getElementById('edit-equipment-id-display').value = btn.dataset.equipmentid;
+                    document.getElementById('edit-room-id').value = btn.dataset.roomid;
+                    document.getElementById('edit-equipment-name').value = btn.dataset.name;
+                    document.getElementById('edit-quantity').value = btn.dataset.quantity || '';
+                    document.getElementById('edit-remark').value = btn.dataset.remark || '';
+
+                    const img = btn.dataset.image;
+                    if (img && img !== 'undefined' && img !== 'null' && img.trim()) {
+                        document.getElementById('edit-preview-img').src = '/' + img;
+                        document.getElementById('edit-image-preview').style.display = 'block';
+                    } else {
+                        document.getElementById('edit-preview-img').src = '';
+                        document.getElementById('edit-image-preview').style.display = 'none';
+                    }
+                    new bootstrap.Modal(document.getElementById('editEquipmentModal')).show();
+                },
+                submit: function() {
+                    const form = document.getElementById('editEquipmentForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageEquipments.data.urls.update, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('editEquipmentModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Equipment updated!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed. Contact IT Admin', confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: (xhr, s, err) => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred: ' + err, confirmButtonColor: '#d33' })
+                    });
+                },
+                initImagePreview: function() {
+                    document.getElementById('edit-equipment-image').addEventListener('change', function(e) {
+                        const file = e.target.files[0];
+                        if (file) {
+                            const reader = new FileReader();
+                            reader.onload = e => { document.getElementById('edit-preview-img').src = e.target.result; document.getElementById('edit-image-preview').style.display = 'block'; };
+                            reader.readAsDataURL(file);
                         }
                     });
                 }
-            });
-        });
+            },
+
+            // DELETE
+            delete: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-equipment-btn');
+                        if (btn) this.confirm(btn.dataset.equipmentid, btn.dataset.name);
+                    });
+                },
+                confirm: function(id, name) {
+                    Swal.fire({
+                        title: 'Are you sure?',
+                        text: `Delete "${name}"? This cannot be undone!`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Yes, delete!',
+                        cancelButtonText: 'Cancel'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(id);
+                    });
+                },
+                execute: function(id) {
+                    const formData = new FormData();
+                    formData.append('equipment_id', id);
+                    formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+                    $.ajax({
+                        url: ManageEquipments.data.urls.delete, type: 'POST', data: formData, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'Deleted!', text: 'Equipment deleted.', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed. Contact IT Admin', confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: (xhr, s, err) => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred: ' + err, confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            // INIT
+            init: function() {
+                this.search.init();
+                this.create.init();
+                this.edit.init();
+                this.delete.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageEquipments.init());
     </script>
 }

@@ -19,7 +19,7 @@
     </div>
 </div>
 
-<datatable id="manageRoomsTable" sort-direction="asc">
+<datatable id="manageRoomsTable" items-per-page="10" sort-direction="asc">
     <dt-thead>
         <tr>
             <dt-th col="2" sortable="true">#</dt-th>
@@ -239,280 +239,184 @@
 
 @section Scripts {
     <script>
-        // Search functionality - works for both table and card view
-        document.getElementById('manageRoomsTable-search').addEventListener('keyup', function() {
-            const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('#manageRoomsTableBody tr');
-            const cards = document.querySelectorAll('#manageRoomsTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                if (text.includes(searchValue)) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
+        const ManageRooms = {
+            // DATA
+            data: {
+                urls: {
+                    create: '@Url.Action("CreateRoom", "MeetingRoomBooking")',
+                    update: '@Url.Action("UpdateRoom", "MeetingRoomBooking")',
+                    delete: '@Url.Action("DeleteRoom", "MeetingRoomBooking")'
                 }
-            });
+            },
 
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                if (text.includes(searchValue)) {
-                    card.style.display = '';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-        });
-
-        // Create Room
-        document.getElementById('createRoomModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('createRoomForm');
-
-            // Validate form
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("CreateRoom", "MeetingRoomBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        // Close modal
-                        bootstrap.Modal.getInstance(document.getElementById('createRoomModal')).hide();
-
-                        // Show success message
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Room created successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            // Reload page to show new data
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to create room: Please contact IT Admin',
-                            confirmButtonColor: '#d33'
-                        });
-                    }
+            // SEARCH
+            search: {
+                init: function() {
+                    document.getElementById('manageRoomsTable-search').addEventListener('keyup', this.filter);
                 },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: Please contact IT Admin',
-                        confirmButtonColor: '#d33'
+                filter: function() {
+                    const value = this.value.toLowerCase();
+                    document.querySelectorAll('#manageRoomsTableBody tr').forEach(row => {
+                        row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
+                    });
+                    document.querySelectorAll('#manageRoomsTable-cards .data-card').forEach(card => {
+                        card.style.display = card.innerText.toLowerCase().includes(value) ? '' : 'none';
                     });
                 }
-            });
-        });
+            },
 
-        // Image preview for Create modal - handle all 5 images
-        document.querySelectorAll('.create-image-input').forEach(input => {
-            input.addEventListener('change', function(e) {
-                const file = e.target.files[0];
-                const previewId = this.getAttribute('data-preview');
-                const previewContainer = document.getElementById(previewId).parentElement;
-
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = function(e) {
-                        document.getElementById(previewId).src = e.target.result;
-                        previewContainer.style.display = 'block';
-                    };
-                    reader.readAsDataURL(file);
-                } else {
-                    previewContainer.style.display = 'none';
-                }
-            });
-        });
-
-        // Image preview for Edit modal - handle all 5 images
-        document.querySelectorAll('.edit-image-input').forEach(input => {
-            input.addEventListener('change', function(e) {
-                const file = e.target.files[0];
-                const previewId = this.getAttribute('data-preview');
-
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = function(e) {
-                        document.getElementById(previewId).src = e.target.result;
-                    };
-                    reader.readAsDataURL(file);
-                }
-            });
-        });
-
-        // Edit Room - Open modal with data (using event delegation for dynamically created cards)
-        document.addEventListener('click', function(e) {
-            const btn = e.target.closest('.edit-room-btn');
-            if (!btn) return;
-
-            const id = btn.dataset.id;
-            const name = btn.dataset.name;
-            const shortname = btn.dataset.shortname;
-            const location = btn.dataset.location;
-            const capacity = btn.dataset.capacity;
-            const isactive = btn.dataset.isactive;
-            const images = [
-                btn.dataset.image,
-                btn.dataset.image2,
-                btn.dataset.image3,
-                btn.dataset.image4,
-                btn.dataset.image5
-            ];
-
-            // Populate form
-            document.getElementById('edit-room-id').value = id;
-            document.getElementById('edit-room-name').value = name;
-            document.getElementById('edit-room-shortname').value = shortname;
-            document.getElementById('edit-room-location').value = location;
-            document.getElementById('edit-room-capacity').value = capacity;
-            document.getElementById('edit-room-status').value = isactive;
-
-            // Show existing images if available
-            images.forEach((image, index) => {
-                const previewImg = document.getElementById('edit-preview-img-' + (index + 1));
-                if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
-                    previewImg.src = '/' + image;
-                    previewImg.parentElement.style.display = 'block';
-                } else {
-                    previewImg.src = '';
-                    previewImg.parentElement.style.display = 'none';
-                }
-            });
-
-            // Open modal
-            new bootstrap.Modal(document.getElementById('editRoomModal')).show();
-        });
-
-        // Update Room
-        document.getElementById('editRoomModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('editRoomForm');
-
-            // Validate form
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("UpdateRoom", "MeetingRoomBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        // Close modal
-                        bootstrap.Modal.getInstance(document.getElementById('editRoomModal')).hide();
-
-                        // Show success message
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Room updated successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            // Reload page to show updated data
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to update room: Please contact IT Admin',
-                            confirmButtonColor: '#d33'
-                        });
-                    }
+            // CREATE
+            create: {
+                init: function() {
+                    document.getElementById('createRoomModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initImagePreviews();
                 },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: Please contact IT Admin',
-                        confirmButtonColor: '#d33'
+                submit: function() {
+                    const form = document.getElementById('createRoomForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageRooms.data.urls.create, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('createRoomModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Room created!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed: ' + res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
+                    });
+                },
+                initImagePreviews: function() {
+                    document.querySelectorAll('.create-image-input').forEach(input => {
+                        input.addEventListener('change', function() {
+                            const file = this.files[0];
+                            const previewId = this.dataset.preview;
+                            const container = document.getElementById(previewId).parentElement;
+                            if (file) {
+                                const reader = new FileReader();
+                                reader.onload = e => { document.getElementById(previewId).src = e.target.result; container.style.display = 'block'; };
+                                reader.readAsDataURL(file);
+                            } else { container.style.display = 'none'; }
+                        });
                     });
                 }
-            });
-        });
+            },
 
-        // Delete Room (using event delegation for dynamically created cards)
-        document.addEventListener('click', function(e) {
-            const btn = e.target.closest('.delete-room-btn');
-            if (!btn) return;
+            // EDIT
+            edit: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-room-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('editRoomModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initImagePreviews();
+                },
+                open: function(btn) {
+                    document.getElementById('edit-room-id').value = btn.dataset.id;
+                    document.getElementById('edit-room-name').value = btn.dataset.name;
+                    document.getElementById('edit-room-shortname').value = btn.dataset.shortname;
+                    document.getElementById('edit-room-location').value = btn.dataset.location;
+                    document.getElementById('edit-room-capacity').value = btn.dataset.capacity;
+                    document.getElementById('edit-room-status').value = btn.dataset.isactive;
 
-            const id = btn.dataset.id;
-            const name = btn.dataset.name;
+                    const images = [btn.dataset.image, btn.dataset.image2, btn.dataset.image3, btn.dataset.image4, btn.dataset.image5];
+                    images.forEach((img, i) => {
+                        const preview = document.getElementById('edit-preview-img-' + (i + 1));
+                        if (img && img !== 'undefined' && img !== 'null' && img.trim()) {
+                            preview.src = '/' + img;
+                            preview.parentElement.style.display = 'block';
+                        } else {
+                            preview.src = '';
+                            preview.parentElement.style.display = 'none';
+                        }
+                    });
+                    new bootstrap.Modal(document.getElementById('editRoomModal')).show();
+                },
+                submit: function() {
+                    const form = document.getElementById('editRoomForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageRooms.data.urls.update, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('editRoomModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Room updated!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed. Contact IT Admin', confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
+                    });
+                },
+                initImagePreviews: function() {
+                    document.querySelectorAll('.edit-image-input').forEach(input => {
+                        input.addEventListener('change', function() {
+                            const file = this.files[0];
+                            const preview = document.getElementById(this.dataset.preview);
+                            if (file) {
+                                const reader = new FileReader();
+                                reader.onload = e => {
+                                    preview.src = e.target.result;
+                                    preview.parentElement.style.display = 'block';
+                                };
+                                reader.readAsDataURL(file);
+                            }
+                        });
+                    });
+                }
+            },
 
-            // Show confirmation dialog
-            Swal.fire({
-                title: 'Are you sure?',
-                text: `Do you want to delete "${name}"? This action cannot be undone!`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Yes, delete it!',
-                cancelButtonText: 'Cancel'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    // User confirmed, proceed with deletion
+            // DELETE
+            delete: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-room-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.name);
+                    });
+                },
+                confirm: function(id, name) {
+                    Swal.fire({
+                        title: 'Are you sure?',
+                        text: `Delete "${name}"? This cannot be undone!`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Yes, delete!',
+                        cancelButtonText: 'Cancel'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(id);
+                    });
+                },
+                execute: function(id) {
                     const formData = new FormData();
                     formData.append('meeting_room_id', id);
                     formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
-
                     $.ajax({
-                        url: '@Url.Action("DeleteRoom", "MeetingRoomBooking")',
-                        type: 'POST',
-                        data: formData,
-                        processData: false,
-                        contentType: false,
-                        success: function(response) {
-                            if (response.success) {
-                                Swal.fire({
-                                    icon: 'success',
-                                    title: 'Deleted!',
-                                    text: 'Room has been deleted successfully.',
-                                    timer: 1000,
-                                    showConfirmButton: false
-                                }).then(() => {
-                                    location.reload();
-                                });
+                        url: ManageRooms.data.urls.delete, type: 'POST', data: formData, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'Deleted!', text: 'Room deleted.', timer: 1000, showConfirmButton: false }).then(() => location.reload());
                             } else {
-                                Swal.fire({
-                                    icon: 'error',
-                                    title: 'Error',
-                                    text: 'Failed to delete room: Please contact IT Admin',
-                                    confirmButtonColor: '#d33'
-                                });
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed. Contact IT Admin', confirmButtonColor: '#d33' });
                             }
                         },
-                        error: function(xhr, status, error) {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: 'An error occurred: Please contact IT Admin',
-                                confirmButtonColor: '#d33'
-                            });
-                        }
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
                     });
                 }
-            });
-        });
+            },
+
+            // INIT
+            init: function() {
+                this.search.init();
+                this.create.init();
+                this.edit.init();
+                this.delete.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageRooms.init());
     </script>
 }

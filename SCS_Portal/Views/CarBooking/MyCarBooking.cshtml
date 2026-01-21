@@ -53,7 +53,7 @@
             </div>
         </div>
 
-        <datatable id="pendingTable" items-per-page="10" sort-direction="desc">
+        <datatable id="pendingTable" items-per-page="@ViewBag.PendingPageSize" sort-direction="desc" total-count="@ViewBag.TotalPending" server-side="true">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -133,7 +133,7 @@
             </div>
         </div>
 
-        <datatable id="approvedTable" items-per-page="10" sort-direction="desc">
+        <datatable id="approvedTable" items-per-page="@ViewBag.ApprovedPageSize" sort-direction="desc" total-count="@ViewBag.TotalApproved" server-side="true">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -275,7 +275,7 @@
             </div>
         </div>
 
-        <datatable id="rejectedTable" items-per-page="10" sort-direction="desc">
+        <datatable id="rejectedTable" items-per-page="@ViewBag.RejectedPageSize" sort-direction="desc" total-count="@ViewBag.TotalRejected" server-side="true">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -321,7 +321,7 @@
             </div>
         </div>
 
-        <datatable id="canceledTable" items-per-page="10" sort-direction="desc">
+        <datatable id="canceledTable" items-per-page="@ViewBag.CanceledPageSize" sort-direction="desc" total-count="@ViewBag.TotalCanceled" server-side="true">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -482,445 +482,245 @@
 
 @section Scripts {
     <script>
-        // Tab state persistence
-        document.addEventListener('DOMContentLoaded', function() {
-            const activeTab = sessionStorage.getItem('myCarBookingActiveTab');
-            if (activeTab) {
-                const tabTrigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
-                if (tabTrigger) {
-                    const tab = new bootstrap.Tab(tabTrigger);
-                    tab.show();
+        const MyCarBooking = {
+            // DATA
+            data: {
+                urls: {
+                    updateBooking: '@Url.Action("UpdateCarBooking", "CarBooking")',
+                    updateStatus: '@Url.Action("UpdateCarBookingStatus", "CarBooking")',
+                    updateReturn: '@Url.Action("UpdateCarReturn", "CarBooking")'
                 }
-            }
+            },
 
-            document.querySelectorAll('#myCarBookingTabs button[data-bs-toggle="tab"]').forEach(button => {
-                button.addEventListener('shown.bs.tab', function(e) {
-                    sessionStorage.setItem('myCarBookingActiveTab', e.target.getAttribute('data-bs-target'));
-                });
-            });
-        });
-
-        // Search functionality for Pending
-        document.getElementById('pendingTable-search').addEventListener('input', function() {
-            const searchValue = this.value.toLowerCase();
-            document.querySelectorAll('.pending-row').forEach(row => {
-                row.style.display = row.innerText.toLowerCase().includes(searchValue) ? '' : 'none';
-            });
-        });
-
-        document.getElementById('approvedTable-search').addEventListener('input', function() {
-            const searchValue = this.value.toLowerCase();
-            document.querySelectorAll('.approved-row').forEach(row => {
-                row.style.display = row.innerText.toLowerCase().includes(searchValue) ? '' : 'none';
-            });
-        });
-
-        document.getElementById('rejectedTable-search').addEventListener('input', function() {
-            const searchValue = this.value.toLowerCase();
-            document.querySelectorAll('.rejected-row').forEach(row => {
-                row.style.display = row.innerText.toLowerCase().includes(searchValue) ? '' : 'none';
-            });
-        });
-
-        document.getElementById('canceledTable-search').addEventListener('input', function() {
-            const searchValue = this.value.toLowerCase();
-            document.querySelectorAll('.canceled-row').forEach(row => {
-                row.style.display = row.innerText.toLowerCase().includes(searchValue) ? '' : 'none';
-            });
-        });
-
-        // Edit Booking - populate modal
-        document.addEventListener('click', function(e) {
-            if (e.target.closest('.edit-btn')) {
-                const btn = e.target.closest('.edit-btn');
-
-                document.getElementById('edit-booking-id').value = btn.dataset.bookingId;
-                document.getElementById('edit-booking-title').value = btn.dataset.bookingTitle;
-
-                const fromDateTime = new Date(btn.dataset.bookingFrom);
-                const toDateTime = new Date(btn.dataset.bookingTo);
-
-                document.getElementById('edit-from-date').value = fromDateTime.toISOString().split('T')[0];
-                document.getElementById('edit-from-hour').value = fromDateTime.getHours().toString().padStart(2, '0');
-                document.getElementById('edit-from-minute').value = fromDateTime.getMinutes().toString().padStart(2, '0');
-
-                document.getElementById('edit-to-date').value = toDateTime.toISOString().split('T')[0];
-                document.getElementById('edit-to-hour').value = toDateTime.getHours().toString().padStart(2, '0');
-                document.getElementById('edit-to-minute').value = toDateTime.getMinutes().toString().padStart(2, '0');
-
-                document.getElementById('edit-car-name').value = btn.dataset.carName;
-                document.getElementById('edit-booking-reason').value = btn.dataset.bookingReason || '';
-
-                const today = new Date().toISOString().split('T')[0];
-                document.getElementById('edit-from-date').setAttribute('min', today);
-                document.getElementById('edit-to-date').setAttribute('min', today);
-
-                updateEditDateTime();
-            }
-        });
-
-        // Auto-format and validate hour/minute inputs
-        function formatEditTimeInput(input, max) {
-            input.addEventListener('blur', function() {
-                let value = this.value.trim();
-                if (value === '') return;
-
-                let num = parseInt(value, 10);
-                if (isNaN(num) || num < 0 || num > max) {
-                    this.value = '';
-                    return;
-                }
-
-                this.value = num.toString().padStart(2, '0');
-            });
-
-            input.addEventListener('input', function() {
-                this.value = this.value.replace(/[^0-9]/g, '');
-            });
-        }
-
-        formatEditTimeInput(document.getElementById('edit-from-hour'), 23);
-        formatEditTimeInput(document.getElementById('edit-from-minute'), 59);
-        formatEditTimeInput(document.getElementById('edit-to-hour'), 23);
-        formatEditTimeInput(document.getElementById('edit-to-minute'), 59);
-
-        function updateEditDateTime() {
-            const fromDate = document.getElementById('edit-from-date').value;
-            const fromHour = document.getElementById('edit-from-hour').value;
-            const fromMinute = document.getElementById('edit-from-minute').value;
-            const toDate = document.getElementById('edit-to-date').value;
-            const toHour = document.getElementById('edit-to-hour').value;
-            const toMinute = document.getElementById('edit-to-minute').value;
-
-            if (fromDate && fromHour && fromMinute) {
-                document.getElementById('edit-booking-from').value = `${fromDate}T${fromHour}:${fromMinute}`;
-            }
-            if (toDate && toHour && toMinute) {
-                document.getElementById('edit-booking-to').value = `${toDate}T${toHour}:${toMinute}`;
-            }
-        }
-
-        ['edit-from-date', 'edit-from-hour', 'edit-from-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', updateEditDateTime);
-        });
-
-        ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', updateEditDateTime);
-        });
-
-        function validateEditToTime() {
-            const fromDate = document.getElementById('edit-from-date').value;
-            const fromHour = document.getElementById('edit-from-hour').value;
-            const fromMinute = document.getElementById('edit-from-minute').value;
-            const toDate = document.getElementById('edit-to-date').value;
-            const toHour = document.getElementById('edit-to-hour').value;
-            const toMinute = document.getElementById('edit-to-minute').value;
-
-            if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) {
-                return true;
-            }
-
-            const fromDateTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
-            const toDateTime = new Date(`${toDate}T${toHour}:${toMinute}`);
-
-            if (toDateTime < fromDateTime) {
-                document.getElementById('edit-to-hour').setCustomValidity('"To" time must be greater than or equal to "From" time');
-                document.getElementById('edit-to-minute').setCustomValidity('"To" time must be greater than or equal to "From" time');
-                return false;
-            } else {
-                document.getElementById('edit-to-hour').setCustomValidity('');
-                document.getElementById('edit-to-minute').setCustomValidity('');
-                return true;
-            }
-        }
-
-        document.getElementById('edit-from-date').addEventListener('change', function() {
-            const fromDate = this.value;
-            if (fromDate) {
-                document.getElementById('edit-to-date').setAttribute('min', fromDate);
-
-                const toDate = document.getElementById('edit-to-date').value;
-                if (toDate && toDate < fromDate) {
-                    document.getElementById('edit-to-date').value = '';
-                    document.getElementById('edit-to-hour').value = '';
-                    document.getElementById('edit-to-minute').value = '';
-                    document.getElementById('edit-booking-to').value = '';
-                }
-            }
-            validateEditToTime();
-        });
-
-        ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', validateEditToTime);
-        });
-
-        // Submit edit booking
-        document.getElementById('editCarBookingModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('editCarBookingForm');
-
-            if (!validateEditToTime()) {
-                form.reportValidity();
-                return;
-            }
-
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("UpdateCarBooking", "CarBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        bootstrap.Modal.getInstance(document.getElementById('editCarBookingModal')).hide();
-
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Car booking updated successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to update booking: ' + response.message,
-                            confirmButtonColor: '#d33'
-                        });
+            // TABS
+            tabs: {
+                init: function() {
+                    const activeTab = sessionStorage.getItem('myCarBookingActiveTab');
+                    if (activeTab) {
+                        const trigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
+                        if (trigger) new bootstrap.Tab(trigger).show();
                     }
-                },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: Please contact IT Admin',
-                        confirmButtonColor: '#d33'
+                    document.querySelectorAll('#myCarBookingTabs button[data-bs-toggle="tab"]').forEach(btn => {
+                        btn.addEventListener('shown.bs.tab', e => sessionStorage.setItem('myCarBookingActiveTab', e.target.dataset.bsTarget));
                     });
                 }
-            });
-        });
+            },
 
-        // Cancel Booking
-        document.addEventListener('click', function(e) {
-            if (e.target.closest('.cancel-btn')) {
-                const btn = e.target.closest('.cancel-btn');
-                const bookingId = btn.dataset.bookingid;
-                const title = btn.dataset.title;
+            // SEARCH
+            search: {
+                init: function() {
+                    ['pending', 'approved', 'rejected', 'canceled'].forEach(type => {
+                        document.getElementById(type + 'Table-search').addEventListener('input', function() {
+                            const value = this.value.toLowerCase();
+                            document.querySelectorAll('.' + type + '-row').forEach(row => {
+                                row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
+                            });
+                        });
+                    });
+                }
+            },
 
-                Swal.fire({
-                    title: 'Cancel Booking?',
-                    text: `Do you want to cancel "${title}"?`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#dc3545',
-                    cancelButtonColor: '#6c757d',
-                    confirmButtonText: 'Yes, cancel it!',
-                    cancelButtonText: 'No, keep it'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        const formData = new FormData();
-                        formData.append('car_booking_id', bookingId);
-                        formData.append('status', 'canceled');
+            // EDIT
+            edit: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('editCarBookingModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initTimeInputs();
+                    this.initDateSync();
+                },
+                open: function(btn) {
+                    document.getElementById('edit-booking-id').value = btn.dataset.bookingId;
+                    document.getElementById('edit-booking-title').value = btn.dataset.bookingTitle;
+                    document.getElementById('edit-car-name').value = btn.dataset.carName;
+                    document.getElementById('edit-booking-reason').value = btn.dataset.bookingReason || '';
 
-                        $.ajax({
-                            url: '@Url.Action("UpdateCarBookingStatus", "CarBooking")',
-                            type: 'POST',
-                            data: formData,
-                            processData: false,
-                            contentType: false,
-                            success: function(response) {
-                                if (response.success) {
-                                    Swal.fire({
-                                        icon: 'success',
-                                        title: 'Canceled!',
-                                        text: 'Booking has been canceled.',
-                                        timer: 1000,
-                                        showConfirmButton: false
-                                    }).then(() => {
-                                        location.reload();
-                                    });
-                                } else {
-                                    Swal.fire({
-                                        icon: 'error',
-                                        title: 'Error',
-                                        text: 'Failed to cancel booking: ' + response.message,
-                                        confirmButtonColor: '#d33'
-                                    });
-                                }
-                            },
-                            error: function(xhr, status, error) {
-                                Swal.fire({
-                                    icon: 'error',
-                                    title: 'Error',
-                                    text: 'An error occurred: ' + error,
-                                    confirmButtonColor: '#d33'
-                                });
+                    const from = new Date(btn.dataset.bookingFrom), to = new Date(btn.dataset.bookingTo);
+                    document.getElementById('edit-from-date').value = from.toISOString().split('T')[0];
+                    document.getElementById('edit-from-hour').value = from.getHours().toString().padStart(2, '0');
+                    document.getElementById('edit-from-minute').value = from.getMinutes().toString().padStart(2, '0');
+                    document.getElementById('edit-to-date').value = to.toISOString().split('T')[0];
+                    document.getElementById('edit-to-hour').value = to.getHours().toString().padStart(2, '0');
+                    document.getElementById('edit-to-minute').value = to.getMinutes().toString().padStart(2, '0');
+
+                    const today = new Date().toISOString().split('T')[0];
+                    document.getElementById('edit-from-date').setAttribute('min', today);
+                    document.getElementById('edit-to-date').setAttribute('min', today);
+                    this.updateHidden();
+                },
+                initTimeInputs: function() {
+                    const self = this;
+                    ['edit-from-hour', 'edit-to-hour'].forEach(id => MyCarBooking.utils.formatTimeInput(id, 23));
+                    ['edit-from-minute', 'edit-to-minute'].forEach(id => MyCarBooking.utils.formatTimeInput(id, 59));
+                    ['edit-from-date', 'edit-from-hour', 'edit-from-minute', 'edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => { self.updateHidden(); self.validate(); });
+                    });
+                },
+                initDateSync: function() {
+                    const self = this;
+                    document.getElementById('edit-from-date').addEventListener('change', function() {
+                        if (this.value) {
+                            document.getElementById('edit-to-date').setAttribute('min', this.value);
+                            const toDate = document.getElementById('edit-to-date').value;
+                            if (toDate && toDate < this.value) {
+                                document.getElementById('edit-to-date').value = '';
+                                document.getElementById('edit-to-hour').value = '';
+                                document.getElementById('edit-to-minute').value = '';
+                                document.getElementById('edit-booking-to').value = '';
                             }
-                        });
-                    }
-                });
-            }
-        });
-
-        document.addEventListener('click', function(e) {
-            if (e.target.closest('.return-btn')) {
-                const btn = e.target.closest('.return-btn');
-
-                document.getElementById('return-booking-id').value = btn.dataset.bookingId;
-                document.getElementById('return-booking-title').value = btn.dataset.bookingTitle;
-                document.getElementById('return-car-name').value = btn.dataset.carName;
-                document.getElementById('return-mileage-before').value = btn.dataset.mileageBefore + ' km';
-                document.getElementById('return-mileage-after').value = '';
-                document.getElementById('return-mileage-after').min = parseInt(btn.dataset.mileageBefore) + 1;
-
-                // Set return time defaults
-                const bookingTo = new Date(btn.dataset.bookingTo);
-                const bookingFrom = new Date(btn.dataset.bookingFrom);
-                maxReturnDateTime = bookingTo;
-                minReturnDateTime = bookingFrom;
-
-                document.getElementById('return-date').value = bookingTo.toISOString().split('T')[0];
-                document.getElementById('return-hour').value = bookingTo.getHours().toString().padStart(2, '0');
-                document.getElementById('return-minute').value = bookingTo.getMinutes().toString().padStart(2, '0');
-                document.getElementById('return-booking-from').value = btn.dataset.bookingFrom;
-
-                updateReturnDateTime();
-            }
-        });
-
-        // Format return time inputs
-        function formatReturnTimeInput(input, max) {
-            input.addEventListener('blur', function() {
-                let value = this.value.trim();
-                if (value === '') return;
-
-                let num = parseInt(value, 10);
-                if (isNaN(num) || num < 0 || num > max) {
-                    this.value = '';
-                    return;
-                }
-
-                this.value = num.toString().padStart(2, '0');
-            });
-
-            input.addEventListener('input', function() {
-                this.value = this.value.replace(/[^0-9]/g, '');
-            });
-        }
-
-        formatReturnTimeInput(document.getElementById('return-hour'), 23);
-        formatReturnTimeInput(document.getElementById('return-minute'), 59);
-
-        function updateReturnDateTime() {
-            const returnDate = document.getElementById('return-date').value;
-            const returnHour = document.getElementById('return-hour').value;
-            const returnMinute = document.getElementById('return-minute').value;
-
-            if (returnDate && returnHour && returnMinute) {
-                document.getElementById('return-booking-to').value = `${returnDate}T${returnHour}:${returnMinute}`;
-            }
-        }
-
-        ['return-date', 'return-hour', 'return-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', updateReturnDateTime);
-        });
-
-        function validateReturnTime() {
-            const returnDate = document.getElementById('return-date').value;
-            const returnHour = document.getElementById('return-hour').value;
-            const returnMinute = document.getElementById('return-minute').value;
-
-            if (!returnDate || !returnHour || !returnMinute) {
-                return { valid: false, message: 'Please fill in all return time fields' };
-            }
-
-            const returnDateTime = new Date(`${returnDate}T${returnHour}:${returnMinute}`);
-
-            return { valid: true };
-        }
-
-        // Submit return update
-        document.getElementById('updateReturnModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('updateReturnForm');
-
-            // Validate return time
-            const timeValidation = validateReturnTime();
-            if (!timeValidation.valid) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Invalid Return Time',
-                    text: timeValidation.message,
-                    confirmButtonColor: '#d33'
-                });
-                return;
-            }
-
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const mileageBefore = parseInt(document.getElementById('return-mileage-before').value);
-            const mileageAfter = parseInt(document.getElementById('return-mileage-after').value);
-
-            if (mileageAfter <= mileageBefore) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Invalid Mileage',
-                    text: 'Mileage after must be greater than mileage before',
-                    confirmButtonColor: '#d33'
-                });
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("UpdateCarReturn", "CarBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        bootstrap.Modal.getInstance(document.getElementById('updateReturnModal')).hide();
-
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Car return updated successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to update return: ' + response.message,
-                            confirmButtonColor: '#d33'
-                        });
-                    }
+                        }
+                    });
                 },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: Please contact IT Admin',
-                        confirmButtonColor: '#d33'
+                updateHidden: function() {
+                    const fd = document.getElementById('edit-from-date').value, fh = document.getElementById('edit-from-hour').value, fm = document.getElementById('edit-from-minute').value;
+                    const td = document.getElementById('edit-to-date').value, th = document.getElementById('edit-to-hour').value, tm = document.getElementById('edit-to-minute').value;
+                    if (fd && fh && fm) document.getElementById('edit-booking-from').value = `${fd}T${fh}:${fm}`;
+                    if (td && th && tm) document.getElementById('edit-booking-to').value = `${td}T${th}:${tm}`;
+                },
+                validate: function() {
+                    const fd = document.getElementById('edit-from-date').value, fh = document.getElementById('edit-from-hour').value, fm = document.getElementById('edit-from-minute').value;
+                    const td = document.getElementById('edit-to-date').value, th = document.getElementById('edit-to-hour').value, tm = document.getElementById('edit-to-minute').value;
+                    if (!fd || !fh || !fm || !td || !th || !tm) return true;
+                    const valid = new Date(`${td}T${th}:${tm}`) >= new Date(`${fd}T${fh}:${fm}`);
+                    const msg = valid ? '' : '"To" time must be >= "From" time';
+                    document.getElementById('edit-to-hour').setCustomValidity(msg);
+                    document.getElementById('edit-to-minute').setCustomValidity(msg);
+                    return valid;
+                },
+                submit: function() {
+                    const form = document.getElementById('editCarBookingForm');
+                    if (!this.validate() || !form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: MyCarBooking.data.urls.updateBooking, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('editCarBookingModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Booking updated!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else Swal.fire({ icon: 'error', title: 'Error', text: 'Failed: ' + res.message, confirmButtonColor: '#d33' });
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Contact IT Admin', confirmButtonColor: '#d33' })
                     });
                 }
-            });
-        });
+            },
+
+            // CANCEL
+            cancel: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.cancel-btn');
+                        if (btn) this.confirm(btn.dataset.bookingid, btn.dataset.title);
+                    });
+                },
+                confirm: function(id, title) {
+                    Swal.fire({
+                        title: 'Cancel Booking?', text: `Cancel "${title}"?`, icon: 'warning',
+                        showCancelButton: true, confirmButtonColor: '#dc3545', cancelButtonColor: '#6c757d',
+                        confirmButtonText: 'Yes, cancel!', cancelButtonText: 'No, keep it'
+                    }).then(result => { if (result.isConfirmed) this.execute(id); });
+                },
+                execute: function(id) {
+                    const formData = new FormData();
+                    formData.append('car_booking_id', id);
+                    formData.append('status', 'canceled');
+                    $.ajax({
+                        url: MyCarBooking.data.urls.updateStatus, type: 'POST', data: formData, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) Swal.fire({ icon: 'success', title: 'Canceled!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            else Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                        },
+                        error: (_, __, err) => Swal.fire({ icon: 'error', title: 'Error', text: err, confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            // RETURN
+            return: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.return-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('updateReturnModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initTimeInputs();
+                },
+                open: function(btn) {
+                    document.getElementById('return-booking-id').value = btn.dataset.bookingId;
+                    document.getElementById('return-booking-title').value = btn.dataset.bookingTitle;
+                    document.getElementById('return-car-name').value = btn.dataset.carName;
+                    document.getElementById('return-mileage-before').value = btn.dataset.mileageBefore + ' km';
+                    document.getElementById('return-mileage-after').value = '';
+                    document.getElementById('return-mileage-after').min = parseInt(btn.dataset.mileageBefore) + 1;
+                    document.getElementById('return-booking-from').value = btn.dataset.bookingFrom;
+
+                    const to = new Date(btn.dataset.bookingTo);
+                    document.getElementById('return-date').value = to.toISOString().split('T')[0];
+                    document.getElementById('return-hour').value = to.getHours().toString().padStart(2, '0');
+                    document.getElementById('return-minute').value = to.getMinutes().toString().padStart(2, '0');
+                    this.updateHidden();
+                },
+                initTimeInputs: function() {
+                    const self = this;
+                    MyCarBooking.utils.formatTimeInput('return-hour', 23);
+                    MyCarBooking.utils.formatTimeInput('return-minute', 59);
+                    ['return-date', 'return-hour', 'return-minute'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => self.updateHidden());
+                    });
+                },
+                updateHidden: function() {
+                    const d = document.getElementById('return-date').value, h = document.getElementById('return-hour').value, m = document.getElementById('return-minute').value;
+                    if (d && h && m) document.getElementById('return-booking-to').value = `${d}T${h}:${m}`;
+                },
+                validate: function() {
+                    const d = document.getElementById('return-date').value, h = document.getElementById('return-hour').value, m = document.getElementById('return-minute').value;
+                    if (!d || !h || !m) return { valid: false, message: 'Fill all return time fields' };
+                    return { valid: true };
+                },
+                submit: function() {
+                    const form = document.getElementById('updateReturnForm');
+                    const validation = this.validate();
+                    if (!validation.valid) { Swal.fire({ icon: 'warning', title: 'Invalid Time', text: validation.message, confirmButtonColor: '#d33' }); return; }
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const before = parseInt(document.getElementById('return-mileage-before').value);
+                    const after = parseInt(document.getElementById('return-mileage-after').value);
+                    if (after <= before) { Swal.fire({ icon: 'warning', title: 'Invalid Mileage', text: 'Mileage after must be greater', confirmButtonColor: '#d33' }); return; }
+                    $.ajax({
+                        url: MyCarBooking.data.urls.updateReturn, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('updateReturnModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Return updated!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Contact IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            // UTILS
+            utils: {
+                formatTimeInput: function(id, max) {
+                    const input = document.getElementById(id);
+                    input.addEventListener('blur', function() {
+                        if (!this.value.trim()) return;
+                        const num = parseInt(this.value, 10);
+                        this.value = (isNaN(num) || num < 0 || num > max) ? '' : num.toString().padStart(2, '0');
+                    });
+                    input.addEventListener('input', function() { this.value = this.value.replace(/[^0-9]/g, ''); });
+                }
+            },
+
+            // INIT
+            init: function() {
+                this.tabs.init();
+                this.search.init();
+                this.edit.init();
+                this.cancel.init();
+                this.return.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => MyCarBooking.init());
     </script>
 }

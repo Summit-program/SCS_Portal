@@ -352,7 +352,8 @@ namespace SCS_Portal.Controllers
                 var countUserCarNotReturned = _s1context.TrnCarBooking
                     .Where(c => c.car_returned_date == null
                         && DateTime.Now > c.car_booking_to
-                        && c.emp_id == employee_id) 
+                        && c.car_booking_request_status == booking_request_status_type.approved
+                        && c.emp_id == employee_id)
                     .Count();
 
                 ViewBag.countUserCarNotReturned = countUserCarNotReturned;

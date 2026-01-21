@@ -46,7 +46,7 @@
                         var now = DateTime.Now;
                     }
 
-                    @foreach (var room in ((List<MasMeetingRoomModel>)ViewBag.Booking).Where(r => r.meeting_room_isactive == true))
+                    @foreach (var room in ((List<MasMeetingRoomModel>)ViewBag.Booking))
                     {
 
 
@@ -412,855 +412,456 @@
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
-
     <script>
-        let calendar;
-        const realToday = new Date();
-        let currentDate = new Date(realToday);
-
-        let rooms = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
-            ((List<MasMeetingRoomModel>)ViewBag.Booking).Where(r => r.meeting_room_isactive == true).Select(r => new
-            {
-                id = r.meeting_room_id.ToString(),
-                title = r.meeting_room_name
-            })));
-
-        let bookings = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
-            Model.Select(b => new
-            {
-                id = b.booking_id,
-                title = b.booking_title,
-                start = b.booking_from.ToString("yyyy-MM-ddTHH:mm:ss"),
-                end = b.booking_to.ToString("yyyy-MM-ddTHH:mm:ss"),
-                booking_from = b.booking_from.ToString("MMM d, yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                booking_to = b.booking_to.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                room_id = b.meeting_room_id,
-                room_name = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == b.meeting_room_id)?.meeting_room_name ?? "N/A",
-                room_shortname = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == b.meeting_room_id)?.meeting_room_shortname ?? "N/A",
-                status = b.booking_request_status.ToString(),
-                booking_reason = b.booking_reason,
-                booking_participant_number = b.booking_participant_number,
-                booking_visitor_group = b.booking_visitor_group.ToString(),
-                emp_id = b.emp_id,
-                booker_name = ((Dictionary<int, string>)ViewBag.Employees).ContainsKey(b.emp_id)
-                    ? ((Dictionary<int, string>)ViewBag.Employees)[b.emp_id]
-                    : "Unknown"
-            })));
-
-        function updateCalendarTitle() {
-            document.getElementById("currentMonthTitle").innerText = calendar.view.title;
-        }
-
-        function goToday() {
-            currentDate = new Date(realToday);
-            calendar.today();
-            updateCalendarTitle();
-        }
-
-        function goPrev() {
-            calendar.prev();
-            updateCalendarTitle();
-        }
-
-        function goNext() {
-            calendar.next();
-            updateCalendarTitle();
-        }
-
-        function scrollToBooking(scrollId) {
-            const el = document.getElementById(scrollId);
-            if (el) {
-                el.scrollIntoView({ behavior: "smooth", block: "center" });
-                el.classList.add("highlight-booking");
-                setTimeout(() => el.classList.remove("highlight-booking"), 1500);
-            }
-        }
-
-        // Tab filtering
-        function filterByStatus(selectedStatus) {
-            // Filter booking items
-            document.querySelectorAll('.booking-item').forEach(item => {
-                const itemStatus = item.dataset.status;
-                if (itemStatus === selectedStatus) {
-                    item.style.display = '';
-                } else {
-                    item.style.display = 'none';
+        // ============================================
+        // ROOM BOOKING MODULE
+        // ============================================
+        const RoomBooking = {
+            // DATA
+            data: {
+                rooms: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
+                    ((List<MasMeetingRoomModel>)ViewBag.Booking).Select(r => new {
+                        meeting_room_id = r.meeting_room_id,
+                        meeting_room_name = r.meeting_room_name,
+                        meeting_room_image = r.meeting_room_image,
+                        meeting_room_image2 = r.meeting_room_image2,
+                        meeting_room_image3 = r.meeting_room_image3,
+                        meeting_room_image4 = r.meeting_room_image4,
+                        meeting_room_image5 = r.meeting_room_image5
+                    }))),
+                bookings: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
+                    Model.Select(b => new {
+                        id = b.booking_id,
+                        title = b.booking_title,
+                        start = b.booking_from.ToString("yyyy-MM-ddTHH:mm:ss"),
+                        end = b.booking_to.ToString("yyyy-MM-ddTHH:mm:ss"),
+                        room_id = b.meeting_room_id,
+                        room_name = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == b.meeting_room_id)?.meeting_room_name ?? "N/A",
+                        room_shortname = ((List<MasMeetingRoomModel>)ViewBag.Booking).FirstOrDefault(r => r.meeting_room_id == b.meeting_room_id)?.meeting_room_shortname ?? "N/A",
+                        status = b.booking_request_status.ToString(),
+                        booking_reason = b.booking_reason,
+                        booking_participant_number = b.booking_participant_number,
+                        booking_visitor_group = b.booking_visitor_group.ToString(),
+                        booker_name = ((Dictionary<int, string>)ViewBag.Employees).ContainsKey(b.emp_id) ? ((Dictionary<int, string>)ViewBag.Employees)[b.emp_id] : "Unknown"
+                    }))),
+                urls: {
+                    createBooking: '@Url.Action("CreateBooking", "MeetingRoomBooking")',
+                    updateStatus: '@Url.Action("UpdateBookingStatus", "MeetingRoomBooking")',
+                    getEquipment: '@Url.Action("GetEquipmentByRoom", "MeetingRoomBooking")'
                 }
-            });
-        }
-
-        document.addEventListener("DOMContentLoaded", function () {
-            // Set minimum date to today for date inputs
-            const today = new Date().toISOString().split('T')[0];
-            document.getElementById('create-from-date').setAttribute('min', today);
-            document.getElementById('create-to-date').setAttribute('min', today);
-
-            // Update "To" date minimum when "From" date changes
-            document.getElementById('create-from-date').addEventListener('change', function() {
-                const fromDate = this.value;
-                if (fromDate) {
-                    document.getElementById('create-to-date').setAttribute('min', fromDate);
-
-                    // If "To" date is already selected and is before "From" date, clear it
-                    const toDate = document.getElementById('create-to-date').value;
-                    if (toDate && toDate < fromDate) {
-                        document.getElementById('create-to-date').value = '';
-                        document.getElementById('create-to-hour').value = '';
-                        document.getElementById('create-to-minute').value = '';
-                        document.getElementById('create-booking-to').value = '';
-                    }
-                }
-            });
-
-            // Setup tab filtering after DOM is ready
-            document.querySelectorAll('.nav-tabs .nav-link').forEach(tab => {
-                tab.addEventListener('click', function(e) {
-                    e.preventDefault();
-
-                    // Update active tab
-                    document.querySelectorAll('.nav-tabs .nav-link').forEach(t => t.classList.remove('active'));
-                    this.classList.add('active');
-
-                    // Filter by selected status
-                    filterByStatus(this.dataset.status);
-                });
-            });
-                    // Replace your calendar initialization with this improved version
-
-                // Google Calendar-style week view configuration
-
-        calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
-            initialView: 'dayGridMonth',
-            height: 'auto',
-            fixedWeekCount: true,
-            headerToolbar: false,
-
-            // Week/Day view settings - NO RESOURCES
-            slotMinTime: '06:00:00',
-            slotMaxTime: '22:00:00',
-            slotDuration: '00:30:00',
-            allDaySlot: false,
-
-            // Time grid settings
-            slotLabelInterval: '01:00:00',
-            slotLabelFormat: {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false
             },
 
-            scrollTime: '08:00:00',
-
-            eventTimeFormat: {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false
-            },
-
-            // Events WITHOUT resourceId - this makes them stack side-by-side like Google Calendar
-            events: bookings.filter(b => b.status === 'approved').map(b => ({
-                title: b.title,
-                start: b.start,
-                end: b.end,
-                extendedProps: {
-                    bookingId: b.id,
-                    roomShortname: b.room_shortname
-                }
-            })),
-
-            dayCellClassNames: function (arg) {
-                const day = arg.date.getDay();
-                return [
-                    day === 0 ? "fc-day-sun" : "",
-                    day === 6 ? "fc-day-sat" : ""
-                ].filter(Boolean);
-            },
-
-            datesSet: function () {
-                updateCalendarTitle();
-            },
-
-            eventClick: function (info) {
-                info.jsEvent.preventDefault();
-
-                // Find the full booking data
-                const booking = bookings.find(b => b.id === info.event.extendedProps.bookingId);
-                if (!booking) return;
-
-                // Populate the preview modal
-                document.getElementById('previewTitle').textContent = booking.title;
-
-                // Format date and time
-                const startDate = new Date(booking.start);
-                const endDate = new Date(booking.end);
-
-                const day = startDate.getDate();
-                const month = startDate.toLocaleDateString('en-US', { month: 'long' });
-                const year = startDate.getFullYear();
-
-                const startTime = `${startDate.getHours().toString().padStart(2, '0')}:${startDate.getMinutes().toString().padStart(2, '0')}`;
-                const endTime = `${endDate.getHours().toString().padStart(2, '0')}:${endDate.getMinutes().toString().padStart(2, '0')}`;
-
-                const dateTimeStr = `${day} ${month} ${year} ${startTime} - ${endTime}`;
-                document.getElementById('previewDateTime').textContent = dateTimeStr;
-
-                document.getElementById('previewRoom').textContent = booking.room_name;
-
-                // Show reason if exists
-                if (booking.booking_reason) {
-                    document.getElementById('previewReasonContainer').style.display = 'flex';
-                    document.getElementById('previewReason').textContent = booking.booking_reason;
-                } else {
-                    document.getElementById('previewReasonContainer').style.display = 'none';
-                }
-
-                document.getElementById('previewParticipants').textContent = `${booking.booking_participant_number || 0} participants`;
-                document.getElementById('previewVisitorGroup').textContent = booking.booking_visitor_group || 'N/A';
-
-                // Booker name
-                document.getElementById('previewBooker').textContent = booking.booker_name || 'Unknown';
-
-                // Show the modal
-                const modal = new bootstrap.Modal(document.getElementById('eventPreviewModal'));
-                modal.show();
-            },
-
-            eventContent: function(arg) {
-                const startTime = arg.event.start;
-                const timeStr = startTime.getHours().toString().padStart(2, '0') + ':' +
-                               startTime.getMinutes().toString().padStart(2, '0');
-
-                // For month view
-                if (calendar.view.type === 'dayGridMonth') {
-                    return {
-                        html: '<div class="p-1"><span class="fw-bold">' + timeStr + '</span>' +
-                              '<small>📌 ' + arg.event.extendedProps.roomShortname + '</small></div>'
-                    };
-                }
-
-                // For week/day views - show time, title, and room
-                return {
-                    html: '<div class="p-1">' +
-                          '<div class="fw-bold small">' + timeStr + '</div>' +
-                          '<div class="small text-truncate">' + arg.event.title + '</div>' +
-                          '<div class="small">📌 ' + arg.event.extendedProps.roomShortname + '</div>' +
-                          '</div>'
-                };
-            }
-        });
-
-            calendar.render();
-            updateCalendarTitle();
-
-            // Initialize with approved status filter
-            filterByStatus('approved');
-
-            // View toggle functionality
-            document.querySelectorAll('.view-toggle-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
-                    const viewType = this.dataset.view;
-
-                    // Update active button
-                    document.querySelectorAll('.view-toggle-btn').forEach(b => b.classList.remove('active'));
-                    this.classList.add('active');
-
-                    // Change calendar view
-                    calendar.changeView(viewType);
-                    updateCalendarTitle();
-                });
-            });
-        });
-
-        // Combine date and time inputs into hidden datetime fields
-        function updateDateTime(dateId, hourId, minuteId, hiddenId) {
-            const date = document.getElementById(dateId).value;
-            const hour = document.getElementById(hourId).value;
-            const minute = document.getElementById(minuteId).value;
-
-            if (date && hour && minute) {
-                document.getElementById(hiddenId).value = `${date}T${hour}:${minute}`;
-            }
-        }
-
-        // Auto-format and validate hour/minute inputs
-        function formatTimeInput(input, max) {
-            input.addEventListener('blur', function() {
-                let value = this.value.trim();
-                if (value === '') return;
-
-                // Convert to number and validate
-                let num = parseInt(value, 10);
-                if (isNaN(num) || num < 0 || num > max) {
-                    this.value = '';
-                    return;
-                }
-
-                // Format with leading zero
-                this.value = num.toString().padStart(2, '0');
-            });
-
-            // Only allow numbers
-            input.addEventListener('input', function() {
-                this.value = this.value.replace(/[^0-9]/g, '');
-            });
-        }
-
-        // Apply formatting to all time inputs
-        formatTimeInput(document.getElementById('create-from-hour'), 23);
-        formatTimeInput(document.getElementById('create-from-minute'), 59);
-        formatTimeInput(document.getElementById('create-to-hour'), 23);
-        formatTimeInput(document.getElementById('create-to-minute'), 59);
-
-        // Validate "To" time is >= "From" time
-        function validateToTime() {
-            const fromDate = document.getElementById('create-from-date').value;
-            const fromHour = document.getElementById('create-from-hour').value;
-            const fromMinute = document.getElementById('create-from-minute').value;
-            const toDate = document.getElementById('create-to-date').value;
-            const toHour = document.getElementById('create-to-hour').value;
-            const toMinute = document.getElementById('create-to-minute').value;
-
-            if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) {
-                return true; // Not all fields filled yet
-            }
-
-            const fromDateTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
-            const toDateTime = new Date(`${toDate}T${toHour}:${toMinute}`);
-
-            if (toDateTime < fromDateTime) {
-                document.getElementById('create-to-hour').setCustomValidity('"To" time must be greater than or equal to "From" time');
-                document.getElementById('create-to-minute').setCustomValidity('"To" time must be greater than or equal to "From" time');
-                return false;
-            } else {
-                document.getElementById('create-to-hour').setCustomValidity('');
-                document.getElementById('create-to-minute').setCustomValidity('');
-                return true;
-            }
-        }
-
-        // Add event listeners to update hidden fields and validate
-        ['create-from-date', 'create-from-hour', 'create-from-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', function() {
-                updateDateTime('create-from-date', 'create-from-hour', 'create-from-minute', 'create-booking-from');
-                validateToTime();
-            });
-        });
-
-        ['create-to-date', 'create-to-hour', 'create-to-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', function() {
-                updateDateTime('create-to-date', 'create-to-hour', 'create-to-minute', 'create-booking-to');
-                validateToTime();
-            });
-        });
-
-        // Create Booking
-        document.getElementById('createBookingModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('createBookingForm');
-
-            // Validate time is >= from time
-            if (!validateToTime()) {
-                form.reportValidity();
-                return;
-            }
-
-            // Validate form
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("CreateBooking", "MeetingRoomBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        // Close modal
-                        bootstrap.Modal.getInstance(document.getElementById('createBookingModal')).hide();
-
-                        // Show success message
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Booking created successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            // Reload page to show new data
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to create booking: '+response.message,
-                            confirmButtonColor: '#d33'
-                        });
-                    }
+            // CALENDAR
+            calendar: {
+                instance: null,
+                init: function() {
+                    const self = this;
+                    this.instance = new FullCalendar.Calendar(document.getElementById("calendar"), {
+                        initialView: 'dayGridMonth',
+                        height: 'auto',
+                        fixedWeekCount: true,
+                        headerToolbar: false,
+                        slotMinTime: '06:00:00',
+                        slotMaxTime: '22:00:00',
+                        slotDuration: '00:30:00',
+                        allDaySlot: false,
+                        slotLabelInterval: '01:00:00',
+                        slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                        scrollTime: '08:00:00',
+                        eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                        events: RoomBooking.data.bookings.filter(b => b.status === 'approved').map(b => ({
+                            title: b.title, start: b.start, end: b.end,
+                            extendedProps: { bookingId: b.id, roomShortname: b.room_shortname }
+                        })),
+                        dayCellClassNames: arg => [arg.date.getDay() === 0 ? "fc-day-sun" : "", arg.date.getDay() === 6 ? "fc-day-sat" : ""].filter(Boolean),
+                        datesSet: () => self.updateTitle(),
+                        eventClick: info => { info.jsEvent.preventDefault(); self.showPreview(info.event.extendedProps.bookingId); },
+                        eventContent: arg => {
+                            const timeStr = RoomBooking.utils.formatTime(arg.event.start);
+                            if (self.instance.view.type === 'dayGridMonth') {
+                                return { html: '<div class="p-1"><span class="fw-bold">' + timeStr + '</span><small>📌 ' + arg.event.extendedProps.roomShortname + '</small></div>' };
+                            }
+                            return { html: '<div class="p-1"><div class="fw-bold small">' + timeStr + '</div><div class="small text-truncate">' + arg.event.title + '</div><div class="small">📌 ' + arg.event.extendedProps.roomShortname + '</div></div>' };
+                        }
+                    });
+                    this.instance.render();
+                    this.updateTitle();
+                    this.initViewToggle();
                 },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: Please contact IT Admin',
-                        confirmButtonColor: '#d33'
+                updateTitle: function() { document.getElementById("currentMonthTitle").innerText = this.instance.view.title; },
+                goToday: function() { this.instance.today(); this.updateTitle(); },
+                goPrev: function() { this.instance.prev(); this.updateTitle(); },
+                goNext: function() { this.instance.next(); this.updateTitle(); },
+                initViewToggle: function() {
+                    const self = this;
+                    document.querySelectorAll('.view-toggle-btn').forEach(btn => {
+                        btn.addEventListener('click', function() {
+                            document.querySelectorAll('.view-toggle-btn').forEach(b => b.classList.remove('active'));
+                            this.classList.add('active');
+                            self.instance.changeView(this.dataset.view);
+                            self.updateTitle();
+                        });
+                    });
+                },
+                showPreview: function(bookingId) {
+                    const booking = RoomBooking.data.bookings.find(b => b.id === bookingId);
+                    if (!booking) return;
+                    document.getElementById('previewTitle').textContent = booking.title;
+                    const startDate = new Date(booking.start), endDate = new Date(booking.end);
+                    document.getElementById('previewDateTime').textContent = `${startDate.getDate()} ${startDate.toLocaleDateString('en-US', { month: 'long' })} ${startDate.getFullYear()} ${RoomBooking.utils.formatTime(startDate)} - ${RoomBooking.utils.formatTime(endDate)}`;
+                    document.getElementById('previewRoom').textContent = booking.room_name;
+                    const reasonContainer = document.getElementById('previewReasonContainer');
+                    if (booking.booking_reason) { reasonContainer.style.display = 'flex'; document.getElementById('previewReason').textContent = booking.booking_reason; }
+                    else { reasonContainer.style.display = 'none'; }
+                    document.getElementById('previewParticipants').textContent = `${booking.booking_participant_number || 0} participants`;
+                    document.getElementById('previewVisitorGroup').textContent = booking.booking_visitor_group || 'N/A';
+                    document.getElementById('previewBooker').textContent = booking.booker_name || 'Unknown';
+                    new bootstrap.Modal(document.getElementById('eventPreviewModal')).show();
+                }
+            },
+
+            // TIMER
+            timer: {
+                hasRefreshed: false,
+                init: function() {
+                    const self = this;
+                    document.querySelectorAll("[id^='timer-']").forEach(timer => {
+                        const endTime = new Date(timer.dataset.end).getTime();
+                        const update = function() {
+                            const diff = endTime - Date.now();
+                            if (diff <= 0) {
+                                timer.textContent = "0 hr 0 min 00 sec";
+                                if (!self.hasRefreshed) { self.hasRefreshed = true; setTimeout(() => location.reload(), 2000); }
+                                return;
+                            }
+                            const hours = Math.floor(diff / 3600000), minutes = Math.floor((diff % 3600000) / 60000), seconds = Math.floor((diff % 60000) / 1000);
+                            timer.textContent = (hours > 0 ? hours + ' hr ' : '') + (minutes > 0 ? minutes + ' min ' : '') + seconds.toString().padStart(2, '0') + ' sec';
+                        };
+                        update();
+                        setInterval(update, 1000);
                     });
                 }
-            });
-        });
+            },
 
-        // Cancel Booking - using event delegation
-        document.addEventListener('click', function(e) {
-            if (e.target.closest('.cancel-booking-btn')) {
-                const btn = e.target.closest('.cancel-booking-btn');
-                const bookingId = btn.dataset.bookingid;
-                const title = btn.dataset.title;
+            // FILTER
+            filter: {
+                init: function() {
+                    document.getElementById('room-status-search').addEventListener('keyup', this.apply);
+                    document.getElementById('room-status-filter').addEventListener('change', this.apply);
+                    document.getElementById('room-location-filter').addEventListener('change', this.apply);
+                },
+                apply: function() {
+                    const search = document.getElementById('room-status-search').value.toLowerCase();
+                    const status = document.getElementById('room-status-filter').value;
+                    const location = document.getElementById('room-location-filter').value;
+                    document.querySelectorAll('.room-item').forEach(item => {
+                        const match = (!search || item.dataset.roomName.includes(search)) &&
+                                      (status === 'all' || item.dataset.roomStatus === status) &&
+                                      (location === 'all' || item.dataset.roomLocation === location);
+                        item.style.display = match ? '' : 'none';
+                    });
+                }
+            },
 
-                Swal.fire({
-                    title: 'Cancel Booking?',
-                    text: `Do you want to cancel "${title}"?`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#dc3545',
-                    cancelButtonColor: '#6c757d',
-                    confirmButtonText: 'Yes, cancel it!',
-                    cancelButtonText: 'Cancel'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        const formData = new FormData();
-                        formData.append('booking_id', bookingId);
-                        formData.append('status', 'canceled');
-
+            // FORM
+            form: {
+                init: function() {
+                    this.initDateInputs();
+                    this.initTimeInputs();
+                    this.initSubmit();
+                    this.initRoomSelection();
+                    this.initModalReset();
+                },
+                initDateInputs: function() {
+                    const today = new Date().toISOString().split('T')[0];
+                    const fromDate = document.getElementById('create-from-date');
+                    const toDate = document.getElementById('create-to-date');
+                    fromDate.setAttribute('min', today);
+                    toDate.setAttribute('min', today);
+                    fromDate.addEventListener('change', function() {
+                        if (this.value) {
+                            toDate.setAttribute('min', this.value);
+                            if (toDate.value && toDate.value < this.value) {
+                                toDate.value = '';
+                                document.getElementById('create-to-hour').value = '';
+                                document.getElementById('create-to-minute').value = '';
+                                document.getElementById('create-booking-to').value = '';
+                            }
+                        }
+                    });
+                },
+                initTimeInputs: function() {
+                    const self = this;
+                    ['create-from-hour', 'create-to-hour'].forEach(id => this.setupTimeInput(id, 23));
+                    ['create-from-minute', 'create-to-minute'].forEach(id => this.setupTimeInput(id, 59));
+                    ['create-from-date', 'create-from-hour', 'create-from-minute'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => {
+                            self.updateHidden('create-from-date', 'create-from-hour', 'create-from-minute', 'create-booking-from');
+                            self.validateToTime();
+                        });
+                    });
+                    ['create-to-date', 'create-to-hour', 'create-to-minute'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => {
+                            self.updateHidden('create-to-date', 'create-to-hour', 'create-to-minute', 'create-booking-to');
+                            self.validateToTime();
+                        });
+                    });
+                },
+                setupTimeInput: function(id, max) {
+                    const input = document.getElementById(id);
+                    input.addEventListener('blur', function() {
+                        if (!this.value.trim()) return;
+                        const num = parseInt(this.value, 10);
+                        this.value = (isNaN(num) || num < 0 || num > max) ? '' : num.toString().padStart(2, '0');
+                    });
+                    input.addEventListener('input', function() { this.value = this.value.replace(/[^0-9]/g, ''); });
+                },
+                updateHidden: function(dateId, hourId, minuteId, hiddenId) {
+                    const d = document.getElementById(dateId).value, h = document.getElementById(hourId).value, m = document.getElementById(minuteId).value;
+                    if (d && h && m) document.getElementById(hiddenId).value = `${d}T${h}:${m}`;
+                },
+                validateToTime: function() {
+                    const fromDate = document.getElementById('create-from-date').value, fromHour = document.getElementById('create-from-hour').value, fromMinute = document.getElementById('create-from-minute').value;
+                    const toDate = document.getElementById('create-to-date').value, toHour = document.getElementById('create-to-hour').value, toMinute = document.getElementById('create-to-minute').value;
+                    if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) return true;
+                    const valid = new Date(`${toDate}T${toHour}:${toMinute}`) >= new Date(`${fromDate}T${fromHour}:${fromMinute}`);
+                    const msg = valid ? '' : '"To" time must be >= "From" time';
+                    document.getElementById('create-to-hour').setCustomValidity(msg);
+                    document.getElementById('create-to-minute').setCustomValidity(msg);
+                    return valid;
+                },
+                initSubmit: function() {
+                    const self = this;
+                    document.getElementById('createBookingModalSaveBtn').addEventListener('click', function() {
+                        const form = document.getElementById('createBookingForm');
+                        if (!self.validateToTime() || !form.checkValidity()) { form.reportValidity(); return; }
                         $.ajax({
-                            url: '@Url.Action("UpdateBookingStatus", "MeetingRoomBooking")',
+                            url: RoomBooking.data.urls.createBooking,
                             type: 'POST',
-                            data: formData,
+                            data: new FormData(form),
                             processData: false,
                             contentType: false,
-                            success: function(response) {
-                                if (response.success) {
-                                    Swal.fire({
-                                        icon: 'success',
-                                        title: 'Canceled!',
-                                        text: 'Booking has been canceled.',
-                                        timer: 1000,
-                                        showConfirmButton: false
-                                    }).then(() => {
-                                        location.reload();
-                                    });
+                            success: function(res) {
+                                if (res.success) {
+                                    bootstrap.Modal.getInstance(document.getElementById('createBookingModal')).hide();
+                                    Swal.fire({ icon: 'success', title: 'Success!', text: 'Booking created!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
                                 } else {
-                                    Swal.fire({
-                                        icon: 'error',
-                                        title: 'Error',
-                                        text: 'Failed to cancel booking: Please contact IT Admin',
-                                        confirmButtonColor: '#d33'
-                                    });
+                                    Swal.fire({ icon: 'error', title: 'Error', text: 'Failed: ' + res.message, confirmButtonColor: '#d33' });
                                 }
                             },
-                            error: function(xhr, status, error) {
-                                Swal.fire({
-                                    icon: 'error',
-                                    title: 'Error',
-                                    text: 'An error occurred: Please contact IT Admin',
-                                    confirmButtonColor: '#d33'
-                                });
-                            }
+                            error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
                         });
-                    }
-                });
-              }
-        });
-        document.addEventListener("DOMContentLoaded", function () {
-            const timers = document.querySelectorAll("[id^='timer-']");
-            let hasRefreshed = false;
-
-            timers.forEach(timer => {
-                const endTime = new Date(timer.dataset.end).getTime();
-
-                function updateTimer() {
-                    const now = new Date().getTime();
-                    let diff = endTime - now;
-
-                    if (diff <= 0) {
-                        timer.textContent = "0 hr 0 min 00 sec";
-
-                        if (!hasRefreshed) {
-                            hasRefreshed = true;
-                            setTimeout(() => location.reload(), 2000);
-                        }
-                        return;
-                    }
-
-                    let hours = Math.floor(diff / 1000 / 60 / 60);
-                    let minutes = Math.floor((diff / 1000 / 60) % 60);
-                    let seconds = Math.floor((diff / 1000) % 60);
-
-                    // Build the time string dynamically, only showing non-zero parts
-                    let timeString = '';
-                    if (hours > 0) {
-                        timeString += `${hours} hr `;
-                    }
-                    if (minutes > 0) {
-                        timeString += `${minutes} min `;
-                    }
-                    timeString += `${seconds.toString().padStart(2, '0')} sec`;
-
-                    timer.textContent = timeString;
-                }
-
-                updateTimer();
-                setInterval(updateTimer, 1000);
-            });
-        });
-                document.addEventListener("DOMContentLoaded", function () {
-            // Timeline functionality (defined first so it can be called elsewhere)
-                    function updateTimeline() {
-            const roomId = document.getElementById('create-meeting-room-id').value;
-            const fromDate = document.getElementById('create-from-date').value;
-
-            // Hide timeline if no room is selected
-            if (!roomId) {
-                document.getElementById('timeline-container').style.display = 'none';
-                return;
-            }
-
-            // Show timeline container when room is selected
-            document.getElementById('timeline-container').style.display = 'block';
-
-            // Clear existing timeline blocks
-            const timelineContainer = document.getElementById('timeline-bookings');
-            timelineContainer.innerHTML = '';
-
-            // Timeline configuration (06:00 to 22:00)
-            const timelineStartHour = 6;
-            const timelineEndHour = 22;
-            const timelineHours = timelineEndHour - timelineStartHour;
-
-            let roomBookings;
-
-            // If no date selected, show TODAY's bookings for this room
-            if (!fromDate) {
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
-
-                const tomorrow = new Date(today);
-                tomorrow.setDate(tomorrow.getDate() + 1);
-
-                const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-                document.getElementById('timeline-date-info').textContent = `Today: ${todayStr}`;
-
-                roomBookings = bookings.filter(b => {
-                    const bookingDate = new Date(b.start);
-                    return b.room_id == roomId &&
-                           (b.status === 'approved' || b.status === 'pending') &&
-                           bookingDate >= today &&
-                           bookingDate < tomorrow;
-                });
-
-                // Add booking blocks to timeline
-                roomBookings.forEach(booking => {
-                    const startTime = new Date(booking.start);
-                    const endTime = new Date(booking.end);
-
-                    const startHour = startTime.getHours() + startTime.getMinutes() / 60;
-                    const endHour = endTime.getHours() + endTime.getMinutes() / 60;
-
-                    // Adjust hours relative to timeline start
-                    const adjustedStartHour = startHour - timelineStartHour;
-                    const adjustedEndHour = endHour - timelineStartHour;
-
-                    // Calculate percentages based on visible timeline hours
-                    const leftPercent = (adjustedStartHour / timelineHours) * 100;
-                    const widthPercent = ((adjustedEndHour - adjustedStartHour) / timelineHours) * 100;
-
-                    const block = document.createElement('div');
-                    block.className = 'timeline-booking-block ' + booking.status;
-                    block.style.left = leftPercent + '%';
-                    block.style.width = widthPercent + '%';
-                    block.innerHTML = '&nbsp;'; // Ensure block renders
-
-                    const timeStr = `${startTime.getHours().toString().padStart(2, '0')}:${startTime.getMinutes().toString().padStart(2, '0')} - ${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`;
-                    block.title = `${booking.title}\n${timeStr}\nStatus: ${booking.status}`;
-
-                    timelineContainer.appendChild(block);
-                });
-
-                if (roomBookings.length === 0) {
-                    const noBooking = document.createElement('div');
-                    noBooking.style.textAlign = 'center';
-                    noBooking.style.padding = '20px';
-                    noBooking.style.color = '#6c757d';
-                    noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for today';
-                    timelineContainer.appendChild(noBooking);
-                }
-
-                return;
-            }
-
-            // If date is selected, show bookings only for that specific date
-            const dateObj = new Date(fromDate);
-            const dateStr = dateObj.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            document.getElementById('timeline-date-info').textContent = `Showing bookings for: ${dateStr}`;
-
-            const selectedDate = new Date(fromDate);
-            selectedDate.setHours(0, 0, 0, 0);
-
-            const nextDate = new Date(selectedDate);
-            nextDate.setDate(nextDate.getDate() + 1);
-
-            roomBookings = bookings.filter(b => {
-                const bookingDate = new Date(b.start);
-                return b.room_id == roomId &&
-                       (b.status === 'approved' || b.status === 'pending') &&
-                       bookingDate >= selectedDate &&
-                       bookingDate < nextDate;
-            });
-
-            // Add booking blocks to timeline
-            roomBookings.forEach(booking => {
-                const startTime = new Date(booking.start);
-                const endTime = new Date(booking.end);
-
-                const startHour = startTime.getHours() + startTime.getMinutes() / 60;
-                const endHour = endTime.getHours() + endTime.getMinutes() / 60;
-
-                // Adjust hours relative to timeline start
-                const adjustedStartHour = startHour - timelineStartHour;
-                const adjustedEndHour = endHour - timelineStartHour;
-
-                // Calculate percentages based on visible timeline hours
-                const leftPercent = (adjustedStartHour / timelineHours) * 100;
-                const widthPercent = ((adjustedEndHour - adjustedStartHour) / timelineHours) * 100;
-
-                const block = document.createElement('div');
-                block.className = 'timeline-booking-block ' + booking.status;
-                block.style.left = leftPercent + '%';
-                block.style.width = widthPercent + '%';
-                block.innerHTML = '&nbsp;'; // Ensure block renders
-
-                const timeStr = `${startTime.getHours().toString().padStart(2, '0')}:${startTime.getMinutes().toString().padStart(2, '0')} - ${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`;
-                block.title = `${booking.title}\n${timeStr}\nStatus: ${booking.status}`;
-
-                timelineContainer.appendChild(block);
-            });
-
-            // Show message if no bookings
-            if (roomBookings.length === 0) {
-                const noBooking = document.createElement('div');
-                noBooking.style.textAlign = 'center';
-                noBooking.style.padding = '20px';
-                noBooking.style.color = '#6c757d';
-                noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for this date';
-                timelineContainer.appendChild(noBooking);
-            }
-        }
-
-            document.querySelectorAll(".open-create-booking").forEach(btn => {
-                btn.addEventListener("click", function (e) {
-                    e.stopPropagation();
-
-                    const roomId = this.dataset.roomId;
-                    const roomName = this.dataset.roomName;
-
-                    const roomSelect = document.getElementById('create-meeting-room-id');
-                    roomSelect.value = roomId;
-
-                    roomSelect.setAttribute('readonly', true);
-                    roomSelect.style.pointerEvents = 'none'; // Prevent clicks
-                    roomSelect.classList.add('bg-light');
-
-                    // Remove existing hidden input if any
-                    const existingHidden = document.getElementById('hidden-room-id');
-                    if (existingHidden) {
-                        existingHidden.remove();
-                    }
-
-                    // Create new hidden input
-                    const hiddenInput = document.createElement('input');
-                    hiddenInput.type = 'hidden';
-                    hiddenInput.id = 'hidden-room-id';
-                    hiddenInput.name = 'meeting_room_id';
-                    hiddenInput.value = roomId;
-                    document.getElementById('createBookingForm').appendChild(hiddenInput);
-
-                    // Disable the select (visual only, hidden field will submit)
-                    roomSelect.disabled = true;
-
-                    // Trigger timeline update if date is already selected
-                    updateTimeline();
-                    loadEquipmentForRoom(roomId);
-                    loadRoomImages(roomId);
-                });
-            });
-
-            // Re-enable when modal is closed
-            document.getElementById('createBookingModal').addEventListener('hidden.bs.modal', function () {
-                const roomSelect = document.getElementById('create-meeting-room-id');
-                roomSelect.disabled = false;
-                roomSelect.removeAttribute('readonly');
-                roomSelect.style.pointerEvents = '';
-                roomSelect.classList.remove('bg-light');
-                roomSelect.value = '';
-
-                // Remove hidden input
-                const hiddenInput = document.getElementById('hidden-room-id');
-                if (hiddenInput) {
-                    hiddenInput.remove();
-                }
-
-                // Hide timeline when modal closes
-                document.getElementById('timeline-container').style.display = 'none';
-                document.getElementById('equipment-container').style.display = 'none';
-                document.getElementById('room-images-container').style.display = 'none';
-            });
-
-            // Update timeline when room or date changes
-            document.getElementById('create-meeting-room-id').addEventListener('change', updateTimeline);
-            document.getElementById('create-from-date').addEventListener('change', updateTimeline);
-
-            // Room Status filter and search functionality
-            function filterRooms() {
-                const searchValue = document.getElementById('room-status-search').value.toLowerCase();
-                const statusFilter = document.getElementById('room-status-filter').value;
-                const locationFilter = document.getElementById('room-location-filter').value;
-                const roomItems = document.querySelectorAll('.room-item');
-
-                roomItems.forEach(item => {
-                    const roomName = item.getAttribute('data-room-name');
-                    const roomStatus = item.getAttribute('data-room-status');
-                    const roomLocation = item.getAttribute('data-room-location');
-
-                    const matchesSearch = searchValue === '' || roomName.includes(searchValue);
-                    const matchesStatus = statusFilter === 'all' || roomStatus === statusFilter;
-                    const matchesLocation = locationFilter === 'all' || roomLocation === locationFilter;
-
-                    if (matchesSearch && matchesStatus && matchesLocation) {
-                        item.style.display = '';
-                    } else {
-                        item.style.display = 'none';
-                    }
-                });
-            }
-
-            document.getElementById('room-status-search').addEventListener('keyup', filterRooms);
-            document.getElementById('room-status-filter').addEventListener('change', filterRooms);
-            document.getElementById('room-location-filter').addEventListener('change', filterRooms);
-        });
-        function loadEquipmentForRoom(roomId) {
-            const equipmentContainer = document.getElementById('equipment-container');
-            const equipmentTbody = document.getElementById('equipment-tbody');
-
-            // Hide if no room selected
-            if (!roomId) {
-                equipmentContainer.style.display = 'none';
-                return;
-            }
-
-            // Show loading state
-            equipmentContainer.style.display = 'block';
-            equipmentTbody.innerHTML = '<tr><td colspan="3" class="text-center"><i class="fas fa-spinner fa-spin me-2"></i>Loading equipment...</td></tr>';
-
-            // Fetch equipment data
-            $.ajax({
-                url: '@Url.Action("GetEquipmentByRoom", "MeetingRoomBooking")',
-                type: 'GET',
-                data: { roomId: roomId },
-                success: function(response) {
-                    if (response.success && response.data && response.data.length > 0) {
-                        let html = '';
-                        response.data.forEach(equipment => {
-                            html += `
-                                <tr>
-                                    <td>${equipment.equipment_name}</td>
-                                    <td>${equipment.quantity || 0}</td>
-                                    <td>${equipment.remark || '-'}</td>
-                                </tr>
-                            `;
-                        });
-                        equipmentTbody.innerHTML = html;
-                    } else {
-                        equipmentTbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted"><i class="fas fa-info-circle me-2"></i>No equipment available for this room</td></tr>';
-                    }
+                    });
                 },
-                error: function(xhr, status, error) {
-                    equipmentTbody.innerHTML = '<tr><td colspan="3" class="text-center text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Failed to load equipment</td></tr>';
+                initRoomSelection: function() {
+                    document.querySelectorAll(".open-create-booking").forEach(btn => {
+                        btn.addEventListener("click", function(e) {
+                            e.stopPropagation();
+                            RoomBooking.form.setSelectedRoom(this.dataset.roomId, true);
+                        });
+                    });
+                    document.getElementById('create-meeting-room-id').addEventListener('change', function() {
+                        RoomBooking.timeline.update();
+                        RoomBooking.equipment.load(this.value);
+                        RoomBooking.roomImages.load(this.value);
+                    });
+                    document.getElementById('create-from-date').addEventListener('change', () => RoomBooking.timeline.update());
+                },
+                setSelectedRoom: function(roomId, lock) {
+                    const select = document.getElementById('create-meeting-room-id');
+                    select.value = roomId;
+                    if (lock) {
+                        select.setAttribute('readonly', true);
+                        select.style.pointerEvents = 'none';
+                        select.classList.add('bg-light');
+                        select.disabled = true;
+                        RoomBooking.utils.removeElement('hidden-room-id');
+                        const hidden = document.createElement('input');
+                        hidden.type = 'hidden'; hidden.id = 'hidden-room-id'; hidden.name = 'meeting_room_id'; hidden.value = roomId;
+                        document.getElementById('createBookingForm').appendChild(hidden);
+                    }
+                    RoomBooking.timeline.update();
+                    RoomBooking.equipment.load(roomId);
+                    RoomBooking.roomImages.load(roomId);
+                },
+                initModalReset: function() {
+                    document.getElementById('createBookingModal').addEventListener('hidden.bs.modal', function() {
+                        const select = document.getElementById('create-meeting-room-id');
+                        select.disabled = false;
+                        select.removeAttribute('readonly');
+                        select.style.pointerEvents = '';
+                        select.classList.remove('bg-light');
+                        select.value = '';
+                        RoomBooking.utils.removeElement('hidden-room-id');
+                        document.getElementById('timeline-container').style.display = 'none';
+                        document.getElementById('equipment-container').style.display = 'none';
+                        document.getElementById('room-images-container').style.display = 'none';
+                    });
                 }
-            });
-        }
+            },
 
-        // Load room images function
-        function loadRoomImages(roomId) {
-            const imagesContainer = document.getElementById('room-images-container');
-            const imagesGallery = document.getElementById('room-images-gallery');
+            // CANCEL BOOKING
+            cancel: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.cancel-booking-btn');
+                        if (btn) this.confirm(btn.dataset.bookingid, btn.dataset.title);
+                    });
+                },
+                confirm: function(bookingId, title) {
+                    Swal.fire({
+                        title: 'Cancel Booking?',
+                        text: `Do you want to cancel "${title}"?`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#dc3545',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: 'Yes, cancel it!',
+                        cancelButtonText: 'Cancel'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(bookingId);
+                    });
+                },
+                execute: function(bookingId) {
+                    const formData = new FormData();
+                    formData.append('booking_id', bookingId);
+                    formData.append('status', 'canceled');
+                    $.ajax({
+                        url: RoomBooking.data.urls.updateStatus,
+                        type: 'POST',
+                        data: formData,
+                        processData: false,
+                        contentType: false,
+                        success: function(res) {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'Canceled!', text: 'Booking has been canceled.', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed. Contact IT Admin', confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
 
-            // Hide if no room selected
-            if (!roomId) {
-                imagesContainer.style.display = 'none';
-                return;
+            // TIMELINE
+            timeline: {
+                update: function() {
+                    const roomId = document.getElementById('create-meeting-room-id').value;
+                    const fromDate = document.getElementById('create-from-date').value;
+                    const container = document.getElementById('timeline-container');
+                    const bookingsEl = document.getElementById('timeline-bookings');
+                    if (!roomId) { container.style.display = 'none'; return; }
+                    container.style.display = 'block';
+                    bookingsEl.innerHTML = '';
+
+                    let startDate, endDate, dateStr;
+                    if (!fromDate) {
+                        startDate = new Date(); startDate.setHours(0,0,0,0);
+                        dateStr = 'Today: ' + startDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                    } else {
+                        startDate = new Date(fromDate); startDate.setHours(0,0,0,0);
+                        dateStr = 'Showing bookings for: ' + startDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                    }
+                    endDate = new Date(startDate); endDate.setDate(endDate.getDate() + 1);
+                    document.getElementById('timeline-date-info').textContent = dateStr;
+
+                    const filtered = RoomBooking.data.bookings.filter(b => {
+                        const d = new Date(b.start);
+                        return b.room_id == roomId && (b.status === 'approved' || b.status === 'pending') && d >= startDate && d < endDate;
+                    });
+
+                    const startHour = 6, endHour = 22, totalHours = endHour - startHour;
+                    filtered.forEach(b => {
+                        const st = new Date(b.start), et = new Date(b.end);
+                        const sH = st.getHours() + st.getMinutes()/60 - startHour;
+                        const eH = et.getHours() + et.getMinutes()/60 - startHour;
+                        const block = document.createElement('div');
+                        block.className = 'timeline-booking-block ' + b.status;
+                        block.style.left = (sH/totalHours*100) + '%';
+                        block.style.width = ((eH-sH)/totalHours*100) + '%';
+                        block.innerHTML = '&nbsp;';
+                        block.title = `${b.title}\n${RoomBooking.utils.formatTime(st)} - ${RoomBooking.utils.formatTime(et)}\nStatus: ${b.status}`;
+                        bookingsEl.appendChild(block);
+                    });
+
+                    if (filtered.length === 0) {
+                        const noBooking = document.createElement('div');
+                        noBooking.style.cssText = 'text-align:center;padding:20px;color:#6c757d';
+                        noBooking.innerHTML = '<i class="fas fa-calendar-check me-2"></i>No bookings for this date';
+                        bookingsEl.appendChild(noBooking);
+                    }
+                }
+            },
+
+            // ROOM IMAGES
+            roomImages: {
+                load: function(roomId) {
+                    const container = document.getElementById('room-images-container');
+                    const gallery = document.getElementById('room-images-gallery');
+                    if (!roomId) { container.style.display = 'none'; return; }
+                    const room = RoomBooking.data.rooms.find(r => r.meeting_room_id == roomId);
+                    if (!room) { container.style.display = 'none'; return; }
+                    const images = [room.meeting_room_image, room.meeting_room_image2, room.meeting_room_image3, room.meeting_room_image4, room.meeting_room_image5].filter(img => img && img.trim());
+                    if (images.length === 0) { container.style.display = 'none'; return; }
+                    container.style.display = 'block';
+                    gallery.innerHTML = '';
+                    const colClass = images.length === 1 ? 'col-12' : images.length === 2 ? 'col-6' : images.length === 3 ? 'col-4' : 'col-md-4 col-sm-6';
+                    images.forEach((path, i) => {
+                        const col = document.createElement('div');
+                        col.className = colClass;
+                        col.innerHTML = `<div class="position-relative"><img src="/${path}" alt="Room Image ${i+1}" class="img-thumbnail w-100" style="height:200px;object-fit:cover;cursor:pointer" onclick="window.open('/${path}','_blank')"><span class="position-absolute top-0 end-0 badge bg-primary m-2">${i+1}</span></div>`;
+                        gallery.appendChild(col);
+                    });
+                }
+            },
+
+            // EQUIPMENT
+            equipment: {
+                load: function(roomId) {
+                    const container = document.getElementById('equipment-container');
+                    const tbody = document.getElementById('equipment-tbody');
+                    if (!roomId) { container.style.display = 'none'; return; }
+                    container.style.display = 'block';
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-center"><i class="fas fa-spinner fa-spin me-2"></i>Loading equipment...</td></tr>';
+                    $.ajax({
+                        url: RoomBooking.data.urls.getEquipment,
+                        type: 'GET',
+                        data: { roomId: roomId },
+                        success: function(res) {
+                            if (res.success && res.data && res.data.length > 0) {
+                                tbody.innerHTML = res.data.map(eq => `<tr><td>${eq.equipment_name}</td><td>${eq.quantity || 0}</td><td>${eq.remark || '-'}</td></tr>`).join('');
+                            } else {
+                                tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted"><i class="fas fa-info-circle me-2"></i>No equipment available</td></tr>';
+                            }
+                        },
+                        error: () => { tbody.innerHTML = '<tr><td colspan="3" class="text-center text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Failed to load equipment</td></tr>'; }
+                    });
+                }
+            },
+
+            // UTILS
+            utils: {
+                formatTime: d => d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0'),
+                removeElement: id => { const el = document.getElementById(id); if (el) el.remove(); }
+            },
+
+            // INIT
+            init: function() {
+                this.calendar.init();
+                this.timer.init();
+                this.filter.init();
+                this.form.init();
+                this.cancel.init();
             }
+        };
 
-            // Find the selected room from ViewBag.Booking
-            const rooms = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.Booking));
-            const selectedRoom = rooms.find(r => r.meeting_room_id == roomId);
+        // Global functions for HTML onclick
+        function goToday() { RoomBooking.calendar.goToday(); }
+        function goPrev() { RoomBooking.calendar.goPrev(); }
+        function goNext() { RoomBooking.calendar.goNext(); }
 
-            if (!selectedRoom) {
-                imagesContainer.style.display = 'none';
-                return;
-            }
-
-            // Collect all available images
-            const images = [
-                selectedRoom.meeting_room_image,
-                selectedRoom.meeting_room_image2,
-                selectedRoom.meeting_room_image3,
-                selectedRoom.meeting_room_image4,
-                selectedRoom.meeting_room_image5
-            ].filter(img => img && img.trim() !== '');
-
-            // If no images, hide container
-            if (images.length === 0) {
-                imagesContainer.style.display = 'none';
-                return;
-            }
-
-            // Show container and build gallery
-            imagesContainer.style.display = 'block';
-            imagesGallery.innerHTML = '';
-
-            images.forEach((imagePath, index) => {
-                const col = document.createElement('div');
-                col.className = images.length === 1 ? 'col-12' :
-                                images.length === 2 ? 'col-6' :
-                                images.length === 3 ? 'col-4' :
-                                'col-md-4 col-sm-6';
-
-                col.innerHTML = `
-                    <div class="position-relative">
-                        <img src="/${imagePath}"
-                             alt="Room Image ${index + 1}"
-                             class="img-thumbnail w-100"
-                             style="height: 200px; object-fit: cover; cursor: pointer;"
-                             onclick="window.open('/${imagePath}', '_blank')">
-                        <span class="position-absolute top-0 end-0 badge bg-primary m-2">
-                            ${index + 1}
-                        </span>
-                    </div>
-                `;
-
-                imagesGallery.appendChild(col);
-            });
-        }
-
-        // Update the room change event listener (find and replace the existing one)
-        document.getElementById('create-meeting-room-id').addEventListener('change', function() {
-            const roomId = this.value;
-            updateTimeline();
-            loadEquipmentForRoom(roomId);
-            loadRoomImages(roomId);
-        });
+        // Start
+        document.addEventListener('DOMContentLoaded', () => RoomBooking.init());
     </script>
 }

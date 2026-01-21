@@ -5,10 +5,10 @@
 
 @{
     var culture = System.Globalization.CultureInfo.InvariantCulture;
-    var pendingBookings = Model.Where(b => b.booking_request_status == booking_request_status_type.pending).ToList();
-    var approvedBookings = Model.Where(b => b.booking_request_status == booking_request_status_type.approved).ToList();
-    var rejectedBookings = Model.Where(b => b.booking_request_status == booking_request_status_type.rejected).ToList();
-    var canceledBookings = Model.Where(b => b.booking_request_status == booking_request_status_type.canceled).ToList();
+    var pendingBookings = (List<TrnBookingModel>)(ViewBag.PendingBookings ?? new List<TrnBookingModel>());
+    var approvedBookings = (List<TrnBookingModel>)(ViewBag.ApprovedBookings ?? new List<TrnBookingModel>());
+    var rejectedBookings = (List<TrnBookingModel>)(ViewBag.RejectedBookings ?? new List<TrnBookingModel>());
+    var canceledBookings = (List<TrnBookingModel>)(ViewBag.CanceledBookings ?? new List<TrnBookingModel>());
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -52,7 +52,7 @@
             </div>
         </div>
 
-        <datatable id="pendingTable" items-per-page="10" sort-direction="desc">
+        <datatable id="pendingTable" items-per-page="@ViewBag.PendingPageSize" sort-direction="desc" total-count="@ViewBag.TotalPending" server-side="true">
                 <dt-thead>
                     <tr>
                         <dt-th col="1" sortable="true">ID</dt-th>
@@ -137,7 +137,7 @@
             </div>
         </div>
 
-        <datatable id="approvedTable" items-per-page="10" sort-direction="desc">
+        <datatable id="approvedTable" items-per-page="@ViewBag.ApprovedPageSize" sort-direction="desc" total-count="@ViewBag.TotalApproved" server-side="true">
                 <dt-thead>
                     <tr>
                         <dt-th col="1" sortable="true">ID</dt-th>
@@ -206,7 +206,7 @@
             </div>
         </div>
 
-        <datatable id="rejectedTable" items-per-page="10" sort-direction="desc">
+        <datatable id="rejectedTable" items-per-page="@ViewBag.RejectedPageSize" sort-direction="desc" total-count="@ViewBag.TotalRejected" server-side="true">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -256,7 +256,7 @@
             </div>
         </div>
 
-        <datatable id="canceledTable" items-per-page="10" sort-direction="desc">
+        <datatable id="canceledTable" items-per-page="@ViewBag.CanceledPageSize" sort-direction="desc" total-count="@ViewBag.TotalCanceled" server-side="true">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -376,350 +376,209 @@
 
 @section Scripts {
     <script>
-        // Tab state persistence
-        document.addEventListener('DOMContentLoaded', function() {
-            // Restore active tab from sessionStorage
-            const activeTab = sessionStorage.getItem('myBookingActiveTab');
-            if (activeTab) {
-                const tabTrigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
-                if (tabTrigger) {
-                    const tab = new bootstrap.Tab(tabTrigger);
-                    tab.show();
+        const MyBooking = {
+            // DATA
+            data: {
+                urls: {
+                    updateBooking: '@Url.Action("UpdateBooking", "MeetingRoomBooking")',
+                    updateStatus: '@Url.Action("UpdateBookingStatus", "MeetingRoomBooking")'
                 }
-            }
+            },
 
-            // Save active tab to sessionStorage when tab is clicked
-            document.querySelectorAll('#myBookingTabs button[data-bs-toggle="tab"]').forEach(button => {
-                button.addEventListener('shown.bs.tab', function(e) {
-                    sessionStorage.setItem('myBookingActiveTab', e.target.getAttribute('data-bs-target'));
-                });
-            });
-        });
-
-        // Search functionality - works for both table and card view
-        document.getElementById('pendingTable-search').addEventListener('input', function() {
-            const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('.pending-row');
-            const cards = document.querySelectorAll('#pendingTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-        });
-
-        document.getElementById('approvedTable-search').addEventListener('input', function() {
-            const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('.approved-row');
-            const cards = document.querySelectorAll('#approvedTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-        });
-
-        document.getElementById('rejectedTable-search').addEventListener('input', function() {
-            const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('.rejected-row');
-            const cards = document.querySelectorAll('#rejectedTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-        });
-
-        document.getElementById('canceledTable-search').addEventListener('input', function() {
-            const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('.canceled-row');
-            const cards = document.querySelectorAll('#canceledTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(searchValue) ? '' : 'none';
-            });
-        });
-
-        // Edit Booking - populate modal
-        document.addEventListener('click', function(e) {
-            if (e.target.closest('.edit-btn')) {
-                const btn = e.target.closest('.edit-btn');
-
-                // Populate form fields
-                document.getElementById('edit-booking-id').value = btn.dataset.bookingId;
-                document.getElementById('edit-booking-title').value = btn.dataset.bookingTitle;
-
-                // Parse and set date/time fields
-                const fromDateTime = new Date(btn.dataset.bookingFrom);
-                const toDateTime = new Date(btn.dataset.bookingTo);
-
-                document.getElementById('edit-from-date').value = fromDateTime.toISOString().split('T')[0];
-                document.getElementById('edit-from-hour').value = fromDateTime.getHours().toString().padStart(2, '0');
-                document.getElementById('edit-from-minute').value = fromDateTime.getMinutes().toString().padStart(2, '0');
-
-                document.getElementById('edit-to-date').value = toDateTime.toISOString().split('T')[0];
-                document.getElementById('edit-to-hour').value = toDateTime.getHours().toString().padStart(2, '0');
-                document.getElementById('edit-to-minute').value = toDateTime.getMinutes().toString().padStart(2, '0');
-
-                // Set room name (readonly)
-                document.getElementById('edit-room-name').value = btn.dataset.roomName;
-
-                // Set visitor group
-                document.getElementById('edit-visitor-group').value = btn.dataset.visitorGroup;
-
-                // Set participant number
-                document.getElementById('edit-participant-number').value = btn.dataset.participantNumber;
-
-                // Set booking reason
-                document.getElementById('edit-booking-reason').value = btn.dataset.bookingReason || '';
-
-                // Set minimum date to today for date inputs
-                const today = new Date().toISOString().split('T')[0];
-                document.getElementById('edit-from-date').setAttribute('min', today);
-                document.getElementById('edit-to-date').setAttribute('min', today);
-
-                // Update hidden fields
-                updateEditDateTime();
-            }
-        });
-
-        // Auto-format and validate hour/minute inputs for edit form
-        function formatEditTimeInput(input, max) {
-            input.addEventListener('blur', function() {
-                let value = this.value.trim();
-                if (value === '') return;
-
-                let num = parseInt(value, 10);
-                if (isNaN(num) || num < 0 || num > max) {
-                    this.value = '';
-                    return;
-                }
-
-                this.value = num.toString().padStart(2, '0');
-            });
-
-            input.addEventListener('input', function() {
-                this.value = this.value.replace(/[^0-9]/g, '');
-            });
-        }
-
-        formatEditTimeInput(document.getElementById('edit-from-hour'), 23);
-        formatEditTimeInput(document.getElementById('edit-from-minute'), 59);
-        formatEditTimeInput(document.getElementById('edit-to-hour'), 23);
-        formatEditTimeInput(document.getElementById('edit-to-minute'), 59);
-
-        // Update edit date/time hidden fields
-        function updateEditDateTime() {
-            const fromDate = document.getElementById('edit-from-date').value;
-            const fromHour = document.getElementById('edit-from-hour').value;
-            const fromMinute = document.getElementById('edit-from-minute').value;
-            const toDate = document.getElementById('edit-to-date').value;
-            const toHour = document.getElementById('edit-to-hour').value;
-            const toMinute = document.getElementById('edit-to-minute').value;
-
-            if (fromDate && fromHour && fromMinute) {
-                document.getElementById('edit-booking-from').value = `${fromDate}T${fromHour}:${fromMinute}`;
-            }
-            if (toDate && toHour && toMinute) {
-                document.getElementById('edit-booking-to').value = `${toDate}T${toHour}:${toMinute}`;
-            }
-        }
-
-        // Add event listeners to update hidden fields
-        ['edit-from-date', 'edit-from-hour', 'edit-from-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', updateEditDateTime);
-        });
-
-        ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', updateEditDateTime);
-        });
-
-        // Validate edit "To" time is >= "From" time
-        function validateEditToTime() {
-            const fromDate = document.getElementById('edit-from-date').value;
-            const fromHour = document.getElementById('edit-from-hour').value;
-            const fromMinute = document.getElementById('edit-from-minute').value;
-            const toDate = document.getElementById('edit-to-date').value;
-            const toHour = document.getElementById('edit-to-hour').value;
-            const toMinute = document.getElementById('edit-to-minute').value;
-
-            if (!fromDate || !fromHour || !fromMinute || !toDate || !toHour || !toMinute) {
-                return true;
-            }
-
-            const fromDateTime = new Date(`${fromDate}T${fromHour}:${fromMinute}`);
-            const toDateTime = new Date(`${toDate}T${toHour}:${toMinute}`);
-
-            if (toDateTime < fromDateTime) {
-                document.getElementById('edit-to-hour').setCustomValidity('"To" time must be greater than or equal to "From" time');
-                document.getElementById('edit-to-minute').setCustomValidity('"To" time must be greater than or equal to "From" time');
-                return false;
-            } else {
-                document.getElementById('edit-to-hour').setCustomValidity('');
-                document.getElementById('edit-to-minute').setCustomValidity('');
-                return true;
-            }
-        }
-
-        // Update "To" date minimum when "From" date changes
-        document.getElementById('edit-from-date').addEventListener('change', function() {
-            const fromDate = this.value;
-            if (fromDate) {
-                document.getElementById('edit-to-date').setAttribute('min', fromDate);
-
-                const toDate = document.getElementById('edit-to-date').value;
-                if (toDate && toDate < fromDate) {
-                    document.getElementById('edit-to-date').value = '';
-                    document.getElementById('edit-to-hour').value = '';
-                    document.getElementById('edit-to-minute').value = '';
-                    document.getElementById('edit-booking-to').value = '';
-                }
-            }
-            validateEditToTime();
-        });
-
-        ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
-            document.getElementById(id).addEventListener('change', validateEditToTime);
-        });
-
-        // Submit edit booking
-        document.getElementById('editBookingModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('editBookingForm');
-
-            // Validate time
-            if (!validateEditToTime()) {
-                form.reportValidity();
-                return;
-            }
-
-            // Validate form
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("UpdateBooking", "MeetingRoomBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        bootstrap.Modal.getInstance(document.getElementById('editBookingModal')).hide();
-
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Booking updated successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to update booking: ' + response.message,
-                            confirmButtonColor: '#d33'
-                        });
+            // TABS
+            tabs: {
+                init: function() {
+                    const activeTab = sessionStorage.getItem('myBookingActiveTab');
+                    if (activeTab) {
+                        const tabTrigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
+                        if (tabTrigger) new bootstrap.Tab(tabTrigger).show();
                     }
-                },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: Please contact IT Admin',
-                        confirmButtonColor: '#d33'
+                    document.querySelectorAll('#myBookingTabs button[data-bs-toggle="tab"]').forEach(btn => {
+                        btn.addEventListener('shown.bs.tab', e => {
+                            sessionStorage.setItem('myBookingActiveTab', e.target.getAttribute('data-bs-target'));
+                        });
                     });
                 }
-            });
-        });
+            },
 
-        // Cancel Booking
-        document.addEventListener('click', function(e) {
-            if (e.target.closest('.cancel-btn')) {
-                const btn = e.target.closest('.cancel-btn');
-                const bookingId = btn.dataset.bookingid;
-                const title = btn.dataset.title;
-
-                Swal.fire({
-                    title: 'Cancel Booking?',
-                    text: `Do you want to cancel "${title}"?`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#dc3545',
-                    cancelButtonColor: '#6c757d',
-                    confirmButtonText: 'Yes, cancel it!',
-                    cancelButtonText: 'No, keep it'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        const formData = new FormData();
-                        formData.append('booking_id', bookingId);
-                        formData.append('status', 'canceled');
-
-                        $.ajax({
-                            url: '@Url.Action("UpdateBookingStatus", "MeetingRoomBooking")',
-                            type: 'POST',
-                            data: formData,
-                            processData: false,
-                            contentType: false,
-                            success: function(response) {
-                                if (response.success) {
-                                    Swal.fire({
-                                        icon: 'success',
-                                        title: 'Canceled!',
-                                        text: 'Booking has been canceled.',
-                                        timer: 1000,
-                                        showConfirmButton: false
-                                    }).then(() => {
-                                        location.reload();
-                                    });
-                                } else {
-                                    Swal.fire({
-                                        icon: 'error',
-                                        title: 'Error',
-                                        text: 'Failed to cancel booking: '+response.message,
-                                        confirmButtonColor: '#d33'
-                                    });
-                                }
-                            },
-                            error: function(xhr, status, error) {
-                                Swal.fire({
-                                    icon: 'error',
-                                    title: 'Error',
-                                    text: 'An error occurred: ' + error,
-                                    confirmButtonColor: '#d33'
-                                });
-                            }
+            // SEARCH
+            search: {
+                init: function() {
+                    this.bind('pendingTable-search', '.pending-row', '#pendingTable-cards .data-card');
+                    this.bind('approvedTable-search', '.approved-row', '#approvedTable-cards .data-card');
+                    this.bind('rejectedTable-search', '.rejected-row', '#rejectedTable-cards .data-card');
+                    this.bind('canceledTable-search', '.canceled-row', '#canceledTable-cards .data-card');
+                },
+                bind: function(inputId, rowSelector, cardSelector) {
+                    document.getElementById(inputId).addEventListener('input', function() {
+                        const value = this.value.toLowerCase();
+                        document.querySelectorAll(rowSelector).forEach(row => {
+                            row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
                         });
-                    }
-                });
+                        document.querySelectorAll(cardSelector).forEach(card => {
+                            card.style.display = card.innerText.toLowerCase().includes(value) ? '' : 'none';
+                        });
+                    });
+                }
+            },
+
+            // EDIT
+            edit: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-btn');
+                        if (btn && !btn.disabled) this.open(btn);
+                    });
+                    document.getElementById('editBookingModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initTimeInputs();
+                    this.initDateValidation();
+                },
+                open: function(btn) {
+                    document.getElementById('edit-booking-id').value = btn.dataset.bookingId;
+                    document.getElementById('edit-booking-title').value = btn.dataset.bookingTitle;
+
+                    const fromDT = new Date(btn.dataset.bookingFrom);
+                    const toDT = new Date(btn.dataset.bookingTo);
+
+                    document.getElementById('edit-from-date').value = fromDT.toISOString().split('T')[0];
+                    document.getElementById('edit-from-hour').value = fromDT.getHours().toString().padStart(2, '0');
+                    document.getElementById('edit-from-minute').value = fromDT.getMinutes().toString().padStart(2, '0');
+
+                    document.getElementById('edit-to-date').value = toDT.toISOString().split('T')[0];
+                    document.getElementById('edit-to-hour').value = toDT.getHours().toString().padStart(2, '0');
+                    document.getElementById('edit-to-minute').value = toDT.getMinutes().toString().padStart(2, '0');
+
+                    document.getElementById('edit-room-name').value = btn.dataset.roomName;
+                    document.getElementById('edit-visitor-group').value = btn.dataset.visitorGroup;
+                    document.getElementById('edit-participant-number').value = btn.dataset.participantNumber;
+                    document.getElementById('edit-booking-reason').value = btn.dataset.bookingReason || '';
+
+                    const today = new Date().toISOString().split('T')[0];
+                    document.getElementById('edit-from-date').setAttribute('min', today);
+                    document.getElementById('edit-to-date').setAttribute('min', today);
+
+                    this.updateHidden();
+                },
+                initTimeInputs: function() {
+                    const setupInput = (id, max) => {
+                        const input = document.getElementById(id);
+                        input.addEventListener('blur', function() {
+                            if (!this.value.trim()) return;
+                            const num = parseInt(this.value, 10);
+                            this.value = (isNaN(num) || num < 0 || num > max) ? '' : num.toString().padStart(2, '0');
+                        });
+                        input.addEventListener('input', function() { this.value = this.value.replace(/[^0-9]/g, ''); });
+                    };
+                    setupInput('edit-from-hour', 23);
+                    setupInput('edit-from-minute', 59);
+                    setupInput('edit-to-hour', 23);
+                    setupInput('edit-to-minute', 59);
+
+                    ['edit-from-date', 'edit-from-hour', 'edit-from-minute', 'edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => this.updateHidden());
+                    });
+                },
+                initDateValidation: function() {
+                    document.getElementById('edit-from-date').addEventListener('change', function() {
+                        if (this.value) {
+                            document.getElementById('edit-to-date').setAttribute('min', this.value);
+                            const toDate = document.getElementById('edit-to-date').value;
+                            if (toDate && toDate < this.value) {
+                                document.getElementById('edit-to-date').value = '';
+                                document.getElementById('edit-to-hour').value = '';
+                                document.getElementById('edit-to-minute').value = '';
+                                document.getElementById('edit-booking-to').value = '';
+                            }
+                        }
+                        MyBooking.edit.validateToTime();
+                    });
+                    ['edit-to-date', 'edit-to-hour', 'edit-to-minute'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => this.validateToTime());
+                    });
+                },
+                updateHidden: function() {
+                    const fd = document.getElementById('edit-from-date').value, fh = document.getElementById('edit-from-hour').value, fm = document.getElementById('edit-from-minute').value;
+                    const td = document.getElementById('edit-to-date').value, th = document.getElementById('edit-to-hour').value, tm = document.getElementById('edit-to-minute').value;
+                    if (fd && fh && fm) document.getElementById('edit-booking-from').value = `${fd}T${fh}:${fm}`;
+                    if (td && th && tm) document.getElementById('edit-booking-to').value = `${td}T${th}:${tm}`;
+                },
+                validateToTime: function() {
+                    const fd = document.getElementById('edit-from-date').value, fh = document.getElementById('edit-from-hour').value, fm = document.getElementById('edit-from-minute').value;
+                    const td = document.getElementById('edit-to-date').value, th = document.getElementById('edit-to-hour').value, tm = document.getElementById('edit-to-minute').value;
+                    if (!fd || !fh || !fm || !td || !th || !tm) return true;
+                    const valid = new Date(`${td}T${th}:${tm}`) >= new Date(`${fd}T${fh}:${fm}`);
+                    const msg = valid ? '' : '"To" time must be >= "From" time';
+                    document.getElementById('edit-to-hour').setCustomValidity(msg);
+                    document.getElementById('edit-to-minute').setCustomValidity(msg);
+                    return valid;
+                },
+                submit: function() {
+                    const form = document.getElementById('editBookingForm');
+                    if (!this.validateToTime() || !form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: MyBooking.data.urls.updateBooking, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('editBookingModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Booking updated!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed: ' + res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            // CANCEL
+            cancel: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.cancel-btn');
+                        if (btn) this.confirm(btn.dataset.bookingid, btn.dataset.title);
+                    });
+                },
+                confirm: function(bookingId, title) {
+                    Swal.fire({
+                        title: 'Cancel Booking?',
+                        text: `Do you want to cancel "${title}"?`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#dc3545',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: 'Yes, cancel it!',
+                        cancelButtonText: 'No, keep it'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(bookingId);
+                    });
+                },
+                execute: function(bookingId) {
+                    const formData = new FormData();
+                    formData.append('booking_id', bookingId);
+                    formData.append('status', 'canceled');
+                    $.ajax({
+                        url: MyBooking.data.urls.updateStatus, type: 'POST', data: formData, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'Canceled!', text: 'Booking has been canceled.', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed: ' + res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: (xhr, s, err) => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred: ' + err, confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            // INIT
+            init: function() {
+                this.tabs.init();
+                this.search.init();
+                this.edit.init();
+                this.cancel.init();
             }
-        });
+        };
+
+        document.addEventListener('DOMContentLoaded', () => MyBooking.init());
     </script>
 }

@@ -12,6 +12,9 @@ namespace SCS_Portal.Helpers
         [HtmlAttributeName("items-per-page")]
         public int ItemsPerPage { get; set; } = 5;
 
+        [HtmlAttributeName("total-count")]
+        public int? TotalCount { get; set; }
+
         [HtmlAttributeName("sort-direction")]
         public string SortDirection { get; set; } = "asc";
 
@@ -22,6 +25,7 @@ namespace SCS_Portal.Helpers
         {
             context.Items["TableId"] = Id;
             context.Items["EnableCardView"] = EnableCardView;
+            context.Items["TotalCount"] = TotalCount;
 
             var childContent = await output.GetChildContentAsync();
             var innerContent = childContent.GetContent();
@@ -35,7 +39,8 @@ namespace SCS_Portal.Helpers
             // Table view (desktop)
             html.AppendLine($@"<div class=""table-view"">");
             html.AppendLine(@"<div class=""table-responsive"">");
-            html.AppendLine($@"<table class=""table table-striped table-hover align-middle mb-0 small"" id=""{Id}"">");
+            var dataTotal = TotalCount.HasValue ? $@" data-total=""{TotalCount.Value}""" : "";
+            html.AppendLine($@"<table class=""table table-striped table-hover align-middle mb-0 small"" id=""{Id}"" data-server-side=""true""{dataTotal}>");
             html.AppendLine(innerContent);
             html.AppendLine("</table></div></div>");
 
@@ -85,6 +90,7 @@ namespace SCS_Portal.Helpers
     var sortAsc = false;
     var defaultSortAsc = {defaultSortAsc};
     var headerTexts = [];
+    var serverSideReload = false; // Will be set in init()
 
     function init() {{
         var tbody = document.getElementById(bodyId);
@@ -93,19 +99,32 @@ namespace SCS_Portal.Helpers
             return;
         }}
 
+        // Check server-side mode AFTER table is loaded
+        var table = document.getElementById(tableId);
+        serverSideReload = table?.dataset.serverSide === 'true';
+    
+        // ✅ FIX: Read current page from URL BEFORE doing anything else
+        if (serverSideReload) {{
+            var url = new URL(window.location.href);
+            var params = url.searchParams;
+            var pageParam = tableId.replace('Table', '') + 'Page';
+            var urlPage = params.get(pageParam);
+            if (urlPage) {{
+                currentPage = parseInt(urlPage);
+            }}
+        }}
+    
+        console.log('Table:', tableId, 'Server-side:', serverSideReload, 'Current page:', currentPage);
+
         originalRows = Array.from(tbody.querySelectorAll('tr'));
 
-        // Get header texts for card view
-        var table = document.getElementById(tableId);
         var headers = table.querySelectorAll('thead th');
         headers.forEach(function(th) {{
             var text = th.textContent.trim();
-            // Remove sort icons from text
             text = text.replace(/[▲▼]/g, '').trim();
             headerTexts.push(text);
         }});
 
-        // Attach sort handlers dynamically based on actual DOM position
         var sortableHeaders = table.querySelectorAll('thead th[sortable=""true""]');
 
         sortableHeaders.forEach(function(th) {{
@@ -119,53 +138,96 @@ namespace SCS_Portal.Helpers
             }}
         }});
 
-        if (sortableHeaders.length > 0) {{
-            var firstSortableHeader = sortableHeaders[0];
-            var firstSortableColIndex = Array.from(firstSortableHeader.parentElement.children).indexOf(firstSortableHeader);
-            sortColumn(firstSortableColIndex);
-        }} else {{
+        // ✅ FIX: For server-side tables, just call paginate() directly without sorting
+        if (serverSideReload) {{
             paginate();
+        }} else {{
+            // For client-side tables, do the initial sort
+            if (sortableHeaders.length > 0) {{
+                var firstSortableHeader = sortableHeaders[0];
+                var firstSortableColIndex = Array.from(firstSortableHeader.parentElement.children).indexOf(firstSortableHeader);
+                sortColumn(firstSortableColIndex);
+            }} else {{
+                paginate();
+            }}
         }}
 
         var itemsPerPageSelect = document.getElementById(tableId + '-itemsPerPage');
         if (itemsPerPageSelect) {{
             itemsPerPageSelect.addEventListener('change', function() {{
-                itemsPerPage = parseInt(this.value);
+                var newPageSize = parseInt(this.value);
+                itemsPerPage = newPageSize;
                 currentPage = 1;
-                paginate();
+            
+                console.log('Page size changed to:', newPageSize, 'Server-side:', serverSideReload);
+            
+                if (serverSideReload) {{
+                    reloadWithPageSize(newPageSize);
+                }} else {{
+                    paginate();
+                }}
             }});
         }}
+    }}
+
+    // ✅ FIX: Function to reload page with new page size
+    function reloadWithPageSize(pageSize) {{
+        var url = new URL(window.location.href);
+        var params = url.searchParams;
+        
+        // Update the page size parameter for this specific table
+        var pageSizeParam = tableId.replace('Table', '') + 'PageSize';
+        params.set(pageSizeParam, pageSize);
+        
+        // Reset to page 1 when changing page size
+        var pageParam = tableId.replace('Table', '') + 'Page';
+        params.set(pageParam, '1');
+        
+        console.log('Reloading with URL:', url.toString()); // Debug log
+        window.location.href = url.toString();
     }}
 
     function paginate() {{
         if (!originalRows) return;
 
         var filtered = originalRows;
+        var table = document.getElementById(tableId);
+        var totalCount = table && table.dataset.total ? parseInt(table.dataset.total) : filtered.length;
 
-        var start = (currentPage - 1) * itemsPerPage;
-        var rowsToShow = filtered.slice(start, start + itemsPerPage);
+        // ✅ FIX: For server-side tables, don't slice the rows - they're already paginated!
+        var start, rowsToShow;
+    
+        if (serverSideReload) {{
+            // Server already sent the correct page of data
+            rowsToShow = filtered;
+            start = (currentPage - 1) * itemsPerPage;
+        }} else {{
+            // Client-side pagination - slice the rows
+            start = (currentPage - 1) * itemsPerPage;
+            rowsToShow = filtered.slice(start, start + itemsPerPage);
+        }}
 
-        // Update table view
         var tbody = document.getElementById(bodyId);
         tbody.innerHTML = '';
         rowsToShow.forEach(function(row) {{
             tbody.appendChild(row.cloneNode(true));
         }});
 
-        // Update card view
         var cardsContainer = document.getElementById(tableId + '-cards');
         if (cardsContainer) {{
             renderCards(rowsToShow, cardsContainer);
         }}
 
         var paginationInfo = document.getElementById(tableId + '-paginationInfo');
+
         if (filtered.length > 0) {{
-            paginationInfo.textContent = 'Showing ' + (start + 1) + '-' + (start + rowsToShow.length) + ' of ' + filtered.length;
+            var end = start + rowsToShow.length;
+            paginationInfo.textContent = 'Showing ' + (start + 1) + '-' + end + ' of ' + totalCount;
         }} else {{
             paginationInfo.textContent = 'No records found';
         }}
 
-        var totalPages = Math.ceil(filtered.length / itemsPerPage);
+        var totalPages = Math.ceil(totalCount / itemsPerPage);
         renderPagination(totalPages);
     }}
 
@@ -199,30 +261,62 @@ namespace SCS_Portal.Helpers
 
         if (totalPages <= 1) return;
 
-        var maxVisiblePages = 3;
-        var startPage = Math.max(currentPage - Math.floor(maxVisiblePages / 2), 1);
-        var endPage = startPage + maxVisiblePages - 1;
-
-        if (endPage > totalPages) {{
-            endPage = totalPages;
-            startPage = Math.max(endPage - maxVisiblePages + 1, 1);
-        }}
-
+        // Previous button
         var prevLi = document.createElement('li');
         prevLi.className = 'page-item' + (currentPage === 1 ? ' disabled' : '');
-        prevLi.innerHTML = '<button class=""page-link"" onclick=""window.changePage_{tableId}(' + (currentPage - 1) + ')"">&lt;</button>';
+        prevLi.innerHTML = '<button class=""page-link"" onclick=""window.changePage_' + tableId + '(' + (currentPage - 1) + ')"">&lt;</button>';
         container.appendChild(prevLi);
 
-        for (var i = startPage; i <= endPage; i++) {{
-            var li = document.createElement('li');
-            li.className = 'page-item' + (i === currentPage ? ' active' : '');
-            li.innerHTML = '<button class=""page-link"" onclick=""window.changePage_{tableId}(' + i + ')"">' + i + '</button>';
-            container.appendChild(li);
+        // If 5 or fewer pages, show all
+        if (totalPages <= 5) {{
+            for (var i = 1; i <= totalPages; i++) {{
+                var li = document.createElement('li');
+                li.className = 'page-item' + (i === currentPage ? ' active' : '');
+                li.innerHTML = '<button class=""page-link"" onclick=""window.changePage_' + tableId + '(' + i + ')"">' + i + '</button>';
+                container.appendChild(li);
+            }}
+        }} else {{
+            // Always show first page
+            var firstLi = document.createElement('li');
+            firstLi.className = 'page-item' + (currentPage === 1 ? ' active' : '');
+            firstLi.innerHTML = '<button class=""page-link"" onclick=""window.changePage_' + tableId + '(1)"">1</button>';
+            container.appendChild(firstLi);
+
+            // Show ellipsis if current page is not 2
+            if (currentPage > 2) {{
+                var ellipsisLi = document.createElement('li');
+                ellipsisLi.className = 'page-item disabled';
+                ellipsisLi.innerHTML = '<span class=""page-link"">...</span>';
+                container.appendChild(ellipsisLi);
+            }}
+
+            // Show current page only if it's not first or last
+            if (currentPage !== 1 && currentPage !== totalPages) {{
+                var currentLi = document.createElement('li');
+                currentLi.className = 'page-item active';
+                currentLi.innerHTML = '<button class=""page-link"" onclick=""window.changePage_' + tableId + '(' + currentPage + ')"">' + currentPage + '</button>';
+                container.appendChild(currentLi);
+            }}
+
+            // Show ellipsis if current page is not second-to-last
+            if (currentPage < totalPages - 1) {{
+                var ellipsisLi2 = document.createElement('li');
+                ellipsisLi2.className = 'page-item disabled';
+                ellipsisLi2.innerHTML = '<span class=""page-link"">...</span>';
+                container.appendChild(ellipsisLi2);
+            }}
+
+            // Always show last page
+            var lastLi = document.createElement('li');
+            lastLi.className = 'page-item' + (currentPage === totalPages ? ' active' : '');
+            lastLi.innerHTML = '<button class=""page-link"" onclick=""window.changePage_' + tableId + '(' + totalPages + ')"">' + totalPages + '</button>';
+            container.appendChild(lastLi);
         }}
 
+        // Next button
         var nextLi = document.createElement('li');
         nextLi.className = 'page-item' + (currentPage === totalPages ? ' disabled' : '');
-        nextLi.innerHTML = '<button class=""page-link"" onclick=""window.changePage_{tableId}(' + (currentPage + 1) + ')"">&gt;</button>';
+        nextLi.innerHTML = '<button class=""page-link"" onclick=""window.changePage_' + tableId + '(' + (currentPage + 1) + ')"">&gt;</button>';
         container.appendChild(nextLi);
     }}
 
@@ -233,59 +327,66 @@ namespace SCS_Portal.Helpers
             sortAsc = !sortAsc;
         }} else {{
             sortedColumn = colIndex;
-            sortAsc = defaultSortAsc;
+            sortAsc = !defaultSortAsc;
         }}
 
-        // Reset icons
+        // Reset all icons
         document.querySelectorAll('#' + tableId + ' .sort-icon')
             .forEach(function(i) {{ 
                 i.className = ""bi bi-caret-down-fill fs06 text-body-tertiary"";
             }});
 
-        // Update clicked icon
+        // Update clicked column icon
         var table = document.getElementById(tableId);
         var headers = Array.from(table.querySelectorAll('thead th'));
         var targetHeader = headers[colIndex];
         var icon = targetHeader ? targetHeader.querySelector('.sort-icon') : null;
-        
+    
         if (icon) {{
             icon.className = sortAsc
                 ? ""bi bi-caret-up-fill fs06 text-dark""
                 : ""bi bi-caret-down-fill fs06 text-dark"";
         }}
 
-        // Sort array
+        // Sort the rows
         originalRows.sort(function(a, b) {{
             var aText = a.cells[colIndex] ? a.cells[colIndex].innerText.trim().toLowerCase() : """";
             var bText = b.cells[colIndex] ? b.cells[colIndex].innerText.trim().toLowerCase() : """";
 
-            // Number
             var an = parseFloat(aText);
             var bn = parseFloat(bText);
             if (!isNaN(an) && !isNaN(bn))
                 return sortAsc ? an - bn : bn - an;
 
-            // Date
             var ad = Date.parse(aText);
             var bd = Date.parse(bText);
             if (!isNaN(ad) && !isNaN(bd))
                 return sortAsc ? ad - bd : bd - ad;
 
-            // String
             return sortAsc
                 ? aText.localeCompare(bText)
                 : bText.localeCompare(aText);
         }});
-
-        // Refresh pagination from sorted rows
-        currentPage = 1;
         paginate();
     }}
 
     window.changePage_{tableId} = function(p) {{
+    if (serverSideReload) {{
+        var url = new URL(window.location.href);
+        var params = url.searchParams;
+        
+        // Update the page parameter for this specific table
+        var pageParam = tableId.replace('Table', '') + 'Page';
+        params.set(pageParam, p);
+        
+        console.log('Changing to page:', p, 'URL:', url.toString());
+        window.location.href = url.toString();
+    }} else {{
+        // Client-side pagination
         currentPage = p;
         paginate();
-    }};
+    }}
+}};
 
     if (document.readyState === 'loading') {{
         document.addEventListener('DOMContentLoaded', init);

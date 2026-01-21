@@ -1,4 +1,4 @@
-@addTagHelper *, SCS_Portal
+﻿@addTagHelper *, SCS_Portal
 @model IEnumerable<MasCarModel>
 @using SCS_Portal.Models
 @using SCS_Portal.Models.Enums
@@ -19,7 +19,7 @@
     </div>
 </div>
 
-<datatable id="manageCarsTable" sort-direction="asc">
+<datatable id="manageCarsTable" items-per-page="10" sort-direction="asc">
     <dt-thead>
         <tr>
             <dt-th col="1" sortable="true">#</dt-th>
@@ -130,7 +130,7 @@
             <div class="col-md-6">
                 <div class="mb-3">
                     <label class="form-label">License Plate <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" name="car_license_plate" id="create-car-licenseplate" required placeholder="Enter license plate">
+                    <input type="text" class="form-control" name="car_license_plate" id="create-car-licenseplate" required placeholder="Enter license plate (e.g., กข1234)">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Category <span class="text-danger">*</span></label>
@@ -198,11 +198,11 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Next Maintenance Mileage</label>
-                    <input type="number" class="form-control" name="car_next_maintenance_mileage" id="create-car-nextmaintenancemileage" placeholder="Enter Next Maintenance Mileage">
+                    <input type="number" class="form-control" name="car_next_maintenance_mileage" id="create-car-nextmaintenancemileage" placeholder="ระยะทางที่จะบำรุงรักษาครั้งถัดไป">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">First Mileage <span class="text-danger">*</span></label>
-                    <input type="number" class="form-control" name="car_first_mileage" id="create-car-firstmileage" placeholder="Enter first mileage" required>
+                    <input type="number" class="form-control" name="car_first_mileage" id="create-car-firstmileage" placeholder="ระยะทางตอนนำเข้าระบบ" required>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Status</label>
@@ -455,378 +455,243 @@
 
 @section Scripts {
     <script>
-        // Search functionality
-        document.getElementById('manageCarsTable-search').addEventListener('keyup', function() {
-            const searchValue = this.value.toLowerCase();
-            const tableRows = document.querySelectorAll('#manageCarsTableBody tr');
-            const cards = document.querySelectorAll('#manageCarsTable-cards .data-card');
-
-            tableRows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                if (text.includes(searchValue)) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
+        const ManageCars = {
+            // DATA
+            data: {
+                carsNeedingMaintenanceDateIds: @Html.Raw(Json.Serialize(ViewBag.CarsNeedingMaintenanceDateIds ?? new List<int>())),
+                carsNeedingMaintenanceMileageIds: @Html.Raw(Json.Serialize(ViewBag.CarsNeedingMaintenanceMileageIds ?? new List<int>())),
+                urls: {
+                    create: '@Url.Action("CreateCar", "CarBooking")',
+                    update: '@Url.Action("UpdateCar", "CarBooking")',
+                    delete: '@Url.Action("DeleteCar", "CarBooking")'
                 }
-            });
+            },
 
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                if (text.includes(searchValue)) {
-                    card.style.display = '';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-        });
-
-        // View Car - Click on license plate
-        document.addEventListener('click', function(e) {
-            const btn = e.target.closest('.view-car-btn');
-            if (!btn) return;
-            e.preventDefault();
-
-            const carId = parseInt(btn.dataset.id);
-
-            const carsNeedingMaintenanceIds = @Html.Raw(Json.Serialize(ViewBag.CarsNeedingMaintenanceIds ?? new List<int>()));
-            const carsNeedingMaintenanceDateIds = @Html.Raw(Json.Serialize(ViewBag.CarsNeedingMaintenanceDateIds ?? new List<int>()));
-            const carsNeedingMaintenanceMileageIds = @Html.Raw(Json.Serialize(ViewBag.CarsNeedingMaintenanceMileageIds ?? new List<int>()));
-
-            const dateWarning = document.getElementById('view-maintenance-date-warning');
-            const mileageWarning = document.getElementById('view-maintenance-mileage-warning');
-
-
-            document.getElementById('view-licenseplate').textContent = btn.dataset.licenseplate || '-';
-            document.getElementById('view-category').textContent = btn.dataset.category || '-';
-            document.getElementById('view-make').textContent = btn.dataset.make || '-';
-            document.getElementById('view-model').textContent = btn.dataset.model || '-';
-            document.getElementById('view-year').textContent = btn.dataset.year || '-';
-            document.getElementById('view-vin').textContent = btn.dataset.vin || '-';
-            document.getElementById('view-color').textContent = btn.dataset.color || '-';
-            document.getElementById('view-seat').textContent = btn.dataset.seat || '-';
-            document.getElementById('view-transmission').textContent = btn.dataset.transmission || '-';
-            document.getElementById('view-fueltype').textContent = btn.dataset.fueltype || '-';
-            document.getElementById('view-firstmileage').textContent = btn.dataset.firstmileage || '-';
-
-            const latestMaintenanceDate = btn.dataset.latestmaintenance;
-            if (latestMaintenanceDate && latestMaintenanceDate !== '-') {
-                const date = new Date(latestMaintenanceDate);
-                const formatted = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })
-                document.getElementById('view-latestmaintenance').textContent = formatted;
-            } else {
-                document.getElementById('view-latestmaintenance').textContent = '-';
-            }
-
-            const nextMaintenanceDate = btn.dataset.nextmaintenance;
-            if (nextMaintenanceDate && nextMaintenanceDate !== '-') {
-                const date = new Date(nextMaintenanceDate);
-                const formatted = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })
-                document.getElementById('view-nextmaintenance').textContent = formatted;
-            } else {
-                document.getElementById('view-nextmaintenance').textContent = '-';
-            }
-
-            document.getElementById('view-nextmaintenancemileage').textContent = btn.dataset.nextmaintenancemileage || '-';
-
-            const isActive = btn.dataset.isactive === 'true';
-            document.getElementById('view-status').innerHTML = isActive
-                ? '<span class="text-success">Active</span>'
-                : '<span class="text-danger">Inactive</span>';
-
-            // Handle images
-            const images = [btn.dataset.image, btn.dataset.image2, btn.dataset.image3, btn.dataset.image4, btn.dataset.image5];
-            const container = document.getElementById('view-images-container');
-            container.innerHTML = '';
-
-            images.forEach((image, index) => {
-                if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
-                    const col = document.createElement('div');
-                    col.className = 'col-md-2 col-4';
-                    col.innerHTML = `<img src="/${image}" alt="Image ${index + 1}" class="img-thumbnail w-100" style="max-height: 150px; object-fit: cover;">`;
-                    container.appendChild(col);
-                }
-            });
-
-            if (carsNeedingMaintenanceDateIds.includes(carId)) {
-                dateWarning.innerHTML = '<span class="badge text-bg-warning text-dark ms-2"><i class="bi bi-exclamation-triangle"></i> Overdue</span>';
-            } else {
-                dateWarning.innerHTML = '';
-            }
-
-            if (carsNeedingMaintenanceMileageIds.includes(carId)) {
-                mileageWarning.innerHTML = '<span class="badge text-bg-warning text-dark ms-2"><i class="bi bi-exclamation-triangle"></i> Reached</span>';
-            } else {
-                mileageWarning.innerHTML = '';
-            }
-
-            if (container.children.length === 0) {
-                container.innerHTML = '<div class="col-12 text-muted">No images available</div>';
-            }
-
-            new bootstrap.Modal(document.getElementById('viewCarModal')).show();
-        });
-
-        // Create Car
-        document.getElementById('createCarModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('createCarForm');
-
-            // Validate form
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("CreateCar", "CarBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        bootstrap.Modal.getInstance(document.getElementById('createCarModal')).hide();
-
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Car created successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to create car: '+response.message,
-                            confirmButtonColor: '#d33'
-                        });
-                    }
+            // SEARCH
+            search: {
+                init: function() {
+                    document.getElementById('manageCarsTable-search').addEventListener('keyup', this.filter);
                 },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: '+response.message,
-                        confirmButtonColor: '#d33'
+                filter: function() {
+                    const value = this.value.toLowerCase();
+                    document.querySelectorAll('#manageCarsTableBody tr').forEach(row => {
+                        row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
+                    });
+                    document.querySelectorAll('#manageCarsTable-cards .data-card').forEach(card => {
+                        card.style.display = card.innerText.toLowerCase().includes(value) ? '' : 'none';
                     });
                 }
-            });
-        });
+            },
 
-        // Image preview for Create modal
-        document.querySelectorAll('.create-image-input').forEach(input => {
-            input.addEventListener('change', function(e) {
-                const file = e.target.files[0];
-                const previewId = this.getAttribute('data-preview');
-                const previewContainer = document.getElementById(previewId).parentElement;
+            // VIEW
+            view: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.view-car-btn');
+                        if (!btn) return;
+                        e.preventDefault();
+                        this.show(btn);
+                    });
+                },
+                show: function(btn) {
+                    const carId = parseInt(btn.dataset.id);
+                    const fields = ['licenseplate', 'category', 'make', 'model', 'year', 'vin', 'color', 'seat', 'transmission', 'fueltype', 'firstmileage'];
+                    fields.forEach(f => document.getElementById('view-' + f).textContent = btn.dataset[f] || '-');
 
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = function(e) {
-                        document.getElementById(previewId).src = e.target.result;
-                        previewContainer.style.display = 'block';
-                    };
-                    reader.readAsDataURL(file);
-                } else {
-                    previewContainer.style.display = 'none';
-                }
-            });
-        });
+                    this.formatDate('view-latestmaintenance', btn.dataset.latestmaintenance);
+                    this.formatDate('view-nextmaintenance', btn.dataset.nextmaintenance);
+                    document.getElementById('view-nextmaintenancemileage').textContent = btn.dataset.nextmaintenancemileage || '-';
+                    document.getElementById('view-status').innerHTML = btn.dataset.isactive === 'true'
+                        ? '<span class="text-success">Active</span>'
+                        : '<span class="text-danger">Inactive</span>';
 
-        // Image preview for Edit modal
-        document.querySelectorAll('.edit-image-input').forEach(input => {
-            input.addEventListener('change', function(e) {
-                const file = e.target.files[0];
-                const previewId = this.getAttribute('data-preview');
-
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = function(e) {
-                        document.getElementById(previewId).src = e.target.result;
-                    };
-                    reader.readAsDataURL(file);
-                }
-            });
-        });
-
-        // Edit Car - Open modal with data
-        document.addEventListener('click', function(e) {
-            const btn = e.target.closest('.edit-car-btn');
-            if (!btn) return;
-
-            const id = btn.dataset.id;
-            const licenseplate = btn.dataset.licenseplate;
-            const category = btn.dataset.category;
-            const make = btn.dataset.make;
-            const model = btn.dataset.model;
-            const year = btn.dataset.year;
-            const vin = btn.dataset.vin;
-            const color = btn.dataset.color;
-            const seat = btn.dataset.seat;
-            const transmission = btn.dataset.transmission;
-            const fueltype = btn.dataset.fueltype;
-            const isactive = btn.dataset.isactive;
-            const latestmaintenance = btn.dataset.latestmaintenance;
-            const nextmaintenance = btn.dataset.nextmaintenance;
-            const nextmaintenancemileage = btn.dataset.nextmaintenancemileage;
-            const firstmileage = btn.dataset.firstmileage;
-            const images = [
-                btn.dataset.image,
-                btn.dataset.image2,
-                btn.dataset.image3,
-                btn.dataset.image4,
-                btn.dataset.image5
-            ];
-
-            // Populate form
-            document.getElementById('edit-car-id').value = id;
-            document.getElementById('edit-car-licenseplate').value = licenseplate;
-            document.getElementById('edit-car-category').value = category || '';
-            document.getElementById('edit-car-make').value = make || '';
-            document.getElementById('edit-car-model').value = model || '';
-            document.getElementById('edit-car-year').value = year || '';
-            document.getElementById('edit-car-vin').value = vin || '';
-            document.getElementById('edit-car-color').value = color || '';
-            document.getElementById('edit-car-seat').value = seat || '';
-            document.getElementById('edit-car-transmission').value = transmission || '';
-            document.getElementById('edit-car-fueltype').value = fueltype || '';
-            document.getElementById('edit-car-status').value = isactive;
-            document.getElementById('edit-car-latestmaintenance').value = latestmaintenance;
-            document.getElementById('edit-car-nextmaintenance').value = nextmaintenance;
-            document.getElementById('edit-car-nextmaintenancemileage').value = nextmaintenancemileage || '';
-            document.getElementById('edit-car-firstmileage').value = firstmileage || '';
-
-            // Show existing images if available
-            images.forEach((image, index) => {
-                const previewImg = document.getElementById('edit-preview-img-' + (index + 1));
-                if (image && image !== 'undefined' && image !== 'null' && image.trim() !== '') {
-                    previewImg.src = '/' + image;
-                    previewImg.parentElement.style.display = 'block';
-                } else {
-                    previewImg.src = '';
-                    previewImg.parentElement.style.display = 'none';
-                }
-            });
-
-            // Open modal
-            new bootstrap.Modal(document.getElementById('editCarModal')).show();
-        });
-
-        // Update Car
-        document.getElementById('editCarModalSaveBtn').addEventListener('click', function() {
-            const form = document.getElementById('editCarForm');
-
-            // Validate form
-            if (!form.checkValidity()) {
-                form.reportValidity();
-                return;
-            }
-
-            const formData = new FormData(form);
-
-            $.ajax({
-                url: '@Url.Action("UpdateCar", "CarBooking")',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.success) {
-                        bootstrap.Modal.getInstance(document.getElementById('editCarModal')).hide();
-
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: 'Car updated successfully!',
-                            timer: 1000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
+                    this.loadImages(btn);
+                    this.showWarnings(carId);
+                    new bootstrap.Modal(document.getElementById('viewCarModal')).show();
+                },
+                formatDate: function(elementId, dateStr) {
+                    if (dateStr && dateStr !== '-') {
+                        const date = new Date(dateStr);
+                        document.getElementById(elementId).textContent = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' });
                     } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to update car: Please contact IT Admin',
-                            confirmButtonColor: '#d33'
-                        });
+                        document.getElementById(elementId).textContent = '-';
                     }
                 },
-                error: function(xhr, status, error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'An error occurred: Please contact IT Admin',
-                        confirmButtonColor: '#d33'
+                loadImages: function(btn) {
+                    const images = [btn.dataset.image, btn.dataset.image2, btn.dataset.image3, btn.dataset.image4, btn.dataset.image5];
+                    const container = document.getElementById('view-images-container');
+                    container.innerHTML = '';
+                    images.forEach((img, i) => {
+                        if (img && img !== 'undefined' && img !== 'null' && img.trim()) {
+                            const col = document.createElement('div');
+                            col.className = 'col-md-2 col-4';
+                            col.innerHTML = `<img src="/${img}" alt="Image ${i+1}" class="img-thumbnail w-100" style="max-height:150px;object-fit:cover;">`;
+                            container.appendChild(col);
+                        }
+                    });
+                    if (!container.children.length) container.innerHTML = '<div class="col-12 text-muted">No images available</div>';
+                },
+                showWarnings: function(carId) {
+                    document.getElementById('view-maintenance-date-warning').innerHTML = ManageCars.data.carsNeedingMaintenanceDateIds.includes(carId)
+                        ? '<span class="badge text-bg-warning text-dark ms-2"><i class="bi bi-exclamation-triangle"></i> Overdue</span>' : '';
+                    document.getElementById('view-maintenance-mileage-warning').innerHTML = ManageCars.data.carsNeedingMaintenanceMileageIds.includes(carId)
+                        ? '<span class="badge text-bg-warning text-dark ms-2"><i class="bi bi-exclamation-triangle"></i> Reached</span>' : '';
+                }
+            },
+
+            // CREATE
+            create: {
+                init: function() {
+                    document.getElementById('createCarModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initImagePreviews();
+                },
+                submit: function() {
+                    const form = document.getElementById('createCarForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageCars.data.urls.create, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('createCarModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Car created!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed: ' + res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
+                    });
+                },
+                initImagePreviews: function() {
+                    document.querySelectorAll('.create-image-input').forEach(input => {
+                        input.addEventListener('change', function() {
+                            const file = this.files[0];
+                            const previewId = this.dataset.preview;
+                            const container = document.getElementById(previewId).parentElement;
+                            if (file) {
+                                const reader = new FileReader();
+                                reader.onload = e => { document.getElementById(previewId).src = e.target.result; container.style.display = 'block'; };
+                                reader.readAsDataURL(file);
+                            } else { container.style.display = 'none'; }
+                        });
                     });
                 }
-            });
-        });
+            },
 
-        // Delete Car
-        document.addEventListener('click', function(e) {
-            const btn = e.target.closest('.delete-car-btn');
-            if (!btn) return;
+            // EDIT
+            edit: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-car-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('editCarModalSaveBtn').addEventListener('click', () => this.submit());
+                    this.initImagePreviews();
+                },
+                open: function(btn) {
+                    const fields = ['id', 'licenseplate', 'category', 'make', 'model', 'year', 'vin', 'color', 'seat', 'transmission', 'fueltype', 'latestmaintenance', 'nextmaintenance', 'nextmaintenancemileage', 'firstmileage'];
+                    fields.forEach(f => {
+                        const el = document.getElementById('edit-car-' + f.replace('licenseplate', 'licenseplate').replace('fueltype', 'fueltype'));
+                        if (el) el.value = btn.dataset[f] || '';
+                    });
+                    document.getElementById('edit-car-status').value = btn.dataset.isactive;
 
-            const id = btn.dataset.id;
-            const name = btn.dataset.name;
+                    const images = [btn.dataset.image, btn.dataset.image2, btn.dataset.image3, btn.dataset.image4, btn.dataset.image5];
+                    images.forEach((img, i) => {
+                        const preview = document.getElementById('edit-preview-img-' + (i + 1));
+                        if (img && img !== 'undefined' && img !== 'null' && img.trim()) {
+                            preview.src = '/' + img;
+                            preview.parentElement.style.display = 'block';
+                        } else {
+                            preview.src = '';
+                            preview.parentElement.style.display = 'none';
+                        }
+                    });
+                    new bootstrap.Modal(document.getElementById('editCarModal')).show();
+                },
+                submit: function() {
+                    const form = document.getElementById('editCarForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageCars.data.urls.update, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('editCarModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'Success!', text: 'Car updated!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed. Contact IT Admin', confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
+                    });
+                },
+                initImagePreviews: function() {
+                    document.querySelectorAll('.edit-image-input').forEach(input => {
+                        input.addEventListener('change', function() {
+                            const file = this.files[0];
+                            const preview = document.getElementById(this.dataset.preview);
+                            if (file) {
+                                const reader = new FileReader();
+                                reader.onload = e => {
+                                    preview.src = e.target.result;
+                                    preview.parentElement.style.display = 'block';
+                                };
+                                reader.readAsDataURL(file);
+                            }
+                        });
+                    });
+                }
+            },
 
-            Swal.fire({
-                title: 'Are you sure?',
-                text: `Do you want to delete "${name}"? This action cannot be undone!`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Yes, delete it!',
-                cancelButtonText: 'Cancel'
-            }).then((result) => {
-                if (result.isConfirmed) {
+            // DELETE
+            delete: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-car-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.name);
+                    });
+                },
+                confirm: function(id, name) {
+                    Swal.fire({
+                        title: 'Are you sure?',
+                        text: `Delete "${name}"? This cannot be undone!`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Yes, delete!',
+                        cancelButtonText: 'Cancel'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(id);
+                    });
+                },
+                execute: function(id) {
                     const formData = new FormData();
                     formData.append('car_id', id);
                     formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
-
                     $.ajax({
-                        url: '@Url.Action("DeleteCar", "CarBooking")',
-                        type: 'POST',
-                        data: formData,
-                        processData: false,
-                        contentType: false,
-                        success: function(response) {
-                            if (response.success) {
-                                Swal.fire({
-                                    icon: 'success',
-                                    title: 'Deleted!',
-                                    text: 'Car has been deleted successfully.',
-                                    timer: 1000,
-                                    showConfirmButton: false
-                                }).then(() => {
-                                    location.reload();
-                                });
+                        url: ManageCars.data.urls.delete, type: 'POST', data: formData, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'Deleted!', text: 'Car deleted.', timer: 1000, showConfirmButton: false }).then(() => location.reload());
                             } else {
-                                Swal.fire({
-                                    icon: 'error',
-                                    title: 'Error',
-                                    text: 'Failed to delete car: Please contact IT Admin',
-                                    confirmButtonColor: '#d33'
-                                });
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Failed. Contact IT Admin', confirmButtonColor: '#d33' });
                             }
                         },
-                        error: function(xhr, status, error) {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: 'An error occurred: Please contact IT Admin',
-                                confirmButtonColor: '#d33'
-                            });
-                        }
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred. Contact IT Admin', confirmButtonColor: '#d33' })
                     });
                 }
-            });
-        });
+            },
+
+            // INIT
+            init: function() {
+                this.search.init();
+                this.view.init();
+                this.create.init();
+                this.edit.init();
+                this.delete.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageCars.init());
     </script>
 }
