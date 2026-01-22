@@ -745,9 +745,7 @@ namespace SCS_Portal.Controllers
                                 .Select(a => a.email)
                                 .FirstOrDefault();
 
-                            var testEmail = "wongwarun.b@scseira.com";
-
-                            if (!string.IsNullOrEmpty(testEmail))
+                            if (!string.IsNullOrEmpty(person1Email))
                             {
                                 var requesterName = $"{requester.FnameE} {requester.LnameE}";
                                 var car = _s1context.MasCar.FirstOrDefault(c => c.car_id == model.car_id);
@@ -795,59 +793,9 @@ namespace SCS_Portal.Controllers
                                     </table>
                                 ";
 
-                                SendEmail("Approver", testEmail, "", subject, content, "Car Booking System");
+                                SendEmail("Approver", person1Email, "", subject, content, "Car Booking System");
                             }
-
-                            //if (!string.IsNullOrEmpty(person1Email))
-                            //{
-                            //    var requesterName = $"{requester.FnameE} {requester.LnameE}";
-                            //    var car = _s1context.MasCar.FirstOrDefault(c => c.car_id == model.car_id);
-                            //    var carName = car?.car_license_plate ?? "N/A";
-                            //    var carMake = car?.car_make;
-                            //    var carModel = car?.car_model;
-
-                            //    var approveUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/ApproveBooking?id={newBooking.car_booking_id}";
-                            //    var rejectUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/RejectBooking?id={newBooking.car_booking_id}";
-
-                            //    var subject = "Car Booking Request - Pending Your Approval";
-                            //    var content = $@"
-                            //        A new car booking request requires your approval.<br><br>
-                            //        <strong>Requester:</strong> {requesterName}<br>
-                            //        <strong>Title:</strong> {model.car_booking_title}<br>
-                            //        <strong>Car:</strong> {carName} - {carMake} {carModel}<br>
-                            //        <strong>From:</strong> {model.car_booking_from.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)}<br>
-                            //        <strong>To:</strong> {model.car_booking_to.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)}<br>
-                            //        <strong>Reason:</strong> {model.car_booking_reason ?? "-"}<br><br>
-                            //        <table cellspacing='0' cellpadding='0'>
-                            //            <tr>
-                            //                <td align='center' style='padding-right: 10px;'>
-                            //                    <table cellspacing='0' cellpadding='0'>
-                            //                        <tr>
-                            //                            <td align='center' bgcolor='#28a745' style='border-radius: 5px;'>
-                            //                                <a href='{approveUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
-                            //                                    ✓ Approve
-                            //                                </a>
-                            //                            </td>
-                            //                        </tr>
-                            //                    </table>
-                            //                </td>
-                            //                <td align='center'>
-                            //                    <table cellspacing='0' cellpadding='0'>
-                            //                        <tr>
-                            //                            <td align='center' bgcolor='#dc3545' style='border-radius: 5px;'>
-                            //                                <a href='{rejectUrl}' target='_blank' style='display: inline-block; padding: 12px 24px; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;'>
-                            //                                    ✗ Reject
-                            //                                </a>
-                            //                            </td>
-                            //                        </tr>
-                            //                    </table>
-                            //                </td>
-                            //            </tr>
-                            //        </table>
-                            //    ";
-
-                            //    SendEmail("Approver", person1Email, "", subject, content, "Car Booking System");
-                            //}
+                            
                         }
                     }
                 }

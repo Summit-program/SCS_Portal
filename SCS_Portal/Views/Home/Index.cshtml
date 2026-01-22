@@ -1,630 +1,1365 @@
 @{
-    ViewData["Title"] = "S1 - Digitalize";
+    ViewData["Title"] = "Dashboard - S1 Digitalize";
 }
 
 <style>
-    /* Hero Section */
-    .s1-hero {
-        background: linear-gradient(135deg, #002838 0%, #036986 50%, #19A6CE 100%);
-        color: white;
-        padding: 5rem 2rem;
-        border-radius: 24px;
-        margin-bottom: 2.5rem;
-        position: relative;
-        overflow: hidden;
-        text-align: center;
+    @@media print {
+        @@page {
+            size: A4 landscape;
+        }
+
+        .btn {
+            display: none !important;
+        }
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
     }
 
-    .s1-hero::before {
-        content: '';
-        position: absolute;
-        top: -100px;
-        right: -100px;
-        width: 400px;
-        height: 400px;
-        background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-        animation: float 6s ease-in-out infinite;
+    /* Dashboard Global Styles */
+    .dashboard-container {
+        padding: 2rem;
+        background: #f8f9fa;
+        min-height: 100vh;
     }
 
-    .s1-hero::after {
-        content: '';
-        position: absolute;
-        bottom: -150px;
-        left: -100px;
-        width: 500px;
-        height: 500px;
-        background: radial-gradient(circle, rgba(22,199,155,0.15) 0%, transparent 70%);
-        animation: float 8s ease-in-out infinite reverse;
-    }
-
-    @@keyframes float {
-        0%, 100% { transform: translateY(0) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-
-    @@keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(30px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-
-    @@keyframes pulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.05); }
-    }
-
-    @@keyframes shimmer {
-        0% { background-position: -200% center; }
-        100% { background-position: 200% center; }
-    }
-
-    .s1-hero-content {
-        position: relative;
-        z-index: 1;
-        animation: fadeInUp 0.8s ease-out;
-    }
-
-    .s1-hero .badge-new {
-        background: linear-gradient(135deg, #16C79B, #3AD0AA);
-        padding: 0.5rem 1.5rem;
-        border-radius: 50px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        display: inline-block;
-        margin-bottom: 1.5rem;
-        animation: pulse 2s ease-in-out infinite;
-    }
-
-    .s1-hero h1 {
-        font-size: 4rem;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
-        background: linear-gradient(90deg, #fff, #67C5E0, #fff);
-        background-size: 200% auto;
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        animation: shimmer 3s linear infinite;
-    }
-
-    .s1-hero h2 {
-        font-size: 1.6rem;
-        font-weight: 300;
-        opacity: 0.95;
+    .dashboard-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start; 
         margin-bottom: 2rem;
     }
 
-    .s1-tagline {
+        .dashboard-header h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            color: #1a1a1a;
+            margin: 0;
+        }
+
+    .dashboard-date {
+        text-align: right;
         display: flex;
-        gap: 1rem;
-        flex-wrap: wrap;
-        justify-content: center;
-        margin-top: 2rem;
+        flex-direction: column;
+        gap: 0.5rem;
     }
 
-    .s1-tagline span {
-        background: rgba(255, 255, 255, 0.15);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        padding: 0.75rem 2rem;
-        border-radius: 50px;
-        font-size: 1rem;
-        transition: all 0.3s ease;
-    }
+        .dashboard-date .date {
+            font-size: 0.875rem;
+            color: #6b7280;
+        }
 
-    .s1-tagline span:hover {
-        background: rgba(255, 255, 255, 0.25);
-        transform: translateY(-3px);
-    }
+        .dashboard-date .time {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1a1a1a;
+        }
 
-    /* Stats Section */
-    .s1-stats {
+    /* Stats Cards */
+    .stats-grid {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
         gap: 1.5rem;
-        margin-bottom: 2.5rem;
+        margin-bottom: 2rem;
     }
 
     .stat-card {
         background: white;
-        border-radius: 20px;
-        padding: 2rem 1.5rem;
-        text-align: center;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
-        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        transition: all 0.3s ease;
         position: relative;
         overflow: hidden;
     }
 
-    .stat-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: linear-gradient(90deg, var(--co-blue-two), var(--co-green-two));
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+        }
+
+    .stat-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 0.75rem;
     }
 
-    .stat-card:hover {
-        transform: translateY(-10px);
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-    }
-
-    .stat-card i {
-        font-size: 2.5rem;
-        margin-bottom: 1rem;
-        background: linear-gradient(135deg, var(--co-blue-two), var(--co-green-two));
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-    }
-
-    .stat-card h4 {
-        font-size: 0.95rem;
-        color: var(--co-black-two);
-        margin: 0;
+    .stat-card-title {
+        font-size: 0.875rem;
+        color: #6b7280;
         font-weight: 500;
     }
 
-    /* Section Cards */
-    .s1-section {
-        background: white;
-        border-radius: 24px;
-        padding: 3rem;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.06);
-        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        position: relative;
-        overflow: hidden;
-    }
-
-    .s1-section::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(135deg, transparent 0%, rgba(25, 166, 206, 0.03) 100%);
-        pointer-events: none;
-    }
-
-    .s1-section:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 25px 80px rgba(0, 0, 0, 0.12);
-    }
-
-    .s1-section-header {
-        display: flex;
-        align-items: center;
-        gap: 1.5rem;
-        margin-bottom: 2rem;
-    }
-
-    .s1-section-icon {
-        width: 70px;
-        height: 70px;
-        border-radius: 20px;
+    .stat-card-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
         display: flex;
         align-items: center;
         justify-content: center;
+        font-size: 1.2rem;
+    }
+
+    .stat-card-value {
         font-size: 2rem;
-        position: relative;
-        flex-shrink: 0;
+        font-weight: 700;
+        color: #1a1a1a;
+        margin-bottom: 0.5rem;
     }
 
-    .s1-section-icon::after {
-        content: '';
-        position: absolute;
-        inset: -3px;
-        border-radius: 22px;
-        background: inherit;
-        opacity: 0.3;
-        z-index: -1;
+    .stat-card-trend {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
     }
 
-    .s1-section h3 {
-        font-size: 1.75rem;
+    .trend-positive {
+        color: #10b981;
+    }
+
+    .trend-negative {
+        color: #ef4444;
+    }
+
+    .trend-neutral {
+        color: #6b7280;
+    }
+
+    /* Main Content Grid */
+    .dashboard-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    /* Cards */
+    .dashboard-card {
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+
+    .card-title {
+        font-size: 1.125rem;
         font-weight: 600;
-        color: var(--co-black-one);
+        color: #1a1a1a;
         margin: 0;
     }
 
-    .s1-section p {
-        color: var(--co-black-three);
-        line-height: 1.9;
-        font-size: 1.05rem;
+    .card-subtitle {
+        font-size: 0.875rem;
+        color: #6b7280;
+        margin-top: 0.25rem;
     }
 
-    /* Highlight Pills */
-    .s1-highlight {
-        display: flex;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-        margin: 1.5rem 0;
+    .card-menu-btn {
+        color: #9ca3af;
+        cursor: pointer;
+        padding: 0.25rem;
+        font-size: 1.5rem;
     }
 
-    .s1-highlight span {
-        background: linear-gradient(135deg, var(--co-blue-four), #e8f7fc);
-        color: var(--co-blue-one);
-        padding: 0.6rem 1.25rem;
-        border-radius: 12px;
-        font-size: 0.95rem;
-        font-weight: 600;
-        border: 1px solid rgba(25, 166, 206, 0.2);
-        transition: all 0.3s ease;
-    }
-
-    .s1-highlight span:hover {
-        transform: scale(1.05);
-        box-shadow: 0 5px 20px rgba(25, 166, 206, 0.3);
-    }
-
-    /* Pain Points */
-    .pain-points {
+    /* Room/Car Availability */
+    .availability-grid {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
         gap: 1rem;
-        margin: 1.5rem 0;
     }
 
-    .pain-point {
-        background: linear-gradient(135deg, #fff5f5, #ffe8e8);
-        border: 1px solid rgba(242, 76, 76, 0.2);
-        color: var(--co-red-one);
-        padding: 1.25rem;
-        border-radius: 16px;
+    .availability-item {
         text-align: center;
-        font-weight: 600;
-        font-size: 1rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        transition: all 0.3s ease;
-    }
-
-    .pain-point:hover {
-        transform: scale(1.02);
-        box-shadow: 0 5px 20px rgba(242, 76, 76, 0.2);
-    }
-
-    .pain-point i {
-        font-size: 1.2rem;
-    }
-
-    /* Transform Arrows */
-    .s1-transform {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        margin: 1rem 0;
-        flex-wrap: wrap;
-    }
-
-    .s1-transform .from {
-        background: linear-gradient(135deg, #727881, #545A64);
-        color: white;
-        padding: 0.75rem 1.5rem;
+        padding: 1rem;
         border-radius: 12px;
-        font-size: 0.95rem;
+        background: #f9fafb;
+    }
+
+    .availability-label {
+        font-size: 0.875rem;
+        color: #6b7280;
+        margin-bottom: 0.5rem;
+    }
+
+    .availability-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #1a1a1a;
+    }
+
+    .availability-visual {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        height: 120px;
+    }
+
+    .availability-bar {
+        flex: 1;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: #f3f4f6;
+    }
+
+    .bar-segment {
+        width: 100%;
+    }
+
+    /* Charts */
+    .chart-container {
+        height: 280px;
+        margin-top: 1rem;
+    }
+
+    /* KPI Cards */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .kpi-card {
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        text-align: center;
+    }
+
+    .kpi-value {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: #1a1a1a;
+        margin-bottom: 0.5rem;
+    }
+
+    .kpi-label {
+        font-size: 0.875rem;
+        color: #6b7280;
         font-weight: 500;
     }
 
-    .s1-transform .arrow {
-        width: 40px;
-        height: 40px;
-        background: linear-gradient(135deg, var(--co-blue-two), var(--co-green-two));
-        border-radius: 50%;
+    .kpi-unit {
+        font-size: 1rem;
+        color: #9ca3af;
+    }
+
+    /* Popular Rooms */
+    .popular-rooms-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .room-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem;
+        border-radius: 12px;
+        background: #f9fafb;
+        transition: all 0.3s ease;
+    }
+
+        .room-item:hover {
+            background: #f3f4f6;
+            transform: translateX(4px);
+        }
+
+    .room-info {
+        flex: 1;
+    }
+
+    .room-name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #1a1a1a;
+        margin-bottom: 0.25rem;
+    }
+
+    .room-meta {
+        font-size: 0.75rem;
+        color: #6b7280;
+    }
+
+    .room-count {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+
+    /* Upcoming Bookings */
+    .upcoming-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .upcoming-item {
+        padding: 1rem;
+        border-radius: 12px;
+        background: #f9fafb;
+        border-left: 4px solid #3b82f6;
+    }
+
+    .upcoming-time {
+        font-size: 0.75rem;
+        color: #6b7280;
+        margin-bottom: 0.25rem;
+    }
+
+    .upcoming-title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #1a1a1a;
+        margin-bottom: 0.25rem;
+    }
+
+    .upcoming-room {
+        font-size: 0.75rem;
+        color: #6b7280;
+    }
+
+    /* Table */
+    .booking-table {
+        width: 100%;
+        margin-top: 1rem;
+    }
+
+        .booking-table thead {
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .booking-table th {
+            padding: 0.75rem;
+            text-align: left;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #6b7280;
+            text-transform: uppercase;
+        }
+
+        .booking-table td {
+            padding: 1rem 0.75rem;
+            font-size: 0.875rem;
+            color: #1a1a1a;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+    .status-badge {
+        display: inline-block;
+        padding: 0.375rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+        .status-badge.status-approved {
+            background: #d1fae5;
+            color: #059669;
+        }
+
+        .status-badge.status-pending {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .status-badge.status-rejected {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .status-badge.status-cancelled {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+
+    /* Department Usage */
+    .department-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .department-item {
         display: flex;
         align-items: center;
-        justify-content: center;
-        color: white;
-        font-size: 1.2rem;
-        animation: pulse 2s ease-in-out infinite;
+        gap: 1rem;
     }
 
-    .s1-transform .to {
-        background: linear-gradient(135deg, var(--co-blue-two), var(--co-green-two));
-        color: white;
-        padding: 0.75rem 1.5rem;
-        border-radius: 12px;
-        font-size: 0.95rem;
-        font-weight: 600;
-        box-shadow: 0 5px 20px rgba(25, 166, 206, 0.3);
+    .department-name {
+        font-size: 0.875rem;
+        color: #1a1a1a;
+        font-weight: 500;
+        min-width: 120px;
     }
 
-    /* Benefits List */
-    .s1-list {
-        list-style: none;
-        padding: 0;
-        margin: 1.5rem 0;
-    }
-
-    .s1-list li {
-        padding: 1rem 0;
-        padding-left: 3rem;
-        position: relative;
-        color: var(--co-black-two);
-        font-size: 1.05rem;
-        border-bottom: 1px solid rgba(0,0,0,0.05);
-    }
-
-    .s1-list li:last-child {
-        border-bottom: none;
-    }
-
-    .s1-list li::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 24px;
-        height: 24px;
-        background: linear-gradient(135deg, var(--co-green-two), var(--co-green-three));
-        border-radius: 50%;
-    }
-
-    .s1-list li::after {
-        content: '\2713';
-        position: absolute;
-        left: 6px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: white;
-        font-size: 0.8rem;
-        font-weight: bold;
-    }
-
-    /* Info Box */
-    .s1-info-box {
-        background: linear-gradient(135deg, #e8f7fc, #f0fdf4);
-        border: 2px solid rgba(25, 166, 206, 0.2);
-        border-radius: 20px;
-        padding: 2.5rem;
-        text-align: center;
-        position: relative;
+    .department-bar {
+        flex: 1;
+        height: 8px;
+        background: #e5e7eb;
+        border-radius: 4px;
         overflow: hidden;
     }
 
-    .s1-info-box::before {
-        content: '';
-        position: absolute;
-        top: -50%;
-        right: -50%;
-        width: 100%;
+    .department-bar-fill {
         height: 100%;
-        background: radial-gradient(circle, rgba(22,199,155,0.1) 0%, transparent 70%);
+        background: linear-gradient(90deg, #3b82f6, #60a5fa);
+        border-radius: 4px;
     }
 
-    .s1-info-box i {
-        font-size: 3rem;
-        background: linear-gradient(135deg, var(--co-blue-two), var(--co-green-two));
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        margin-bottom: 1rem;
-        display: block;
+    .department-count {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #1a1a1a;
+        min-width: 40px;
+        text-align: right;
     }
 
-    .s1-info-box p {
-        font-size: 1.15rem;
-        color: var(--co-black-two);
-        margin: 0;
-        position: relative;
-        z-index: 1;
-    }
-
-    /* Footer */
-    .s1-footer {
-        background: linear-gradient(135deg, #002838 0%, #036986 50%, #008563 100%);
-        color: white;
-        padding: 4rem 2rem;
-        border-radius: 24px;
+    /* Empty State */
+    .empty-state {
         text-align: center;
-        margin-top: 2.5rem;
-        position: relative;
-        overflow: hidden;
+        padding: 2rem;
+        color: #9ca3af;
     }
 
-    .s1-footer::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-    }
-
-    .s1-footer h3 {
-        font-size: 2.5rem;
-        font-weight: 300;
-        margin-bottom: 1.5rem;
-        position: relative;
-        z-index: 1;
-    }
-
-    .s1-footer .quote {
-        font-size: 1.3rem;
-        font-style: italic;
-        padding: 1.5rem 3rem;
-        background: rgba(255, 255, 255, 0.1);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 16px;
-        display: inline-block;
-        position: relative;
-        z-index: 1;
-    }
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
 
     /* Responsive */
-    @@media (max-width: 992px) {
-        .s1-stats {
+    @@media (max-width: 1400px) {
+        .kpi-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
+    }
+
+    @@media (max-width: 1200px) {
+        .stats-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .dashboard-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .kpi-grid {
             grid-template-columns: repeat(2, 1fr);
         }
     }
 
     @@media (max-width: 768px) {
-        .s1-hero h1 {
-            font-size: 2.5rem;
-        }
-
-        .s1-hero h2 {
-            font-size: 1.2rem;
-        }
-
-        .s1-section {
-            padding: 2rem;
-        }
-
-        .s1-stats {
-            grid-template-columns: repeat(2, 1fr);
-        }
-
-        .pain-points {
+        .stats-grid {
             grid-template-columns: 1fr;
         }
 
-        .s1-section-header {
-            flex-direction: column;
-            text-align: center;
+        .availability-grid {
+            grid-template-columns: 1fr;
         }
 
-        .s1-footer .quote {
-            padding: 1rem 1.5rem;
-            font-size: 1.1rem;
+        .kpi-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .dashboard-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 1rem;
         }
     }
 </style>
 
-<!-- Hero Section -->
-<div class="s1-hero">
-    <div class="s1-hero-content">
-        <span class="badge-new">Digital Transformation 2026</span>
-        <h1>S1 – Digitalize</h1>
-        <h2>SCS One Digitalize Portal</h2>
-        <div class="s1-tagline">
-            <span><i class="bi bi-building me-2"></i>One Company</span>
-            <span><i class="bi bi-grid-3x3-gap me-2"></i>One Platform</span>
-            <span><i class="bi bi-arrow-repeat me-2"></i>One Way of Working</span>
+<div class="dashboard-container">
+    <!-- Header -->
+    <div class="dashboard-header">
+        <h1><i class="bi bi-speedometer2 me-2"></i>Dashboard</h1>
+        <div class="dashboard-date">
+            <div>
+                <div class="date">@ViewBag.CurrentDate</div>
+                <div class="time">@ViewBag.CurrentTime</div>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <button onclick="window.print()" class="btn btn-danger" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="bi bi-printer-fill"></i>
+                    <span>Export PDF</span>
+                </button>
+                <a href="@Url.Action("DownloadExcel", "Home")" class="btn btn-success" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="bi bi-file-excel"></i>
+                    <span>Export Excel</span>
+                </a>
+            </div>
         </div>
     </div>
-</div>
 
-<!-- Stats Section -->
-<div class="s1-stats">
-    <div class="stat-card">
-        <i class="bi bi-people-fill"></i>
-        <h4>People</h4>
-    </div>
-    <div class="stat-card">
-        <i class="bi bi-database-fill"></i>
-        <h4>Data</h4>
-    </div>
-    <div class="stat-card">
-        <i class="bi bi-gear-fill"></i>
-        <h4>Systems</h4>
-    </div>
-    <div class="stat-card">
-        <i class="bi bi-robot"></i>
-        <h4>AI</h4>
-    </div>
-</div>
-
-<!-- Main Content -->
-<div class="row mb-4 g-4">
-    <div class="col-lg-6">
-        <div class="s1-section h-100">
-            <div class="s1-section-header">
-                <div class="s1-section-icon bg-blue-two text-white">
-                    <i class="bi bi-question-circle-fill"></i>
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <!-- Room Bookings Today -->
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-card-title">Room Bookings Today</span>
+                <div class="stat-card-icon" style="background: #dbeafe; color: #3b82f6;">
+                    <i class="bi bi-door-open"></i>
                 </div>
-                <h3>What is S1?</h3>
             </div>
-            <p>S1 คือพื้นที่ทำงานดิจิทัลหนึ่งเดียวของ SCS ที่รวมทุกสิ่งเข้าด้วยกัน</p>
-            <div class="s1-highlight">
-                <span><i class="bi bi-people me-1"></i>คน</span>
-                <span><i class="bi bi-bar-chart me-1"></i>ข้อมูล</span>
-                <span><i class="bi bi-cpu me-1"></i>ระบบ</span>
-                <span><i class="bi bi-stars me-1"></i>AI</span>
-            </div>
-            <p>ให้ทำงานร่วมกันแบบไร้รอยต่อ</p>
-            <div class="mt-4 p-3 rounded-4" style="background: linear-gradient(135deg, #f8f9fa, #e9ecef);">
-                <p class="mb-0">
-                    <strong>จากองค์กรที่ทำงานแยกส่วน</strong><br>
-                    <span class="font-blue-two fs-5">สู่บริษัทที่เคลื่อนไหวเป็น <strong>"หนึ่งเดียว"</strong></span>
-                </p>
+            <div class="stat-card-value">@ViewBag.TodayRoomBookings</div>
+            <div class="stat-card-trend @(ViewBag.RoomBookingTrendDirection == "up" ? "trend-positive" : ViewBag.RoomBookingTrendDirection == "down" ? "trend-negative" : "trend-neutral")">
+                <i class="bi bi-arrow-@(ViewBag.RoomBookingTrendDirection)"></i>
+                <span>@Math.Abs(ViewBag.RoomBookingTrend)%</span>
+                <span style="color: #9ca3af;">from yesterday</span>
             </div>
         </div>
-    </div>
 
-    <div class="col-lg-6">
-        <div class="s1-section h-100">
-            <div class="s1-section-header">
-                <div class="s1-section-icon bg-orange-two text-white">
-                    <i class="bi bi-lightbulb-fill"></i>
+        <!-- Car Bookings Today -->
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-card-title">Car Bookings Today</span>
+                <div class="stat-card-icon" style="background: #d1fae5; color: #10b981;">
+                    <i class="bi bi-car-front"></i>
                 </div>
-                <h3>Why S1?</h3>
             </div>
-            <p>เพราะวิธีทำงานแบบเดิม...</p>
-            <div class="pain-points">
-                <div class="pain-point"><i class="bi bi-hourglass-split"></i> ช้า</div>
-                <div class="pain-point"><i class="bi bi-arrow-repeat"></i> ซ้ำ</div>
-                <div class="pain-point"><i class="bi bi-diagram-3"></i> ข้อมูลไม่เชื่อมกัน</div>
-                <div class="pain-point"><i class="bi bi-exclamation-triangle"></i> เสี่ยงต่อความผิดพลาด</div>
-            </div>
-            <p class="mt-4"><strong>S1 จะเปลี่ยนวิธีทำงานของ SCS</strong></p>
-            <div class="s1-transform">
-                <span class="from">Manual</span>
-                <span class="arrow"><i class="bi bi-arrow-right"></i></span>
-                <span class="to">Digital</span>
-            </div>
-            <div class="s1-transform">
-                <span class="from">ต่างคนต่างทำ</span>
-                <span class="arrow"><i class="bi bi-arrow-right"></i></span>
-                <span class="to">One Integrated System</span>
+            <div class="stat-card-value">@ViewBag.TodayCarBookings</div>
+            <div class="stat-card-trend @(ViewBag.CarBookingTrendDirection == "up" ? "trend-positive" : ViewBag.CarBookingTrendDirection == "down" ? "trend-negative" : "trend-neutral")">
+                <i class="bi bi-arrow-@(ViewBag.CarBookingTrendDirection)"></i>
+                <span>@Math.Abs(ViewBag.CarBookingTrend)%</span>
+                <span style="color: #9ca3af;">from yesterday</span>
             </div>
         </div>
-    </div>
-</div>
 
-<!-- What it means section -->
-<div class="s1-section">
-    <div class="row align-items-center g-4">
-        <div class="col-lg-6">
-            <div class="s1-section-header">
-                <div class="s1-section-icon bg-green-two text-white">
-                    <i class="bi bi-person-check-fill"></i>
+        <!-- Active Bookings -->
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-card-title">Active Now</span>
+                <div class="stat-card-icon" style="background: #fef3c7; color: #f59e0b;">
+                    <i class="bi bi-clock-history"></i>
                 </div>
-                <h3>What it means for you</h3>
             </div>
-            <p>S1 ทำให้พนักงาน</p>
-            <ul class="s1-list">
-                <li>เข้าถึงทุกข้อมูลจากจุดเดียว</li>
-                <li>ใช้ AI ช่วยคิด ช่วยสรุป ช่วยทำงาน</li>
-                <li>ทำงานเร็วขึ้น แม่นยำขึ้น</li>
-                <li>มีเวลาทำงานที่มีมูลค่าสูงขึ้น</li>
-            </ul>
+            <div class="stat-card-value">@ViewBag.ActiveBookings</div>
+            <div class="stat-card-trend trend-neutral">
+                <span style="color: #9ca3af;">Currently ongoing</span>
+            </div>
         </div>
-        <div class="col-lg-6">
-            <div class="s1-info-box">
-                <i class="bi bi-lightbulb"></i>
-                <p>
-                    <strong style="font-size: 1.3rem;">S1 ไม่ได้แทนที่คุณ</strong><br><br>
-                    แต่ช่วยให้คุณ<br>
-                    <span class="font-blue-two" style="font-size: 1.4rem; font-weight: 600;">เก่งขึ้น เร็วขึ้น</span><br>
-                    และ <span class="font-green-two" style="font-size: 1.4rem; font-weight: 600;">มีคุณค่ามากขึ้น</span>
-                </p>
+
+        <!-- Pending Approvals -->
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-card-title">Pending Approvals</span>
+                <div class="stat-card-icon" style="background: #f3e8ff; color: #a855f7;">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+            </div>
+            <div class="stat-card-value">@ViewBag.PendingApprovals</div>
+            <div class="stat-card-trend trend-neutral">
+                <span style="color: #9ca3af;">Awaiting approval</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+        <!-- Room KPIs -->
+        <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
+            <div class="kpi-value">@ViewBag.OccupancyRate<span class="kpi-unit">%</span></div>
+            <div class="kpi-label">Room Occupancy (30d)</div>
+        </div>
+        <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
+            <div class="kpi-value">@ViewBag.AvgMeetingDuration<span class="kpi-unit">hrs</span></div>
+            <div class="kpi-label">Avg Room Duration</div>
+        </div>
+        <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
+            <div class="kpi-value">@ViewBag.CancellationRate<span class="kpi-unit">%</span></div>
+            <div class="kpi-label">Room Cancellation</div>
+        </div>
+
+        <!-- Car KPIs -->
+        <div class="kpi-card" style="border-top: 3px solid #10b981;">
+            <div class="kpi-value">@ViewBag.CarUtilizationRate<span class="kpi-unit">%</span></div>
+            <div class="kpi-label">Car Utilization (30d)</div>
+        </div>
+        <div class="kpi-card" style="border-top: 3px solid #10b981;">
+            <div class="kpi-value">@ViewBag.AvgCarBookingDuration<span class="kpi-unit">hrs</span></div>
+            <div class="kpi-label">Avg Car Duration</div>
+        </div>
+        <div class="kpi-card" style="border-top: 3px solid #10b981;">
+            <div class="kpi-value">@ViewBag.CarCancellationRate<span class="kpi-unit">%</span></div>
+            <div class="kpi-label">Car Cancellation</div>
+        </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="dashboard-grid">
+        <!-- Left Column -->
+        <div>
+            <!-- Room & Car Availability Row -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <!-- Room Availability -->
+                <div class="dashboard-card">
+                    <div class="card-header">
+                        <div>
+                            <h3 class="card-title">Meeting Rooms</h3>
+                            <div class="card-subtitle">Current Availability</div>
+                        </div>
+                        <span class="card-menu-btn">⋯</span>
+                    </div>
+                    @{
+                        var totalRooms = ViewBag.TotalRooms;
+                        var occupiedPct = totalRooms > 0 ? (ViewBag.OccupiedRooms * 100.0 / totalRooms) : 0;
+                        var reservedPct = totalRooms > 0 ? (ViewBag.ReservedRooms * 100.0 / totalRooms) : 0;
+                        var availablePct = totalRooms > 0 ? (ViewBag.AvailableRooms * 100.0 / totalRooms) : 0;
+                    }
+                    <div class="availability-visual">
+                        <div class="availability-bar">
+                            <div class="bar-segment" style="background: #3b82f6; height: @(occupiedPct)%;"></div>
+                        </div>
+                        <div class="availability-bar">
+                            <div class="bar-segment" style="background: #fbbf24; height: @(reservedPct)%;"></div>
+                        </div>
+                        <div class="availability-bar">
+                            <div class="bar-segment" style="background: #10b981; height: @(availablePct)%;"></div>
+                        </div>
+                    </div>
+                    <div class="availability-grid">
+                        <div class="availability-item">
+                            <div class="availability-label">Occupied</div>
+                            <div class="availability-value">@ViewBag.OccupiedRooms</div>
+                        </div>
+                        <div class="availability-item">
+                            <div class="availability-label">Reserved</div>
+                            <div class="availability-value">@ViewBag.ReservedRooms</div>
+                        </div>
+                        <div class="availability-item">
+                            <div class="availability-label">Available</div>
+                            <div class="availability-value">@ViewBag.AvailableRooms</div>
+                        </div>
+                        <div class="availability-item">
+                            <div class="availability-label">Total Rooms</div>
+                            <div class="availability-value">@ViewBag.TotalRooms</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Car Availability -->
+                <div class="dashboard-card">
+                    <div class="card-header">
+                        <div>
+                            <h3 class="card-title">Company Cars</h3>
+                            <div class="card-subtitle">Current Availability</div>
+                        </div>
+                        <span class="card-menu-btn">⋯</span>
+                    </div>
+                    @{
+                        var totalCars = ViewBag.TotalCars;
+                        var usedCarsPct = totalCars > 0 ? (ViewBag.UsedCars * 100.0 / totalCars) : 0;
+                        var reservedCarsPct = totalCars > 0 ? (ViewBag.ReservedCars * 100.0 / totalCars) : 0;
+                        var availableCarsPct = totalCars > 0 ? (ViewBag.AvailableCars * 100.0 / totalCars) : 0;
+                    }
+                    <div class="availability-visual">
+                        <div class="availability-bar">
+                            <div class="bar-segment" style="background: #ef4444; height: @(usedCarsPct)%;"></div>
+                        </div>
+                        <div class="availability-bar">
+                            <div class="bar-segment" style="background: #f59e0b; height: @(reservedCarsPct)%;"></div>
+                        </div>
+                        <div class="availability-bar">
+                            <div class="bar-segment" style="background: #10b981; height: @(availableCarsPct)%;"></div>
+                        </div>
+                    </div>
+                    <div class="availability-grid">
+                        <div class="availability-item">
+                            <div class="availability-label">In Use</div>
+                            <div class="availability-value">@ViewBag.UsedCars</div>
+                        </div>
+                        <div class="availability-item">
+                            <div class="availability-label">Reserved</div>
+                            <div class="availability-value">@ViewBag.ReservedCars</div>
+                        </div>
+                        <div class="availability-item">
+                            <div class="availability-label">Available</div>
+                            <div class="availability-value">@ViewBag.AvailableCars</div>
+                        </div>
+                        <div class="availability-item">
+                            <div class="availability-label">Total Cars</div>
+                            <div class="availability-value">@ViewBag.TotalCars</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Booking Trends Chart -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <h3 class="card-title">Booking Trends</h3>
+                    <span class="card-subtitle">Last 7 Days</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="bookingTrendsChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Booking Status Distribution -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-door-open me-2" style="color: #3b82f6;"></i>Room Booking Status</h3>
+                </div>
+                <div class="chart-container">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Car Booking Status Distribution -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-car-front me-2" style="color: #10b981;"></i>Car Booking Status</h3>
+                </div>
+                <div class="chart-container">
+                    <canvas id="carStatusChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Recent Bookings Table -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-door-open me-2" style="color: #3b82f6;"></i>Recent Room Bookings</h3>
+                </div>
+                @if (ViewBag.RecentBookings != null && ViewBag.RecentBookings.Count > 0)
+                {
+                    <table class="booking-table">
+                        <thead>
+                            <tr>
+                                <th>BOOKING ID</th>
+                                <th>TITLE</th>
+                                <th>ROOM</th>
+                                <th>DATE & TIME</th>
+                                <th>PARTICIPANTS</th>
+                                <th>STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var booking in ViewBag.RecentBookings)
+                            {
+                                <tr>
+                                    <td>#@booking.booking_id</td>
+                                    <td>@booking.booking_title</td>
+                                    <td>
+                                        <strong>@booking.RoomShortName</strong><br>
+                                        <small style="color: #6b7280;">@booking.Location</small>
+                                    </td>
+                                    <td>
+                                        @booking.booking_from.ToString("dd MMM yy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)<br>
+                                        <small style="color: #6b7280;">to @booking.booking_to.ToString("HH:mm")</small>
+                                    </td>
+                                    <td>@booking.booking_participant_number</td>
+                                    <td>
+                                        @{
+                                            var statusClass = booking.booking_request_status.ToString().ToLower();
+                                        }
+                                        <span class="status-badge status-@statusClass">@booking.booking_request_status</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <p>No recent bookings</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Recent Car Bookings Table -->
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-car-front me-2" style="color: #10b981;"></i>Recent Car Bookings</h3>
+                </div>
+                @if (ViewBag.RecentCarBookings != null && ViewBag.RecentCarBookings.Count > 0)
+                {
+                    <table class="booking-table">
+                        <thead>
+                            <tr>
+                                <th>BOOKING ID</th>
+                                <th>TITLE</th>
+                                <th>CAR</th>
+                                <th>DATE & TIME</th>
+                                <th>REASON</th>
+                                <th>STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var booking in ViewBag.RecentCarBookings)
+                            {
+                                <tr>
+                                    <td>#@booking.car_booking_id</td>
+                                    <td>@booking.car_booking_title</td>
+                                    <td>
+                                        <strong>@booking.CarMake @booking.CarModel</strong><br>
+                                        <small style="color: #6b7280;">@booking.CarPlate</small>
+                                    </td>
+                                    <td>
+                                        @booking.car_booking_from.ToString("dd MMM yy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)<br>
+                                        <small style="color: #6b7280;">to @booking.car_booking_to.ToString("HH:mm")</small>
+                                    </td>
+                                    <td>@(booking.car_booking_reason ?? "-")</td>
+                                    <td>
+                                        @{
+                                            var carStatusClass = booking.car_booking_request_status.ToString().ToLower();
+                                        }
+                                        <span class="status-badge status-@carStatusClass">@booking.car_booking_request_status</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <p>No recent car bookings</p>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div>
+            <!-- Popular Rooms -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title"><i class="bi bi-door-open me-2" style="color: #3b82f6;"></i>Popular Rooms</h3>
+                        <div class="card-subtitle">Most Booked</div>
+                    </div>
+                </div>
+                @if (ViewBag.PopularRooms != null && ViewBag.PopularRooms.Count > 0)
+                {
+                    <div class="popular-rooms-list">
+                        @foreach (var room in ViewBag.PopularRooms)
+                        {
+                            <div class="room-item">
+                                <div class="room-info">
+                                    <div class="room-name">@room.RoomName</div>
+                                    <div class="room-meta">
+                                        <i class="bi bi-geo-alt"></i> @room.Location
+                                        <span class="mx-1">•</span>
+                                        <i class="bi bi-people"></i> @room.Capacity seats
+                                    </div>
+                                </div>
+                                <div class="room-count" style="background: linear-gradient(135deg, #3b82f6, #2563eb);">@room.BookingCount</div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-bar-chart"></i>
+                        <p>No data available</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Popular Cars -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title"><i class="bi bi-car-front me-2" style="color: #10b981;"></i>Popular Cars</h3>
+                        <div class="card-subtitle">Most Booked</div>
+                    </div>
+                </div>
+                @if (ViewBag.PopularCars != null && ViewBag.PopularCars.Count > 0)
+                {
+                    <div class="popular-rooms-list">
+                        @foreach (var car in ViewBag.PopularCars)
+                        {
+                            <div class="room-item">
+                                <div class="room-info">
+                                    <div class="room-name">@car.CarMake @car.CarModel</div>
+                                    <div class="room-meta">
+                                        <i class="bi bi-credit-card"></i> @car.CarPlate
+                                        <span class="mx-1">•</span>
+                                        <i class="bi bi-people"></i> @car.Seats seats
+                                        <span class="mx-1">•</span>
+                                        <i class="bi bi-tag"></i> @car.Category
+                                    </div>
+                                </div>
+                                <div class="room-count" style="background: linear-gradient(135deg, #10b981, #059669);">@car.BookingCount</div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-car-front"></i>
+                        <p>No data available</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Department Room Usage -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title"><i class="bi bi-building me-2"></i>Top Departments</h3>
+                        <div class="card-subtitle">By Room Usage</div>
+                    </div>
+                </div>
+                @if (ViewBag.DepartmentUsage != null && ViewBag.DepartmentUsage.Count > 0)
+                {
+                    var maxCount = ViewBag.DepartmentUsage[0].BookingCount;
+                    <div class="department-list">
+                        @foreach (var dept in ViewBag.DepartmentUsage)
+                        {
+                            var percentage = maxCount > 0 ? (dept.BookingCount * 100.0 / maxCount) : 0;
+                            <div class="department-item">
+                                <div class="department-name">@(dept.DepartmentName ?? "N/A")</div>
+                                <div class="department-bar">
+                                    <div class="department-bar-fill" style="width: @(percentage)%;"></div>
+                                </div>
+                                <div class="department-count">@dept.BookingCount</div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-building"></i>
+                        <p>No department data</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Department Car Usage -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title"><i class="bi bi-building me-2"></i>Top Departments</h3>
+                        <div class="card-subtitle">By Car Usage</div>
+                    </div>
+                </div>
+                @if (ViewBag.DepartmentCarUsage != null && ViewBag.DepartmentCarUsage.Count > 0)
+                {
+                    var maxCarCount = ViewBag.DepartmentCarUsage[0].BookingCount;
+                    <div class="department-list">
+                        @foreach (var dept in ViewBag.DepartmentCarUsage)
+                        {
+                            var percentage = maxCarCount > 0 ? (dept.BookingCount * 100.0 / maxCarCount) : 0;
+                            <div class="department-item">
+                                <div class="department-name">@(dept.DepartmentName ?? "N/A")</div>
+                                <div class="department-bar">
+                                    <div class="department-bar-fill" style="background: linear-gradient(90deg, #10b981, #059669); width: @(percentage)%;"></div>
+                                </div>
+                                <div class="department-count">@dept.BookingCount</div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-building"></i>
+                        <p>No department data</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Upcoming Room Bookings Today -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title"><i class="bi bi-door-open me-2" style="color: #3b82f6;"></i>Upcoming Rooms</h3>
+                        <div class="card-subtitle">Next 5 Bookings</div>
+                    </div>
+                </div>
+                @if (ViewBag.UpcomingToday != null && ViewBag.UpcomingToday.Count > 0)
+                {
+                    <div class="upcoming-list">
+                        @foreach (var booking in ViewBag.UpcomingToday)
+                        {
+                            <div class="upcoming-item">
+                                <div class="upcoming-time">
+                                    <i class="bi bi-clock"></i> @booking.booking_from.ToString("HH:mm") - @booking.booking_to.ToString("HH:mm")
+                                </div>
+                                <div class="upcoming-title">@booking.booking_title</div>
+                                <div class="upcoming-room">
+                                    <i class="bi bi-door-open"></i> @booking.RoomShortName
+                                    <span class="mx-1">•</span>
+                                    <i class="bi bi-people"></i> @booking.booking_participant_number people
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-calendar-check"></i>
+                        <p>No upcoming bookings today</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Upcoming Car Bookings Today -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title"><i class="bi bi-car-front me-2" style="color: #10b981;"></i>Upcoming Cars</h3>
+                        <div class="card-subtitle">Next 5 Bookings</div>
+                    </div>
+                </div>
+                @if (ViewBag.UpcomingCarsToday != null && ViewBag.UpcomingCarsToday.Count > 0)
+                {
+                    <div class="upcoming-list">
+                        @foreach (var booking in ViewBag.UpcomingCarsToday)
+                        {
+                            <div class="upcoming-item" style="border-left-color: #10b981;">
+                                <div class="upcoming-time">
+                                    <i class="bi bi-clock"></i> @booking.car_booking_from.ToString("HH:mm") - @booking.car_booking_to.ToString("HH:mm")
+                                </div>
+                                <div class="upcoming-title">@booking.car_booking_title</div>
+                                <div class="upcoming-room">
+                                    <i class="bi bi-car-front"></i> @booking.CarMake @booking.CarModel (@booking.CarPlate)
+                                    @if (!string.IsNullOrEmpty(booking.car_booking_reason))
+                                    {
+                                        <br>
+                                        <small><i class="bi bi-info-circle"></i> @booking.car_booking_reason</small>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-calendar-check"></i>
+                        <p>No upcoming car bookings today</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Active Car Trips -->
+            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title"><i class="bi bi-geo-alt me-2" style="color: #f59e0b;"></i>Active Car Trips</h3>
+                        <div class="card-subtitle">Currently in use</div>
+                    </div>
+                </div>
+                @if (ViewBag.ActiveCarTrips != null && ViewBag.ActiveCarTrips.Count > 0)
+                {
+                    <div class="upcoming-list">
+                        @foreach (var trip in ViewBag.ActiveCarTrips)
+                        {
+                            <div class="upcoming-item" style="border-left-color: #f59e0b;">
+                                <div class="upcoming-title">@trip.car_booking_title</div>
+                                <div class="upcoming-room">
+                                    <i class="bi bi-car-front"></i> @trip.CarMake @trip.CarModel (@trip.CarPlate)
+                                    <br>
+                                    <small><i class="bi bi-clock"></i> Until @trip.car_booking_to.ToString("HH:mm")</small>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-car-front"></i>
+                        <p>No active trips</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Cars Needing Maintenance -->
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title"><i class="bi bi-wrench me-2" style="color: #ef4444;"></i>Maintenance Alert</h3>
+                        <div class="card-subtitle">Due in next 30 days</div>
+                    </div>
+                </div>
+                @if (ViewBag.CarsNeedingMaintenance != null && ViewBag.CarsNeedingMaintenance.Count > 0)
+                {
+                    <div class="upcoming-list">
+                        @foreach (var car in ViewBag.CarsNeedingMaintenance)
+                        {
+                            var urgency = car.DaysUntilMaintenance <= 7 ? "ef4444" : car.DaysUntilMaintenance <= 14 ? "f59e0b" : "6b7280";
+                            <div class="upcoming-item" style="border-left-color: #@urgency;">
+                                <div class="upcoming-title">@car.CarMake @car.CarModel</div>
+                                <div class="upcoming-room">
+                                    <i class="bi bi-credit-card"></i> @car.CarPlate
+                                    <br>
+                                    <small style="color: #@urgency;">
+                                        <i class="bi bi-calendar-event"></i>
+                                        @if (car.DaysUntilMaintenance < 0)
+                                        {
+                                            <strong>OVERDUE by @Math.Abs(car.DaysUntilMaintenance) days!</strong>
+                                        }
+                                        else if (car.DaysUntilMaintenance == 0)
+                                        {
+                                            <strong>Due TODAY</strong>
+                                        }
+                                        else
+                                        {
+                                            <text>In @car.DaysUntilMaintenance days (@car.NextMaintenanceDate.Value.ToString("MMM dd, yyyy"))</text>
+                                        }
+                                    </small>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-check-circle" style="color: #10b981;"></i>
+                        <p>All cars up to date!</p>
+                    </div>
+                }
             </div>
         </div>
     </div>
 </div>
 
-<!-- Footer -->
-<div class="s1-footer">
-    <h3>S1 = Digital Workplace of SCS</h3>
-    <div class="quote">
-        "เมื่อทุกคนอยู่บน S1<br>SCS จะทำงานเป็นหนึ่งเดียว"
-    </div>
-</div>
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Booking Trends Chart (Last 7 Days)
+        const bookingTrendsCtx = document.getElementById('bookingTrendsChart').getContext('2d');
+        const last7DaysData = @Html.Raw(Json.Serialize(ViewBag.Last7DaysBookings));
+
+        new Chart(bookingTrendsCtx, {
+            type: 'line',
+            data: {
+                labels: last7DaysData.map(d => d.date),
+                datasets: [
+                    {
+                        label: 'Room Bookings',
+                        data: last7DaysData.map(d => d.roomBookings),
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#3b82f6',
+                        borderWidth: 2
+                    },
+                    {
+                        label: 'Car Bookings',
+                        data: last7DaysData.map(d => d.carBookings),
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#10b981',
+                        borderWidth: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        align: 'end',
+                        labels: {
+                            boxWidth: 12,
+                            boxHeight: 12,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            color: '#6b7280',
+                            padding: 15
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: '#1f2937',
+                        padding: 12,
+                        titleColor: '#fff',
+                        bodyColor: '#fff',
+                        displayColors: true
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            color: '#9ca3af',
+                            stepSize: 5
+                        },
+                        grid: {
+                            color: '#f3f4f6'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            color: '#9ca3af'
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+        // Room Status Distribution Chart
+        const statusCtx = document.getElementById('statusChart').getContext('2d');
+        new Chart(statusCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Approved', 'Pending', 'Rejected', 'Cancelled'],
+                datasets: [{
+                    data: [
+                        @ViewBag.ApprovedPercentage,
+                        @ViewBag.PendingPercentage,
+                        @ViewBag.RejectedPercentage,
+                        @ViewBag.CancelledPercentage
+                    ],
+                    backgroundColor: [
+                        '#10b981',
+                        '#f59e0b',
+                        '#ef4444',
+                        '#9ca3af'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'right',
+                        labels: {
+                            boxWidth: 12,
+                            boxHeight: 12,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            color: '#6b7280',
+                            padding: 12,
+                            font: {
+                                size: 12
+                            },
+                            generateLabels: function(chart) {
+                                const data = chart.data;
+                                return data.labels.map((label, i) => ({
+                                    text: data.datasets[0].data[i] + '% ' + label,
+                                    fillStyle: data.datasets[0].backgroundColor[i],
+                                    hidden: false,
+                                    index: i
+                                }));
+                            }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: '#1f2937',
+                        padding: 12,
+                        titleColor: '#fff',
+                        bodyColor: '#fff',
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ' + context.parsed + '%';
+                            }
+                        }
+                    }
+                },
+                cutout: '65%'
+            }
+        });
+
+        // Car Status Distribution Chart
+        const carStatusCtx = document.getElementById('carStatusChart').getContext('2d');
+        new Chart(carStatusCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Approved', 'Pending', 'Rejected', 'Cancelled'],
+                datasets: [{
+                    data: [
+                        @ViewBag.CarApprovedPercentage,
+                        @ViewBag.CarPendingPercentage,
+                        @ViewBag.CarRejectedPercentage,
+                        @ViewBag.CarCancelledPercentage
+                    ],
+                    backgroundColor: [
+                        '#10b981',
+                        '#f59e0b',
+                        '#ef4444',
+                        '#9ca3af'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'right',
+                        labels: {
+                            boxWidth: 12,
+                            boxHeight: 12,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            color: '#6b7280',
+                            padding: 12,
+                            font: {
+                                size: 12
+                            },
+                            generateLabels: function(chart) {
+                                const data = chart.data;
+                                return data.labels.map((label, i) => ({
+                                    text: data.datasets[0].data[i] + '% ' + label,
+                                    fillStyle: data.datasets[0].backgroundColor[i],
+                                    hidden: false,
+                                    index: i
+                                }));
+                            }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: '#1f2937',
+                        padding: 12,
+                        titleColor: '#fff',
+                        bodyColor: '#fff',
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ' + context.parsed + '%';
+                            }
+                        }
+                    }
+                },
+                cutout: '65%'
+            }
+        });
+    </script>
+}
