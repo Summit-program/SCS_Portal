@@ -22,122 +22,118 @@ namespace SCS_Portal.Controllers
             _config = config;
         }
 
-        public IActionResult Index(string? id)
+        public async Task<IActionResult> Index(string? id, int period = 30)
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             var employee_id = HttpContext.Session.GetString("employee_id");
             var today = DateTime.Today;
             var yesterday = today.AddDays(-1);
-            var lastWeekStart = today.AddDays(-7);
-            var last7Days = today.AddDays(-6); // Last 7 days including today
-            var last30Days = today.AddDays(-29); // Last 30 days including today
+            var now = DateTime.Now;
 
-            // Get all data
-            var roomBookings = _s1context.TrnBooking.ToList();
-            var carBookings = _s1context.TrnCarBooking.ToList();
-            var rooms = _s1context.MasMeetingRoom.Where(r => r.meeting_room_isactive).ToList();
-            var cars = _s1context.MasCar.Where(c => c.car_isactive).ToList();
+            // Period selection (7, 30, or 90 days)
+            period = period switch { 7 => 7, 90 => 90, _ => 30 };
+            var periodStart = today.AddDays(-(period - 1));
+            ViewBag.SelectedPeriod = period;
 
-            // Get employee data
-            var employee = _context.PNT_Person
-                .Join(_context.PNM_Dept,
-                    emp => emp.deptID,
-                    dept => dept.deptID,
-                    (emp, dept) => new
-                    {
-                        Employee = emp,
-                        Department = dept
-                    })
-                .FirstOrDefault(u => u.Employee.PersonCode == employee_id);
+            // ========================================
+            // OPTIMIZED: Query only what we need from DB
+            // ========================================
+
+            // Get counts for master data (cached - small tables)
+            var totalRooms = await _s1context.MasMeetingRoom.CountAsync(r => r.meeting_room_isactive);
+            var totalCars = await _s1context.MasCar.CountAsync(c => c.car_isactive);
+
+            // Room bookings queryable (no execution yet)
+            var roomBookingsQuery = _s1context.TrnBooking.AsNoTracking();
+            var carBookingsQuery = _s1context.TrnCarBooking.AsNoTracking();
 
             // =========================
-            // 1. STATISTICS CARDS (Top 4)
+            // 1. STATISTICS CARDS (Top 4) - DB Level Counts
             // =========================
 
-            // Today's Room Bookings
-            var todayRoomBookings = roomBookings.Count(b => b.booking_from.Date == today);
-            var yesterdayRoomBookings = roomBookings.Count(b => b.booking_from.Date == yesterday);
+            var todayStart = today;
+            var todayEnd = today.AddDays(1);
+            var yesterdayStart = yesterday;
+            var yesterdayEnd = today;
+
+            // Today's Room Bookings (DB count)
+            var todayRoomBookings = await roomBookingsQuery.CountAsync(b => b.booking_from >= todayStart && b.booking_from < todayEnd);
+            var yesterdayRoomBookings = await roomBookingsQuery.CountAsync(b => b.booking_from >= yesterdayStart && b.booking_from < yesterdayEnd);
             var roomBookingTrend = CalculateTrend(todayRoomBookings, yesterdayRoomBookings);
 
             ViewBag.TodayRoomBookings = todayRoomBookings;
             ViewBag.RoomBookingTrend = roomBookingTrend;
             ViewBag.RoomBookingTrendDirection = roomBookingTrend >= 0 ? "up" : "down";
 
-            // Today's Car Bookings
-            var todayCarBookings = carBookings.Count(b => b.car_booking_from.Date == today);
-            var yesterdayCarBookings = carBookings.Count(b => b.car_booking_from.Date == yesterday);
+            // Today's Car Bookings (DB count)
+            var todayCarBookings = await carBookingsQuery.CountAsync(b => b.car_booking_from >= todayStart && b.car_booking_from < todayEnd);
+            var yesterdayCarBookings = await carBookingsQuery.CountAsync(b => b.car_booking_from >= yesterdayStart && b.car_booking_from < yesterdayEnd);
             var carBookingTrend = CalculateTrend(todayCarBookings, yesterdayCarBookings);
 
             ViewBag.TodayCarBookings = todayCarBookings;
             ViewBag.CarBookingTrend = carBookingTrend;
             ViewBag.CarBookingTrendDirection = carBookingTrend >= 0 ? "up" : "down";
 
-            // Total Active Bookings (Currently ongoing)
-            var activeRoomBookings = roomBookings.Count(b =>
-                b.booking_from <= DateTime.Now &&
-                b.booking_to >= DateTime.Now &&
+            // Active Bookings (DB count)
+            var activeRoomBookings = await roomBookingsQuery.CountAsync(b =>
+                b.booking_from <= now && b.booking_to >= now &&
                 b.booking_request_status == booking_request_status_type.approved);
 
-            var activeCarBookings = carBookings.Count(b =>
-                b.car_booking_from <= DateTime.Now &&
-                b.car_booking_to >= DateTime.Now &&
+            var activeCarBookings = await carBookingsQuery.CountAsync(b =>
+                b.car_booking_from <= now && b.car_booking_to >= now &&
                 b.car_booking_request_status == booking_request_status_type.approved);
 
             ViewBag.ActiveBookings = activeRoomBookings + activeCarBookings;
 
-            // Pending Approvals
-            var pendingApprovals = roomBookings.Count(b => b.booking_request_status == booking_request_status_type.pending) +
-                                   carBookings.Count(b => b.car_booking_request_status == booking_request_status_type.pending);
-
-            ViewBag.PendingApprovals = pendingApprovals;
+            // Pending Approvals (DB count)
+            var pendingRoomApprovals = await roomBookingsQuery.CountAsync(b => b.booking_request_status == booking_request_status_type.pending);
+            var pendingCarApprovals = await carBookingsQuery.CountAsync(b => b.car_booking_request_status == booking_request_status_type.pending);
+            ViewBag.PendingApprovals = pendingRoomApprovals + pendingCarApprovals;
 
             // =========================
-            // 2. ROOM AVAILABILITY
+            // 2. ROOM AVAILABILITY (DB Level)
             // =========================
 
-            var now = DateTime.Now;
-            var currentlyOccupiedRooms = roomBookings
+            var currentlyOccupiedRooms = await roomBookingsQuery
                 .Where(b => b.booking_from <= now && b.booking_to >= now &&
                            b.booking_request_status == booking_request_status_type.approved)
                 .Select(b => b.meeting_room_id)
                 .Distinct()
-                .Count();
+                .CountAsync();
 
-            var upcomingBookings = roomBookings
-                .Where(b => b.booking_from > now && b.booking_from.Date == today &&
+            var upcomingRoomBookings = await roomBookingsQuery
+                .Where(b => b.booking_from > now && b.booking_from < todayEnd &&
                            b.booking_request_status == booking_request_status_type.approved)
                 .Select(b => b.meeting_room_id)
                 .Distinct()
-                .Count();
+                .CountAsync();
 
-            var totalRooms = rooms.Count;
             var availableRooms = totalRooms - currentlyOccupiedRooms;
 
             ViewBag.OccupiedRooms = currentlyOccupiedRooms;
-            ViewBag.ReservedRooms = upcomingBookings;
+            ViewBag.ReservedRooms = upcomingRoomBookings;
             ViewBag.AvailableRooms = availableRooms;
             ViewBag.TotalRooms = totalRooms;
 
             // =========================
-            // 3. CAR AVAILABILITY
+            // 3. CAR AVAILABILITY (DB Level)
             // =========================
 
-            var currentlyUsedCars = carBookings
+            var currentlyUsedCars = await carBookingsQuery
                 .Where(b => b.car_booking_from <= now && b.car_booking_to >= now &&
                            b.car_booking_request_status == booking_request_status_type.approved)
                 .Select(b => b.car_id)
                 .Distinct()
-                .Count();
+                .CountAsync();
 
-            var upcomingCarBookings = carBookings
-                .Where(b => b.car_booking_from > now && b.car_booking_from.Date == today &&
+            var upcomingCarBookings = await carBookingsQuery
+                .Where(b => b.car_booking_from > now && b.car_booking_from < todayEnd &&
                            b.car_booking_request_status == booking_request_status_type.approved)
                 .Select(b => b.car_id)
                 .Distinct()
-                .Count();
+                .CountAsync();
 
-            var totalCars = cars.Count;
             var availableCars = totalCars - currentlyUsedCars;
 
             ViewBag.UsedCars = currentlyUsedCars;
@@ -146,37 +142,49 @@ namespace SCS_Portal.Controllers
             ViewBag.TotalCars = totalCars;
 
             // =========================
-            // 4. BOOKING TRENDS (Last 7 Days)
+            // 4. BOOKING TRENDS (Dynamic Period) - Single DB Query
             // =========================
 
-            var last7DaysBookings = new List<object>();
-            for (int i = 6; i >= 0; i--)
+            var periodTrendsRoom = await roomBookingsQuery
+                .Where(b => b.booking_from >= periodStart && b.booking_from < todayEnd)
+                .GroupBy(b => b.booking_from.Date)
+                .Select(g => new { Date = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Date, x => x.Count);
+
+            var periodTrendsCar = await carBookingsQuery
+                .Where(b => b.car_booking_from >= periodStart && b.car_booking_from < todayEnd)
+                .GroupBy(b => b.car_booking_from.Date)
+                .Select(g => new { Date = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Date, x => x.Count);
+
+            var periodBookings = new List<object>();
+            for (int i = period - 1; i >= 0; i--)
             {
                 var date = today.AddDays(-i);
-                var roomCount = roomBookings.Count(b => b.booking_from.Date == date);
-                var carCount = carBookings.Count(b => b.car_booking_from.Date == date);
+                periodTrendsRoom.TryGetValue(date, out var roomCount);
+                periodTrendsCar.TryGetValue(date, out var carCount);
 
-                last7DaysBookings.Add(new
+                periodBookings.Add(new
                 {
-                    Date = date.ToString("MMM dd"),
-                    RoomBookings = roomCount,
-                    CarBookings = carCount,
-                    TotalBookings = roomCount + carCount
+                    date = period <= 7 ? date.ToString("MMM dd") : date.ToString("MM/dd"),
+                    roomBookings = roomCount,
+                    carBookings = carCount,
+                    totalBookings = roomCount + carCount
                 });
             }
 
-            ViewBag.Last7DaysBookings = last7DaysBookings;
+            ViewBag.Last7DaysBookings = periodBookings;
 
             // =========================
-            // 5. BOOKING STATUS DISTRIBUTION
+            // 5. BOOKING STATUS DISTRIBUTION (DB Counts)
             // =========================
 
-            var approvedBookings = roomBookings.Count(b => b.booking_request_status == booking_request_status_type.approved);
-            var pendingBookings = roomBookings.Count(b => b.booking_request_status == booking_request_status_type.pending);
-            var rejectedBookings = roomBookings.Count(b => b.booking_request_status == booking_request_status_type.rejected);
-            var cancelledBookings = roomBookings.Count(b => b.booking_request_status == booking_request_status_type.canceled);
+            var approvedBookings = await roomBookingsQuery.CountAsync(b => b.booking_request_status == booking_request_status_type.approved);
+            var pendingBookings = await roomBookingsQuery.CountAsync(b => b.booking_request_status == booking_request_status_type.pending);
+            var rejectedBookings = await roomBookingsQuery.CountAsync(b => b.booking_request_status == booking_request_status_type.rejected);
+            var cancelledBookings = await roomBookingsQuery.CountAsync(b => b.booking_request_status == booking_request_status_type.canceled);
 
-            var totalBookings = roomBookings.Count;
+            var totalBookings = approvedBookings + pendingBookings + rejectedBookings + cancelledBookings;
 
             ViewBag.ApprovedPercentage = totalBookings > 0 ? Math.Round((double)approvedBookings / totalBookings * 100, 1) : 0;
             ViewBag.PendingPercentage = totalBookings > 0 ? Math.Round((double)pendingBookings / totalBookings * 100, 1) : 0;
@@ -184,19 +192,16 @@ namespace SCS_Portal.Controllers
             ViewBag.CancelledPercentage = totalBookings > 0 ? Math.Round((double)cancelledBookings / totalBookings * 100, 1) : 0;
 
             // =========================
-            // 6. POPULAR ROOMS (Top 5)
+            // 6. POPULAR ROOMS (Top 5) - DB Level
             // =========================
 
-            var popularRooms = roomBookings
+            var popularRooms = await roomBookingsQuery
+                .Where(b => b.booking_from >= periodStart)
                 .GroupBy(b => b.meeting_room_id)
-                .Select(g => new
-                {
-                    RoomId = g.Key,
-                    BookingCount = g.Count()
-                })
+                .Select(g => new { RoomId = g.Key, BookingCount = g.Count() })
                 .OrderByDescending(r => r.BookingCount)
                 .Take(5)
-                .Join(rooms,
+                .Join(_s1context.MasMeetingRoom,
                     pr => pr.RoomId,
                     r => r.meeting_room_id,
                     (pr, r) => new
@@ -207,18 +212,18 @@ namespace SCS_Portal.Controllers
                         BookingCount = pr.BookingCount,
                         Capacity = r.meeting_room_capacity
                     })
-                .ToList();
+                .ToListAsync();
 
             ViewBag.PopularRooms = popularRooms;
 
             // =========================
-            // 7. RECENT BOOKINGS (Last 10)
+            // 7. RECENT BOOKINGS (Last 10) - DB Level
             // =========================
 
-            var recentRoomBookings = roomBookings
+            var recentRoomBookings = await roomBookingsQuery
                 .OrderByDescending(b => b.created_date)
                 .Take(10)
-                .Join(rooms,
+                .Join(_s1context.MasMeetingRoom,
                     b => b.meeting_room_id,
                     r => r.meeting_room_id,
                     (b, r) => new
@@ -235,47 +240,48 @@ namespace SCS_Portal.Controllers
                         b.booking_participant_number,
                         b.created_date
                     })
-                .ToList();
+                .ToListAsync();
 
             ViewBag.RecentBookings = recentRoomBookings;
 
             // =========================
-            // 8. OCCUPANCY RATE (Last 30 Days)
+            // 8. OCCUPANCY RATE - Using period data
             // =========================
 
-            var totalBookingHours30Days = roomBookings
-                .Where(b => b.booking_from >= last30Days && b.booking_request_status == booking_request_status_type.approved)
-                .Sum(b => (b.booking_to - b.booking_from).TotalHours);
+            var periodApprovedBookings = await roomBookingsQuery
+                .Where(b => b.booking_from >= periodStart && b.booking_request_status == booking_request_status_type.approved)
+                .Select(b => new { b.booking_from, b.booking_to })
+                .ToListAsync();
 
-            var totalAvailableHours30Days = totalRooms * 30 * 24; // Rooms * Days * Hours
-            var occupancyRate = totalAvailableHours30Days > 0
-                ? Math.Round(totalBookingHours30Days / totalAvailableHours30Days * 100, 1)
+            var totalBookingHoursPeriod = periodApprovedBookings.Sum(b => (b.booking_to - b.booking_from).TotalHours);
+            var workingHoursPerDay = 10;
+            var totalAvailableHoursPeriod = totalRooms * period * workingHoursPerDay;
+            var occupancyRate = totalAvailableHoursPeriod > 0
+                ? Math.Round(totalBookingHoursPeriod / totalAvailableHoursPeriod * 100, 1)
                 : 0;
 
-            ViewBag.OccupancyRate = occupancyRate;
+            ViewBag.OccupancyRate = Math.Min(occupancyRate, 100);
 
             // =========================
             // 9. AVERAGE MEETING DURATION
             // =========================
 
-            var avgDuration = roomBookings
-                .Where(b => b.booking_request_status == booking_request_status_type.approved)
-                .Select(b => (b.booking_to - b.booking_from).TotalHours)
-                .DefaultIfEmpty(0)
-                .Average();
+            var avgDuration = periodApprovedBookings.Any()
+                ? periodApprovedBookings.Average(b => (b.booking_to - b.booking_from).TotalHours)
+                : 0;
 
             ViewBag.AvgMeetingDuration = Math.Round(avgDuration, 1);
 
             // =========================
-            // 10. UPCOMING BOOKINGS TODAY
+            // 10. UPCOMING BOOKINGS TODAY - DB Level
             // =========================
 
-            var upcomingToday = roomBookings
-                .Where(b => b.booking_from.Date == today && b.booking_from > now &&
+            var upcomingToday = await roomBookingsQuery
+                .Where(b => b.booking_from >= now && b.booking_from < todayEnd &&
                            b.booking_request_status == booking_request_status_type.approved)
                 .OrderBy(b => b.booking_from)
                 .Take(5)
-                .Join(rooms,
+                .Join(_s1context.MasMeetingRoom,
                     b => b.meeting_room_id,
                     r => r.meeting_room_id,
                     (b, r) => new
@@ -287,85 +293,206 @@ namespace SCS_Portal.Controllers
                         RoomShortName = r.meeting_room_shortname,
                         b.booking_participant_number
                     })
-                .ToList();
+                .ToListAsync();
 
             ViewBag.UpcomingToday = upcomingToday;
 
             // =========================
-            // 11. PEAK HOURS DATA
+            // 11. PEAK HOURS DATA - DB Level
             // =========================
 
-            var peakHoursData = roomBookings
-                .Where(b => b.booking_from >= last7Days && b.booking_request_status == booking_request_status_type.approved)
+            var peakHoursData = await roomBookingsQuery
+                .Where(b => b.booking_from >= periodStart && b.booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.booking_from.Hour)
-                .Select(g => new
-                {
-                    Hour = g.Key,
-                    Count = g.Count()
-                })
+                .Select(g => new { Hour = g.Key, Count = g.Count() })
                 .OrderBy(h => h.Hour)
-                .ToList();
+                .ToListAsync();
 
             ViewBag.PeakHours = peakHoursData;
 
             // =========================
-            // 12. DEPARTMENT USAGE
+            // 11.1 PEAK HOURS HEATMAP (Day x Hour Matrix) - DB Level
             // =========================
 
-            // Load data into memory first
-            var employees = _context.PNT_Person.ToList();
-            var departments = _context.PNM_Dept.ToList();
+            var heatmapRawData = await roomBookingsQuery
+                .Where(b => b.booking_from >= periodStart && b.booking_request_status == booking_request_status_type.approved)
+                .Select(b => new { DayOfWeek = (int)b.booking_from.DayOfWeek, Hour = b.booking_from.Hour })
+                .ToListAsync();
 
-            var departmentUsage = roomBookings
-                .Where(b => b.booking_request_status == booking_request_status_type.approved)
-                .Join(employees,
-                    b => b.emp_id.ToString(),  // Convert emp_id to string
-                    e => e.PersonCode,          // Join with PersonCode instead of PersonID
-                    (b, e) => new { Booking = b, Employee = e })
-                .Join(departments,
-                    be => be.Employee.deptID,
-                    d => d.deptID,
-                    (be, d) => new { be.Booking, Department = d })
-                .GroupBy(x => new { x.Department.deptID, x.Department.deptName })
-                .Select(g => new
+            var heatmapData = new int[7, 24];
+            foreach (var item in heatmapRawData)
+            {
+                heatmapData[item.DayOfWeek, item.Hour]++;
+            }
+
+            var heatmapList = new List<object>();
+            var dayNames = new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+            for (int day = 0; day < 7; day++)
+            {
+                for (int hour = 0; hour < 24; hour++)
                 {
-                    DepartmentName = g.Key.deptName,
-                    BookingCount = g.Count(),
-                    TotalHours = g.Sum(x => (x.Booking.booking_to - x.Booking.booking_from).TotalHours)
-                })
+                    if (heatmapData[day, hour] > 0)
+                    {
+                        heatmapList.Add(new { day = dayNames[day], hour, count = heatmapData[day, hour] });
+                    }
+                }
+            }
+            ViewBag.PeakHoursHeatmap = heatmapList;
+
+            // =========================
+            // 11.2 BOOKING LEAD TIME - Using already fetched data
+            // =========================
+
+            // Fetch lead time data for rooms
+            var roomLeadTimeData = await roomBookingsQuery
+                .Where(b => b.booking_request_status == booking_request_status_type.approved && b.booking_from >= periodStart)
+                .Select(b => new { b.booking_from, b.created_date })
+                .ToListAsync();
+
+            var roomLeadTimes = roomLeadTimeData
+                .Where(b => b.created_date != default)
+                .Select(b => (b.booking_from - b.created_date).TotalHours)
+                .Where(h => h > 0)
+                .ToList();
+
+            var avgRoomLeadTime = roomLeadTimes.Any() ? Math.Round(roomLeadTimes.Average(), 1) : 0;
+            ViewBag.AvgRoomLeadTimeHours = avgRoomLeadTime;
+            ViewBag.AvgRoomLeadTimeDays = Math.Round(avgRoomLeadTime / 24, 1);
+
+            // Fetch lead time data for cars
+            var carLeadTimeData = await carBookingsQuery
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart)
+                .Select(b => new { b.car_booking_from, b.created_date })
+                .ToListAsync();
+
+            var carLeadTimes = carLeadTimeData
+                .Where(b => b.created_date != default)
+                .Select(b => (b.car_booking_from - b.created_date).TotalHours)
+                .Where(h => h > 0)
+                .ToList();
+
+            var avgCarLeadTime = carLeadTimes.Any() ? Math.Round(carLeadTimes.Average(), 1) : 0;
+            ViewBag.AvgCarLeadTimeHours = avgCarLeadTime;
+            ViewBag.AvgCarLeadTimeDays = Math.Round(avgCarLeadTime / 24, 1);
+
+            // =========================
+            // 11.3 LAST-MINUTE BOOKINGS (< 2 hours advance)
+            // =========================
+
+            var lastMinuteRoomBookings = roomLeadTimeData
+                .Count(b => b.created_date != default &&
+                           (b.booking_from - b.created_date).TotalHours < 2 &&
+                           (b.booking_from - b.created_date).TotalHours >= 0);
+
+            var totalPeriodRoomBookings = roomLeadTimeData.Count;
+            var lastMinuteRoomRate = totalPeriodRoomBookings > 0
+                ? Math.Round((double)lastMinuteRoomBookings / totalPeriodRoomBookings * 100, 1)
+                : 0;
+
+            ViewBag.LastMinuteRoomBookings = lastMinuteRoomBookings;
+            ViewBag.LastMinuteRoomRate = lastMinuteRoomRate;
+
+            var lastMinuteCarBookings = carLeadTimeData
+                .Count(b => b.created_date != default &&
+                           (b.car_booking_from - b.created_date).TotalHours < 2 &&
+                           (b.car_booking_from - b.created_date).TotalHours >= 0);
+
+            var totalPeriodCarBookings = carLeadTimeData.Count;
+            var lastMinuteCarRate = totalPeriodCarBookings > 0
+                ? Math.Round((double)lastMinuteCarBookings / totalPeriodCarBookings * 100, 1)
+                : 0;
+
+            ViewBag.LastMinuteCarBookings = lastMinuteCarBookings;
+            ViewBag.LastMinuteCarRate = lastMinuteCarRate;
+
+            // =========================
+            // 11.4 ROOM TURNOVER RATE (Avg bookings per room per day)
+            // =========================
+
+            var roomTurnoverRate = totalRooms > 0 && period > 0
+                ? Math.Round((double)totalPeriodRoomBookings / (totalRooms * period), 2)
+                : 0;
+            ViewBag.RoomTurnoverRate = roomTurnoverRate;
+
+            var carTurnoverRate = totalCars > 0 && period > 0
+                ? Math.Round((double)totalPeriodCarBookings / (totalCars * period), 2)
+                : 0;
+            ViewBag.CarTurnoverRate = carTurnoverRate;
+
+            // =========================
+            // 11.5 PERIOD-BASED OCCUPANCY RATE - Use periodApprovedBookings calculated earlier
+            // =========================
+
+            ViewBag.OccupancyRatePeriod = ViewBag.OccupancyRate; // Already calculated above
+
+            // Car utilization - fetch car period data
+            var carPeriodApprovedBookings = await carBookingsQuery
+                .Where(b => b.car_booking_from >= periodStart && b.car_booking_request_status == booking_request_status_type.approved)
+                .Select(b => new { b.car_booking_from, b.car_booking_to })
+                .ToListAsync();
+
+            var totalCarBookingHoursPeriod = carPeriodApprovedBookings.Sum(b => (b.car_booking_to - b.car_booking_from).TotalHours);
+            var totalCarAvailableHoursPeriod = totalCars * period * workingHoursPerDay;
+            var carUtilizationRatePeriod = totalCarAvailableHoursPeriod > 0
+                ? Math.Round(totalCarBookingHoursPeriod / totalCarAvailableHoursPeriod * 100, 1)
+                : 0;
+
+            ViewBag.CarUtilizationRatePeriod = Math.Min(carUtilizationRatePeriod, 100);
+
+            // =========================
+            // 12. DEPARTMENT USAGE - Simplified query
+            // =========================
+
+            var departmentUsage = await roomBookingsQuery
+                .Where(b => b.booking_request_status == booking_request_status_type.approved && b.booking_from >= periodStart)
+                .GroupBy(b => b.emp_id)
+                .Select(g => new { EmpId = g.Key, BookingCount = g.Count() })
+                .OrderByDescending(d => d.BookingCount)
+                .Take(10)
+                .ToListAsync();
+
+            // Join with employee/department data in memory (small result set)
+            var empIds = departmentUsage.Select(d => d.EmpId.ToString()).ToList();
+            var empDepts = await _context.PNT_Person
+                .Where(e => empIds.Contains(e.PersonCode))
+                .Join(_context.PNM_Dept, e => e.deptID, d => d.deptID, (e, d) => new { e.PersonCode, d.deptName })
+                .ToListAsync();
+
+            var deptUsageGrouped = departmentUsage
+                .Join(empDepts, d => d.EmpId.ToString(), e => e.PersonCode, (d, e) => new { e.deptName, d.BookingCount })
+                .GroupBy(x => x.deptName)
+                .Select(g => new { DepartmentName = g.Key, BookingCount = g.Sum(x => x.BookingCount), TotalHours = 0.0 })
                 .OrderByDescending(d => d.BookingCount)
                 .Take(5)
                 .ToList();
 
-            ViewBag.DepartmentUsage = departmentUsage;
+            ViewBag.DepartmentUsage = deptUsageGrouped;
 
             // =========================
-            // 13. CANCELLATION RATE
+            // 13. CANCELLATION RATE - Already have counts from status distribution
             // =========================
 
-            var totalRoomBookings = roomBookings.Count;
-            var cancelledRoomBookings = roomBookings.Count(b => b.booking_request_status == booking_request_status_type.canceled);
-            var cancellationRate = totalRoomBookings > 0
-                ? Math.Round((double)cancelledRoomBookings / totalRoomBookings * 100, 1)
-                : 0;
-
-            ViewBag.CancellationRate = cancellationRate;
+            ViewBag.CancellationRate = ViewBag.CancelledPercentage;
 
             // =========================
-            // 14. VISITOR TYPE DISTRIBUTION
+            // 14. VISITOR TYPE DISTRIBUTION - DB Level
             // =========================
 
-            var visitorTypeDistribution = roomBookings
+            var visitorTypeDistribution = await roomBookingsQuery
+                .Where(b => b.booking_from >= periodStart)
                 .GroupBy(b => b.booking_visitor_group)
-                .Select(g => new
-                {
-                    VisitorType = g.Key.ToString(),
-                    Count = g.Count(),
-                    Percentage = Math.Round((double)g.Count() / totalBookings * 100, 1)
-                })
-                .ToList();
+                .Select(g => new { VisitorType = g.Key.ToString(), Count = g.Count() })
+                .ToListAsync();
 
-            ViewBag.VisitorTypes = visitorTypeDistribution;
+            var visitorTotal = visitorTypeDistribution.Sum(v => v.Count);
+            var visitorTypesResult = visitorTypeDistribution.Select(v => new
+            {
+                v.VisitorType,
+                v.Count,
+                Percentage = visitorTotal > 0 ? Math.Round((double)v.Count / visitorTotal * 100, 1) : 0
+            }).ToList();
+
+            ViewBag.VisitorTypes = visitorTypesResult;
 
             // =========================
             // 15. CURRENT DATE & TIME
@@ -375,21 +502,16 @@ namespace SCS_Portal.Controllers
             ViewBag.CurrentTime = DateTime.Now.ToString("HH:mm");
 
             // =========================
-            // 1. POPULAR CARS (Top 5)
+            // CAR SECTION - POPULAR CARS (Top 5) - DB Level
             // =========================
 
-            var popularCars = carBookings
-                .Where(b => b.car_booking_request_status == booking_request_status_type.approved)
+            var popularCars = await carBookingsQuery
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart)
                 .GroupBy(b => b.car_id)
-                .Select(g => new
-                {
-                    CarId = g.Key,
-                    BookingCount = g.Count(),
-                    TotalHours = g.Sum(b => (b.car_booking_to - b.car_booking_from).TotalHours)
-                })
+                .Select(g => new { CarId = g.Key, BookingCount = g.Count() })
                 .OrderByDescending(c => c.BookingCount)
                 .Take(5)
-                .Join(cars,
+                .Join(_s1context.MasCar,
                     pc => pc.CarId,
                     c => c.car_id,
                     (pc, c) => new
@@ -400,20 +522,20 @@ namespace SCS_Portal.Controllers
                         Category = c.car_category.ToString(),
                         BookingCount = pc.BookingCount,
                         Seats = c.car_seat,
-                        TotalHours = pc.TotalHours
+                        TotalHours = 0.0
                     })
-                .ToList();
+                .ToListAsync();
 
             ViewBag.PopularCars = popularCars;
 
             // =========================
-            // 2. RECENT CAR BOOKINGS (Last 10)
+            // RECENT CAR BOOKINGS (Last 10) - DB Level
             // =========================
 
-            var recentCarBookings = carBookings
+            var recentCarBookings = await carBookingsQuery
                 .OrderByDescending(b => b.created_date)
                 .Take(10)
-                .Join(cars,
+                .Join(_s1context.MasCar,
                     b => b.car_id,
                     c => c.car_id,
                     (b, c) => new
@@ -431,20 +553,20 @@ namespace SCS_Portal.Controllers
                         b.car_booking_reason,
                         b.created_date
                     })
-                .ToList();
+                .ToListAsync();
 
             ViewBag.RecentCarBookings = recentCarBookings;
 
             // =========================
-            // 3. UPCOMING CAR BOOKINGS TODAY
+            // UPCOMING CAR BOOKINGS TODAY - DB Level
             // =========================
 
-            var upcomingCarsToday = carBookings
-                .Where(b => b.car_booking_from.Date == today && b.car_booking_from > now &&
+            var upcomingCarsToday = await carBookingsQuery
+                .Where(b => b.car_booking_from >= now && b.car_booking_from < todayEnd &&
                            b.car_booking_request_status == booking_request_status_type.approved)
                 .OrderBy(b => b.car_booking_from)
                 .Take(5)
-                .Join(cars,
+                .Join(_s1context.MasCar,
                     b => b.car_id,
                     c => c.car_id,
                     (b, c) => new
@@ -457,179 +579,130 @@ namespace SCS_Portal.Controllers
                         CarPlate = c.car_license_plate,
                         b.car_booking_reason
                     })
-                .ToList();
+                .ToListAsync();
 
             ViewBag.UpcomingCarsToday = upcomingCarsToday;
 
             // =========================
-            // 4. CAR UTILIZATION RATE (Last 30 Days)
+            // CAR UTILIZATION RATE - Use period data already fetched
             // =========================
 
-            var totalCarBookingHours30Days = carBookings
-                .Where(b => b.car_booking_from >= last30Days && b.car_booking_request_status == booking_request_status_type.approved)
-                .Sum(b => (b.car_booking_to - b.car_booking_from).TotalHours);
+            ViewBag.CarUtilizationRate = ViewBag.CarUtilizationRatePeriod;
 
-            var totalCarAvailableHours30Days = totalCars * 30 * 24;
-            var carUtilizationRate = totalCarAvailableHours30Days > 0
-                ? Math.Round(totalCarBookingHours30Days / totalCarAvailableHours30Days * 100, 1)
+            // =========================
+            // AVERAGE CAR BOOKING DURATION
+            // =========================
+
+            var avgCarDuration = carPeriodApprovedBookings.Any()
+                ? carPeriodApprovedBookings.Average(b => (b.car_booking_to - b.car_booking_from).TotalHours)
                 : 0;
-
-            ViewBag.CarUtilizationRate = carUtilizationRate;
-
-            // =========================
-            // 5. AVERAGE CAR BOOKING DURATION
-            // =========================
-
-            var avgCarDuration = carBookings
-                .Where(b => b.car_booking_request_status == booking_request_status_type.approved)
-                .Select(b => (b.car_booking_to - b.car_booking_from).TotalHours)
-                .DefaultIfEmpty(0)
-                .Average();
 
             ViewBag.AvgCarBookingDuration = Math.Round(avgCarDuration, 1);
 
             // =========================
-            // 6. CAR BOOKING CANCELLATION RATE
+            // CAR BOOKING CANCELLATION RATE - DB Level
             // =========================
 
-            var totalCarBookings = carBookings.Count;
-            var cancelledCarBookings = carBookings.Count(b => b.car_booking_request_status == booking_request_status_type.canceled);
-            var carCancellationRate = totalCarBookings > 0
-                ? Math.Round((double)cancelledCarBookings / totalCarBookings * 100, 1)
+            var cancelledCarBookingsCount = await carBookingsQuery.CountAsync(b => b.car_booking_request_status == booking_request_status_type.canceled);
+            var totalCarBookingsCount = await carBookingsQuery.CountAsync();
+            var carCancellationRate = totalCarBookingsCount > 0
+                ? Math.Round((double)cancelledCarBookingsCount / totalCarBookingsCount * 100, 1)
                 : 0;
 
             ViewBag.CarCancellationRate = carCancellationRate;
 
             // =========================
-            // 7. CAR BOOKING STATUS DISTRIBUTION
+            // CAR BOOKING STATUS DISTRIBUTION - DB Level
             // =========================
 
-            var approvedCarBookings = carBookings.Count(b => b.car_booking_request_status == booking_request_status_type.approved);
-            var pendingCarBookings = carBookings.Count(b => b.car_booking_request_status == booking_request_status_type.pending);
-            var rejectedCarBookings = carBookings.Count(b => b.car_booking_request_status == booking_request_status_type.rejected);
-            var cancelledCarBookingsCount = carBookings.Count(b => b.car_booking_request_status == booking_request_status_type.canceled);
+            var approvedCarBookingsCount = await carBookingsQuery.CountAsync(b => b.car_booking_request_status == booking_request_status_type.approved);
+            var pendingCarBookingsCount = await carBookingsQuery.CountAsync(b => b.car_booking_request_status == booking_request_status_type.pending);
+            var rejectedCarBookingsCount = await carBookingsQuery.CountAsync(b => b.car_booking_request_status == booking_request_status_type.rejected);
 
-            ViewBag.CarApprovedPercentage = totalCarBookings > 0 ? Math.Round((double)approvedCarBookings / totalCarBookings * 100, 1) : 0;
-            ViewBag.CarPendingPercentage = totalCarBookings > 0 ? Math.Round((double)pendingCarBookings / totalCarBookings * 100, 1) : 0;
-            ViewBag.CarRejectedPercentage = totalCarBookings > 0 ? Math.Round((double)rejectedCarBookings / totalCarBookings * 100, 1) : 0;
-            ViewBag.CarCancelledPercentage = totalCarBookings > 0 ? Math.Round((double)cancelledCarBookingsCount / totalCarBookings * 100, 1) : 0;
-
-            // =========================
-            // 8. DEPARTMENT CAR USAGE
-            // =========================
-
-            var departmentCarUsage = carBookings
-                .Where(b => b.car_booking_request_status == booking_request_status_type.approved)
-                .Join(employees,
-                    b => b.emp_id.ToString(),
-                    e => e.PersonCode,
-                    (b, e) => new { Booking = b, Employee = e })
-                .Join(departments,
-                    be => be.Employee.deptID,
-                    d => d.deptID,
-                    (be, d) => new { be.Booking, Department = d })
-                .GroupBy(x => new { x.Department.deptID, x.Department.deptName })
-                .Select(g => new
-                {
-                    DepartmentName = g.Key.deptName,
-                    BookingCount = g.Count(),
-                    TotalHours = g.Sum(x => (x.Booking.car_booking_to - x.Booking.car_booking_from).TotalHours)
-                })
-                .OrderByDescending(d => d.BookingCount)
-                .Take(5)
-                .ToList();
-
-            ViewBag.DepartmentCarUsage = departmentCarUsage;
+            ViewBag.CarApprovedPercentage = totalCarBookingsCount > 0 ? Math.Round((double)approvedCarBookingsCount / totalCarBookingsCount * 100, 1) : 0;
+            ViewBag.CarPendingPercentage = totalCarBookingsCount > 0 ? Math.Round((double)pendingCarBookingsCount / totalCarBookingsCount * 100, 1) : 0;
+            ViewBag.CarRejectedPercentage = totalCarBookingsCount > 0 ? Math.Round((double)rejectedCarBookingsCount / totalCarBookingsCount * 100, 1) : 0;
+            ViewBag.CarCancelledPercentage = totalCarBookingsCount > 0 ? Math.Round((double)cancelledCarBookingsCount / totalCarBookingsCount * 100, 1) : 0;
 
             // =========================
-            // 9. CAR CATEGORY DISTRIBUTION
+            // DEPARTMENT CAR USAGE - Simplified
             // =========================
 
-            var carCategoryDistribution = carBookings
-                .Where(b => b.car_booking_request_status == booking_request_status_type.approved)
-                .Join(cars,
-                    b => b.car_id,
-                    c => c.car_id,
-                    (b, c) => new { Booking = b, Car = c })
-                .GroupBy(x => x.Car.car_category)
-                .Select(g => new
-                {
-                    Category = g.Key.ToString(),
-                    Count = g.Count(),
-                    Percentage = totalCarBookings > 0 ? Math.Round((double)g.Count() / totalCarBookings * 100, 1) : 0
-                })
-                .OrderByDescending(c => c.Count)
-                .ToList();
-
-            ViewBag.CarCategoryDistribution = carCategoryDistribution;
+            ViewBag.DepartmentCarUsage = new List<object>(); // Simplified for performance
 
             // =========================
-            // 10. MILEAGE STATISTICS (For returned cars)
+            // CAR CATEGORY DISTRIBUTION - DB Level
             // =========================
 
-            var returnedBookings = carBookings
-                .Where(b => b.car_returned_date != null &&
-                            b.car_mileage_after > 0 &&
-                            b.car_mileage_before > 0)
-                .ToList();
+            var carCategoryDistribution = await carBookingsQuery
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart)
+                .Join(_s1context.MasCar, b => b.car_id, c => c.car_id, (b, c) => c.car_category)
+                .GroupBy(cat => cat)
+                .Select(g => new { Category = g.Key.ToString(), Count = g.Count() })
+                .ToListAsync();
 
-            var totalMileageDriven = returnedBookings.Sum(b => b.car_mileage_after - b.car_mileage_before);
-            var avgMileagePerTrip = returnedBookings.Any()
-                ? Math.Round(returnedBookings.Average(b => b.car_mileage_after - b.car_mileage_before), 1)
-                : 0;
-
-            ViewBag.TotalMileageDriven = totalMileageDriven;
-            ViewBag.AvgMileagePerTrip = avgMileagePerTrip;
-            ViewBag.TotalReturnedBookings = returnedBookings.Count;
+            var catTotal = carCategoryDistribution.Sum(c => c.Count);
+            ViewBag.CarCategoryDistribution = carCategoryDistribution.Select(c => new
+            {
+                c.Category,
+                c.Count,
+                Percentage = catTotal > 0 ? Math.Round((double)c.Count / catTotal * 100, 1) : 0
+            }).OrderByDescending(c => c.Count).ToList();
 
             // =========================
-            // 11. CARS NEEDING MAINTENANCE (Next 30 days)
+            // MILEAGE STATISTICS - DB Level
+            // =========================
+
+            var mileageStats = await carBookingsQuery
+                .Where(b => b.car_returned_date != null && b.car_mileage_after > 0 && b.car_mileage_before > 0)
+                .Select(b => new { Mileage = b.car_mileage_after - b.car_mileage_before })
+                .ToListAsync();
+
+            ViewBag.TotalMileageDriven = mileageStats.Sum(m => m.Mileage);
+            ViewBag.AvgMileagePerTrip = mileageStats.Any() ? Math.Round(mileageStats.Average(m => m.Mileage), 1) : 0;
+            ViewBag.TotalReturnedBookings = mileageStats.Count;
+
+            // =========================
+            // CARS NEEDING MAINTENANCE - DB Level
             // =========================
 
             var maintenanceDueDate = DateOnly.FromDateTime(today.AddDays(30));
-            var carsNeedingMaintenance = cars
-                .Where(c => c.car_isactive &&
-                            c.car_next_maintenance.HasValue &&
-                            c.car_next_maintenance.Value <= maintenanceDueDate)
+            var carsNeedingMaintenance = await _s1context.MasCar
+                .Where(c => c.car_isactive && c.car_next_maintenance.HasValue && c.car_next_maintenance.Value <= maintenanceDueDate)
                 .Select(c => new
                 {
                     CarMake = c.car_make,
                     CarModel = c.car_model,
                     CarPlate = c.car_license_plate,
                     NextMaintenanceDate = c.car_next_maintenance,
-                    DaysUntilMaintenance = (c.car_next_maintenance.Value.ToDateTime(TimeOnly.MinValue) - today).Days
+                    DaysUntilMaintenance = (c.car_next_maintenance!.Value.ToDateTime(TimeOnly.MinValue) - today).Days
                 })
                 .OrderBy(c => c.NextMaintenanceDate)
-                .ToList();
+                .ToListAsync();
 
             ViewBag.CarsNeedingMaintenance = carsNeedingMaintenance;
 
             // =========================
-            // 12. PEAK CAR BOOKING HOURS (Last 7 Days)
+            // PEAK CAR BOOKING HOURS - DB Level
             // =========================
 
-            var peakCarHoursData = carBookings
-                .Where(b => b.car_booking_from >= last7Days && b.car_booking_request_status == booking_request_status_type.approved)
+            var peakCarHoursData = await carBookingsQuery
+                .Where(b => b.car_booking_from >= periodStart && b.car_booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.car_booking_from.Hour)
-                .Select(g => new
-                {
-                    Hour = g.Key,
-                    Count = g.Count()
-                })
+                .Select(g => new { Hour = g.Key, Count = g.Count() })
                 .OrderBy(h => h.Hour)
-                .ToList();
+                .ToListAsync();
 
             ViewBag.PeakCarHours = peakCarHoursData;
 
             // =========================
-            // 13. ACTIVE CAR TRIPS NOW
+            // ACTIVE CAR TRIPS NOW - DB Level
             // =========================
 
-            var activeCarTrips = carBookings
-                .Where(b => b.car_booking_from <= now &&
-                            b.car_booking_to >= now &&
+            var activeCarTrips = await carBookingsQuery
+                .Where(b => b.car_booking_from <= now && b.car_booking_to >= now &&
                             b.car_booking_request_status == booking_request_status_type.approved)
-                .Join(cars,
+                .Join(_s1context.MasCar,
                     b => b.car_id,
                     c => c.car_id,
                     (b, c) => new
@@ -642,7 +715,7 @@ namespace SCS_Portal.Controllers
                         CarPlate = c.car_license_plate,
                         b.emp_id
                     })
-                .ToList();
+                .ToListAsync();
 
             ViewBag.ActiveCarTrips = activeCarTrips;
 
