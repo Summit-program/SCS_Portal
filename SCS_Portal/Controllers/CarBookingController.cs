@@ -194,6 +194,11 @@ namespace SCS_Portal.Controllers
             ViewBag.TotalRejected = totalRejected;
             ViewBag.TotalCanceled = totalCanceled;
 
+            ViewBag.PendingPage = pendingPage;
+            ViewBag.ApprovedPage = approvedPage;
+            ViewBag.RejectedPage = rejectedPage;
+            ViewBag.CanceledPage = canceledPage;
+
             ViewBag.PendingPageSize = pendingPageSize;
             ViewBag.ApprovedPageSize = approvedPageSize;
             ViewBag.RejectedPageSize = rejectedPageSize;
@@ -305,6 +310,12 @@ namespace SCS_Portal.Controllers
             ViewBag.TotalApproved = totalApproved;
             ViewBag.TotalRejected = totalRejected;
             ViewBag.TotalCanceled = totalCanceled;
+
+            // Store page numbers
+            ViewBag.PendingPage = pendingPage;
+            ViewBag.ApprovedPage = approvedPage;
+            ViewBag.RejectedPage = rejectedPage;
+            ViewBag.CanceledPage = canceledPage;
 
             // Store page sizes
             ViewBag.PendingPageSize = pendingPageSize;

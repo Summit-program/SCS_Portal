@@ -30,22 +30,22 @@
 <ul class="nav nav-tabs mb-3" id="approvalTabs" role="tablist">
     <li class="nav-item" role="presentation">
         <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending" type="button" role="tab">
-            Pending <span class="badge bg-warning text-dark">@pendingBookings.Count</span>
+            Pending <span class="badge bg-warning text-dark">@ViewBag.TotalPending</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved" type="button" role="tab">
-            Approved <span class="badge bg-success">@approvedBookings.Count</span>
+            Approved <span class="badge bg-success">@ViewBag.TotalApproved</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="rejected-tab" data-bs-toggle="tab" data-bs-target="#rejected" type="button" role="tab">
-            Rejected <span class="badge bg-danger">@rejectedBookings.Count</span>
+            Rejected <span class="badge bg-danger">@ViewBag.TotalRejected</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="canceled-tab" data-bs-toggle="tab" data-bs-target="#canceled" type="button" role="tab">
-            Canceled <span class="badge bg-secondary">@canceledBookings.Count</span>
+            Canceled <span class="badge bg-secondary">@ViewBag.TotalCanceled</span>
         </button>
     </li>
 </ul>
@@ -76,7 +76,12 @@
             </div>
         </div>
 
-        <datatable id="pendingTable" items-per-page="@ViewBag.PendingPageSize" sort-direction="desc" total-count="@ViewBag.TotalPending" server-side="true">
+        <datatable-server id="pendingTable"
+                          page="@ViewBag.PendingPage"
+                          page-size="@ViewBag.PendingPageSize"
+                          total-count="@ViewBag.TotalPending"
+                          page-param="pendingPage"
+                          page-size-param="pendingPageSize">
                 <dt-thead>
                     <tr>
                         <th class="col-1">
@@ -127,7 +132,7 @@
                     </tr>
                 }
             </dt-tbody>
-        </datatable>
+        </datatable-server>
     </div>
 
     <!-- Approved Tab -->
@@ -141,7 +146,12 @@
             </div>
         </div>
 
-        <datatable id="approvedTable" items-per-page="@ViewBag.ApprovedPageSize" sort-direction="desc" total-count="@ViewBag.TotalApproved" server-side="true">
+        <datatable-server id="approvedTable"
+                   page="@ViewBag.ApprovedPage"
+                   page-size="@ViewBag.ApprovedPageSize"
+                   total-count="@ViewBag.TotalApproved"
+                   page-param="approvedPage"
+                   page-size-param="approvedPageSize">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -198,7 +208,7 @@
                     </tr>
                 }
             </dt-tbody>
-        </datatable>
+        </datatable-server>
     </div>
 
     <!-- Rejected Tab -->
@@ -212,7 +222,12 @@
             </div>
         </div>
 
-        <datatable id="rejectedTable" items-per-page="@ViewBag.RejectedPageSize" sort-direction="desc" total-count="@ViewBag.TotalRejected" server-side="true">
+        <datatable-server id="rejectedTable"
+                          page="@ViewBag.RejectedPage"
+                          page-size="@ViewBag.RejectedPageSize"
+                          total-count="@ViewBag.TotalRejected"
+                          page-param="rejectedPage"
+                          page-size-param="rejectedPageSize">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -251,7 +266,7 @@
                     </tr>
                 }
             </dt-tbody>
-        </datatable>
+        </datatable-server>
     </div>
 
     <!-- Canceled Tab -->
@@ -265,7 +280,12 @@
             </div>
         </div>
 
-        <datatable id="canceledTable" items-per-page="@ViewBag.CanceledPageSize" sort-direction="desc" total-count="@ViewBag.TotalCanceled" server-side="true">
+        <datatable-server id="canceledTable"
+                          page="@ViewBag.CanceledPage"
+                          page-size="@ViewBag.CanceledPageSize"
+                          total-count="@ViewBag.TotalCanceled"
+                          page-param="canceledPage"
+                          page-size-param="canceledPageSize">
             <dt-thead>
                 <tr>
                     <dt-th col="1" sortable="true">ID</dt-th>
@@ -299,7 +319,7 @@
                     </tr>
                 }
             </dt-tbody>
-        </datatable>
+        </datatable-server>
     </div>
 </div>
 
