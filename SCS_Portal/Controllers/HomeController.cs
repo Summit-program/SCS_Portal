@@ -1032,17 +1032,17 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "User not found or inactive" });
             }
 
-            //var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
+            var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
 
-            //if (userPassword == null)
-            //{
-            //    return Json(new { success = false, message = "Password not found" });
-            //}
+            if (userPassword == null)
+            {
+                return Json(new { success = false, message = "Password not found" });
+            }
 
-            //if (userPassword.Pws != password)
-            //{
-            //    return Json(new { success = false, message = "Invalid password" });
-            //}
+            if (userPassword.Pws != password)
+            {
+                return Json(new { success = false, message = "Invalid password" });
+            }
 
             HttpContext.Session.SetString("employee_id", user.PersonCode);
 
