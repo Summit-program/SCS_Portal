@@ -47,8 +47,8 @@ namespace SCS_Portal.Filters
         }
     }
 
-    // Admin and approver only
-    public class AdminAndApproverOnlyAttribute : ActionFilterAttribute
+    // approver only
+    public class ApproverOnlyAttribute : ActionFilterAttribute
     {
         public override void OnActionExecuting(ActionExecutingContext context)
         {
@@ -62,7 +62,6 @@ namespace SCS_Portal.Filters
             }
 
             var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
-            var s1context = httpContext.RequestServices.GetService<S1DigitalizeDBContext>();
 
             // Query 1: Get employee from ApplicationDBContext
             var employee = dbContext.PNT_Person
@@ -74,17 +73,11 @@ namespace SCS_Portal.Filters
                 return;
             }
 
-            // Query 2: Check if admin in S1DigitalizeDBContext
-            var isAdmin = s1context.MasAuthorize
-                .Any(a => a.personID == employee.PersonID
-                       && a.is_active == true
-                       && a.role == "Admin");
-
             // Query 3: Check if approver in ApplicationDBContext
             var isApprover = dbContext.TAM_ApproveGroup
                 .Any(g => g.personid1 == employee.PersonID);
 
-            if (!isAdmin || !isApprover)
+            if (!isApprover)
             {
                 context.Result = new RedirectToActionResult("Index", "Home", null);
                 return;
@@ -137,4 +130,5 @@ namespace SCS_Portal.Filters
             base.OnActionExecuting(context);
         }
     }
+ 
 }

@@ -86,7 +86,7 @@ namespace SCS_Portal.Controllers
             return View(bookings);
         }
 
-        [AdminAndApproverOnly]
+        [ApproverOnly]
         public IActionResult ManageCarApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
