@@ -270,41 +270,44 @@ namespace SCS_Portal.Helpers
         }});
     }}
 
-    // Render pagination
+    // Render pagination - Format: 1 ... current ... last
     function renderPagination(total, totalPages) {{
         const container = document.getElementById(id + '-pagination');
         container.innerHTML = '';
 
         if (totalPages <= 1) return;
 
-        // Previous
+        // Previous button
         const prevLi = document.createElement('li');
         prevLi.className = 'page-item' + (currentPage === 1 ? ' disabled' : '');
         prevLi.innerHTML = '<button class=""page-link"">&lt;</button>';
         prevLi.onclick = () => {{ if (currentPage > 1) {{ currentPage--; fetchData(); }} }};
         container.appendChild(prevLi);
 
-        // Pages
-        const maxPages = 5;
-        let startPage = Math.max(1, currentPage - 2);
-        let endPage = Math.min(totalPages, startPage + maxPages - 1);
-        if (endPage - startPage < maxPages - 1) startPage = Math.max(1, endPage - maxPages + 1);
+        // Always show first page
+        container.appendChild(createPageItem(1));
 
-        if (startPage > 1) {{
-            container.appendChild(createPageItem(1));
-            if (startPage > 2) container.appendChild(createEllipsis());
+        // Show ellipsis if current page is far from first
+        if (currentPage > 2) {{
+            container.appendChild(createEllipsis());
         }}
 
-        for (let i = startPage; i <= endPage; i++) {{
-            container.appendChild(createPageItem(i));
+        // Show current page (if not first or last)
+        if (currentPage !== 1 && currentPage !== totalPages) {{
+            container.appendChild(createPageItem(currentPage));
         }}
 
-        if (endPage < totalPages) {{
-            if (endPage < totalPages - 1) container.appendChild(createEllipsis());
+        // Show ellipsis if current page is far from last
+        if (currentPage < totalPages - 1) {{
+            container.appendChild(createEllipsis());
+        }}
+
+        // Always show last page (if more than 1 page exists)
+        if (totalPages > 1) {{
             container.appendChild(createPageItem(totalPages));
         }}
 
-        // Next
+        // Next button
         const nextLi = document.createElement('li');
         nextLi.className = 'page-item' + (currentPage === totalPages ? ' disabled' : '');
         nextLi.innerHTML = '<button class=""page-link"">&gt;</button>';

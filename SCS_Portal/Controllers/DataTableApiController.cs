@@ -13,11 +13,61 @@ namespace SCS_Portal.Controllers
     {
         private readonly S1DigitalizeDBContext _s1context;
         private readonly ApplicationDBContext _tigercontext;
+        private static bool? _useLegacyPagination = null;
 
         public DataTableApiController(S1DigitalizeDBContext s1context, ApplicationDBContext tigercontext)
         {
             _s1context = s1context;
             _tigercontext = tigercontext;
+        }
+
+        /// <summary>
+        /// Apply pagination compatible with both old and new SQL Server versions
+        /// </summary>
+        private List<T> ApplyPagination<T>(IQueryable<T> query, int page, int pageSize) where T : class
+        {
+            // Check SQL Server version only once
+            if (_useLegacyPagination == null)
+            {
+                try
+                {
+                    var versionQuery = _s1context.Database.SqlQueryRaw<string>(
+                        "SELECT CAST(SERVERPROPERTY('ProductVersion') AS NVARCHAR(128)) AS Value");
+                    var serverVersion = versionQuery.FirstOrDefault();
+
+                    if (serverVersion != null)
+                    {
+                        var majorVersion = int.Parse(serverVersion.Split('.')[0]);
+                        // SQL Server 2012 = version 11, supports OFFSET-FETCH
+                        _useLegacyPagination = majorVersion < 11;
+                    }
+                    else
+                    {
+                        _useLegacyPagination = true; // Default to legacy if version check fails
+                    }
+                }
+                catch
+                {
+                    _useLegacyPagination = true; // Default to legacy on error
+                }
+            }
+
+            if (_useLegacyPagination == true)
+            {
+                // SQL Server 2008 or earlier - load to memory then paginate
+                return query.ToList()
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToList();
+            }
+            else
+            {
+                // SQL Server 2012+ - use standard OFFSET-FETCH
+                return query
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToList();
+            }
         }
 
         /// <summary>
@@ -56,11 +106,8 @@ namespace SCS_Portal.Controllers
                 // Apply sorting
                 query = ApplyBookingSorting(query, sortCol, sortDir);
 
-                // Apply pagination
-                var bookings = query
-                    .Skip((page - 1) * pageSize)
-                    .Take(pageSize)
-                    .ToList();
+                // Apply pagination (compatible with old SQL Server)
+                var bookings = ApplyPagination(query, page, pageSize);
 
                 // Get room names
                 var roomIds = bookings.Select(b => b.meeting_room_id).Distinct().ToList();
@@ -152,11 +199,8 @@ namespace SCS_Portal.Controllers
                 // Apply sorting
                 query = ApplyCarBookingSorting(query, sortCol, sortDir);
 
-                // Apply pagination
-                var bookings = query
-                    .Skip((page - 1) * pageSize)
-                    .Take(pageSize)
-                    .ToList();
+                // Apply pagination (compatible with old SQL Server)
+                var bookings = ApplyPagination(query, page, pageSize);
 
                 // Get car info
                 var carIds = bookings.Select(b => b.car_id).Distinct().ToList();

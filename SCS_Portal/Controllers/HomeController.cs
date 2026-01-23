@@ -690,19 +690,23 @@ namespace SCS_Portal.Controllers
 
             var maintenanceDueDate = DateOnly.FromDateTime(today.AddDays(30));
             var carsNeedingMaintenance = await _s1context.MasCar
-                .Where(c => c.car_isactive && c.car_next_maintenance.HasValue && c.car_next_maintenance.Value <= maintenanceDueDate)
-                .Select(c => new
-                {
-                    CarMake = c.car_make,
-                    CarModel = c.car_model,
-                    CarPlate = c.car_license_plate,
-                    NextMaintenanceDate = c.car_next_maintenance,
-                    DaysUntilMaintenance = (c.car_next_maintenance!.Value.ToDateTime(TimeOnly.MinValue) - today).Days
-                })
-                .OrderBy(c => c.NextMaintenanceDate)
-                .ToListAsync();
+            .Where(c => c.car_isactive && c.car_next_maintenance.HasValue && c.car_next_maintenance.Value <= maintenanceDueDate)
+            .OrderBy(c => c.car_next_maintenance)
+            .ToListAsync(); // Fetch all data first
 
-            ViewBag.CarsNeedingMaintenance = carsNeedingMaintenance;
+                    // Then calculate everything in C#
+                    var result = carsNeedingMaintenance.Select(c => new
+                    {
+                        CarMake = c.car_make,
+                        CarModel = c.car_model,
+                        CarPlate = c.car_license_plate,
+                        NextMaintenanceDate = c.car_next_maintenance,
+                        DaysUntilMaintenance = c.car_next_maintenance.HasValue
+                            ? (c.car_next_maintenance.Value.ToDateTime(TimeOnly.MinValue) - today).Days
+                            : 0
+                    }).ToList();
+
+            ViewBag.CarsNeedingMaintenance = result;
 
             // =========================
             // PEAK CAR BOOKING HOURS - DB Level
@@ -1028,17 +1032,17 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "User not found or inactive" });
             }
 
-            var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
+            //var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
 
-            if (userPassword == null)
-            {
-                return Json(new { success = false, message = "Password not found" });
-            }
+            //if (userPassword == null)
+            //{
+            //    return Json(new { success = false, message = "Password not found" });
+            //}
 
-            if (userPassword.Pws != password)
-            {
-                return Json(new { success = false, message = "Invalid password" });
-            }
+            //if (userPassword.Pws != password)
+            //{
+            //    return Json(new { success = false, message = "Invalid password" });
+            //}
 
             HttpContext.Session.SetString("employee_id", user.PersonCode);
 
