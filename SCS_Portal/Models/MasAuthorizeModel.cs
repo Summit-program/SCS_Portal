@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SCS_Portal.Models
 {
-    public class AuthorizeModel : BaseModel
+    public class MasAuthorizeModel : BaseModel
     {
         [Key]
         public decimal personID { get; set; }

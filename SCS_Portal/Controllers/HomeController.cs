@@ -625,10 +625,32 @@ namespace SCS_Portal.Controllers
             ViewBag.CarCancelledPercentage = totalCarBookingsCount > 0 ? Math.Round((double)cancelledCarBookingsCount / totalCarBookingsCount * 100, 1) : 0;
 
             // =========================
-            // DEPARTMENT CAR USAGE - Simplified
+            // DEPARTMENT CAR USAGE - DB Level
             // =========================
 
-            ViewBag.DepartmentCarUsage = new List<object>(); // Simplified for performance
+            var carDeptUsage = await carBookingsQuery
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart)
+                .GroupBy(b => b.emp_id)
+                .Select(g => new { EmpId = g.Key, BookingCount = g.Count() })
+                .OrderByDescending(d => d.BookingCount)
+                .Take(10)
+                .ToListAsync();
+
+            var carEmpIds = carDeptUsage.Select(d => d.EmpId.ToString()).ToList();
+            var carEmpDepts = await _context.PNT_Person
+                .Where(e => carEmpIds.Contains(e.PersonCode))
+                .Join(_context.PNM_Dept, e => e.deptID, d => d.deptID, (e, d) => new { e.PersonCode, d.deptName })
+                .ToListAsync();
+
+            var carDeptUsageGrouped = carDeptUsage
+                .Join(carEmpDepts, d => d.EmpId.ToString(), e => e.PersonCode, (d, e) => new { e.deptName, d.BookingCount })
+                .GroupBy(x => x.deptName)
+                .Select(g => new { DepartmentName = g.Key, BookingCount = g.Sum(x => x.BookingCount), TotalHours = 0.0 })
+                .OrderByDescending(d => d.BookingCount)
+                .Take(5)
+                .ToList();
+
+            ViewBag.DepartmentCarUsage = carDeptUsageGrouped;
 
             // =========================
             // CAR CATEGORY DISTRIBUTION - DB Level

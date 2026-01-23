@@ -48,104 +48,19 @@ namespace SCS_Portal.Controllers
             return View(equipments);
         }
 
+        /// <summary>
+        /// Manage Approval page - uses AJAX datatable.
+        /// All sorting/pagination handled by DataTableApiController.
+        /// </summary>
         [GAOnly]
-        public IActionResult ManageApproval(
-            int pendingPage = 1,
-            int approvedPage = 1,
-            int rejectedPage = 1,
-            int canceledPage = 1,
-            int pendingPageSize = 10,
-            int approvedPageSize = 10,
-            int rejectedPageSize = 10,
-            int canceledPageSize = 10)
+        public IActionResult ManageApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.manageApproval = "active";
 
-            var statusCounts = _s1context.TrnBooking
-                .GroupBy(b => b.booking_request_status)
-                .Select(g => new { Status = g.Key, Count = g.Count() })
-                .ToList()
-                .ToDictionary(x => x.Status, x => x.Count);
-
-            var totalPending = statusCounts.GetValueOrDefault(booking_request_status_type.pending, 0);
-            var totalApproved = statusCounts.GetValueOrDefault(booking_request_status_type.approved, 0);
-            var totalRejected = statusCounts.GetValueOrDefault(booking_request_status_type.rejected, 0);
-            var totalCanceled = statusCounts.GetValueOrDefault(booking_request_status_type.canceled, 0);
-
-            // ✅ Fetch paginated data (4 queries)
-            var pendingBookings = _s1context.TrnBooking
-                .Where(b => b.booking_request_status == booking_request_status_type.pending)
-                .OrderByDescending(b => b.booking_id)
-                .Skip((pendingPage - 1) * pendingPageSize)
-                .Take(pendingPageSize)
-                .ToList();
-
-            var approvedBookings = _s1context.TrnBooking
-                .Where(b => b.booking_request_status == booking_request_status_type.approved)
-                .OrderByDescending(b => b.booking_id)
-                .Skip((approvedPage - 1) * approvedPageSize)
-                .Take(approvedPageSize)
-                .ToList();
-
-            var rejectedBookings = _s1context.TrnBooking
-                .Where(b => b.booking_request_status == booking_request_status_type.rejected)
-                .OrderByDescending(b => b.booking_id)
-                .Skip((rejectedPage - 1) * rejectedPageSize)
-                .Take(rejectedPageSize)
-                .ToList();
-
-            var canceledBookings = _s1context.TrnBooking
-                .Where(b => b.booking_request_status == booking_request_status_type.canceled)
-                .OrderByDescending(b => b.booking_id)
-                .Skip((canceledPage - 1) * canceledPageSize)
-                .Take(canceledPageSize)
-                .ToList();
-
-            // Store bookings by status
-            ViewBag.PendingBookings = pendingBookings;
-            ViewBag.ApprovedBookings = approvedBookings;
-            ViewBag.RejectedBookings = rejectedBookings;
-            ViewBag.CanceledBookings = canceledBookings;
-
-            // Store totals
-            ViewBag.TotalPending = totalPending;
-            ViewBag.TotalApproved = totalApproved;
-            ViewBag.TotalRejected = totalRejected;
-            ViewBag.TotalCanceled = totalCanceled;
-
-            // Store page numbers
-            ViewBag.PendingPage = pendingPage;
-            ViewBag.ApprovedPage = approvedPage;
-            ViewBag.RejectedPage = rejectedPage;
-            ViewBag.CanceledPage = canceledPage;
-
-            // Store page sizes
-            ViewBag.PendingPageSize = pendingPageSize;
-            ViewBag.ApprovedPageSize = approvedPageSize;
-            ViewBag.RejectedPageSize = rejectedPageSize;
-            ViewBag.CanceledPageSize = canceledPageSize;
-
-            // Get all bookings for related data
-            var allBookings = pendingBookings
-                .Concat(approvedBookings)
-                .Concat(rejectedBookings)
-                .Concat(canceledBookings)
-                .ToList();
-
-            // Get meeting rooms
-            ViewBag.Booking = _s1context.MasMeetingRoom.ToList();
-
-            // Get employee names
-            var empCodes = allBookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
-            var employees = _tigercontext.PNT_Person
-                .Where(p => empCodes.Contains(p.PersonCode))
-                .ToDictionary(p => int.Parse(p.PersonCode), p => p.FnameE + " " + p.LnameE);
-
-            ViewBag.Employees = employees;
-
+            // All data fetched via AJAX from DataTableApiController
             return View();
         }
 
@@ -177,15 +92,11 @@ namespace SCS_Portal.Controllers
             return View(bookings);
         }
 
-        public IActionResult MyBooking(
-            int pendingPage = 1,
-            int approvedPage = 1,
-            int rejectedPage = 1,
-            int canceledPage = 1,
-            int pendingPageSize = 10,
-            int approvedPageSize = 10,
-            int rejectedPageSize = 10,
-            int canceledPageSize = 10)
+        /// <summary>
+        /// My Booking page - uses AJAX datatable, only needs EmployeeId.
+        /// All sorting/pagination handled by DataTableApiController.
+        /// </summary>
+        public IActionResult MyBooking()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             ViewBag.IndexPersonnal = "active";
@@ -197,94 +108,8 @@ namespace SCS_Portal.Controllers
                 return RedirectToAction("Login", "Home");
             }
 
-            var statusCounts = _s1context.TrnBooking
-                .Where(b => b.emp_id == employee_id)
-                .GroupBy(b => b.booking_request_status)
-                .Select(g => new { Status = g.Key, Count = g.Count() })
-                .ToList()
-                .ToDictionary(x => x.Status, x => x.Count);
-
-            var totalPending = statusCounts.GetValueOrDefault(booking_request_status_type.pending, 0);
-            var totalApproved = statusCounts.GetValueOrDefault(booking_request_status_type.approved, 0);
-            var totalRejected = statusCounts.GetValueOrDefault(booking_request_status_type.rejected, 0);
-            var totalCanceled = statusCounts.GetValueOrDefault(booking_request_status_type.canceled, 0);
-
-            var pendingBookings = _s1context.TrnBooking
-                .Where(b => b.emp_id == employee_id &&
-                            b.booking_request_status == booking_request_status_type.pending)
-                .OrderByDescending(b => b.booking_id)
-                .Skip((pendingPage - 1) * pendingPageSize)
-                .Take(pendingPageSize)
-                .ToList();
-
-            var approvedBookings = _s1context.TrnBooking
-                .Where(b => b.emp_id == employee_id &&
-                            b.booking_request_status == booking_request_status_type.approved)
-                .OrderByDescending(b => b.booking_id)
-                .Skip((approvedPage - 1) * approvedPageSize)
-                .Take(approvedPageSize)
-                .ToList();
-
-            var rejectedBookings = _s1context.TrnBooking
-                .Where(b => b.emp_id == employee_id &&
-                            b.booking_request_status == booking_request_status_type.rejected)
-                .OrderByDescending(b => b.booking_id)
-                .Skip((rejectedPage - 1) * rejectedPageSize)
-                .Take(rejectedPageSize)
-                .ToList();
-
-            var canceledBookings = _s1context.TrnBooking
-                .Where(b => b.emp_id == employee_id &&
-                            b.booking_request_status == booking_request_status_type.canceled)
-                .OrderByDescending(b => b.booking_id)
-                .Skip((canceledPage - 1) * canceledPageSize)
-                .Take(canceledPageSize)
-                .ToList();
-
-            // Store bookings by status
-            ViewBag.PendingBookings = pendingBookings;
-            ViewBag.ApprovedBookings = approvedBookings;
-            ViewBag.RejectedBookings = rejectedBookings;
-            ViewBag.CanceledBookings = canceledBookings;
-
-            // Store totals
-            ViewBag.TotalPending = totalPending;
-            ViewBag.TotalApproved = totalApproved;
-            ViewBag.TotalRejected = totalRejected;
-            ViewBag.TotalCanceled = totalCanceled;
-
-            // Store page numbers
-            ViewBag.PendingPage = pendingPage;
-            ViewBag.ApprovedPage = approvedPage;
-            ViewBag.RejectedPage = rejectedPage;
-            ViewBag.CanceledPage = canceledPage;
-
-            // Store page sizes
-            ViewBag.PendingPageSize = pendingPageSize;
-            ViewBag.ApprovedPageSize = approvedPageSize;
-            ViewBag.RejectedPageSize = rejectedPageSize;
-            ViewBag.CanceledPageSize = canceledPageSize;
-
-            var allBookings = pendingBookings
-                .Concat(approvedBookings)
-                .Concat(rejectedBookings)
-                .Concat(canceledBookings)
-                .ToList();
-
-            var roomIds = allBookings.Select(b => b.meeting_room_id).Distinct().ToList();
-            var rooms = _s1context.MasMeetingRoom
-                .Where(m => roomIds.Contains(m.meeting_room_id))
-                .ToList();
-
-            ViewBag.Booking = rooms;
-
-            var employees = _tigercontext.PNT_Person
-                .Where(e => e.PersonCode == employee_id_str)
-                .ToList();
-
-            ViewBag.Employees = employees
-                .Where(e => !string.IsNullOrEmpty(e.PersonCode) && int.TryParse(e.PersonCode, out _))
-                .ToDictionary(e => int.Parse(e.PersonCode), e => e.FnameE + " " + e.LnameE);
+            // Only pass employee ID - all data fetched via AJAX from DataTableApiController
+            ViewBag.EmployeeId = employee_id;
 
             return View();
         }
@@ -788,7 +613,7 @@ namespace SCS_Portal.Controllers
                     try
                     {
                         // Get all emails from email_group = 'ga@scseira.com'
-                        var emails = _s1context.Authorize
+                        var emails = _s1context.MasAuthorize
                             .Where(a => a.email_group == "ga@scseira.com" && a.is_active == true && !string.IsNullOrEmpty(a.email))
                             .Select(a => a.email)
                             .Distinct()
@@ -987,5 +812,6 @@ namespace SCS_Portal.Controllers
                 });
             }
         }
+
     }
 }

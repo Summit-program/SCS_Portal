@@ -32,7 +32,7 @@ namespace SCS_Portal.Filters
             }
 
             // Query 2: Check if admin in S1DigitalizeDBContext
-            var isAdmin = s1context.Authorize
+            var isAdmin = s1context.MasAuthorize
                 .Any(a => a.personID == employee.PersonID
                        && a.is_active == true
                        && a.role == "Admin");
@@ -75,7 +75,7 @@ namespace SCS_Portal.Filters
             }
 
             // Query 2: Check if admin in S1DigitalizeDBContext
-            var isAdmin = s1context.Authorize
+            var isAdmin = s1context.MasAuthorize
                 .Any(a => a.personID == employee.PersonID
                        && a.is_active == true
                        && a.role == "Admin");

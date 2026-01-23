@@ -76,7 +76,7 @@ namespace SCS_Portal.Controllers
                     })
                 .FirstOrDefault(u => u.Employee.PersonCode == employee_id);
 
-            var admin = _s1context.Authorize
+            var admin = _s1context.MasAuthorize
                 .Where(s => s.personID == employee.Employee.PersonID && s.is_active == true
                         && s.role == "Admin")
                 .FirstOrDefault();

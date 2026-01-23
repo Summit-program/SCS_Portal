@@ -87,15 +87,7 @@ namespace SCS_Portal.Controllers
         }
 
         [AdminAndApproverOnly]
-        public IActionResult ManageCarApproval(
-            int pendingPage = 1,
-            int approvedPage = 1,
-            int rejectedPage = 1,
-            int canceledPage = 1,
-            int pendingPageSize = 10,
-            int approvedPageSize = 10,
-            int rejectedPageSize = 10,
-            int canceledPageSize = 10)
+        public IActionResult ManageCarApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
@@ -116,134 +108,10 @@ namespace SCS_Portal.Controllers
                 return RedirectToAction("Login", "Home");
             }
 
-            var approverPersonId = approverPerson.PersonID;
-
-            var approveGroups = _tigercontext.TAM_ApproveGroup
-                .Where(g => g.personid1 == approverPersonId)
-                .ToList();
-
-            var groupCodes = approveGroups.Select(g => g.groupcode).ToList();
-
-            var groupIds = _tigercontext.PNM_Group
-                .Where(g => groupCodes.Contains(g.GroupCode))
-                .Select(g => g.GroupID)
-                .ToList();
-
-            var allGroupEmpIds = _tigercontext.PNT_Person
-                .Where(p => groupIds.Contains(p.GroupCode) && p.PersonCode != null)
-                .Select(p => p.PersonCode)
-                .ToList()
-                .Where(code => int.TryParse(code, out _))
-                .Select(code => int.Parse(code!))
-                .Distinct()
-                .ToList();
-
-            var allStatusCounts = _s1context.TrnCarBooking
-                .Where(b => b.car_booking_request_status != booking_request_status_type.pending)
-                .GroupBy(b => b.car_booking_request_status)
-                .Select(g => new { Status = g.Key, Count = g.Count() })
-                .ToList()
-                .ToDictionary(x => x.Status, x => x.Count);
-
-            var pendingCount = _s1context.TrnCarBooking
-                .Count(b => allGroupEmpIds.Contains(b.emp_id) &&
-                            b.car_booking_request_status == booking_request_status_type.pending);
-
-            var totalPending = pendingCount;
-            var totalApproved = allStatusCounts.GetValueOrDefault(booking_request_status_type.approved, 0);
-            var totalRejected = allStatusCounts.GetValueOrDefault(booking_request_status_type.rejected, 0);
-            var totalCanceled = allStatusCounts.GetValueOrDefault(booking_request_status_type.canceled, 0);
-
-            // ✅ Fetch paginated data (4 queries - OPTIMAL)
-            var pendingBookings = _s1context.TrnCarBooking
-                .Where(b => allGroupEmpIds.Contains(b.emp_id) &&
-                            b.car_booking_request_status == booking_request_status_type.pending)
-                .OrderByDescending(b => b.car_booking_id)
-                .Skip((pendingPage - 1) * pendingPageSize)
-                .Take(pendingPageSize)
-                .ToList();
-
-            var approvedBookings = _s1context.TrnCarBooking
-                .Where(b => b.car_booking_request_status == booking_request_status_type.approved)
-                .OrderByDescending(b => b.car_booking_id)
-                .Skip((approvedPage - 1) * approvedPageSize)
-                .Take(approvedPageSize)
-                .ToList();
-
-            var rejectedBookings = _s1context.TrnCarBooking
-                .Where(b => b.car_booking_request_status == booking_request_status_type.rejected)
-                .OrderByDescending(b => b.car_booking_id)
-                .Skip((rejectedPage - 1) * rejectedPageSize)
-                .Take(rejectedPageSize)
-                .ToList();
-
-            var canceledBookings = _s1context.TrnCarBooking
-                .Where(b => b.car_booking_request_status == booking_request_status_type.canceled)
-                .OrderByDescending(b => b.car_booking_id)
-                .Skip((canceledPage - 1) * canceledPageSize)
-                .Take(canceledPageSize)
-                .ToList();
-
-            ViewBag.PendingBookings = pendingBookings;
-            ViewBag.ApprovedBookings = approvedBookings;
-            ViewBag.RejectedBookings = rejectedBookings;
-            ViewBag.CanceledBookings = canceledBookings;
-
-            ViewBag.TotalPending = totalPending;
-            ViewBag.TotalApproved = totalApproved;
-            ViewBag.TotalRejected = totalRejected;
-            ViewBag.TotalCanceled = totalCanceled;
-
-            ViewBag.PendingPage = pendingPage;
-            ViewBag.ApprovedPage = approvedPage;
-            ViewBag.RejectedPage = rejectedPage;
-            ViewBag.CanceledPage = canceledPage;
-
-            ViewBag.PendingPageSize = pendingPageSize;
-            ViewBag.ApprovedPageSize = approvedPageSize;
-            ViewBag.RejectedPageSize = rejectedPageSize;
-            ViewBag.CanceledPageSize = canceledPageSize;
-
-            // ✅ Get only related data for visible records (OPTIMAL)
-            var allBookings = pendingBookings
-                .Concat(approvedBookings)
-                .Concat(rejectedBookings)
-                .Concat(canceledBookings)
-                .ToList();
-
-            var carIds = allBookings.Select(b => b.car_id).Distinct().ToList();
-            ViewBag.Cars = _s1context.MasCar
-                .Where(c => carIds.Contains(c.car_id))
-                .ToList();
-
-            var empCodes = allBookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
-            var approverCodes = allBookings
-                .Where(b => b.car_booking_approved_by.HasValue)
-                .Select(b => b.car_booking_approved_by!.Value.ToString())
-                .Distinct()
-                .ToList();
-
-            var allEmpCodes = empCodes.Concat(approverCodes).Distinct().ToList();
-
-            var employees = _tigercontext.PNT_Person
-                .Where(p => allEmpCodes.Contains(p.PersonCode))
-                .ToDictionary(p => int.Parse(p.PersonCode!), p => p.FnameE + " " + p.LnameE);
-
-            ViewBag.Employees = employees;
-            ViewBag.CurrentEmpId = int.Parse(approverEmpId);
-
             return View();
         }
 
-        public IActionResult MyCarBooking(
-            int pendingPage = 1,
-            int approvedPage = 1,
-            int rejectedPage = 1,
-            int canceledPage = 1,
-            int pendingPageSize = 10,
-            int approvedPageSize = 10,
-            int rejectedPageSize = 10,
-            int canceledPageSize = 10)
+        public IActionResult MyCarBooking()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             ViewBag.IndexPersonnal = "active";
@@ -255,104 +123,7 @@ namespace SCS_Portal.Controllers
                 return RedirectToAction("Login", "Home");
             }
 
-            var statusCounts = _s1context.TrnCarBooking
-                .Where(b => b.emp_id == employee_id)
-                .GroupBy(b => b.car_booking_request_status)
-                .Select(g => new { Status = g.Key, Count = g.Count() })
-                .ToList()
-                .ToDictionary(x => x.Status, x => x.Count);
-
-            var totalPending = statusCounts.GetValueOrDefault(booking_request_status_type.pending, 0);
-            var totalApproved = statusCounts.GetValueOrDefault(booking_request_status_type.approved, 0);
-            var totalRejected = statusCounts.GetValueOrDefault(booking_request_status_type.rejected, 0);
-            var totalCanceled = statusCounts.GetValueOrDefault(booking_request_status_type.canceled, 0);
-
-            var pendingBookings = _s1context.TrnCarBooking
-                .Where(b => b.emp_id == employee_id &&
-                            b.car_booking_request_status == booking_request_status_type.pending)
-                .OrderByDescending(b => b.car_booking_id)
-                .Skip((pendingPage - 1) * pendingPageSize)
-                .Take(pendingPageSize)
-                .ToList();
-
-            var approvedBookings = _s1context.TrnCarBooking
-                .Where(b => b.emp_id == employee_id &&
-                            b.car_booking_request_status == booking_request_status_type.approved)
-                .OrderByDescending(b => b.car_booking_id)
-                .Skip((approvedPage - 1) * approvedPageSize)
-                .Take(approvedPageSize)
-                .ToList();
-
-            var rejectedBookings = _s1context.TrnCarBooking
-                .Where(b => b.emp_id == employee_id &&
-                            b.car_booking_request_status == booking_request_status_type.rejected)
-                .OrderByDescending(b => b.car_booking_id)
-                .Skip((rejectedPage - 1) * rejectedPageSize)
-                .Take(rejectedPageSize)
-                .ToList();
-
-            var canceledBookings = _s1context.TrnCarBooking
-                .Where(b => b.emp_id == employee_id &&
-                            b.car_booking_request_status == booking_request_status_type.canceled)
-                .OrderByDescending(b => b.car_booking_id)
-                .Skip((canceledPage - 1) * canceledPageSize)
-                .Take(canceledPageSize)
-                .ToList();
-
-            // Store bookings by status
-            ViewBag.PendingBookings = pendingBookings;
-            ViewBag.ApprovedBookings = approvedBookings;
-            ViewBag.RejectedBookings = rejectedBookings;
-            ViewBag.CanceledBookings = canceledBookings;
-
-            // Store totals
-            ViewBag.TotalPending = totalPending;
-            ViewBag.TotalApproved = totalApproved;
-            ViewBag.TotalRejected = totalRejected;
-            ViewBag.TotalCanceled = totalCanceled;
-
-            // Store page numbers
-            ViewBag.PendingPage = pendingPage;
-            ViewBag.ApprovedPage = approvedPage;
-            ViewBag.RejectedPage = rejectedPage;
-            ViewBag.CanceledPage = canceledPage;
-
-            // Store page sizes
-            ViewBag.PendingPageSize = pendingPageSize;
-            ViewBag.ApprovedPageSize = approvedPageSize;
-            ViewBag.RejectedPageSize = rejectedPageSize;
-            ViewBag.CanceledPageSize = canceledPageSize;
-
-            var allBookings = pendingBookings
-                .Concat(approvedBookings)
-                .Concat(rejectedBookings)
-                .Concat(canceledBookings)
-                .ToList();
-
-            var carIds = allBookings.Select(b => b.car_id).Distinct().ToList();
-            var cars = _s1context.MasCar
-                .Where(c => carIds.Contains(c.car_id))
-                .ToList();
-
-            ViewBag.Cars = cars;
-
-            var employees = _tigercontext.PNT_Person
-                .Where(e => e.PersonCode == employee_id_str)
-                .ToList();
-
-            ViewBag.Employees = employees
-                .Where(e => !string.IsNullOrEmpty(e.PersonCode) && int.TryParse(e.PersonCode, out _))
-                .ToDictionary(e => int.Parse(e.PersonCode), e => e.FnameE + " " + e.LnameE);
-
-            var carsReturnLate = _s1context.TrnCarBooking
-                .Where(x => x.emp_id == employee_id
-                    && x.car_returned_date == null
-                    && x.car_booking_to < DateTime.Now
-                    && x.car_booking_request_status == booking_request_status_type.approved)
-                .Select(x => x.car_booking_id)
-                .ToList();
-
-            ViewBag.CarsReturnLate = carsReturnLate;
+            ViewBag.EmployeeId = employee_id;
 
             return View();
         }
@@ -740,7 +511,7 @@ namespace SCS_Portal.Controllers
                         if (approveGroup?.personid1 != null)
                         {
                             // Get person1's email from Authorize table
-                            var person1Email = _s1context.Authorize
+                            var person1Email = _s1context.MasAuthorize
                                 .Where(a => a.personID == approveGroup.personid1 && a.is_active == true && !string.IsNullOrEmpty(a.email))
                                 .Select(a => a.email)
                                 .FirstOrDefault();
@@ -752,6 +523,17 @@ namespace SCS_Portal.Controllers
                                 var carName = car?.car_license_plate ?? "N/A";
                                 var carMake = car?.car_make;
                                 var carModel = car?.car_model;
+
+                                var approver = _tigercontext.PNT_Person
+                                     .Join(_tigercontext.PNT_PersonDetail,
+                                         person => person.PersonID,           
+                                         detail => detail.PersonID,           
+                                         (person, detail) => new { person, detail })  
+                                     .Where(x => x.detail.Email == person1Email)
+                                     .Select(x => new {
+                                         Name = x.person.FnameE + " " + x.person.LnameE,
+                                     })
+                                     .FirstOrDefault();
 
                                 var approveUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/ApproveBooking?id={newBooking.car_booking_id}";
                                 var rejectUrl = $"{Request.Scheme}://{Request.Host}/api/CarBookingApi/RejectBooking?id={newBooking.car_booking_id}";
@@ -793,7 +575,9 @@ namespace SCS_Portal.Controllers
                                     </table>
                                 ";
 
-                                SendEmail("Approver", person1Email, "", subject, content, "Car Booking System");
+                                var approverName = approver?.Name ?? "Approver";
+
+                                SendEmail(approverName, person1Email, "", subject, content, "Car Booking System");
                             }
                             
                         }
@@ -1031,11 +815,11 @@ namespace SCS_Portal.Controllers
                     try
                     {
                         // Get all emails from email_group = 'ga@scseira.com'
-                        var emails = _s1context.Authorize
+                        var emails = _s1context.MasAuthorize
                             .Where(a => a.email_group == "ga@scseira.com" && a.is_active == true && !string.IsNullOrEmpty(a.email))
                             .Select(a => a.email)
                             .Distinct()
-                            .ToList();
+                            .ToList();  
 
                         if (emails.Any())
                         {

@@ -1,25 +1,12 @@
 @addTagHelper *, SCS_Portal
-@model IEnumerable<TrnCarBookingModel>
-@using SCS_Portal.Models
-@using SCS_Portal.Models.Enums
 
 @{
     var culture = System.Globalization.CultureInfo.InvariantCulture;
-
-    var pendingBookings = (List<TrnCarBookingModel>)(ViewBag.PendingBookings ?? new List<TrnCarBookingModel>());
-    var approvedBookings = (List<TrnCarBookingModel>)(ViewBag.ApprovedBookings ?? new List<TrnCarBookingModel>());
-    var rejectedBookings = (List<TrnCarBookingModel>)(ViewBag.RejectedBookings ?? new List<TrnCarBookingModel>());
-    var canceledBookings = (List<TrnCarBookingModel>)(ViewBag.CanceledBookings ?? new List<TrnCarBookingModel>());
 }
 
 <style>
-    .pending-checkbox, #selectAllPending {
-        cursor: pointer;
-    }
-
-        .pending-checkbox:disabled, #selectAllPending:disabled {
-            cursor: not-allowed;
-        }
+    .pending-checkbox, #selectAllPending { cursor: pointer; }
+    .pending-checkbox:disabled, #selectAllPending:disabled { cursor: not-allowed; }
 </style>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -30,22 +17,22 @@
 <ul class="nav nav-tabs mb-3" id="approvalTabs" role="tablist">
     <li class="nav-item" role="presentation">
         <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending" type="button" role="tab">
-            Pending <span class="badge bg-warning text-dark">@ViewBag.TotalPending</span>
+            Pending <span class="badge bg-warning text-dark" id="badge-pending">0</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved" type="button" role="tab">
-            Approved <span class="badge bg-success">@ViewBag.TotalApproved</span>
+            Approved <span class="badge bg-success" id="badge-approved">0</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="rejected-tab" data-bs-toggle="tab" data-bs-target="#rejected" type="button" role="tab">
-            Rejected <span class="badge bg-danger">@ViewBag.TotalRejected</span>
+            Rejected <span class="badge bg-danger" id="badge-rejected">0</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="canceled-tab" data-bs-toggle="tab" data-bs-target="#canceled" type="button" role="tab">
-            Canceled <span class="badge bg-secondary">@ViewBag.TotalCanceled</span>
+            Canceled <span class="badge bg-secondary" id="badge-canceled">0</span>
         </button>
     </li>
 </ul>
@@ -54,314 +41,149 @@
 <div class="tab-content" id="approvalTabsContent">
     <!-- Pending Tab -->
     <div class="tab-pane fade show active" id="pending" role="tabpanel">
-        <div class="d-flex justify-content-between align-items-center ms-3 py-2">
-            <div class="d-flex">
+        <div class="d-flex justify-content-between align-items-center mb-2 px-2">
+            <div class="d-flex gap-1">
                 <button type="button" class="btn btn-sm btn-primary" id="btnSelect" onclick="selectPendingData()">
                     <i class="bi bi-check2-square"></i> Select
                 </button>
-                <button type="button" class="btn btn-sm btn-success d-none ms-1" id="btnApprove" onclick="approveSelected()" disabled>
+                <button type="button" class="btn btn-sm btn-success d-none" id="btnApprove" onclick="approveSelected()" disabled>
                     <i class="bi bi-person-check-fill"></i> Approve
                 </button>
-                <button type="button" class="btn btn-sm btn-danger d-none ms-1" id="btnReject" onclick="rejectSelected()" disabled>
+                <button type="button" class="btn btn-sm btn-danger d-none" id="btnReject" onclick="rejectSelected()" disabled>
                     <i class="bi bi-person-fill-x"></i> Reject
                 </button>
-            </div>
-            <div class="col-3">
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control" placeholder="Search pending bookings..." id="pendingTable-search">
-                    <div class="btn btn-dark"><i class="bi bi-search"></i></div>
-                </div>
             </div>
         </div>
 
         <datatable-server id="pendingTable"
-                          page="@ViewBag.PendingPage"
-                          page-size="@ViewBag.PendingPageSize"
-                          total-count="@ViewBag.TotalPending"
-                          page-param="pendingPage"
-                          page-size-param="pendingPageSize">
-            <dt-thead>
-                <tr>
-                    <th class="col-1">
-                        <input type="checkbox" id="selectAllPending" onclick="toggleSelectAll(this)" disabled>
-                    </th>
-                    <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="2" sortable="true">Title</dt-th>
-                    <dt-th col="1">Car</dt-th>
-                    <dt-th col="2" sortable="true">From</dt-th>
-                    <dt-th col="2" sortable="true">To</dt-th>
-                    <dt-th col="2">Employee</dt-th>
-                    <th class="col-2">Actions</th>
-                </tr>
-            </dt-thead>
-            <dt-tbody>
-                @foreach (var booking in pendingBookings)
-                {
-                    var car = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == booking.car_id);
-                    var employees = (Dictionary<int, string>)ViewBag.Employees;
-                    var employeeName = employees.ContainsKey(booking.emp_id) ? employees[booking.emp_id] : "Unknown";
-
-                    <tr class="pending-row">
-                        <td>
-                            <input type="checkbox" class="pending-checkbox" value="@booking.car_booking_id" onclick="updateButtons()" disabled>
-                        </td>
-                        <td>@booking.car_booking_id</td>
-                        <td>@booking.car_booking_title</td>
-                        <td>@(car?.car_license_plate ?? "N/A")</td>
-                        <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@employeeName</td>
-                        <td>
-                            <button class="btn btn-sm btn-success me-1 approve-btn"
-                                    data-bookingid="@booking.car_booking_id"
-                                    data-title="@booking.car_booking_title">
-                                <i class="bi bi-check-circle"></i>
-                            </button>
-                            <button class="btn btn-sm btn-danger reject-btn"
-                                    data-bookingid="@booking.car_booking_id"
-                                    data-title="@booking.car_booking_title">
-                                <i class="bi bi-x-circle"></i>
-                            </button>
-                        </td>
-                    </tr>
-                }
-            </dt-tbody>
+                          api-url="/api/datatable/car-bookings"
+                          api-params='{"status":"pending"}'
+                          columns="Select,ID,Title,Car,From,To,Employee,Actions"
+                          sortable-columns=",car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,"
+                          row-template="renderPendingRow"
+                          page-size="10">
         </datatable-server>
     </div>
 
     <!-- Approved Tab -->
     <div class="tab-pane fade" id="approved" role="tabpanel">
-        <div class="d-flex justify-content-end mb-3 me-3">
-            <div class="col-3">
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control" placeholder="Search approved bookings..." id="approvedTable-search">
-                    <div class="btn btn-dark"><i class="bi bi-search"></i></div>
-                </div>
-            </div>
-        </div>
-
         <datatable-server id="approvedTable"
-                          page="@ViewBag.ApprovedPage"
-                          page-size="@ViewBag.ApprovedPageSize"
-                          total-count="@ViewBag.TotalApproved"
-                          page-param="approvedPage"
-                          page-size-param="approvedPageSize">
-            <dt-thead>
-                <tr>
-                    <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="1" sortable="true">Title</dt-th>
-                    <dt-th col="1">Car</dt-th>
-                    <dt-th col="1" sortable="true">From</dt-th>
-                    <dt-th col="1" sortable="true">To</dt-th>
-                    <dt-th col="1">Mileage</dt-th>
-                    <dt-th col="1">Employee</dt-th>
-                    <dt-th col="1">Approved By</dt-th>
-                    <dt-th col="1" sortable="true">Approved Date</dt-th>
-                    <dt-th col="1">Action</dt-th>
-                </tr>
-            </dt-thead>
-            <dt-tbody>
-                @foreach (var booking in approvedBookings)
-                {
-                    var car = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == booking.car_id);
-                    var employees = (Dictionary<int, string>)ViewBag.Employees;
-                    var employeeName = employees.ContainsKey(booking.emp_id) ? employees[booking.emp_id] : "Unknown";
-                    var approverName = (booking.car_booking_approved_by.HasValue && employees.TryGetValue(booking.car_booking_approved_by.Value, out var name))
-                    ? name
-                    : "Unknown";
-                    var usedMileage = booking.car_mileage_after - booking.car_mileage_before > 0 ? booking.car_mileage_after - booking.car_mileage_before : 0;
-                    var currentEmpId = (int?)ViewBag.CurrentEmpId;
-                    var isApprover = booking.car_booking_approved_by == currentEmpId;
-                    var canCancel = booking.car_booking_from > DateTime.Now && isApprover;
-
-                    <tr class="approved-row">
-                        <td>@booking.car_booking_id</td>
-                        <td>@booking.car_booking_title</td>
-                        <td>@(car?.car_license_plate ?? "N/A")</td>
-                        <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@usedMileage.ToString("N0") km</td>
-                        <td>@employeeName</td>
-                        <td>@approverName</td>
-                        <td>@booking.car_booking_approved_on?.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>
-                            @if (canCancel)
-                            {
-                                <button class="btn btn-sm btn-danger cancel-btn"
-                                        data-bookingid="@booking.car_booking_id"
-                                        data-title="@booking.car_booking_title">
-                                    <i class="bi bi-x-circle"></i> Cancel
-                                </button>
-                            }
-                            else
-                            {
-                                var disabledReason = !isApprover ? "Only the approver can cancel this booking" : "Cannot cancel past or ongoing bookings";
-                                <button class="btn btn-sm btn-secondary" disabled title="@disabledReason">
-                                    <i class="bi bi-x-circle"></i> Cancel
-                                </button>
-                            }
-                        </td>
-                    </tr>
-                }
-            </dt-tbody>
+                          api-url="/api/datatable/car-bookings"
+                          api-params='{"status":"approved"}'
+                          columns="ID,Title,Car,From,To,Mileage,Employee,Approved By,Approved Date,Action"
+                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,,car_booking_approved_on,"
+                          row-template="renderApprovedRow"
+                          page-size="10">
         </datatable-server>
     </div>
 
     <!-- Rejected Tab -->
     <div class="tab-pane fade" id="rejected" role="tabpanel">
-        <div class="d-flex justify-content-end mb-3 me-3">
-            <div class="col-3">
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control" placeholder="Search rejected bookings..." id="rejectedTable-search">
-                    <div class="btn btn-dark"><i class="bi bi-search"></i></div>
-                </div>
-            </div>
-        </div>
-
         <datatable-server id="rejectedTable"
-                          page="@ViewBag.RejectedPage"
-                          page-size="@ViewBag.RejectedPageSize"
-                          total-count="@ViewBag.TotalRejected"
-                          page-param="rejectedPage"
-                          page-size-param="rejectedPageSize">
-            <dt-thead>
-                <tr>
-                    <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="2" sortable="true">Title</dt-th>
-                    <dt-th col="1">Car</dt-th>
-                    <dt-th col="2" sortable="true">From</dt-th>
-                    <dt-th col="2" sortable="true">To</dt-th>
-                    <dt-th col="1">Employee</dt-th>
-                    <dt-th col="1">Rejected By</dt-th>
-                    <dt-th col="2" sortable="true">Rejected Date</dt-th>
-                </tr>
-            </dt-thead>
-            <dt-tbody>
-                @foreach (var booking in rejectedBookings)
-                {
-                    var car = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == booking.car_id);
-                    var employees = (Dictionary<int, string>)ViewBag.Employees;
-                    var employeeName = employees.ContainsKey(booking.emp_id) ? employees[booking.emp_id] : "Unknown";
-                    var rejectorName = (booking.car_booking_approved_by.HasValue && employees.TryGetValue(booking.car_booking_approved_by.Value, out var name))
-                    ? name
-                    : "Unknown";
-
-                    <tr class="rejected-row">
-                        <td>@booking.car_booking_id</td>
-                        <td>@booking.car_booking_title</td>
-                        <td>@(car?.car_license_plate ?? "N/A")</td>
-                        <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@employeeName</td>
-                        <td>@rejectorName</td>
-                        <td>@(booking.car_booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-")</td>
-                    </tr>
-                }
-            </dt-tbody>
+                          api-url="/api/datatable/car-bookings"
+                          api-params='{"status":"rejected"}'
+                          columns="ID,Title,Car,From,To,Employee,Rejected By,Rejected Date"
+                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,car_booking_approved_on"
+                          row-template="renderRejectedRow"
+                          page-size="10">
         </datatable-server>
     </div>
 
     <!-- Canceled Tab -->
     <div class="tab-pane fade" id="canceled" role="tabpanel">
-        <div class="d-flex justify-content-end mb-3 me-3">
-            <div class="col-3">
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control" placeholder="Search canceled bookings..." id="canceledTable-search">
-                    <div class="btn btn-dark"><i class="bi bi-search"></i></div>
-                </div>
-            </div>
-        </div>
-
         <datatable-server id="canceledTable"
-                          page="@ViewBag.CanceledPage"
-                          page-size="@ViewBag.CanceledPageSize"
-                          total-count="@ViewBag.TotalCanceled"
-                          page-param="canceledPage"
-                          page-size-param="canceledPageSize">
-            <dt-thead>
-                <tr>
-                    <dt-th col="1" sortable="true">ID</dt-th>
-                    <dt-th col="2" sortable="true">Title</dt-th>
-                    <dt-th col="1">Car</dt-th>
-                    <dt-th col="2" sortable="true">From</dt-th>
-                    <dt-th col="2" sortable="true">To</dt-th>
-                    <dt-th col="2">Employee</dt-th>
-                    <dt-th col="2" sortable="true">Canceled Date</dt-th>
-                </tr>
-            </dt-thead>
-            <dt-tbody>
-                @foreach (var booking in canceledBookings)
-                {
-                    var car = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == booking.car_id);
-                    var employees = (Dictionary<int, string>)ViewBag.Employees;
-                    var employeeName = employees.ContainsKey(booking.emp_id) ? employees[booking.emp_id] : "Unknown";
-
-                    <tr class="canceled-row">
-                        <td>@booking.car_booking_id</td>
-                        <td>@booking.car_booking_title</td>
-                        <td>@(car?.car_license_plate ?? "N/A")</td>
-                        <td>@booking.car_booking_from.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@booking.car_booking_to.ToString("d MMM yy HH:mm", culture)</td>
-                        <td>@employeeName</td>
-                        <td>@(booking.car_booking_approved_on?.ToString("d MMM yy HH:mm", culture) ?? "-")</td>
-                    </tr>
-                }
-            </dt-tbody>
+                          api-url="/api/datatable/car-bookings"
+                          api-params='{"status":"canceled"}'
+                          columns="ID,Title,Car,From,To,Employee,Canceled Date"
+                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,car_booking_approved_on"
+                          row-template="renderCanceledRow"
+                          page-size="10">
         </datatable-server>
     </div>
 </div>
 
 @section Scripts {
     <script>
-        const ManageCarApproval = {
-            // DATA
-            data: {
-                url: '@Url.Action("UpdateCarBookingStatus", "CarBooking")'
-            },
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
 
-            // TABS
+        function renderPendingRow(item) {
+            const checkbox = `<input type="checkbox" class="pending-checkbox" value="${item.car_booking_id}" onclick="updateButtons()" disabled>`;
+            const approveBtn = `<button class="btn btn-sm btn-success me-1 approve-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-check-circle"></i></button>`;
+            const rejectBtn = `<button class="btn btn-sm btn-danger reject-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-x-circle"></i></button>`;
+
+            return `<td>${checkbox}</td><td>${item.car_booking_id}</td><td>${escapeHtml(item.car_booking_title)}</td><td>${escapeHtml(item.car_plate)}</td><td>${item.car_booking_from}</td><td>${item.car_booking_to}</td><td>${escapeHtml(item.emp_name)}</td><td>${approveBtn}${rejectBtn}</td>`;
+        }
+
+        function renderApprovedRow(item) {
+            const cancelBtn = item.can_cancel
+                ? `<button class="btn btn-sm btn-danger cancel-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-x-circle"></i> Cancel</button>`
+                : `<button class="btn btn-sm btn-secondary" disabled><i class="bi bi-x-circle"></i> Cancel</button>`;
+
+            return `<td>${item.car_booking_id}</td>
+                    <td>${escapeHtml(item.car_booking_title)}</td>
+                    <td>${escapeHtml(item.car_plate)}</td>
+                    <td>${item.car_booking_from}</td>
+                    <td>${item.car_booking_to}</td>
+                    <td>${item.used_mileage.toLocaleString()} km</td>
+                    <td>${escapeHtml(item.emp_name)}</td>
+                    <td>${escapeHtml(item.approver_name)}</td>
+                    <td>${item.car_booking_approved_on || '-'}</td>
+                    <td>${cancelBtn}</td>`;
+        }
+
+        function renderRejectedRow(item) {
+            return `<td>${item.car_booking_id}</td>
+                    <td>${escapeHtml(item.car_booking_title)}</td>
+                    <td>${escapeHtml(item.car_plate)}</td>
+                    <td>${item.car_booking_from}</td>
+                    <td>${item.car_booking_to}</td>
+                    <td>${escapeHtml(item.emp_name)}</td>
+                    <td>${escapeHtml(item.approver_name)}</td>
+                    <td>${item.car_booking_approved_on || '-'}</td>`;
+        }
+
+        function renderCanceledRow(item) {
+            return `<td>${item.car_booking_id}</td>
+                    <td>${escapeHtml(item.car_booking_title)}</td>
+                    <td>${escapeHtml(item.car_plate)}</td>
+                    <td>${item.car_booking_from}</td>
+                    <td>${item.car_booking_to}</td>
+                    <td>${escapeHtml(item.emp_name)}</td>
+                    <td>${item.car_booking_approved_on || '-'}</td>`;
+        }
+
+        function fetchBadgeCounts() {
+            ['pending', 'approved', 'rejected', 'canceled'].forEach(status => {
+                fetch(`/api/datatable/car-bookings?status=${status}&pageSize=1`)
+                    .then(r => r.json())
+                    .then(result => { if (result.success) document.getElementById(`badge-${status}`).textContent = result.totalCount; });
+            });
+        }
+
+        const ManageCarApproval = {
+            data: { url: '@Url.Action("UpdateCarBookingStatus", "CarBooking")' },
+
             tabs: {
                 init: function() {
                     const activeTab = sessionStorage.getItem('manageCarApprovalActiveTab');
-                    if (activeTab) {
-                        const trigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
-                        if (trigger) new bootstrap.Tab(trigger).show();
-                    }
+                    if (activeTab) { const t = document.querySelector(`button[data-bs-target="${activeTab}"]`); if (t) new bootstrap.Tab(t).show(); }
                     document.querySelectorAll('#approvalTabs button[data-bs-toggle="tab"]').forEach(btn => {
                         btn.addEventListener('shown.bs.tab', e => sessionStorage.setItem('manageCarApprovalActiveTab', e.target.dataset.bsTarget));
                     });
                 }
             },
 
-            // SEARCH
-            search: {
-                init: function() {
-                    ['pending', 'approved', 'rejected', 'canceled'].forEach(type => {
-                        document.getElementById(type + 'Table-search').addEventListener('input', function() {
-                            const value = this.value.toLowerCase();
-                            document.querySelectorAll('.' + type + '-row').forEach(row => {
-                                row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
-                            });
-                        });
-                    });
-                }
-            },
-
-            // MULTI-SELECT
             multiSelect: {
-                init: function() {
-                    // Event handlers are bound via onclick in HTML, but we expose methods globally
-                },
                 enable: function() {
                     document.querySelectorAll('.pending-checkbox').forEach(cb => cb.disabled = false);
                     document.getElementById('btnSelect').classList.add('d-none');
                     document.getElementById('btnApprove').classList.remove('d-none');
                     document.getElementById('btnReject').classList.remove('d-none');
-                    document.getElementById('selectAllPending').disabled = false;
-                },
-                toggleAll: function(checkbox) {
-                    document.querySelectorAll('.pending-checkbox').forEach(cb => cb.checked = checkbox.checked);
-                    this.updateButtons();
                 },
                 updateButtons: function() {
                     const count = document.querySelectorAll('.pending-checkbox:checked').length;
@@ -373,56 +195,34 @@
                 }
             },
 
-            // BULK ACTIONS
             bulk: {
                 approve: function() {
                     const ids = ManageCarApproval.multiSelect.getSelectedIds();
                     if (!ids.length) return;
-                    Swal.fire({
-                        title: 'Approve Selected?', text: `Approve ${ids.length} booking(s)?`, icon: 'question',
-                        showCancelButton: true, confirmButtonColor: '#28a745', cancelButtonColor: '#6c757d',
-                        confirmButtonText: 'Yes, approve!', cancelButtonText: 'Cancel'
-                    }).then(result => { if (result.isConfirmed) this.execute(ids, 'approved'); });
+                    Swal.fire({ title: 'Approve Selected?', text: `Approve ${ids.length} booking(s)?`, icon: 'question', showCancelButton: true, confirmButtonColor: '#28a745', confirmButtonText: 'Yes, approve!' })
+                        .then(result => { if (result.isConfirmed) this.execute(ids, 'approved'); });
                 },
                 reject: function() {
                     const ids = ManageCarApproval.multiSelect.getSelectedIds();
                     if (!ids.length) return;
-                    Swal.fire({
-                        title: 'Reject Selected?', text: `Reject ${ids.length} booking(s)?`, icon: 'warning',
-                        showCancelButton: true, confirmButtonColor: '#dc3545', cancelButtonColor: '#6c757d',
-                        confirmButtonText: 'Yes, reject!', cancelButtonText: 'Cancel'
-                    }).then(result => { if (result.isConfirmed) this.execute(ids, 'rejected'); });
+                    Swal.fire({ title: 'Reject Selected?', text: `Reject ${ids.length} booking(s)?`, icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: 'Yes, reject!' })
+                        .then(result => { if (result.isConfirmed) this.execute(ids, 'rejected'); });
                 },
                 execute: function(ids, status) {
                     let completed = 0, failed = 0;
                     ids.forEach(id => {
-                        const formData = new FormData();
-                        formData.append('car_booking_id', id);
-                        formData.append('status', status);
-                        $.ajax({
-                            url: ManageCarApproval.data.url, type: 'POST', data: formData, processData: false, contentType: false,
-                            success: res => {
-                                res.success ? completed++ : failed++;
-                                if (completed + failed === ids.length) this.finish(completed, failed, status);
-                            },
-                            error: () => {
-                                failed++;
-                                if (completed + failed === ids.length) this.finish(completed, failed, status);
-                            }
+                        const fd = new FormData(); fd.append('car_booking_id', id); fd.append('status', status);
+                        $.ajax({ url: ManageCarApproval.data.url, type: 'POST', data: fd, processData: false, contentType: false,
+                            success: res => { res.success ? completed++ : failed++; if (completed + failed === ids.length) this.finish(completed, failed, status); },
+                            error: () => { failed++; if (completed + failed === ids.length) this.finish(completed, failed, status); }
                         });
                     });
                 },
                 finish: function(completed, failed, status) {
-                    Swal.fire({
-                        icon: failed === 0 ? 'success' : 'warning',
-                        title: 'Completed',
-                        text: `${completed} ${status}${failed > 0 ? `, ${failed} failed` : ''}`,
-                        timer: 1500, showConfirmButton: false
-                    }).then(() => location.reload());
+                    Swal.fire({ icon: failed === 0 ? 'success' : 'warning', title: 'Completed', text: `${completed} ${status}${failed > 0 ? `, ${failed} failed` : ''}`, timer: 1500, showConfirmButton: false }).then(() => location.reload());
                 }
             },
 
-            // SINGLE ACTIONS
             actions: {
                 init: function() {
                     document.addEventListener('click', e => {
@@ -435,41 +235,28 @@
                     });
                 },
                 confirm: function(id, title, status, action, color) {
-                    Swal.fire({
-                        title: `${action} Booking?`, text: `${action} "${title}"?`, icon: status === 'approved' ? 'question' : 'warning',
-                        showCancelButton: true, confirmButtonColor: color, cancelButtonColor: '#6c757d',
-                        confirmButtonText: `Yes, ${action.toLowerCase()}!`, cancelButtonText: 'Cancel'
-                    }).then(result => { if (result.isConfirmed) this.execute(id, status); });
+                    Swal.fire({ title: `${action} Booking?`, text: `${action} "${title}"?`, icon: status === 'approved' ? 'question' : 'warning', showCancelButton: true, confirmButtonColor: color, confirmButtonText: `Yes, ${action.toLowerCase()}!` })
+                        .then(result => { if (result.isConfirmed) this.execute(id, status); });
                 },
                 execute: function(id, status) {
-                    const formData = new FormData();
-                    formData.append('car_booking_id', id);
-                    formData.append('status', status);
-                    $.ajax({
-                        url: ManageCarApproval.data.url, type: 'POST', data: formData, processData: false, contentType: false,
+                    const fd = new FormData(); fd.append('car_booking_id', id); fd.append('status', status);
+                    $.ajax({ url: ManageCarApproval.data.url, type: 'POST', data: fd, processData: false, contentType: false,
                         success: res => {
-                            if (res.success) {
-                                const titles = { approved: 'Approved!', rejected: 'Rejected!', canceled: 'Canceled!' };
-                                Swal.fire({ icon: 'success', title: titles[status], timer: 1000, showConfirmButton: false }).then(() => location.reload());
-                            } else Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
-                        },
-                        error: (_, __, err) => Swal.fire({ icon: 'error', title: 'Error', text: err, confirmButtonColor: '#d33' })
+                            if (res.success) Swal.fire({ icon: 'success', title: status.charAt(0).toUpperCase() + status.slice(1) + '!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            else Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
                     });
                 }
             },
 
-            // INIT
             init: function() {
                 this.tabs.init();
-                this.search.init();
-                this.multiSelect.init();
                 this.actions.init();
+                fetchBadgeCounts();
             }
         };
 
-        // Global functions for HTML onclick
         function selectPendingData() { ManageCarApproval.multiSelect.enable(); }
-        function toggleSelectAll(cb) { ManageCarApproval.multiSelect.toggleAll(cb); }
         function updateButtons() { ManageCarApproval.multiSelect.updateButtons(); }
         function approveSelected() { ManageCarApproval.bulk.approve(); }
         function rejectSelected() { ManageCarApproval.bulk.reject(); }

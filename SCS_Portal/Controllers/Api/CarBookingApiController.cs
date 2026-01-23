@@ -129,7 +129,7 @@ namespace SCS_Portal.Controllers.Api
         {
             try
             {
-                var emails = _s1context.Authorize
+                var emails = _s1context.MasAuthorize
                     .Where(a => a.email_group == "ga@scseira.com" && a.is_active == true && !string.IsNullOrEmpty(a.email))
                     .Select(a => a.email)
                     .Distinct()

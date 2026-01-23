@@ -446,14 +446,19 @@
             opacity: 0.5;
         }
 
-    /* Responsive */
+    /* Responsive - Tablet Landscape */
     @@media (max-width: 1400px) {
         .kpi-grid {
             grid-template-columns: repeat(3, 1fr);
         }
     }
 
+    /* Responsive - Tablet */
     @@media (max-width: 1200px) {
+        .dashboard-container {
+            padding: 1.5rem;
+        }
+
         .stats-grid {
             grid-template-columns: repeat(2, 1fr);
         }
@@ -463,27 +468,354 @@
         }
 
         .kpi-grid {
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .kpi-value {
+            font-size: 2rem;
+        }
+
+        /* Stack room/car availability */
+        .dashboard-grid > div > div[style*="grid-template-columns: 1fr 1fr"] {
+            grid-template-columns: 1fr !important;
         }
     }
 
-    @@media (max-width: 768px) {
-        .stats-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .availability-grid {
-            grid-template-columns: 1fr;
-        }
-
+    /* Responsive - Mobile Landscape */
+    @@media (max-width: 992px) {
         .kpi-grid {
-            grid-template-columns: 1fr;
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .stat-card-value {
+            font-size: 1.75rem;
+        }
+
+        .kpi-value {
+            font-size: 1.75rem;
+        }
+
+        /* Tables scroll horizontally */
+        .booking-table {
+            display: block;
+            overflow-x: auto;
+            white-space: nowrap;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .booking-table th,
+        .booking-table td {
+            min-width: 100px;
+        }
+
+        /* Chart containers */
+        .chart-container {
+            height: 250px;
+        }
+    }
+
+    /* Responsive - Mobile Portrait */
+    @@media (max-width: 768px) {
+        .dashboard-container {
+            padding: 1rem;
         }
 
         .dashboard-header {
             flex-direction: column;
-            align-items: flex-start;
+            align-items: stretch;
             gap: 1rem;
+        }
+
+        .dashboard-header h1 {
+            font-size: 1.5rem;
+        }
+
+        .dashboard-date {
+            text-align: left;
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .dashboard-date > div:last-child {
+            flex-wrap: wrap;
+            justify-content: flex-start;
+        }
+
+        .dashboard-date .btn {
+            font-size: 0.75rem;
+            padding: 0.375rem 0.75rem;
+        }
+
+        .dashboard-date .btn span {
+            display: none;
+        }
+
+        .period-selector .btn {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+        }
+
+        .stats-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+
+        .stat-card {
+            padding: 1rem;
+            border-radius: 12px;
+        }
+
+        .stat-card-value {
+            font-size: 1.5rem;
+        }
+
+        .stat-card-trend {
+            font-size: 0.75rem;
+        }
+
+        .stat-card-trend span:last-child {
+            display: none;
+        }
+
+        .kpi-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+
+        .kpi-card {
+            padding: 1rem;
+            border-radius: 12px;
+        }
+
+        .kpi-value {
+            font-size: 1.5rem;
+        }
+
+        .kpi-label {
+            font-size: 0.75rem;
+        }
+
+        .availability-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+        }
+
+        .availability-item {
+            padding: 0.75rem;
+        }
+
+        .availability-value {
+            font-size: 1.5rem;
+        }
+
+        .availability-visual {
+            height: 80px;
+        }
+
+        .dashboard-card {
+            padding: 1rem;
+            border-radius: 12px;
+        }
+
+        .card-title {
+            font-size: 1rem;
+        }
+
+        .chart-container {
+            height: 220px;
+        }
+
+        /* Room/Car lists */
+        .room-item {
+            padding: 0.75rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .room-info {
+            min-width: 100%;
+        }
+
+        .room-count {
+            font-size: 0.75rem;
+            padding: 0.375rem 0.75rem;
+        }
+
+        .department-item {
+            flex-wrap: wrap;
+        }
+
+        .department-name {
+            min-width: 100%;
+            margin-bottom: 0.25rem;
+        }
+
+        /* Heatmap scroll */
+        .heatmap-container {
+            margin: 0 -1rem;
+            padding: 0 1rem;
+        }
+
+        .heatmap-table {
+            font-size: 0.65rem;
+        }
+
+        .heatmap-cell {
+            min-width: 20px;
+            height: 20px;
+            font-size: 0.5rem;
+        }
+    }
+
+    /* Responsive - Small Mobile */
+    @@media (max-width: 480px) {
+        .dashboard-container {
+            padding: 0.75rem;
+        }
+
+        .dashboard-header h1 {
+            font-size: 1.25rem;
+        }
+
+        .stats-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+        }
+
+        .stat-card {
+            padding: 0.75rem;
+        }
+
+        .stat-card-icon {
+            width: 28px;
+            height: 28px;
+            font-size: 0.875rem;
+        }
+
+        .stat-card-title {
+            font-size: 0.75rem;
+        }
+
+        .stat-card-value {
+            font-size: 1.25rem;
+        }
+
+        .kpi-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+        }
+
+        .kpi-card {
+            padding: 0.75rem;
+        }
+
+        .kpi-value {
+            font-size: 1.25rem;
+        }
+
+        .kpi-unit {
+            font-size: 0.75rem;
+        }
+
+        .kpi-label {
+            font-size: 0.65rem;
+        }
+
+        .kpi-label i {
+            display: none;
+        }
+
+        .availability-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .availability-value {
+            font-size: 1.25rem;
+        }
+
+        .availability-label {
+            font-size: 0.75rem;
+        }
+
+        .chart-container {
+            height: 200px;
+        }
+
+        .card-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.25rem;
+        }
+
+        .card-menu-btn {
+            display: none;
+        }
+
+        /* Doughnut chart legend below */
+        .dashboard-card:has(#statusChart) .chart-container,
+        .dashboard-card:has(#carStatusChart) .chart-container {
+            height: 300px;
+        }
+
+        .upcoming-item {
+            padding: 0.75rem;
+        }
+
+        .upcoming-title {
+            font-size: 0.8rem;
+        }
+
+        .upcoming-time,
+        .upcoming-room {
+            font-size: 0.7rem;
+        }
+
+        .booking-table th,
+        .booking-table td {
+            padding: 0.5rem;
+            font-size: 0.75rem;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.65rem;
+        }
+    }
+
+    /* Touch-friendly improvements */
+    @@media (hover: none) and (pointer: coarse) {
+        .stat-card:hover,
+        .room-item:hover {
+            transform: none;
+        }
+
+        .btn {
+            min-height: 44px;
+            min-width: 44px;
+        }
+    }
+
+    /* Print improvements */
+    @@media print {
+        .dashboard-container {
+            padding: 0;
+        }
+
+        .dashboard-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .kpi-grid {
+            grid-template-columns: repeat(6, 1fr);
+        }
+
+        .chart-container {
+            height: 200px;
+        }
+
+        .dashboard-card {
+            break-inside: avoid;
         }
     }
 
