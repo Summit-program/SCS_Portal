@@ -41,7 +41,7 @@
                 var isAdmin = ViewData["role"]?.ToString() == "Admin";
                 var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
             }
-            @if (isAdmin && isApprover)
+            @if (isGA && isApprover)
             {
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
