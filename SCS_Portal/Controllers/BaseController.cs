@@ -244,9 +244,9 @@ namespace SCS_Portal.Controllers
             // APPROVER (non-admin): Show only their group's requests + their own
             else if (isApprover)
             {
+                // Show car requests the admin can approve (only if they're also an approver)
                 int countPendingCarBooking = 0;
-
-                if (!string.IsNullOrEmpty(approverEmpId))
+                if (isApprover && !string.IsNullOrEmpty(approverEmpId))
                 {
                     var approverPerson = _contextemp.PNT_Person
                         .FirstOrDefault(p => p.PersonCode == approverEmpId);
@@ -281,13 +281,7 @@ namespace SCS_Portal.Controllers
                         }
                         allGroupEmpIds = allGroupEmpIds.Distinct().ToList();
 
-                        // Include the approver's own ID
-                        if (currentEmpId > 0 && !allGroupEmpIds.Contains(currentEmpId))
-                        {
-                            allGroupEmpIds.Add(currentEmpId);
-                        }
-
-                        // Count pending car bookings from employees this approver manages + their own
+                        // Count pending car bookings from employees this approver manages
                         countPendingCarBooking = _s1context.TrnCarBooking
                             .Join(_s1context.MasCar,
                                 booking => booking.car_id,
