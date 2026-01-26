@@ -93,10 +93,20 @@
                             <div class="row g-2">
                                 <!-- LEFT COLUMN: IMAGE -->
                                 <div class="col-4">
-                                    <img src="/@car.car_image"
-                                         alt="car"
-                                         class="img-thumbnail w-100"
-                                         style="max-height: 150px; object-fit: cover;" />
+                                    @if (!string.IsNullOrEmpty(car.car_image))
+                                    {
+                                        <img src="/@car.car_image"
+                                             alt="car"
+                                             class="img-thumbnail w-100"
+                                             style="max-height: 150px; object-fit: cover;" />
+                                    }
+                                    else
+                                    {
+                                        <div class="img-thumbnail w-100 d-flex align-items-center justify-content-center bg-light"
+                                             style="max-height: 150px; height: 100px;">
+                                            <i class="fas fa-car text-muted fa-2x"></i>
+                                        </div>
+                                    }
                                 </div>
 
                                 <!-- RIGHT COLUMN: TITLE + DETAILS -->

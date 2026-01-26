@@ -1,8 +1,9 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
 using SCS_Portal.Models;
 using SCS_Portal.Models.Enums;
+using System.Linq;
 using System.Linq.Expressions;
 
 namespace SCS_Portal.Controllers
@@ -115,8 +116,12 @@ namespace SCS_Portal.Controllers
                     .Where(r => roomIds.Contains(r.meeting_room_id))
                     .ToDictionary(r => r.meeting_room_id, r => r.meeting_room_name);
 
-                // Get employee names
-                var empCodes = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
+                // Get employee names - include both requester and approver
+                var empCodes = bookings
+                    .Select(b => b.emp_id.ToString())
+                    .Union(bookings.Where(b => b.booking_approved_by.HasValue).Select(b => b.booking_approved_by!.Value.ToString()))
+                    .Distinct()
+                    .ToList();
                 var employees = _tigercontext.PNT_Person
                     .Where(p => empCodes.Contains(p.PersonCode))
                     .ToDictionary(p => int.Parse(p.PersonCode), p => (p.FnameE + " " + p.LnameE).Trim());
@@ -168,12 +173,13 @@ namespace SCS_Portal.Controllers
         /// </summary>
         [HttpGet("car-bookings")]
         public IActionResult GetCarBookings(
-            string status = "pending",
-            int page = 1,
-            int pageSize = 10,
-            string sortCol = "car_booking_id",
-            string sortDir = "desc",
-            int? empId = null)
+        string status = "pending",
+        int page = 1,
+        int pageSize = 10,
+        string sortCol = "car_booking_id",
+        string sortDir = "desc",
+        int? empId = null,
+        bool filterByApprover = false) // ← Add this parameter
         {
             try
             {
@@ -183,14 +189,70 @@ namespace SCS_Portal.Controllers
                     return BadRequest(new { success = false, message = "Invalid status" });
                 }
 
+                var currentUserEmpId = HttpContext.Session.GetString("employee_id");
+                decimal? currentUserPersonId = null;
+
+                if (!string.IsNullOrEmpty(currentUserEmpId))
+                {
+                    currentUserPersonId = _tigercontext.PNT_Person
+                        .Where(p => p.PersonCode == currentUserEmpId)
+                        .Select(p => p.PersonID)
+                        .FirstOrDefault();
+                }
+
                 // Base query
                 var query = _s1context.TrnCarBooking.AsNoTracking()
                     .Where(b => b.car_booking_request_status == statusType);
 
-                // Filter by employee if provided
+                // Filter by employee if provided (for "My Bookings")
                 if (empId.HasValue)
                 {
                     query = query.Where(b => b.emp_id == empId.Value);
+                }
+
+                // Filter by approver's group (for non-admin approvers)
+                if (filterByApprover)
+                {
+                    var approverEmpId = HttpContext.Session.GetString("employee_id");
+                    if (!string.IsNullOrEmpty(approverEmpId))
+                    {
+                        var approverPerson = _tigercontext.PNT_Person
+                            .FirstOrDefault(p => p.PersonCode == approverEmpId);
+
+                        if (approverPerson != null && int.TryParse(approverEmpId, out int currentEmpId))
+                        {
+                            var approverPersonId = approverPerson.PersonID;
+
+                            // Find all approval groups where this user is the approver or requester
+                            var approveGroups = _tigercontext.TAM_ApproveGroup
+                                .Where(g => g.personid1 == approverPersonId)
+                                .ToList();
+
+                            // Get all employee IDs from groups this approver manages
+                            var allGroupEmpIds = new List<int>();
+                            foreach (var group in approveGroups)
+                            {
+                                var groupId = _tigercontext.PNM_Group
+                                    .Where(g => g.GroupCode == group.groupcode)
+                                    .Select(g => g.GroupID)
+                                    .FirstOrDefault();
+
+                                var groupEmpIds = _tigercontext.PNT_Person
+                                    .Where(p => p.GroupCode == groupId && p.PersonCode != null)
+                                    .Select(p => p.PersonCode)
+                                    .ToList()
+                                    .Where(code => int.TryParse(code, out _))
+                                    .Select(code => int.Parse(code!))
+                                    .ToList();
+
+                                allGroupEmpIds.AddRange(groupEmpIds);
+                            }
+                            allGroupEmpIds = allGroupEmpIds.Distinct().ToList();
+
+                            // Filter bookings to only show employees this approver manages
+                            query = query.Where(b => allGroupEmpIds.Contains(b.emp_id) || b.emp_id == currentEmpId);
+                        }
+                    }
                 }
 
                 // Get total count
@@ -208,11 +270,55 @@ namespace SCS_Portal.Controllers
                     .Where(c => carIds.Contains(c.car_id))
                     .ToDictionary(c => c.car_id, c => new { c.car_make, c.car_model, c.car_license_plate });
 
-                // Get employee names
-                var empCodes = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
+                // Get employee names - include both requester and approver
+                var empCodes = bookings
+                    .Select(b => b.emp_id.ToString())
+                    .Union(bookings.Where(b => b.car_booking_approved_by.HasValue).Select(b => b.car_booking_approved_by!.Value.ToString()))
+                    .Distinct()
+                    .ToList();
                 var employees = _tigercontext.PNT_Person
                     .Where(p => empCodes.Contains(p.PersonCode))
-                    .ToDictionary(p => int.Parse(p.PersonCode), p => (p.FnameE + " " + p.LnameE).Trim());
+                    .ToDictionary(p => int.Parse(p.PersonCode), p => new {
+                        Name = (p.FnameE + " " + p.LnameE).Trim(),
+                        GroupCode = p.GroupCode
+                    });
+
+                // Get approval groups for current user to check if they can approve each booking
+                Dictionary<int?, bool> canApproveMap = new Dictionary<int?, bool>();
+
+                if (currentUserPersonId.HasValue)
+                {
+                    var approveGroups = _tigercontext.TAM_ApproveGroup
+                        .Where(g => g.personid1 == currentUserPersonId.Value)
+                        .ToList();
+
+                    // Get all GroupIDs this approver can approve
+                    var approverGroupIds = new List<decimal>();
+                    foreach (var group in approveGroups)
+                    {
+                        var groupId = _tigercontext.PNM_Group
+                            .Where(g => g.GroupCode == group.groupcode)
+                            .Select(g => g.GroupID)
+                            .FirstOrDefault();
+
+                        if (groupId != 0)
+                        {
+                            approverGroupIds.Add(groupId);
+                        }
+                    }
+
+                    foreach (var booking in bookings)
+                    {
+                        if (employees.TryGetValue(booking.emp_id, out var empInfo))
+                        {
+                            canApproveMap[booking.car_booking_id] = approverGroupIds.Contains(empInfo.GroupCode);
+                        }
+                        else
+                        {
+                            canApproveMap[booking.car_booking_id] = false;
+                        }
+                    }
+                }
 
                 // Map to response
                 var now = DateTime.Now;
@@ -226,6 +332,7 @@ namespace SCS_Portal.Controllers
                     var isFuture = b.car_booking_from > now;
                     var canUpdateReturn = b.car_mileage_after == 0 && b.car_booking_from <= now;
                     var usedMileage = b.car_mileage_after - b.car_mileage_before > 0 ? b.car_mileage_after - b.car_mileage_before : 0;
+                    var canApprove = canApproveMap.GetValueOrDefault(b.car_booking_id, false);
 
                     return new
                     {
@@ -244,15 +351,16 @@ namespace SCS_Portal.Controllers
                         car_mileage_after = b.car_mileage_after,
                         used_mileage = usedMileage,
                         emp_id = b.emp_id,
-                        emp_name = employees.GetValueOrDefault(b.emp_id, "Unknown"),
+                        emp_name = employees.GetValueOrDefault(b.emp_id)?.Name ?? "Unknown",
                         car_booking_approved_by = b.car_booking_approved_by,
                         approver_name = b.car_booking_approved_by.HasValue && employees.ContainsKey(b.car_booking_approved_by.Value)
-                            ? employees[b.car_booking_approved_by.Value]
+                            ? employees[b.car_booking_approved_by.Value].Name
                             : "Unknown",
                         car_booking_approved_on = b.car_booking_approved_on?.ToString("dd MMM yy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                         can_cancel = b.car_booking_from > now,
                         can_edit = b.car_booking_to > now,
                         can_update_return = canUpdateReturn,
+                        can_approve = canApprove,
                         is_return_late = isReturnLate,
                         is_completed = isCompleted,
                         is_overdue = isOverdue,

@@ -1438,3 +1438,24 @@ input.dropfile::file-selector-button {
     flex-shrink: 0;
     display: inline-block !important;
 }
+
+/* Add support for datatable-ajax-wrapper (server-side datatables) */
+@media (max-width: 768px) {
+    .datatable-ajax-wrapper .table-view {
+        display: none !important;
+    }
+
+    .datatable-ajax-wrapper .card-view {
+        display: block !important;
+    }
+}
+
+@media (min-width: 769px) {
+    .datatable-ajax-wrapper .table-view {
+        display: block !important;
+    }
+
+    .datatable-ajax-wrapper .card-view {
+        display: none !important;
+    }
+}

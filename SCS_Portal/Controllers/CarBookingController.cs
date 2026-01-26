@@ -86,7 +86,7 @@ namespace SCS_Portal.Controllers
             return View(bookings);
         }
 
-        [ApproverOnly]
+        [AdminOrApproverOnly]
         public IActionResult ManageCarApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -441,6 +441,26 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "Employee ID not found in session" });
                 }
 
+                var carInactive = _s1context.MasCar.FirstOrDefault(b => b.car_id == model.car_id);
+
+                if (carInactive == null)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = "Car not found."
+                    });
+                }
+
+                if (carInactive.car_isactive == false)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = "Booking cannot be made for inactive car."
+                    });
+                }
+
                 // Check for time conflicts with approved or pending bookings
                 var hasConflict = _s1context.TrnCarBooking.Any(b =>
                     b.car_id == model.car_id &&
@@ -789,6 +809,68 @@ namespace SCS_Portal.Controllers
                 }
 
                 var employee_id = HttpContext.Session.GetString("employee_id");
+                if (string.IsNullOrEmpty(employee_id))
+                {
+                    return Json(new { success = false, message = "Not logged in" });
+                }
+
+                var currentUser = _tigercontext.PNT_Person
+                    .FirstOrDefault(p => p.PersonCode == employee_id);
+
+                if (currentUser == null)
+                {
+                    return Json(new { success = false, message = "User not found" });
+                }
+
+                // Authorization check for approve/reject: must be approver for requester's group
+                if (requestedStatus == booking_request_status_type.approved || requestedStatus == booking_request_status_type.rejected)
+                {
+                    // Get the requester's group
+                    var requester = _tigercontext.PNT_Person
+                        .FirstOrDefault(p => p.PersonCode == booking.emp_id.ToString());
+
+                    if (requester == null)
+                    {
+                        return Json(new { success = false, message = "Requester not found" });
+                    }
+
+                    // Check if current user is the approver for requester's group
+                    var requesterGroupCode = _tigercontext.PNM_Group
+                        .Where(g => g.GroupID == requester.GroupCode)
+                        .Select(g => g.GroupCode)
+                        .FirstOrDefault();
+
+                    var isApproverForGroup = _tigercontext.TAM_ApproveGroup
+                        .Any(g => g.personid1 == currentUser.PersonID && g.groupcode == requesterGroupCode);
+
+                    if (!isApproverForGroup)
+                    {
+                        return Json(new { success = false, message = "You are not authorized to approve/reject this booking" });
+                    }
+                }
+
+                // Authorization check for cancel: must be approver for requester's group
+                if (requestedStatus == booking_request_status_type.canceled)
+                {
+                    var isOwner = int.TryParse(employee_id, out int currentEmpId) && booking.emp_id == currentEmpId;
+
+                    if (!isOwner)
+                    {
+                        // Check if user is approver for the requester's group
+                        var requester = _tigercontext.PNT_Person
+                            .FirstOrDefault(p => p.PersonCode == booking.emp_id.ToString());
+
+                        if (requester == null)
+                        {
+                            return Json(new { success = false, message = "Requester not found" });
+                        }
+
+                        var requesterGroupCode = _tigercontext.PNM_Group
+                            .Where(g => g.GroupID == requester.GroupCode)
+                            .Select(g => g.GroupCode)
+                            .FirstOrDefault();
+                    }
+                }
 
                 // Get approver's full name
                 var approver = _tigercontext.PNT_Person

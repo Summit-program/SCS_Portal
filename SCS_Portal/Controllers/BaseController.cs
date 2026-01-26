@@ -67,7 +67,7 @@ namespace SCS_Portal.Controllers
             var employee = _contextemp.PNT_Person
                 //.Join(_contextemp.MasPosition, emp => emp.position_id, pos => pos.position_id, (emp, pos) => new { emp, pos })
                 .Join(_contextemp.PNM_Dept,
-                    emp => emp.deptID,        
+                    emp => emp.deptID,
                     dept => dept.deptID,
                     (emp, dept) => new
                     {
@@ -76,13 +76,14 @@ namespace SCS_Portal.Controllers
                     })
                 .FirstOrDefault(u => u.Employee.PersonCode == employee_id);
 
-            var admin = _s1context.MasAuthorize
-                .Where(s => s.personID == employee.Employee.PersonID && s.is_active == true
-                        && s.role == "Admin")
-                .FirstOrDefault();
-
             if (employee != null)
             {
+                // Query admin AFTER checking employee is not null
+                var admin = _s1context.MasAuthorize
+                    .Where(s => s.personID == employee.Employee.PersonID
+                            && s.is_active == true
+                            && (s.role == "Admin" || s.role == "User"))
+                    .FirstOrDefault();
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
                 ViewData["dept"] = employee.Department.deptName;
@@ -129,8 +130,17 @@ namespace SCS_Portal.Controllers
             var isAdmin = ViewData["role"]?.ToString() == "Admin";
             var isGA = ViewData["dept"]?.ToString() == "General Administration";
 
-            if (isAdmin && isApprover)
+            var approverEmpId = HttpContext.Session.GetString("employee_id");
+            int currentEmpId = 0;
+            if (!string.IsNullOrEmpty(approverEmpId))
             {
+                int.TryParse(approverEmpId, out currentEmpId);
+            }
+
+            // ADMIN: Show ALL notifications
+            if (isAdmin)
+            {
+                // All pending room bookings
                 var countPendingBooking = _s1context.TrnBooking
                     .Join(_s1context.MasMeetingRoom,
                         booking => booking.meeting_room_id,
@@ -142,13 +152,10 @@ namespace SCS_Portal.Controllers
 
                 ViewBag.pendingBookingNoti = countPendingBooking;
 
-                // Car pending filter by person1
-                var approverEmpId = HttpContext.Session.GetString("employee_id");
+                // Show car requests the admin can approve (only if they're also an approver)
                 int countPendingCarBooking = 0;
-
-                if (!string.IsNullOrEmpty(approverEmpId))
+                if (isApprover && !string.IsNullOrEmpty(approverEmpId))
                 {
-                    // Get approver's PersonID
                     var approverPerson = _contextemp.PNT_Person
                         .FirstOrDefault(p => p.PersonCode == approverEmpId);
 
@@ -156,7 +163,7 @@ namespace SCS_Portal.Controllers
                     {
                         var approverPersonId = approverPerson.PersonID;
 
-                        // Find all approval groups where this user is the approver (person1 only)
+                        // Find all approval groups where this user is the approver (person1)
                         var approveGroups = _contextemp.TAM_ApproveGroup
                             .Where(g => g.personid1 == approverPersonId)
                             .ToList();
@@ -190,10 +197,11 @@ namespace SCS_Portal.Controllers
                                 (booking, car) => new { booking, car })
                             .Where(x => x.booking.car_booking_request_status == booking_request_status_type.pending
                                 && x.car.car_isactive == true
-                                && allGroupEmpIds.Contains(x.booking.emp_id)) // Filter by employees in approver's groups
+                                && allGroupEmpIds.Contains(x.booking.emp_id))
                             .Count();
                     }
                 }
+                // If admin is not an approver, they can't approve any car bookings, so show 0
 
                 ViewBag.carPendingBookingNoti = countPendingCarBooking;
 
@@ -225,65 +233,78 @@ namespace SCS_Portal.Controllers
                     .Distinct()
                     .ToList();
 
-                // COMBINE and count UNIQUE cars (no duplicates)
+                // COMBINE and count UNIQUE cars
                 var combinedMaintenanceCount = carsNeedingMaintenanceDateIds
                     .Union(carsNeedingMaintenanceMileageIds)
                     .Distinct()
                     .Count();
 
                 ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
-
             }
-            else if (isAdmin)
+            // APPROVER (non-admin): Show only their group's requests + their own
+            else if (isApprover)
             {
-                var countPendingBooking = _s1context.TrnBooking
-                    .Join(_s1context.MasMeetingRoom,
-                        booking => booking.meeting_room_id,
-                        room => room.meeting_room_id,
-                        (booking, room) => new { booking, room })
-                    .Where(x => x.booking.booking_request_status == booking_request_status_type.pending
-                        && x.room.meeting_room_isactive == true)
-                    .Count();
+                int countPendingCarBooking = 0;
 
-                ViewBag.pendingBookingNoti = countPendingBooking;
+                if (!string.IsNullOrEmpty(approverEmpId))
+                {
+                    var approverPerson = _contextemp.PNT_Person
+                        .FirstOrDefault(p => p.PersonCode == approverEmpId);
 
-                // Cars needing maintenance by DATE
-                var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
-                    .Join(_s1context.MasCar,
-                        booking => booking.car_id,
-                        car => car.car_id,
-                        (booking, car) => new { booking, car })
-                    .Where(x => x.booking.car_mileage_after > 0
-                        && x.car.car_next_maintenance.HasValue
-                        && x.car.car_next_maintenance <= DateOnly.FromDateTime(DateTime.Today)
-                        && x.car.car_isactive == true)
-                    .Select(x => x.car.car_id)
-                    .Distinct()
-                    .ToList();
+                    if (approverPerson != null)
+                    {
+                        var approverPersonId = approverPerson.PersonID;
 
-                // Cars needing maintenance by MILEAGE
-                var carsNeedingMaintenanceMileageIds = _s1context.TrnCarBooking
-                    .Join(_s1context.MasCar,
-                        booking => booking.car_id,
-                        car => car.car_id,
-                        (booking, car) => new { booking, car })
-                    .Where(x => x.booking.car_mileage_after > 0
-                        && x.car.car_next_maintenance_mileage.HasValue
-                        && x.booking.car_mileage_after >= x.car.car_next_maintenance_mileage
-                        && x.car.car_isactive == true)
-                    .Select(x => x.car.car_id)
-                    .Distinct()
-                    .ToList();
+                        // Find all approval groups where this user is the approver (person1)
+                        var approveGroups = _contextemp.TAM_ApproveGroup
+                            .Where(g => g.personid1 == approverPersonId)
+                            .ToList();
 
-                // COMBINE and count UNIQUE cars (no duplicates)
-                var combinedMaintenanceCount = carsNeedingMaintenanceDateIds
-                    .Union(carsNeedingMaintenanceMileageIds)
-                    .Distinct()
-                    .Count();
+                        // Get all employee IDs from groups this approver manages
+                        var allGroupEmpIds = new List<int>();
+                        foreach (var group in approveGroups)
+                        {
+                            var groupId = _contextemp.PNM_Group
+                                .Where(g => g.GroupCode == group.groupcode)
+                                .Select(g => g.GroupID)
+                                .FirstOrDefault();
 
-                ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
+                            var groupEmpIds = _contextemp.PNT_Person
+                                .Where(p => p.GroupCode == groupId && p.PersonCode != null)
+                                .Select(p => p.PersonCode)
+                                .ToList()
+                                .Where(code => int.TryParse(code, out _))
+                                .Select(code => int.Parse(code!))
+                                .ToList();
 
+                            allGroupEmpIds.AddRange(groupEmpIds);
+                        }
+                        allGroupEmpIds = allGroupEmpIds.Distinct().ToList();
+
+                        // Include the approver's own ID
+                        if (currentEmpId > 0 && !allGroupEmpIds.Contains(currentEmpId))
+                        {
+                            allGroupEmpIds.Add(currentEmpId);
+                        }
+
+                        // Count pending car bookings from employees this approver manages + their own
+                        countPendingCarBooking = _s1context.TrnCarBooking
+                            .Join(_s1context.MasCar,
+                                booking => booking.car_id,
+                                car => car.car_id,
+                                (booking, car) => new { booking, car })
+                            .Where(x => x.booking.car_booking_request_status == booking_request_status_type.pending
+                                && x.car.car_isactive == true
+                                && allGroupEmpIds.Contains(x.booking.emp_id))
+                            .Count();
+                    }
+                }
+
+                ViewBag.pendingBookingNoti = 0; // Approvers don't see room booking notifications
+                ViewBag.carPendingBookingNoti = countPendingCarBooking;
+                ViewBag.carNeedMaintenanceNoti = 0; // Approvers don't see maintenance notifications
             }
+            // GA (non-admin, non-approver): Show room + maintenance notifications
             else if (isGA)
             {
                 var countPendingBooking = _s1context.TrnBooking
@@ -296,6 +317,7 @@ namespace SCS_Portal.Controllers
                     .Count();
 
                 ViewBag.pendingBookingNoti = countPendingBooking;
+                ViewBag.carPendingBookingNoti = 0;
 
                 // Cars needing maintenance by DATE
                 var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
@@ -325,18 +347,18 @@ namespace SCS_Portal.Controllers
                     .Distinct()
                     .ToList();
 
-                // COMBINE and count UNIQUE cars (no duplicates)
                 var combinedMaintenanceCount = carsNeedingMaintenanceDateIds
                     .Union(carsNeedingMaintenanceMileageIds)
                     .Distinct()
                     .Count();
 
                 ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
-
             }
+            // Regular users: No notifications
             else
             {
                 ViewBag.pendingBookingNoti = 0;
+                ViewBag.carPendingBookingNoti = 0;
                 ViewBag.carNeedMaintenanceNoti = 0;
             }
 

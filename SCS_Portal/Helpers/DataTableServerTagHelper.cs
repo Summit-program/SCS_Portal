@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Razor.TagHelpers;
 using System.Text;
+using System.Text.Json;
 
 namespace SCS_Portal.Helpers
 {
@@ -63,6 +64,9 @@ namespace SCS_Portal.Helpers
         [HtmlAttributeName("enable-search")]
         public bool EnableSearch { get; set; } = true;
 
+        [HtmlAttributeName("enable-card-view")]
+        public bool EnableCardView { get; set; } = true;
+
         public override void Process(TagHelperContext context, TagHelperOutput output)
         {
             var columnList = Columns.Split(',', StringSplitOptions.None).Select(c => c.Trim()).ToList();
@@ -93,7 +97,8 @@ namespace SCS_Portal.Helpers
                 </div>");
             }
 
-            // Table
+            // Table view (desktop)
+            html.AppendLine($@"<div class=""table-view"">");
             html.AppendLine($@"<div class=""table-responsive"">");
             html.AppendLine($@"<table class=""table table-striped table-hover align-middle mb-0 small"" id=""{Id}"">");
 
@@ -124,7 +129,13 @@ namespace SCS_Portal.Helpers
 
             // Body (filled by JS)
             html.AppendLine($@"<tbody id=""{Id}-body""></tbody>");
-            html.AppendLine("</table></div>");
+            html.AppendLine("</table></div></div>");
+
+            // Card view (mobile)
+            if (EnableCardView)
+            {
+                html.AppendLine($@"<div class=""card-view"" id=""{Id}-cards""></div>");
+            }
 
             // Pagination controls
             html.AppendLine($@"
@@ -145,12 +156,12 @@ namespace SCS_Portal.Helpers
             </div>");
 
             // JavaScript
-            html.AppendLine(GenerateScript(sortableList));
+            html.AppendLine(GenerateScript(sortableList, columnList));
 
             output.Content.SetHtmlContent(html.ToString());
         }
 
-        private string GenerateScript(List<string> sortableList)
+        private string GenerateScript(List<string> sortableList, List<string> columnList)
         {
             var sortableJson = "[" + string.Join(",", sortableList.Select(s => $"'{s}'")) + "]";
 
@@ -228,46 +239,105 @@ namespace SCS_Portal.Helpers
     }}
 
     // Render table rows
-    function renderTable(data) {{
-        const tbody = document.getElementById(id + '-body');
+function renderTable(data) {{
+    const tbody = document.getElementById(id + '-body');
 
-        if (!data || data.length === 0) {{
-            tbody.innerHTML = '<tr><td colspan=""100"" class=""text-center py-4 text-muted"">No records found</td></tr>';
+    if (!data || data.length === 0) {{
+        tbody.innerHTML = '<tr><td colspan=""100"" class=""text-center py-4 text-muted"">No records found</td></tr>';
+        return;
+    }}
+
+    // Filter by search term (client-side for current page)
+    let filtered = data;
+    if (searchTerm) {{
+        const term = searchTerm.toLowerCase();
+        filtered = data.filter(item =>
+            Object.values(item).some(v =>
+                v && v.toString().toLowerCase().includes(term)
+            )
+        );
+    }}
+
+    if (filtered.length === 0) {{
+        tbody.innerHTML = '<tr><td colspan=""100"" class=""text-center py-4 text-muted"">No matching records</td></tr>';
+        return;
+    }}
+
+    tbody.innerHTML = '';
+    filtered.forEach((item, index) => {{
+        const tr = document.createElement('tr');
+        const templateFn = rowTemplateName && typeof window[rowTemplateName] === 'function'
+            ? window[rowTemplateName]
+            : null;
+        if (templateFn) {{
+            tr.innerHTML = templateFn(item, index);
+        }} else {{
+            tr.innerHTML = Object.values(item).map(v => '<td>' + (v ?? '') + '</td>').join('');
+        }}
+        tbody.appendChild(tr);
+    }});
+
+    // Render card view
+    renderCards(filtered);
+}}
+
+    // Render cards for mobile view
+    function renderCards(data) {{
+        const cardsContainer = document.getElementById(id + '-cards');
+        if (!cardsContainer) {{
             return;
         }}
 
-        // Filter by search term (client-side for current page)
-        let filtered = data;
-        if (searchTerm) {{
-            const term = searchTerm.toLowerCase();
-            filtered = data.filter(item =>
-                Object.values(item).some(v =>
-                    v && v.toString().toLowerCase().includes(term)
-                )
-            );
-        }}
+        const columnHeaders = {JsonSerializer.Serialize(columnList)};
 
-        if (filtered.length === 0) {{
-            tbody.innerHTML = '<tr><td colspan=""100"" class=""text-center py-4 text-muted"">No matching records</td></tr>';
-            return;
-        }}
+        cardsContainer.innerHTML = '';
 
-        tbody.innerHTML = '';
-        filtered.forEach((item, index) => {{
-            const tr = document.createElement('tr');
-            // Look up the template function at render time (not parse time)
-            // This allows functions defined in @section Scripts to work
+        data.forEach((item, index) => {{
+            const card = document.createElement('div');
+            card.className = 'data-card';
+
             const templateFn = rowTemplateName && typeof window[rowTemplateName] === 'function'
                 ? window[rowTemplateName]
                 : null;
+
+            let cardContent = '';
             if (templateFn) {{
-                tr.innerHTML = templateFn(item, index);
+                try {{
+                    // Get row HTML and parse cells
+                    const tempDiv = document.createElement('div');
+                    const rowHtml = templateFn(item, index);
+                        
+                    tempDiv.innerHTML = '<table><tr>' + rowHtml + '</tr></table>';
+                    const cells = tempDiv.querySelectorAll('td');
+
+                    cells.forEach((cell, cellIndex) => {{
+                        if (cellIndex < columnHeaders.length) {{
+                            cardContent += '<div class=""card-row"">';
+                            cardContent += '<div class=""card-label"">' + columnHeaders[cellIndex] + '</div>';
+                            cardContent += '<div class=""card-value"">' + cell.innerHTML + '</div>';
+                            cardContent += '</div>';
+                        }}
+                    }});
+                }} catch (err) {{
+                    console.error('Error rendering card:', err);
+                    cardContent = '<div class=""text-danger"">Error rendering card</div>';
+                }}
             }} else {{
-                // Default: render all values
-                tr.innerHTML = Object.values(item).map(v => '<td>' + (v ?? '') + '</td>').join('');
+                // Default rendering
+                Object.keys(item).forEach((key, i) => {{
+                    if (i < columnHeaders.length) {{
+                        cardContent += '<div class=""card-row"">';
+                        cardContent += '<div class=""card-label"">' + (columnHeaders[i] || key) + '</div>';
+                        cardContent += '<div class=""card-value"">' + (item[key] ?? '') + '</div>';
+                        cardContent += '</div>';
+                    }}
+                }});
             }}
-            tbody.appendChild(tr);
+
+            card.innerHTML = cardContent;
+            cardsContainer.appendChild(card);
         }});
+    
     }}
 
     // Render pagination - Format: 1 ... current ... last
@@ -377,12 +447,31 @@ namespace SCS_Portal.Helpers
 }})();
 </script>
 
+
 <style>
 .fs06 {{ font-size: 0.6rem; }}
 #{Id} th, #{Id} td {{ vertical-align: middle; text-align: center; }}
 #{Id} thead th {{ background-color: #f8f9fa; font-weight: 600; font-size: 0.9rem; }}
 #{Id} tbody td {{ font-size: 0.875rem; }}
 #{Id} tbody tr:hover {{ background-color: #f1f3f5; }}
+
+/* Card styles */
+.data-card {{ background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }}
+.data-card:hover {{ box-shadow: 0 4px 8px rgba(0,0,0,0.1); }}
+.card-row {{ display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #f0f0f0; }}
+.card-row:last-child {{ border-bottom: none; }}
+.card-label {{ font-weight: 600; font-size: 0.875rem; color: #495057; flex: 0 0 40%; }}
+.card-value {{ font-size: 0.875rem; color: #212529; flex: 1; text-align: right; }}
+
+/* Default: Show table, hide cards on desktop */
+#{Id}-wrapper .table-view {{ display: block; }}
+#{Id}-wrapper .card-view {{ display: none; }}
+
+/* Mobile: Hide table, show cards */
+@@media (max-width: 768px) {{
+    #{Id}-wrapper .table-view {{ display: none !important; }}
+    #{Id}-wrapper .card-view {{ display: block !important; }}
+}}
 </style>";
         }
     }

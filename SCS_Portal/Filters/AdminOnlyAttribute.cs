@@ -35,7 +35,7 @@ namespace SCS_Portal.Filters
             var isAdmin = s1context.MasAuthorize
                 .Any(a => a.personID == employee.PersonID
                        && a.is_active == true
-                       && a.role == "Admin");
+                       && (a.role == "Admin" || a.role == "User"));
 
             if (!isAdmin)
             {
@@ -130,5 +130,52 @@ namespace SCS_Portal.Filters
             base.OnActionExecuting(context);
         }
     }
- 
+
+    // admin or approver only
+    public class AdminOrApproverOnlyAttribute : ActionFilterAttribute
+    {
+        public override void OnActionExecuting(ActionExecutingContext context)
+        {
+            var httpContext = context.HttpContext;
+            var employee_id = httpContext.Session.GetString("employee_id");
+
+            if (string.IsNullOrEmpty(employee_id))
+            {
+                context.Result = new RedirectToActionResult("Login", "Home", null);
+                return;
+            }
+
+            var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
+            var s1context = httpContext.RequestServices.GetService<S1DigitalizeDBContext>();
+
+            // Query 1: Get employee from ApplicationDBContext
+            var employee = dbContext.PNT_Person
+                .FirstOrDefault(x => x.PersonCode == employee_id);
+
+            if (employee == null)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            // Query 3: Check if approver in ApplicationDBContext
+            var isApprover = dbContext.TAM_ApproveGroup
+                .Any(g => g.personid1 == employee.PersonID);
+
+            // Query 2: Check if admin in S1DigitalizeDBContext (must have role == "Admin" or "User")
+            var isAdmin = s1context.MasAuthorize
+                .Any(a => a.personID == employee.PersonID
+                       && a.is_active == true
+                       && (a.role == "Admin" || a.role == "User"));
+
+            if (!isApprover && !isAdmin)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            base.OnActionExecuting(context);
+        }
+    }
+
 }

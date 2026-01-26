@@ -38,7 +38,7 @@
         <div class="wrapper">
             @{
                 var isGA = ViewData["dept"]?.ToString() == "General Administration";
-                var isAdmin = ViewData["role"]?.ToString() == "Admin";
+                var isAdmin = ViewData["role"]?.ToString() == "Admin" || ViewData["role"]?.ToString() == "User";
                 var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
             }
             @if (isGA && isApprover)
@@ -46,7 +46,7 @@
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
                         <a asp-controller="Home" asp-action="Index">
-                            <img src="~/images/s1_logo.png" class="logo" style="cursor: pointer;" />
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
                         </a>
                     </div>
 
@@ -200,7 +200,7 @@
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
                         <a asp-controller="Home" asp-action="Index">
-                            <img src="~/images/s1_logo.png" class="logo" style="cursor: pointer;" />
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
                         </a>
                     </div>
 
@@ -289,7 +289,7 @@
                             </div>
                         </ul>
 
-                        @* CarBooking - NO ManageCarApproval *@
+                        @* CarBooking*@
                         <ul class="list-unstyled components">
                             <li class="dd-btn list @ViewBag.CarBookingManagement">
                                 <span class="nav-link p-2">
@@ -326,7 +326,17 @@
                                             <span class="ps-2">Car Booking</span>
                                         </a>
                                     </li>
-                                    @* ManageCarApproval removed for non-approver GA *@
+                                    <li class="listli ms-3 m-2 @ViewBag.manageCarApproval">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCarApproval">
+                                            <span class="ps-2">
+                                                Manage Approval
+                                                @if (ViewBag.carPendingBookingNoti != null && ViewBag.carPendingBookingNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.carPendingBookingNoti</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
 
                                 </ul>
                             </div>
@@ -345,7 +355,7 @@
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
                         <a asp-controller="Home" asp-action="Index">
-                            <img src="~/images/s1_logo.png" class="logo" style="cursor: pointer;" />
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
                         </a>
                     </div>
 
@@ -479,7 +489,7 @@
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
                         <a asp-controller="Home" asp-action="Index">
-                            <img src="~/images/s1_logo.png" class="logo" style="cursor: pointer;" />
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
                         </a>
                     </div>
 
@@ -625,7 +635,7 @@
                 <nav id="sidebar" class="bg-navbar">
                     <div class="sidebar-header text-center">
                         <a asp-controller="Home" asp-action="Index">
-                            <img src="~/images/s1_logo.png" class="logo" style="cursor: pointer;" />
+                            <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
                         </a>
                     </div>
 

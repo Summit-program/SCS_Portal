@@ -2,6 +2,11 @@
 
 @{
     var culture = System.Globalization.CultureInfo.InvariantCulture;
+    var isAdmin = ViewData["role"]?.ToString() == "Admin";
+    var filterParam = isAdmin ? "false" : "true";
+    var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"];
+    var pendingColumns = isApprover ? "Select,ID,Title,Car,From,To,Employee,Actions" : "ID,Title,Car,From,To,Employee";
+    var pendingSortable = isApprover ? ",car_booking_id,car_booking_title,,car_booking_from,car_booking_to,," : "car_booking_id,car_booking_title,,car_booking_from,car_booking_to,";
 }
 
 <style>
@@ -43,23 +48,26 @@
     <div class="tab-pane fade show active" id="pending" role="tabpanel">
         <div class="d-flex justify-content-between align-items-center mb-2 px-2">
             <div class="d-flex gap-1">
-                <button type="button" class="btn btn-sm btn-primary" id="btnSelect" onclick="selectPendingData()">
-                    <i class="bi bi-check2-square"></i> Select
-                </button>
-                <button type="button" class="btn btn-sm btn-success d-none" id="btnApprove" onclick="approveSelected()" disabled>
-                    <i class="bi bi-person-check-fill"></i> Approve
-                </button>
-                <button type="button" class="btn btn-sm btn-danger d-none" id="btnReject" onclick="rejectSelected()" disabled>
-                    <i class="bi bi-person-fill-x"></i> Reject
-                </button>
+                @if (ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"])
+                {
+                    <button type="button" class="btn btn-sm btn-primary" id="btnSelect" onclick="selectPendingData()">
+                        <i class="bi bi-check2-square"></i> Select
+                    </button>
+                    <button type="button" class="btn btn-sm btn-success d-none" id="btnApprove" onclick="approveSelected()" disabled>
+                        <i class="bi bi-person-check-fill"></i> Approve
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger d-none" id="btnReject" onclick="rejectSelected()" disabled>
+                        <i class="bi bi-person-fill-x"></i> Reject
+                    </button>
+                }
             </div>
         </div>
 
         <datatable-server id="pendingTable"
                           api-url="/api/datatable/car-bookings"
-                          api-params='{"status":"pending"}'
-                          columns="Select,ID,Title,Car,From,To,Employee,Actions"
-                          sortable-columns=",car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,"
+                          api-params='{"status":"pending","filterByApprover":@filterParam}'
+                          columns="@pendingColumns"
+                          sortable-columns="@pendingSortable"
                           row-template="renderPendingRow"
                           page-size="10">
         </datatable-server>
@@ -69,7 +77,7 @@
     <div class="tab-pane fade" id="approved" role="tabpanel">
         <datatable-server id="approvedTable"
                           api-url="/api/datatable/car-bookings"
-                          api-params='{"status":"approved"}'
+                          api-params='{"status":"approved", "filterByApprover":@filterParam}'
                           columns="ID,Title,Car,From,To,Mileage,Employee,Approved By,Approved Date,Action"
                           sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,,car_booking_approved_on,"
                           row-template="renderApprovedRow"
@@ -81,7 +89,7 @@
     <div class="tab-pane fade" id="rejected" role="tabpanel">
         <datatable-server id="rejectedTable"
                           api-url="/api/datatable/car-bookings"
-                          api-params='{"status":"rejected"}'
+                          api-params='{"status":"rejected", "filterByApprover":@filterParam}'
                           columns="ID,Title,Car,From,To,Employee,Rejected By,Rejected Date"
                           sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,car_booking_approved_on"
                           row-template="renderRejectedRow"
@@ -93,7 +101,7 @@
     <div class="tab-pane fade" id="canceled" role="tabpanel">
         <datatable-server id="canceledTable"
                           api-url="/api/datatable/car-bookings"
-                          api-params='{"status":"canceled"}'
+                          api-params='{"status":"canceled", "filterByApprover":@filterParam}'
                           columns="ID,Title,Car,From,To,Employee,Canceled Date"
                           sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,car_booking_approved_on"
                           row-template="renderCanceledRow"
@@ -112,11 +120,37 @@
         }
 
         function renderPendingRow(item) {
-            const checkbox = `<input type="checkbox" class="pending-checkbox" value="${item.car_booking_id}" onclick="updateButtons()" disabled>`;
-            const approveBtn = `<button class="btn btn-sm btn-success me-1 approve-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-check-circle"></i></button>`;
-            const rejectBtn = `<button class="btn btn-sm btn-danger reject-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-x-circle"></i></button>`;
+            const isApprover = @((ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"]).ToString().ToLower());
 
-            return `<td>${checkbox}</td><td>${item.car_booking_id}</td><td>${escapeHtml(item.car_booking_title)}</td><td>${escapeHtml(item.car_plate)}</td><td>${item.car_booking_from}</td><td>${item.car_booking_to}</td><td>${escapeHtml(item.emp_name)}</td><td>${approveBtn}${rejectBtn}</td>`;
+            if (isApprover) {
+                const checkbox = item.can_approve
+                    ? `<input type="checkbox" class="pending-checkbox" value="${item.car_booking_id}" onclick="updateButtons()">`
+                    : `<input type="checkbox" class="pending-checkbox" value="${item.car_booking_id}" disabled>`;
+
+                const approveBtn = item.can_approve
+                    ? `<button class="btn btn-sm btn-success me-1 approve-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-check-circle"></i></button>`
+                    : `<button class="btn btn-sm btn-success me-1" disabled><i class="bi bi-check-circle"></i></button>`;
+
+                const rejectBtn = item.can_approve
+                    ? `<button class="btn btn-sm btn-danger reject-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-x-circle"></i></button>`
+                    : `<button class="btn btn-sm btn-danger" disabled><i class="bi bi-x-circle"></i></button>`;
+
+                return `<td>${checkbox}</td>
+                        <td>${item.car_booking_id}</td>
+                        <td>${escapeHtml(item.car_booking_title)}</td>
+                        <td>${escapeHtml(item.car_plate)}</td>
+                        <td>${item.car_booking_from}</td>
+                        <td>${item.car_booking_to}</td>
+                        <td>${escapeHtml(item.emp_name)}</td>
+                        <td>${approveBtn}${rejectBtn}</td>`;
+            } else {
+                return `<td>${item.car_booking_id}</td>
+                        <td>${escapeHtml(item.car_booking_title)}</td>
+                        <td>${escapeHtml(item.car_plate)}</td>
+                        <td>${item.car_booking_from}</td>
+                        <td>${item.car_booking_to}</td>
+                        <td>${escapeHtml(item.emp_name)}</td>`;
+            }
         }
 
         function renderApprovedRow(item) {
@@ -158,8 +192,9 @@
         }
 
         function fetchBadgeCounts() {
+            const filterByApprover = @filterParam;
             ['pending', 'approved', 'rejected', 'canceled'].forEach(status => {
-                fetch(`/api/datatable/car-bookings?status=${status}&pageSize=1`)
+                fetch(`/api/datatable/car-bookings?status=${status}&filterByApprover=${filterByApprover}&pageSize=1`)
                     .then(r => r.json())
                     .then(result => { if (result.success) document.getElementById(`badge-${status}`).textContent = result.totalCount; });
             });
@@ -180,7 +215,10 @@
 
             multiSelect: {
                 enable: function() {
-                    document.querySelectorAll('.pending-checkbox').forEach(cb => cb.disabled = false);
+                    // Only enable checkboxes that are not already disabled (i.e., can_approve = true)
+                    document.querySelectorAll('.pending-checkbox:not([disabled])').forEach(cb => {
+                        // These are already enabled, no need to do anything
+                    });
                     document.getElementById('btnSelect').classList.add('d-none');
                     document.getElementById('btnApprove').classList.remove('d-none');
                     document.getElementById('btnReject').classList.remove('d-none');
