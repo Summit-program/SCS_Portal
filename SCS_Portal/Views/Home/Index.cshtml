@@ -915,14 +915,14 @@
         <!-- Active Bookings -->
         <div class="stat-card">
             <div class="stat-card-header">
-                <span class="stat-card-title">Active Now</span>
+                <span class="stat-card-title">Active Bookings Now</span>
                 <div class="stat-card-icon" style="background: #fef3c7; color: #f59e0b;">
                     <i class="bi bi-clock-history"></i>
                 </div>
             </div>
             <div class="stat-card-value">@ViewBag.ActiveBookings</div>
             <div class="stat-card-trend trend-neutral">
-                <span style="color: #9ca3af;">Currently ongoing</span>
+                <span style="color: #9ca3af;">Rooms & Cars in use</span>
             </div>
         </div>
 
@@ -946,29 +946,29 @@
         <!-- Room KPIs -->
         <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
             <div class="kpi-value">@ViewBag.OccupancyRatePeriod<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-door-open"></i> Room Occupancy (@ViewBag.SelectedPeriod d)</div>
+            <div class="kpi-label"><i class="bi bi-door-open"></i> Room Usage Rate (Last @ViewBag.SelectedPeriod Days)</div>
         </div>
         <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
             <div class="kpi-value">@ViewBag.AvgMeetingDuration<span class="kpi-unit">hrs</span></div>
-            <div class="kpi-label"><i class="bi bi-clock"></i> Avg Room Duration</div>
+            <div class="kpi-label"><i class="bi bi-clock"></i> Avg Meeting Duration</div>
         </div>
         <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
             <div class="kpi-value">@ViewBag.CancellationRate<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-x-circle"></i> Room Cancellation</div>
+            <div class="kpi-label"><i class="bi bi-x-circle"></i> Room Cancellation Rate</div>
         </div>
 
         <!-- Car KPIs -->
         <div class="kpi-card" style="border-top: 3px solid #10b981;">
             <div class="kpi-value">@ViewBag.CarUtilizationRatePeriod<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-car-front"></i> Car Utilization (@ViewBag.SelectedPeriod d)</div>
+            <div class="kpi-label"><i class="bi bi-car-front"></i> Car Usage Rate (Last @ViewBag.SelectedPeriod Days)</div>
         </div>
         <div class="kpi-card" style="border-top: 3px solid #10b981;">
             <div class="kpi-value">@ViewBag.AvgCarBookingDuration<span class="kpi-unit">hrs</span></div>
-            <div class="kpi-label"><i class="bi bi-clock"></i> Avg Car Duration</div>
+            <div class="kpi-label"><i class="bi bi-clock"></i> Avg Car Booking Duration</div>
         </div>
         <div class="kpi-card" style="border-top: 3px solid #10b981;">
             <div class="kpi-value">@ViewBag.CarCancellationRate<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-x-circle"></i> Car Cancellation</div>
+            <div class="kpi-label"><i class="bi bi-x-circle"></i> Car Cancellation Rate</div>
         </div>
     </div>
 
@@ -1013,7 +1013,7 @@
                 <div class="dashboard-card">
                     <div class="card-header">
                         <div>
-                            <h3 class="card-title">Meeting Rooms</h3>
+                            <h3 class="card-title">Meeting Rooms Status</h3>
                             <div class="card-subtitle">Current Availability</div>
                         </div>
                         <span class="card-menu-btn">⋯</span>
@@ -1059,7 +1059,7 @@
                 <div class="dashboard-card">
                     <div class="card-header">
                         <div>
-                            <h3 class="card-title">Company Cars</h3>
+                            <h3 class="card-title">Company Cars Status</h3>
                             <div class="card-subtitle">Current Availability</div>
                         </div>
                         <span class="card-menu-btn">⋯</span>

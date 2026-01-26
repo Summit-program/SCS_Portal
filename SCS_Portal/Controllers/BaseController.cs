@@ -44,7 +44,7 @@ namespace SCS_Portal.Controllers
             }
             catch (Exception ex)
             {
-                writeEventLog(ex.Message);
+                //writeEventLog(ex.Message);
                 return RedirectToAction("Login", "Home");
             }
         }
@@ -671,61 +671,56 @@ namespace SCS_Portal.Controllers
 
         protected void writeEventLog(String Message)
         {
-            StreamWriter sw = null;
             try
             {
-                //SET IP ADDRESS
                 var username = HttpContext.Session.GetString("employee_id");
                 var ipAddress = HttpContext.Connection.RemoteIpAddress;
                 var forwardedIpAddress = HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
                 var clientIpAddress = !string.IsNullOrEmpty(forwardedIpAddress) ? forwardedIpAddress : ipAddress.ToString();
 
-                string Date = System.DateTime.Now.ToString("dd-MM-yyyy");
-                sw = new StreamWriter("C:\\Logs\\Personnel\\" + Date + ".txt", true);
-                sw.WriteLine(DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss") + " : " + username + "[" + clientIpAddress + "]" + "::" + Message);
-                sw.Flush();
-                sw.Close();
+                string logMessage = $"{DateTime.Now:dd-MM-yyyy HH:mm:ss} : {username}[{clientIpAddress}] :: {Message}";
+
+                // Just output to debug console instead of file
+                System.Diagnostics.Debug.WriteLine(logMessage);
+                Console.WriteLine(logMessage);
             }
             catch (Exception ex)
             {
-                string Date = System.DateTime.Now.ToString("dd-MM-yyyy");
-                sw = new StreamWriter("C:\\Logs\\Personnel\\" + Date + ".txt", true);
-                sw.WriteLine(DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss") + " : " + ex);
-                sw.Flush();
-                sw.Close();
+                // Silently fail
+                System.Diagnostics.Debug.WriteLine($"Logging failed: {ex.Message}");
             }
         }
-        protected void ServiceExportPDF(string filename, string datetime, string parameter1, string parameter2, string parameter3, string parameter4, string parameter5, string parameter6, string parameter7, string dbname)
-        {
-            // ระบุ path ที่ตั้งอยู่ของ service.exe
-            string servicePath = @"C:\ServiceExportPDF\ServiceExportPDF.exe";
-            //string servicePath = @"D:\ServiceExportPDF\ServiceExportPDF\bin\Release\ServiceExportPDF.exe";
+        //protected void ServiceExportPDF(string filename, string datetime, string parameter1, string parameter2, string parameter3, string parameter4, string parameter5, string parameter6, string parameter7, string dbname)
+        //{
+        //    // ระบุ path ที่ตั้งอยู่ของ service.exe
+        //    string servicePath = @"C:\ServiceExportPDF\ServiceExportPDF.exe";
+        //    //string servicePath = @"D:\ServiceExportPDF\ServiceExportPDF\bin\Release\ServiceExportPDF.exe";
 
-            string arguments = $"{filename} {datetime} {parameter1} {parameter2} {parameter3} {parameter4} {parameter5} {parameter6} {parameter7} {dbname}";
+        //    string arguments = $"{filename} {datetime} {parameter1} {parameter2} {parameter3} {parameter4} {parameter5} {parameter6} {parameter7} {dbname}";
 
-            ProcessStartInfo psi = new ProcessStartInfo
-            {
-                FileName = servicePath,
-                Arguments = arguments,
-                CreateNoWindow = true, // ไม่แสดงหน้าต่างของ process
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
+        //    ProcessStartInfo psi = new ProcessStartInfo
+        //    {
+        //        FileName = servicePath,
+        //        Arguments = arguments,
+        //        CreateNoWindow = true, // ไม่แสดงหน้าต่างของ process
+        //        UseShellExecute = false,
+        //        RedirectStandardOutput = true,
+        //        RedirectStandardError = true
+        //    };
 
-            using (Process process = new Process { StartInfo = psi })
-            {
-                // เริ่มต้น service
-                process.Start();
+        //    using (Process process = new Process { StartInfo = psi })
+        //    {
+        //        // เริ่มต้น service
+        //        process.Start();
 
-                // รอให้ .exe ทำงานเสร็จ
-                process.WaitForExit();
+        //        // รอให้ .exe ทำงานเสร็จ
+        //        process.WaitForExit();
 
-                // ตัวอย่าง: รอให้ process ทำงานเสร็จและดึง output
-                string output = process.StandardOutput.ReadToEnd();
-                string error = process.StandardError.ReadToEnd();
-            }
-        }
+        //        // ตัวอย่าง: รอให้ process ทำงานเสร็จและดึง output
+        //        string output = process.StandardOutput.ReadToEnd();
+        //        string error = process.StandardError.ReadToEnd();
+        //    }
+        //}
 
 
         //****************************************
