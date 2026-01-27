@@ -78,7 +78,7 @@
         <datatable-server id="approvedTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"approved", "filterByApprover":@filterParam}'
-                          columns="ID,Title,Car,From,To,Mileage,Employee,Approved By,Approved Date,Action"
+                          columns="ID,Title,Car,From,To,Mileage used,Employee,Approved By,Approved Date,Action"
                           sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,,car_booking_approved_on,"
                           row-template="renderApprovedRow"
                           page-size="10">

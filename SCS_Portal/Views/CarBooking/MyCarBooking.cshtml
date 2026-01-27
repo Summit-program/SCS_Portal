@@ -52,7 +52,7 @@
         <datatable-server id="approvedTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"approved","empId":@empId}'
-                          columns="ID,Title,Car,From,To,Returned,Mileage,Status,Return,Cancel"
+                          columns="ID,Title,Car,From,To,Returned,Mileage used,Status,Return,Cancel"
                           sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,,,,"
                           row-template="renderApprovedRow"
                           page-size="10">
@@ -167,7 +167,8 @@
             </div>
             <div class="col-md-6">
                 <label class="form-label">Mileage After <span class="text-danger">*</span></label>
-                <input type="number" class="form-control" name="car_mileage_after" id="return-mileage-after" required min="1">
+                <input type="text" class="form-control" id="return-mileage-after-display" required inputmode="numeric">
+                <input type="hidden" name="car_mileage_after" id="return-mileage-after">
             </div>
         </div>
     </form>
@@ -358,9 +359,11 @@
                     document.getElementById('return-booking-id').value = btn.dataset.bookingId;
                     document.getElementById('return-booking-title').value = btn.dataset.bookingTitle;
                     document.getElementById('return-car-name').value = btn.dataset.carName;
-                    document.getElementById('return-mileage-before').value = btn.dataset.mileageBefore + ' km';
+                    const mileageBefore = parseInt(btn.dataset.mileageBefore);
+                    document.getElementById('return-mileage-before').value = mileageBefore.toLocaleString() + ' km';
+                    document.getElementById('return-mileage-after-display').value = '';
                     document.getElementById('return-mileage-after').value = '';
-                    document.getElementById('return-mileage-after').min = parseInt(btn.dataset.mileageBefore) + 1;
+                    document.getElementById('return-mileage-after-display').dataset.min = mileageBefore + 1;
                     document.getElementById('return-booking-from').value = btn.dataset.bookingFrom;
                     const to = new Date(btn.dataset.bookingTo);
                     document.getElementById('return-date').value = to.toISOString().split('T')[0];
@@ -373,6 +376,23 @@
                     ['return-date','return-hour','return-minute'].forEach(id => {
                         document.getElementById(id)?.addEventListener('change', () => self.updateHidden());
                     });
+
+                    // Format mileage after with commas as user types
+                    const display = document.getElementById('return-mileage-after-display');
+                    const hidden = document.getElementById('return-mileage-after');
+                    if (display) {
+                        display.addEventListener('input', function() {
+                            const raw = this.value.replace(/[^0-9]/g, '');
+                            const num = parseInt(raw);
+                            if (raw && !isNaN(num)) {
+                                this.value = num.toLocaleString();
+                                hidden.value = num;
+                            } else {
+                                this.value = '';
+                                hidden.value = '';
+                            }
+                        });
+                    }
                 },
                 updateHidden: function() {
                     const d = document.getElementById('return-date').value, h = document.getElementById('return-hour').value, m = document.getElementById('return-minute').value;
@@ -380,6 +400,25 @@
                 },
                 submit: function() {
                     const form = document.getElementById('updateReturnForm');
+                    const display = document.getElementById('return-mileage-after-display');
+                    const hidden = document.getElementById('return-mileage-after');
+                    const raw = parseInt(hidden.value);
+
+                    if (!raw || isNaN(raw) || raw <= 0) {
+                        display.setCustomValidity('Please enter mileage after');
+                        form.reportValidity();
+                        display.setCustomValidity('');
+                        return;
+                    }
+
+                    const minVal = parseInt(display.dataset.min);
+                    if (raw < minVal) {
+                        display.setCustomValidity('Mileage after must be greater than mileage before (' + (minVal - 1).toLocaleString() + ' km)');
+                        form.reportValidity();
+                        display.setCustomValidity('');
+                        return;
+                    }
+
                     if (!form.checkValidity()) { form.reportValidity(); return; }
                     $.ajax({
                         url: MyCarBooking.data.urls.updateReturn, type: 'POST', data: new FormData(form), processData: false, contentType: false,

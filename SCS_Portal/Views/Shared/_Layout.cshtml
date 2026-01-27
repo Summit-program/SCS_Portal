@@ -38,7 +38,7 @@
         <div class="wrapper">
             @{
                 var isGA = ViewData["dept"]?.ToString() == "General Administration";
-                var isAdmin = ViewData["role"]?.ToString() == "Admin" || ViewData["role"]?.ToString() == "User";
+                var isAdmin = ViewData["role"]?.ToString() == "Admin";
                 var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
             }
             @if (isGA && isApprover)
