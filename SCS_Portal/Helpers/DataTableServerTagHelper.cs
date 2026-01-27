@@ -88,7 +88,7 @@ namespace SCS_Portal.Helpers
             {
                 html.AppendLine($@"
                 <div class=""d-flex justify-content-end mb-3"">
-                    <div class=""col-3"">
+                    <div class=""col-12 col-md-4 col-lg-3"">
                         <div class=""input-group input-group-sm"">
                             <input type=""text"" class=""form-control"" placeholder=""Search..."" id=""{Id}-search"">
                             <button class=""btn btn-dark"" type=""button""><i class=""bi bi-search""></i></button>
@@ -139,11 +139,11 @@ namespace SCS_Portal.Helpers
 
             // Pagination controls
             html.AppendLine($@"
-            <div class=""d-flex justify-content-between align-items-center mt-3"">
-                <div class=""d-flex align-items-center gap-2"">
+            <div class=""d-flex flex-column flex-md-row justify-content-between align-items-center mt-3 gap-2"">
+                <div class=""d-flex align-items-center gap-2 order-2 order-md-1"">
                     <div id=""{Id}-info"" class=""text-muted small"">Loading...</div>
                     <div class=""d-flex align-items-center gap-1 ms-3"">
-                        <span class=""text-muted small"">Show:</span>
+                        <span class=""text-muted small d-none d-md-inline"">Show:</span>
                         <select id=""{Id}-pageSize"" class=""form-select form-select-sm"" style=""width:auto"">
                             <option value=""5"" {(PageSize == 5 ? "selected" : "")}>5</option>
                             <option value=""10"" {(PageSize == 10 ? "selected" : "")}>10</option>
@@ -152,7 +152,7 @@ namespace SCS_Portal.Helpers
                         </select>
                     </div>
                 </div>
-                <ul class=""pagination mb-0"" id=""{Id}-pagination""></ul>
+                <ul class=""pagination pagination-sm mb-0 order-1 order-md-2"" id=""{Id}-pagination""></ul>
             </div>");
 
             // JavaScript
@@ -468,9 +468,14 @@ function renderTable(data) {{
 #{Id}-wrapper .card-view {{ display: none; }}
 
 /* Mobile: Hide table, show cards */
-@@media (max-width: 768px) {{
+@media (max-width: 768px) {{
     #{Id}-wrapper .table-view {{ display: none !important; }}
     #{Id}-wrapper .card-view {{ display: block !important; }}
+    #{Id}-wrapper .data-card {{ padding: 0.75rem; }}
+    #{Id}-wrapper .card-row {{ flex-wrap: wrap; gap: 0.25rem; }}
+    #{Id}-wrapper .card-label {{ flex: 0 0 100%; font-size: 0.75rem; color: #6c757d; }}
+    #{Id}-wrapper .card-value {{ flex: 0 0 100%; text-align: left; font-size: 0.875rem; }}
+    #{Id}-wrapper .card-value .btn {{ padding: 0.5rem 0.75rem; margin: 0.125rem; }}
 }}
 </style>";
         }

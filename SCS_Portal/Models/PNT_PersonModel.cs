@@ -22,6 +22,7 @@ namespace SCS_Portal.Models
         public decimal PositionID { get; set; }
         [Column("Cmb4ID")]
         public decimal GroupCode { get; set; }
+        public bool ResignStatus { get; set; }
 
     }
 }

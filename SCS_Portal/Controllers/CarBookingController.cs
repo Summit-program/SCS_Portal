@@ -530,11 +530,15 @@ namespace SCS_Portal.Controllers
 
                         if (approveGroup?.personid1 != null)
                         {
-                            // Get person1's email from Authorize table
-                            var person1Email = _s1context.MasAuthorize
-                                .Where(a => a.personID == approveGroup.personid1 && a.is_active == true && !string.IsNullOrEmpty(a.email))
-                                .Select(a => a.email)
-                                .FirstOrDefault();
+                            var person1Email = _tigercontext.PNT_PersonDetail
+                              .Where(p => p.PersonID == approveGroup.personid1 && !string.IsNullOrEmpty(p.Email))
+                              .Join(_tigercontext.PNT_Person,
+                                  pd => pd.PersonID,
+                                  p => p.PersonID,
+                                  (pd, p) => new { pd.Email, p.ResignStatus })
+                              .Where(x => x.ResignStatus == true) 
+                              .Select(x => x.Email)
+                              .FirstOrDefault();
 
                             if (!string.IsNullOrEmpty(person1Email))
                             {
@@ -815,11 +819,11 @@ namespace SCS_Portal.Controllers
                 }
 
                 var currentUser = _tigercontext.PNT_Person
-                    .FirstOrDefault(p => p.PersonCode == employee_id);
+                    .FirstOrDefault(p => p.PersonCode == employee_id && p.ResignStatus == true);
 
                 if (currentUser == null)
                 {
-                    return Json(new { success = false, message = "User not found" });
+                    return Json(new { success = false, message = "User not found or inactive" });
                 }
 
                 // Authorization check for approve/reject: must be approver for requester's group

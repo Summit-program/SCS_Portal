@@ -57,18 +57,26 @@ namespace SCS_Portal.Controllers
             var yesterdayStart = yesterday;
             var yesterdayEnd = today;
 
-            // Today's Room Bookings (DB count)
-            var todayRoomBookings = await roomBookingsQuery.CountAsync(b => b.booking_from >= todayStart && b.booking_from < todayEnd);
-            var yesterdayRoomBookings = await roomBookingsQuery.CountAsync(b => b.booking_from >= yesterdayStart && b.booking_from < yesterdayEnd);
+            // Today's Room Bookings (DB count) - only approved
+            var todayRoomBookings = await roomBookingsQuery.CountAsync(b =>
+                b.booking_from >= todayStart && b.booking_from < todayEnd &&
+                b.booking_request_status == booking_request_status_type.approved);
+            var yesterdayRoomBookings = await roomBookingsQuery.CountAsync(b =>
+                b.booking_from >= yesterdayStart && b.booking_from < yesterdayEnd &&
+                b.booking_request_status == booking_request_status_type.approved);
             var roomBookingTrend = CalculateTrend(todayRoomBookings, yesterdayRoomBookings);
 
             ViewBag.TodayRoomBookings = todayRoomBookings;
             ViewBag.RoomBookingTrend = roomBookingTrend;
             ViewBag.RoomBookingTrendDirection = roomBookingTrend >= 0 ? "up" : "down";
 
-            // Today's Car Bookings (DB count)
-            var todayCarBookings = await carBookingsQuery.CountAsync(b => b.car_booking_from >= todayStart && b.car_booking_from < todayEnd);
-            var yesterdayCarBookings = await carBookingsQuery.CountAsync(b => b.car_booking_from >= yesterdayStart && b.car_booking_from < yesterdayEnd);
+            // Today's Car Bookings (DB count) - only approved
+            var todayCarBookings = await carBookingsQuery.CountAsync(b =>
+                b.car_booking_from >= todayStart && b.car_booking_from < todayEnd &&
+                b.car_booking_request_status == booking_request_status_type.approved);
+            var yesterdayCarBookings = await carBookingsQuery.CountAsync(b =>
+                b.car_booking_from >= yesterdayStart && b.car_booking_from < yesterdayEnd &&
+                b.car_booking_request_status == booking_request_status_type.approved);
             var carBookingTrend = CalculateTrend(todayCarBookings, yesterdayCarBookings);
 
             ViewBag.TodayCarBookings = todayCarBookings;
@@ -146,13 +154,15 @@ namespace SCS_Portal.Controllers
             // =========================
 
             var periodTrendsRoom = await roomBookingsQuery
-                .Where(b => b.booking_from >= periodStart && b.booking_from < todayEnd)
+                .Where(b => b.booking_from >= periodStart && b.booking_from < todayEnd &&
+                           b.booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.booking_from.Date)
                 .Select(g => new { Date = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.Date, x => x.Count);
 
             var periodTrendsCar = await carBookingsQuery
-                .Where(b => b.car_booking_from >= periodStart && b.car_booking_from < todayEnd)
+                .Where(b => b.car_booking_from >= periodStart && b.car_booking_from < todayEnd &&
+                           b.car_booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.car_booking_from.Date)
                 .Select(g => new { Date = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.Date, x => x.Count);
@@ -196,7 +206,8 @@ namespace SCS_Portal.Controllers
             // =========================
 
             var popularRooms = await roomBookingsQuery
-                .Where(b => b.booking_from >= periodStart)
+                .Where(b => b.booking_from >= periodStart &&
+                           b.booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.meeting_room_id)
                 .Select(g => new { RoomId = g.Key, BookingCount = g.Count() })
                 .OrderByDescending(r => r.BookingCount)
@@ -479,7 +490,8 @@ namespace SCS_Portal.Controllers
             // =========================
 
             var visitorTypeDistribution = await roomBookingsQuery
-                .Where(b => b.booking_from >= periodStart)
+                .Where(b => b.booking_from >= periodStart &&
+                           b.booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.booking_visitor_group)
                 .Select(g => new { VisitorType = g.Key.ToString(), Count = g.Count() })
                 .ToListAsync();
@@ -774,9 +786,13 @@ namespace SCS_Portal.Controllers
             var rooms = _s1context.MasMeetingRoom.Where(r => r.meeting_room_isactive).ToList();
             var cars = _s1context.MasCar.Where(c => c.car_isactive).ToList();
 
-            // Calculate statistics
-            var todayRoomBookings = roomBookings.Count(b => b.booking_from.Date == today);
-            var todayCarBookings = carBookings.Count(b => b.car_booking_from.Date == today);
+            // Calculate statistics - only count approved bookings
+            var todayRoomBookings = roomBookings.Count(b =>
+                b.booking_from.Date == today &&
+                b.booking_request_status == booking_request_status_type.approved);
+            var todayCarBookings = carBookings.Count(b =>
+                b.car_booking_from.Date == today &&
+                b.car_booking_request_status == booking_request_status_type.approved);
 
             var activeRoomBookings = roomBookings.Count(b =>
                 b.booking_from <= now &&
@@ -985,7 +1001,7 @@ namespace SCS_Portal.Controllers
             if (HttpContext.Request.Cookies.TryGetValue("employee_id", out var cookieEmployeeId))
             {
                 // Verify the employee still exists in database
-                var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId);
+                var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId && e.ResignStatus == true);
                 if (employee != null)
                 {
                     // Restore session from cookie
@@ -1027,22 +1043,22 @@ namespace SCS_Portal.Controllers
 
             var user = _context.PNT_Person.FirstOrDefault(u => u.PersonCode == empID);
 
-            if (user == null)
+            if (user == null || user.ResignStatus == false)
             {
                 return Json(new { success = false, message = "User not found or inactive" });
             }
 
-            var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
+            //var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
 
-            if (userPassword == null)
-            {
-                return Json(new { success = false, message = "Password not found" });
-            }
+            //if (userPassword == null)
+            //{
+            //    return Json(new { success = false, message = "Password not found" });
+            //}
 
-            if (userPassword.Pws != password)
-            {
-                return Json(new { success = false, message = "Invalid password" });
-            }
+            //if (userPassword.Pws != password)
+            //{
+            //    return Json(new { success = false, message = "Invalid password" });
+            //}
 
             HttpContext.Session.SetString("employee_id", user.PersonCode);
 

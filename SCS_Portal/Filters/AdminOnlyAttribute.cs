@@ -21,9 +21,9 @@ namespace SCS_Portal.Filters
             var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
             var s1context = httpContext.RequestServices.GetService<S1DigitalizeDBContext>();
 
-            // Query 1: Get employee from ApplicationDBContext
+            // Query 1: Get employee from ApplicationDBContext (must be active)
             var employee = dbContext.PNT_Person
-                .FirstOrDefault(x => x.PersonCode == employee_id);
+                .FirstOrDefault(x => x.PersonCode == employee_id && x.ResignStatus == true);
 
             if (employee == null)
             {
@@ -63,9 +63,9 @@ namespace SCS_Portal.Filters
 
             var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
 
-            // Query 1: Get employee from ApplicationDBContext
+            // Query 1: Get employee from ApplicationDBContext (must be active)
             var employee = dbContext.PNT_Person
-                .FirstOrDefault(x => x.PersonCode == employee_id);
+                .FirstOrDefault(x => x.PersonCode == employee_id && x.ResignStatus == true);
 
             if (employee == null)
             {
@@ -148,9 +148,9 @@ namespace SCS_Portal.Filters
             var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
             var s1context = httpContext.RequestServices.GetService<S1DigitalizeDBContext>();
 
-            // Query 1: Get employee from ApplicationDBContext
+            // Query 1: Get employee from ApplicationDBContext (must be active)
             var employee = dbContext.PNT_Person
-                .FirstOrDefault(x => x.PersonCode == employee_id);
+                .FirstOrDefault(x => x.PersonCode == employee_id && x.ResignStatus == true);
 
             if (employee == null)
             {

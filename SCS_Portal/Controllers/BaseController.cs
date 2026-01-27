@@ -65,7 +65,7 @@ namespace SCS_Portal.Controllers
             }
 
             var employee = _contextemp.PNT_Person
-                //.Join(_contextemp.MasPosition, emp => emp.position_id, pos => pos.position_id, (emp, pos) => new { emp, pos })
+                .Where(emp => emp.ResignStatus == true)  // Only active employees
                 .Join(_contextemp.PNM_Dept,
                     emp => emp.deptID,
                     dept => dept.deptID,
