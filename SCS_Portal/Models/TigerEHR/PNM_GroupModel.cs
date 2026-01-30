@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace SCS_Portal.Models
+namespace SCS_Portal.Models.TigerEHR
 {
     [Table("PNM_Cmb4")]
     public class PNM_GroupModel

@@ -40,8 +40,7 @@
         <datatable-server id="pendingTable"
                         api-url="/api/datatable/bookings"
                         api-params='{"status":"pending","empId":@empId}'
-                        columns="ID,Title,Room,From,To,Visitor Group,Participants,Edit,Cancel"
-                        sortable-columns="booking_id,booking_title,,booking_from,booking_to,,,,"
+                        columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Visitor Group, Participants, Edit, Cancel"
                         row-template="renderPendingRow"
                         page-size="10">
         </datatable-server>
@@ -52,8 +51,7 @@
         <datatable-server id="approvedTable"
                         api-url="/api/datatable/bookings"
                         api-params='{"status":"approved","empId":@empId}'
-                        columns="ID,Title,Room,From,To,Visitor Group,Participants,Approved By,Approved Date,Actions"
-                        sortable-columns="booking_id,booking_title,,booking_from,booking_to,,,,booking_approved_on,"
+                        columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Visitor Group, Participants, Approved By, Approved Date:booking_approved_on, Actions"
                         row-template="renderApprovedRow"
                         page-size="10">
         </datatable-server>
@@ -64,8 +62,7 @@
         <datatable-server id="rejectedTable"
                         api-url="/api/datatable/bookings"
                         api-params='{"status":"rejected","empId":@empId}'
-                        columns="ID,Title,Room,From,To,Visitor Group,Participants,Rejected By,Rejected Date"
-                        sortable-columns="booking_id,booking_title,,booking_from,booking_to,,,,booking_approved_on"
+                        columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Visitor Group, Participants, Rejected By, Rejected Date:booking_approved_on"
                         row-template="renderRejectedRow"
                         page-size="10">
         </datatable-server>
@@ -76,8 +73,7 @@
         <datatable-server id="canceledTable"
                         api-url="/api/datatable/bookings"
                         api-params='{"status":"canceled","empId":@empId}'
-                        columns="ID,Title,Room,From,To,Visitor Group,Participants,Canceled On"
-                        sortable-columns="booking_id,booking_title,,booking_from,booking_to,,,booking_approved_on"
+                        columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Visitor Group, Participants, Canceled On:booking_approved_on"
                         row-template="renderCanceledRow"
                         page-size="10">
         </datatable-server>

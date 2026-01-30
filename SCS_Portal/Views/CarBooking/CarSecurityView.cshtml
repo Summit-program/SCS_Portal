@@ -1,0 +1,697 @@
+@model List<TrnCarBookingModel>
+@using SCS_Portal.Models.CarBooking
+@using SCS_Portal.Models.Enums
+
+@{
+    ViewData["HideNavbar"] = true;
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+    var cars = ViewBag.Cars as List<MasCarModel> ?? new List<MasCarModel>();
+    var empNames = ViewBag.EmpNames as Dictionary<string, string> ?? new Dictionary<string, string>();
+    var allBookings = Model.OrderBy(b => b.car_booking_from).ToList();
+}
+
+<meta http-equiv="refresh" content="300">
+
+<link rel="stylesheet" href="~/css/calendar.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
+
+<style>
+    body {
+        background-color: #1a1a2e !important;
+        color: #e0e0e0;
+        overflow-x: hidden;
+    }
+
+    .security-header {
+        background: linear-gradient(135deg, #0f3460, #16213e);
+        padding: 16px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 3px solid #e94560;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .security-header h4 {
+        margin: 0;
+        color: #fff;
+        font-weight: 700;
+        font-size: 1.3rem;
+    }
+
+    .security-header .clock-area {
+        text-align: right;
+        color: #e0e0e0;
+    }
+
+    .security-header .clock-time {
+        font-size: 2rem;
+        font-weight: 700;
+        font-family: 'Courier New', monospace;
+        color: #00d4ff;
+    }
+
+    .security-header .clock-date {
+        font-size: 0.9rem;
+        color: #aaa;
+    }
+
+    .car-timeline-row {
+        display: flex;
+        align-items: stretch;
+        background: #16213e;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        border: 1px solid #0f3460;
+        overflow: hidden;
+    }
+
+    .car-info-col {
+        width: 200px;
+        min-width: 200px;
+        padding: 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-right: 2px solid #0f3460;
+        background: #1a1a2e;
+    }
+
+    .car-info-col img {
+        width: 60px;
+        height: 45px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid #333;
+    }
+
+    .car-info-col .car-details {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .car-info-col .car-plate {
+        font-weight: 700;
+        color: #00d4ff;
+        font-size: 0.85rem;
+    }
+
+    .car-info-col .car-name {
+        font-size: 0.75rem;
+        color: #aaa;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .timeline-col {
+        flex: 1;
+        padding: 8px 12px;
+        position: relative;
+    }
+
+    .sec-timeline-wrapper {
+        position: relative;
+    }
+
+    .sec-timeline-hours {
+        display: flex;
+        position: relative;
+        height: 20px;
+        border-bottom: 1px solid #333;
+    }
+
+    .sec-hour-label {
+        flex: 1;
+        position: relative;
+        font-size: 0.65rem;
+        color: #bbb;
+        text-align: left;
+        padding-left: 2px;
+    }
+
+    .sec-hour-label::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 14px;
+        width: 1px;
+        height: 6px;
+        background-color: #444;
+    }
+
+    .sec-timeline-track {
+        position: relative;
+        height: 36px;
+        background-color: #1a1a2e;
+        border-radius: 4px;
+        margin-top: 3px;
+    }
+
+    .sec-booking-block {
+        position: absolute;
+        height: 28px;
+        top: 4px;
+        background-color: #28a745;
+        border: 1px solid #1e7e34;
+        border-radius: 4px;
+        color: white;
+        font-size: 0.7rem;
+        padding: 2px 6px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: default;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        z-index: 2;
+    }
+
+    .sec-booking-block:hover {
+        z-index: 10;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .sec-current-time-line {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background-color: #e94560;
+        z-index: 5;
+    }
+
+    .sec-current-time-line::before {
+        content: '';
+        position: absolute;
+        top: -4px;
+        left: -4px;
+        width: 10px;
+        height: 10px;
+        background-color: #e94560;
+        border-radius: 50%;
+    }
+
+    .booking-table-section {
+        background: #16213e;
+        border-radius: 8px;
+        border: 1px solid #0f3460;
+        overflow: hidden;
+    }
+
+    .booking-table-section .table {
+        color: #e0e0e0;
+        margin-bottom: 0;
+    }
+
+    .booking-table-section .table thead th {
+        background: #0f3460;
+        color: #00d4ff;
+        border-color: #1a1a2e;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    .booking-table-section .table tbody td {
+        border-color: #1a1a2e;
+        font-size: 0.85rem;
+        vertical-align: middle;
+    }
+
+    .booking-table-section .table tbody tr:hover {
+        background-color: #1a1a2e;
+    }
+
+    .badge-upcoming { background-color: #0d6efd; }
+    .badge-inuse { background-color: #28a745; }
+    .badge-notreturned { background-color: #dc3545; }
+    .badge-returned { background-color: #28a745; }
+    .badge-returnedlate { background-color: #fd7e14; }
+
+    .sec-tooltip {
+        position: absolute;
+        background: #0f3460;
+        color: #fff;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        z-index: 100;
+        pointer-events: none;
+        white-space: nowrap;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        border: 1px solid #00d4ff;
+        display: none;
+    }
+
+    .no-bookings-msg {
+        text-align: center;
+        color: #666;
+        padding: 20px;
+        font-size: 0.9rem;
+    }
+
+    .table-section-header {
+        background: #0f3460;
+        color: #00d4ff;
+        font-weight: 700;
+        font-size: 1rem;
+        padding: 10px 16px;
+        border-bottom: 2px solid #e94560;
+    }
+
+    .booking-table-section .table thead th {
+        position: sticky;
+        top: 0;
+        padding: 10px 12px;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .booking-table-section .table tbody td {
+        padding: 10px 12px;
+        font-weight: 700;
+    }
+
+    .booking-table-section .table tbody tr {
+        border-bottom: 1px solid #0f3460;
+    }
+
+    .row-num {
+        color: #555;
+        font-weight: 600;
+    }
+
+    .car-plate-cell {
+        color: #00d4ff;
+        font-weight: 600;
+    }
+
+    .car-plate-cell-table {
+        color: #0f3460;
+        font-weight: 600;
+    }
+
+    .time-cell {
+        font-family: 'Courier New', monospace;
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #fff;
+    }
+
+    .badge {
+        font-size: 0.75rem;
+        padding: 5px 10px;
+    }
+
+    /* ===== Mobile: <= 768px ===== */
+    @@media (max-width: 768px) {
+        .security-header {
+            flex-direction: column;
+            text-align: center;
+            padding: 12px 16px;
+            gap: 6px;
+        }
+
+        .security-header h4 {
+            font-size: 1rem;
+        }
+
+        .security-header .clock-area {
+            text-align: center;
+        }
+
+        .security-header .clock-time {
+            font-size: 1.4rem;
+        }
+
+        .security-header .clock-date {
+            font-size: 0.75rem;
+        }
+
+        .car-timeline-row {
+            flex-direction: column;
+        }
+
+        .car-info-col {
+            width: 100%;
+            min-width: unset;
+            border-right: none;
+            border-bottom: 2px solid #0f3460;
+            padding: 8px 10px;
+        }
+
+        .timeline-col {
+            padding: 6px 8px;
+            overflow-x: auto;
+        }
+
+        .sec-timeline-wrapper {
+            min-width: 500px;
+        }
+
+        .sec-hour-label {
+            font-size: 0.55rem;
+        }
+
+        /* Table: hide Reason column, shrink text */
+        .booking-table-section .table thead th:nth-child(5),
+        .booking-table-section .table tbody td:nth-child(5) {
+            display: none;
+        }
+
+        .booking-table-section .table thead th {
+            font-size: 0.7rem;
+            padding: 6px 4px;
+        }
+
+        .booking-table-section .table tbody td {
+            font-size: 0.75rem;
+            padding: 6px 4px;
+        }
+
+        .time-cell {
+            font-size: 0.75rem;
+        }
+
+        .table-section-header {
+            font-size: 0.85rem;
+            padding: 8px 12px;
+        }
+    }
+
+    /* ===== Small mobile: <= 480px ===== */
+    @@media (max-width: 480px) {
+        .security-header h4 {
+            font-size: 0.85rem;
+        }
+
+        .security-header .clock-time {
+            font-size: 1.2rem;
+        }
+
+        .car-info-col img {
+            width: 40px;
+            height: 30px;
+        }
+
+        .car-info-col .car-plate {
+            font-size: 0.75rem;
+        }
+
+        .car-info-col .car-name {
+            font-size: 0.65rem;
+        }
+
+        /* Table: also hide # and Title columns */
+        .booking-table-section .table thead th:nth-child(1),
+        .booking-table-section .table tbody td:nth-child(1),
+        .booking-table-section .table thead th:nth-child(4),
+        .booking-table-section .table tbody td:nth-child(4) {
+            display: none;
+        }
+
+        .booking-table-section .table thead th {
+            font-size: 0.65rem;
+            padding: 4px 3px;
+        }
+
+        .booking-table-section .table tbody td {
+            font-size: 0.7rem;
+            padding: 4px 3px;
+        }
+
+        .badge {
+            font-size: 0.65rem;
+            padding: 3px 6px;
+        }
+    }
+</style>
+
+<div class="security-header">
+    <div>
+        <h4><i class="fas fa-shield-alt me-2"></i>Car Booking &mdash; Security Monitor</h4>
+    </div>
+    <div class="clock-area">
+        <div class="clock-time" id="liveClock">--:--:--</div>
+        <div class="clock-date" id="liveDate">--</div>
+    </div>
+</div>
+
+<div class="container-fluid py-3">
+    @if (!cars.Any())
+    {
+        <div class="no-bookings-msg">No active cars configured.</div>
+    }
+    else
+    {
+        <div class="mb-4">
+            @foreach (var car in cars)
+            {
+                var carBookings = Model.Where(b => b.car_id == car.car_id).ToList();
+                <div class="car-timeline-row">
+                    <div class="car-info-col">
+                        @if (!string.IsNullOrEmpty(car.car_image))
+                        {
+                            <img src="~/@car.car_image" alt="@car.car_license_plate" />
+                        }
+                        else
+                        {
+                            <div style="width:60px;height:45px;background:#333;border-radius:6px;display:flex;align-items:center;justify-content:center;">
+                                <i class="fas fa-car" style="color:#666;"></i>
+                            </div>
+                        }
+                        <div class="car-details">
+                            <div class="car-plate">@car.car_license_plate</div>
+                            <div class="car-name">@car.car_make @car.car_model</div>
+                        </div>
+                    </div>
+                    <div class="timeline-col">
+                        <div class="sec-timeline-wrapper">
+                            <div class="sec-timeline-hours">
+                                @for (int h = 6; h <= 21; h++)
+                                {
+                                    <div class="sec-hour-label">@(h.ToString("00")):00</div>
+                                }
+                            </div>
+                            <div class="sec-timeline-track" data-car-id="@car.car_id">
+                                @foreach (var booking in carBookings)
+                                {
+                                    var todayStart = DateTime.Today;
+                                    var todayEnd = DateTime.Today.AddDays(1);
+                                    var displayStart = booking.car_booking_from < todayStart ? todayStart : booking.car_booking_from;
+                                    var displayEnd = booking.car_booking_to > todayEnd ? todayEnd : booking.car_booking_to;
+
+                                    var startMinutes = displayStart.Hour * 60 + displayStart.Minute;
+                                    var endMinutes = displayEnd.Hour * 60 + displayEnd.Minute;
+
+                                    if (startMinutes < 360) { startMinutes = 360; }
+                                    if (endMinutes > 1320) { endMinutes = 1320; }
+                                    if (endMinutes <= startMinutes) { continue; }
+
+                                    var leftPct = (double)(startMinutes - 360) / 960 * 100;
+                                    var widthPct = (double)(endMinutes - startMinutes) / 960 * 100;
+
+                                    var empKey = booking.emp_id.ToString();
+                                    var empName = empNames.ContainsKey(empKey) ? empNames[empKey] : "Employee #" + booking.emp_id;
+                                    var tooltipText = $"{booking.car_booking_title} | {empName} | {booking.car_booking_from.ToString("HH:mm", culture)} - {booking.car_booking_to.ToString("HH:mm", culture)}";
+
+                                    <div class="sec-booking-block"
+                                         style="left: @(leftPct.ToString("F2", culture))%; width: @(widthPct.ToString("F2", culture))%;"
+                                         data-tooltip="@tooltipText"
+                                         data-block-from="@booking.car_booking_from.ToString("o")"
+                                         data-block-to="@booking.car_booking_to.ToString("o")"
+                                         data-block-returned="@(booking.car_returned_date.HasValue ? booking.car_returned_date.Value.ToString("o") : "")"
+                                         onmouseenter="showTooltip(event, this)"
+                                         onmouseleave="hideTooltip()">
+                                        @booking.car_booking_title - @empName
+                                    </div>
+                                }
+                                <div class="sec-current-time-line" data-time-line="true" style="display:none;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (allBookings.Any())
+        {
+            <div class="booking-table-section">
+                <div class="table-section-header">
+                    <i class="fas fa-list me-2"></i>Today's Bookings
+                </div>
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width:5%" class="text-center">#</th>
+                            <th style="width:14%">Car</th>
+                            <th style="width:16%">Booked By</th>
+                            <th style="width:18%">Title</th>
+                            <th style="width:17%">Reason</th>
+                            <th style="width:10%">From</th>
+                            <th style="width:10%">To</th>
+                            <th style="width:10%" class="text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ var rowNum = 0; }
+                        @foreach (var booking in allBookings)
+                        {
+                            rowNum++;
+                            var car = cars.FirstOrDefault(c => c.car_id == booking.car_id);
+                            var empKey = booking.emp_id.ToString();
+                            var empName = empNames.ContainsKey(empKey) ? empNames[empKey] : "Employee #" + booking.emp_id;
+
+                            <tr>
+                                <td class="text-center row-num">@rowNum</td>
+                                <td>
+                                    <span class="car-plate-cell-table">@(car?.car_license_plate ?? "N/A")</span>
+                                    <br />
+                                    <small class="text-muted">@(car?.car_make) @(car?.car_model)</small>
+                                </td>
+                                <td>@empName</td>
+                                <td>@booking.car_booking_title</td>
+                                <td><small>@(booking.car_booking_reason ?? "-")</small></td>
+                                <td class="time-cell">@booking.car_booking_from.ToString("HH:mm", culture)</td>
+                                <td class="time-cell">@booking.car_booking_to.ToString("HH:mm", culture)</td>
+                                <td class="text-center">
+                                    <span class="badge status-badge"
+                                          data-from="@booking.car_booking_from.ToString("o")"
+                                          data-to="@booking.car_booking_to.ToString("o")"
+                                          data-returned="@(booking.car_returned_date.HasValue ? booking.car_returned_date.Value.ToString("o") : "")">
+                                        --
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="no-bookings-msg">No approved bookings for today.</div>
+        }
+    }
+</div>
+
+<div class="sec-tooltip" id="secTooltip"></div>
+
+<script>
+    // Live clock - update every second
+    function updateClock() {
+        var now = new Date();
+        var h = String(now.getHours()).padStart(2, '0');
+        var m = String(now.getMinutes()).padStart(2, '0');
+        var s = String(now.getSeconds()).padStart(2, '0');
+        document.getElementById('liveClock').textContent = h + ':' + m + ':' + s;
+
+        var options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        document.getElementById('liveDate').textContent = now.toLocaleDateString('en-US', options);
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Collect future booking_from and booking_to times for auto-refresh
+    var pageLoadTime = Date.now();
+    var bookingTriggerTimes = [];
+    document.querySelectorAll('.status-badge').forEach(function (badge) {
+        var from = new Date(badge.getAttribute('data-from'));
+        var to = new Date(badge.getAttribute('data-to'));
+        if (!isNaN(from.getTime()) && from.getTime() > pageLoadTime) { bookingTriggerTimes.push(from.getTime()); }
+        if (!isNaN(to.getTime()) && to.getTime() > pageLoadTime) { bookingTriggerTimes.push(to.getTime()); }
+    });
+
+    // Red time line + status badges - update every 60 seconds
+    function updateTimelineAndStatus() {
+        var now = new Date();
+        var nowMs = now.getTime();
+        var currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+        var timeLines = document.querySelectorAll('[data-time-line="true"]');
+        timeLines.forEach(function (line) {
+            if (currentMinutes >= 360 && currentMinutes <= 1320) {
+                var leftPct = (currentMinutes - 360) / 960 * 100;
+                line.style.left = leftPct.toFixed(2) + '%';
+                line.style.display = 'block';
+            } else {
+                line.style.display = 'none';
+            }
+        });
+
+        // Check if any booking_from or booking_to has just been reached -> refresh for fresh data
+        for (var i = 0; i < bookingTriggerTimes.length; i++) {
+            if (bookingTriggerTimes[i] <= nowMs) {
+                location.reload();
+                return;
+            }
+        }
+
+        var badges = document.querySelectorAll('.status-badge');
+        badges.forEach(function (badge) {
+            var from = new Date(badge.getAttribute('data-from'));
+            var to = new Date(badge.getAttribute('data-to'));
+            var returnedStr = badge.getAttribute('data-returned');
+            var returnedDate = returnedStr ? new Date(returnedStr) : null;
+            var hasReturned = returnedDate && !isNaN(returnedDate.getTime());
+
+            if (hasReturned && returnedDate > to) {
+                badge.textContent = 'Returned Late';
+                badge.className = 'badge status-badge badge-returnedlate';
+            } else if (hasReturned) {
+                badge.textContent = 'Returned';
+                badge.className = 'badge status-badge badge-returned';
+            } else if (to <= now) {
+                badge.textContent = 'Not Returned';
+                badge.className = 'badge status-badge badge-notreturned';
+            } else if (from <= now && to > now) {
+                badge.textContent = 'In Use';
+                badge.className = 'badge status-badge badge-inuse';
+            } else {
+                badge.textContent = 'Upcoming';
+                badge.className = 'badge status-badge badge-upcoming';
+            }
+        });
+
+        // Update timeline block colors to match status
+        document.querySelectorAll('.sec-booking-block').forEach(function (block) {
+            var from = new Date(block.getAttribute('data-block-from'));
+            var to = new Date(block.getAttribute('data-block-to'));
+            var returnedStr = block.getAttribute('data-block-returned');
+            var returnedDate = returnedStr ? new Date(returnedStr) : null;
+            var hasReturned = returnedDate && !isNaN(returnedDate.getTime());
+
+            if (hasReturned && returnedDate > to) {
+                block.style.backgroundColor = '#fd7e14';
+                block.style.borderColor = '#e8690b';
+            } else if (hasReturned) {
+                block.style.backgroundColor = '#28a745';
+                block.style.borderColor = '#1e7e34';
+            } else if (to <= now) {
+                block.style.backgroundColor = '#dc3545';
+                block.style.borderColor = '#bd2130';
+            } else if (from <= now && to > now) {
+                block.style.backgroundColor = '#28a745';
+                block.style.borderColor = '#1e7e34';
+            } else {
+                block.style.backgroundColor = '#0d6efd';
+                block.style.borderColor = '#0b5ed7';
+            }
+        });
+    }
+    updateTimelineAndStatus();
+    setInterval(updateTimelineAndStatus, 60000);
+
+    // Tooltip functions
+    function showTooltip(event, el) {
+        var tooltip = document.getElementById('secTooltip');
+        tooltip.textContent = el.getAttribute('data-tooltip');
+        tooltip.style.display = 'block';
+        tooltip.style.left = event.pageX + 10 + 'px';
+        tooltip.style.top = event.pageY - 30 + 'px';
+    }
+
+    function hideTooltip() {
+        document.getElementById('secTooltip').style.display = 'none';
+    }
+</script>

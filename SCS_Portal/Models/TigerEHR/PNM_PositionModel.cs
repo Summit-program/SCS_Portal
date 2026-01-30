@@ -2,7 +2,7 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 
-namespace SCS_Portal.Models
+namespace SCS_Portal.Models.TigerEHR
 {
     [Table("PNM_Cmb3")]
     public class PNM_PositionModel

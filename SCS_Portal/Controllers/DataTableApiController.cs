@@ -1,8 +1,9 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
-using SCS_Portal.Models;
+using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
+using SCS_Portal.Models.MeetingRoomBooking;
 using System.Linq;
 using System.Linq.Expressions;
 
@@ -320,6 +321,22 @@ namespace SCS_Portal.Controllers
                     }
                 }
 
+                // Build designated approver map: requester GroupCode -> approver name
+                var requesterGroupCodes = employees.Values.Select(e => e.GroupCode).Distinct().ToList();
+                var groupCodeMap = _tigercontext.PNM_Group
+                    .Where(g => requesterGroupCodes.Contains(g.GroupID))
+                    .ToDictionary(g => g.GroupID, g => g.GroupCode);
+
+                var groupCodesForApproval = groupCodeMap.Values.Distinct().ToList();
+                var approvalGroupMap = _tigercontext.TAM_ApproveGroup
+                    .Where(g => groupCodesForApproval.Contains(g.groupcode))
+                    .ToDictionary(g => g.groupcode, g => g.personid1);
+
+                var approverPersonIds = approvalGroupMap.Values.Distinct().ToList();
+                var approverNames = _tigercontext.PNT_Person
+                    .Where(p => approverPersonIds.Contains(p.PersonID))
+                    .ToDictionary(p => p.PersonID, p => (p.FnameE + " " + p.LnameE).Trim());
+
                 // Map to response
                 var now = DateTime.Now;
                 var data = bookings.Select(b =>
@@ -360,6 +377,11 @@ namespace SCS_Portal.Controllers
                         can_cancel = b.car_booking_from > now,
                         can_edit = b.car_booking_to > now,
                         can_update_return = canUpdateReturn,
+                        designated_approver = employees.TryGetValue(b.emp_id, out var reqEmp)
+                            && groupCodeMap.TryGetValue(reqEmp.GroupCode, out var reqGroupCode)
+                            && approvalGroupMap.TryGetValue(reqGroupCode, out var approverId)
+                            && approverNames.TryGetValue(approverId, out var dApproverName)
+                            ? dApproverName : "-",
                         can_approve = canApprove,
                         is_return_late = isReturnLate,
                         is_completed = isCompleted,

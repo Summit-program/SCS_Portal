@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using SCS_Portal.Models.Base;
 using SCS_Portal.Models.Enums;
 
-namespace SCS_Portal.Models
+namespace SCS_Portal.Models.MeetingRoomBooking
 {
     [Table("MasMeetingRoom")]
     public class MasMeetingRoomModel : BaseModel

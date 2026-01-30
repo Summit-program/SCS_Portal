@@ -2,7 +2,7 @@
 using SCS_Portal.Models.Enums;
 using System.ComponentModel.DataAnnotations;
 
-namespace SCS_Portal.Models
+namespace SCS_Portal.Models.CarBooking
 {
     public class MasCarModel : BaseModel
     {

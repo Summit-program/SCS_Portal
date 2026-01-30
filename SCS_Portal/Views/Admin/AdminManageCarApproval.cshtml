@@ -1,0 +1,263 @@
+@addTagHelper *, SCS_Portal
+
+<style>
+    .pending-checkbox, #selectAllPending { cursor: pointer; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Admin - Manage Car Booking Approval</h4>
+</div>
+
+<!-- Status Tabs -->
+<ul class="nav nav-tabs mb-3" id="approvalTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending" type="button" role="tab">
+            Pending <span class="badge bg-warning text-dark" id="badge-pending">0</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved" type="button" role="tab">
+            Approved <span class="badge bg-success" id="badge-approved">0</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="rejected-tab" data-bs-toggle="tab" data-bs-target="#rejected" type="button" role="tab">
+            Rejected <span class="badge bg-danger" id="badge-rejected">0</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="canceled-tab" data-bs-toggle="tab" data-bs-target="#canceled" type="button" role="tab">
+            Canceled <span class="badge bg-secondary" id="badge-canceled">0</span>
+        </button>
+    </li>
+</ul>
+
+<!-- Tab Content -->
+<div class="tab-content" id="approvalTabsContent">
+    <!-- Pending Tab -->
+    <div class="tab-pane fade show active" id="pending" role="tabpanel">
+        <div class="d-flex justify-content-between align-items-center mb-2 px-2">
+            <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-primary" id="btnSelect" onclick="selectPendingData()">
+                    <i class="bi bi-check2-square"></i> Select
+                </button>
+                <button type="button" class="btn btn-sm btn-success d-none" id="btnApprove" onclick="approveSelected()" disabled>
+                    <i class="bi bi-person-check-fill"></i> Approve
+                </button>
+                <button type="button" class="btn btn-sm btn-danger d-none" id="btnReject" onclick="rejectSelected()" disabled>
+                    <i class="bi bi-person-fill-x"></i> Reject
+                </button>
+            </div>
+        </div>
+
+        <datatable-server id="pendingTable"
+                          api-url="/api/datatable/car-bookings"
+                          api-params='{"status":"pending","filterByApprover":false}'
+                          columns="Select, ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Approver, Actions"
+                          row-template="renderPendingRow"
+                          page-size="10">
+        </datatable-server>
+    </div>
+
+    <!-- Approved Tab -->
+    <div class="tab-pane fade" id="approved" role="tabpanel">
+        <datatable-server id="approvedTable"
+                          api-url="/api/datatable/car-bookings"
+                          api-params='{"status":"approved","filterByApprover":false}'
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Mileage used, Employee, Approved By, Approved Date:car_booking_approved_on, Action"
+                          row-template="renderApprovedRow"
+                          page-size="10">
+        </datatable-server>
+    </div>
+
+    <!-- Rejected Tab -->
+    <div class="tab-pane fade" id="rejected" role="tabpanel">
+        <datatable-server id="rejectedTable"
+                          api-url="/api/datatable/car-bookings"
+                          api-params='{"status":"rejected","filterByApprover":false}'
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Rejected By, Rejected Date:car_booking_approved_on"
+                          row-template="renderRejectedRow"
+                          page-size="10">
+        </datatable-server>
+    </div>
+
+    <!-- Canceled Tab -->
+    <div class="tab-pane fade" id="canceled" role="tabpanel">
+        <datatable-server id="canceledTable"
+                          api-url="/api/datatable/car-bookings"
+                          api-params='{"status":"canceled","filterByApprover":false}'
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Canceled Date:car_booking_approved_on"
+                          row-template="renderCanceledRow"
+                          page-size="10">
+        </datatable-server>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderPendingRow(item) {
+            return `<td><input type="checkbox" class="pending-checkbox" value="${item.car_booking_id}" onclick="updateButtons()"></td>
+                    <td>${item.car_booking_id}</td>
+                    <td>${escapeHtml(item.car_booking_title)}</td>
+                    <td>${escapeHtml(item.car_plate)}</td>
+                    <td>${item.car_booking_from}</td>
+                    <td>${item.car_booking_to}</td>
+                    <td>${escapeHtml(item.emp_name)}</td>
+                    <td>${escapeHtml(item.designated_approver)}</td>
+                    <td>
+                        <button class="btn btn-sm btn-success me-1 approve-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-check-circle"></i></button>
+                        <button class="btn btn-sm btn-danger reject-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-x-circle"></i></button>
+                    </td>`;
+        }
+
+        function renderApprovedRow(item) {
+            const cancelBtn = item.can_cancel
+                ? `<button class="btn btn-sm btn-danger cancel-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-x-circle"></i> Cancel</button>`
+                : `<button class="btn btn-sm btn-secondary" disabled><i class="bi bi-x-circle"></i> Cancel</button>`;
+
+            return `<td>${item.car_booking_id}</td>
+                    <td>${escapeHtml(item.car_booking_title)}</td>
+                    <td>${escapeHtml(item.car_plate)}</td>
+                    <td>${item.car_booking_from}</td>
+                    <td>${item.car_booking_to}</td>
+                    <td>${item.used_mileage.toLocaleString()} km</td>
+                    <td>${escapeHtml(item.emp_name)}</td>
+                    <td>${escapeHtml(item.approver_name)}</td>
+                    <td>${item.car_booking_approved_on || '-'}</td>
+                    <td>${cancelBtn}</td>`;
+        }
+
+        function renderRejectedRow(item) {
+            return `<td>${item.car_booking_id}</td>
+                    <td>${escapeHtml(item.car_booking_title)}</td>
+                    <td>${escapeHtml(item.car_plate)}</td>
+                    <td>${item.car_booking_from}</td>
+                    <td>${item.car_booking_to}</td>
+                    <td>${escapeHtml(item.emp_name)}</td>
+                    <td>${escapeHtml(item.approver_name)}</td>
+                    <td>${item.car_booking_approved_on || '-'}</td>`;
+        }
+
+        function renderCanceledRow(item) {
+            return `<td>${item.car_booking_id}</td>
+                    <td>${escapeHtml(item.car_booking_title)}</td>
+                    <td>${escapeHtml(item.car_plate)}</td>
+                    <td>${item.car_booking_from}</td>
+                    <td>${item.car_booking_to}</td>
+                    <td>${escapeHtml(item.emp_name)}</td>
+                    <td>${item.car_booking_approved_on || '-'}</td>`;
+        }
+
+        function fetchBadgeCounts() {
+            ['pending', 'approved', 'rejected', 'canceled'].forEach(status => {
+                fetch(`/api/datatable/car-bookings?status=${status}&filterByApprover=false&pageSize=1`)
+                    .then(r => r.json())
+                    .then(result => { if (result.success) document.getElementById(`badge-${status}`).textContent = result.totalCount; });
+            });
+        }
+
+        const AdminManageCarApproval = {
+            data: { url: '@Url.Action("UpdateCarBookingStatus", "CarBooking")' },
+
+            tabs: {
+                init: function() {
+                    const activeTab = sessionStorage.getItem('adminManageCarApprovalActiveTab');
+                    if (activeTab) { const t = document.querySelector(`button[data-bs-target="${activeTab}"]`); if (t) new bootstrap.Tab(t).show(); }
+                    document.querySelectorAll('#approvalTabs button[data-bs-toggle="tab"]').forEach(btn => {
+                        btn.addEventListener('shown.bs.tab', e => sessionStorage.setItem('adminManageCarApprovalActiveTab', e.target.dataset.bsTarget));
+                    });
+                }
+            },
+
+            multiSelect: {
+                enable: function() {
+                    document.getElementById('btnSelect').classList.add('d-none');
+                    document.getElementById('btnApprove').classList.remove('d-none');
+                    document.getElementById('btnReject').classList.remove('d-none');
+                },
+                updateButtons: function() {
+                    const count = document.querySelectorAll('.pending-checkbox:checked').length;
+                    document.getElementById('btnApprove').disabled = count === 0;
+                    document.getElementById('btnReject').disabled = count === 0;
+                },
+                getSelectedIds: function() {
+                    return Array.from(document.querySelectorAll('.pending-checkbox:checked')).map(cb => cb.value);
+                }
+            },
+
+            bulk: {
+                approve: function() {
+                    const ids = AdminManageCarApproval.multiSelect.getSelectedIds();
+                    if (!ids.length) return;
+                    Swal.fire({ title: 'Approve Selected?', text: `Approve ${ids.length} booking(s)?`, icon: 'question', showCancelButton: true, confirmButtonColor: '#28a745', confirmButtonText: 'Yes, approve!' })
+                        .then(result => { if (result.isConfirmed) this.execute(ids, 'approved'); });
+                },
+                reject: function() {
+                    const ids = AdminManageCarApproval.multiSelect.getSelectedIds();
+                    if (!ids.length) return;
+                    Swal.fire({ title: 'Reject Selected?', text: `Reject ${ids.length} booking(s)?`, icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: 'Yes, reject!' })
+                        .then(result => { if (result.isConfirmed) this.execute(ids, 'rejected'); });
+                },
+                execute: function(ids, status) {
+                    let completed = 0, failed = 0;
+                    ids.forEach(id => {
+                        const fd = new FormData(); fd.append('car_booking_id', id); fd.append('status', status);
+                        $.ajax({ url: AdminManageCarApproval.data.url, type: 'POST', data: fd, processData: false, contentType: false,
+                            success: res => { res.success ? completed++ : failed++; if (completed + failed === ids.length) this.finish(completed, failed, status); },
+                            error: () => { failed++; if (completed + failed === ids.length) this.finish(completed, failed, status); }
+                        });
+                    });
+                },
+                finish: function(completed, failed, status) {
+                    Swal.fire({ icon: failed === 0 ? 'success' : 'warning', title: 'Completed', text: `${completed} ${status}${failed > 0 ? `, ${failed} failed` : ''}`, timer: 1500, showConfirmButton: false }).then(() => location.reload());
+                }
+            },
+
+            actions: {
+                init: function() {
+                    document.addEventListener('click', e => {
+                        const approveBtn = e.target.closest('.approve-btn');
+                        const rejectBtn = e.target.closest('.reject-btn');
+                        const cancelBtn = e.target.closest('.cancel-btn');
+                        if (approveBtn) this.confirm(approveBtn.dataset.bookingid, approveBtn.dataset.title, 'approved', 'Approve', '#28a745');
+                        if (rejectBtn) this.confirm(rejectBtn.dataset.bookingid, rejectBtn.dataset.title, 'rejected', 'Reject', '#dc3545');
+                        if (cancelBtn) this.confirm(cancelBtn.dataset.bookingid, cancelBtn.dataset.title, 'canceled', 'Cancel', '#dc3545');
+                    });
+                },
+                confirm: function(id, title, status, action, color) {
+                    Swal.fire({ title: `${action} Booking?`, text: `${action} "${title}"?`, icon: status === 'approved' ? 'question' : 'warning', showCancelButton: true, confirmButtonColor: color, confirmButtonText: `Yes, ${action.toLowerCase()}!` })
+                        .then(result => { if (result.isConfirmed) this.execute(id, status); });
+                },
+                execute: function(id, status) {
+                    const fd = new FormData(); fd.append('car_booking_id', id); fd.append('status', status);
+                    $.ajax({ url: AdminManageCarApproval.data.url, type: 'POST', data: fd, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) Swal.fire({ icon: 'success', title: status.charAt(0).toUpperCase() + status.slice(1) + '!', timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            else Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
+                    });
+                }
+            },
+
+            init: function() {
+                this.tabs.init();
+                this.actions.init();
+                fetchBadgeCounts();
+            }
+        };
+
+        function selectPendingData() { AdminManageCarApproval.multiSelect.enable(); }
+        function updateButtons() { AdminManageCarApproval.multiSelect.updateButtons(); }
+        function approveSelected() { AdminManageCarApproval.bulk.approve(); }
+        function rejectSelected() { AdminManageCarApproval.bulk.reject(); }
+
+        document.addEventListener('DOMContentLoaded', () => AdminManageCarApproval.init());
+    </script>
+}

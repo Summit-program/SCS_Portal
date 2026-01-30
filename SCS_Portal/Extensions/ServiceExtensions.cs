@@ -1,0 +1,14 @@
+﻿using SCS_Portal.Services.ServiceInterfaces;
+using SCS_Portal.Services.Services;
+
+namespace SCS_Portal.Extensions
+{
+    public static class ServiceExtensions
+    {
+        public static void AddProjectServices(this IServiceCollection services)
+        {
+            services.AddScoped<ICarReportService, CarReportService>();
+            services.AddScoped<IMeetingRoomBookingService, MeetingRoomBookingService>();
+        }                                                                                               
+    }
+}

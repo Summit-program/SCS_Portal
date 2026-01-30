@@ -3,8 +3,7 @@
 
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
-using SCS_Portal.Models.Enums;
-using Npgsql;
+using SCS_Portal.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +23,7 @@ builder.Services.AddDbContext<ApplicationDBContext>(options =>
 builder.Services.AddDbContext<S1DigitalizeDBContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("S1Digitalize")));
 
+builder.Services.AddProjectServices();
 
 var app = builder.Build();
 

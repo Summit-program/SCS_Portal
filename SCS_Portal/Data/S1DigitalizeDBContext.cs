@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Models;
+using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
+using SCS_Portal.Models.MeetingRoomBooking;
 
 namespace SCS_Portal.Data
 {

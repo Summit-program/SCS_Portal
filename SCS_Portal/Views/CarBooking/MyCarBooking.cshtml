@@ -40,8 +40,7 @@
         <datatable-server id="pendingTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"pending","empId":@empId}'
-                          columns="ID,Title,Car,From,To,Edit,Cancel"
-                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,"
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Edit, Cancel"
                           row-template="renderPendingRow"
                           page-size="10">
         </datatable-server>
@@ -52,8 +51,7 @@
         <datatable-server id="approvedTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"approved","empId":@empId}'
-                          columns="ID,Title,Car,From,To,Returned,Mileage used,Status,Return,Cancel"
-                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,,,,"
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Returned, Mileage used, Status, Return, Cancel"
                           row-template="renderApprovedRow"
                           page-size="10">
         </datatable-server>
@@ -64,8 +62,7 @@
         <datatable-server id="rejectedTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"rejected","empId":@empId}'
-                          columns="ID,Title,Car,From,To,Rejected By,Rejected Date"
-                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,car_booking_approved_on"
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Rejected By, Rejected Date:car_booking_approved_on"
                           row-template="renderRejectedRow"
                           page-size="10">
         </datatable-server>
@@ -76,8 +73,7 @@
         <datatable-server id="canceledTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"canceled","empId":@empId}'
-                          columns="ID,Title,Car,From,To,Canceled On"
-                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,car_booking_approved_on"
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Canceled On:car_booking_approved_on"
                           row-template="renderCanceledRow"
                           page-size="10">
         </datatable-server>

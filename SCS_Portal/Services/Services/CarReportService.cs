@@ -1,0 +1,230 @@
+using SCS_Portal.Data;
+using SCS_Portal.Models.Enums;
+using SCS_Portal.Services.ServiceInterfaces;
+
+namespace SCS_Portal.Services.Services
+{
+    public class CarReportService : ICarReportService
+    {
+        private readonly ApplicationDBContext _tigercontext;
+        private readonly S1DigitalizeDBContext _s1context;
+
+        public CarReportService(ApplicationDBContext tigercontext, S1DigitalizeDBContext s1context)
+        {
+            _tigercontext = tigercontext;
+            _s1context = s1context;
+        }
+
+        public CarReportResult GetReportData(DateTime from, DateTime to, int? carId, string? groupCode)
+        {
+            var allBookings = _s1context.TrnCarBooking.ToList();
+            var allCars = _s1context.MasCar.ToList();
+
+            // Make date range inclusive (to date from picker is midnight, so add 1 day)
+            var fromDate = from.Date;
+            var toDate = to.Date.AddDays(1);
+
+            // Filter bookings by date range (overlapping)
+            var filteredBookings = allBookings
+                .Where(b => b.car_booking_from < toDate && b.car_booking_to >= fromDate)
+                .ToList();
+
+            // Filter by car
+            if (carId.HasValue)
+            {
+                filteredBookings = filteredBookings
+                    .Where(b => b.car_id == carId.Value)
+                    .ToList();
+            }
+
+            // Filter by department (deptCode)
+            if (!string.IsNullOrEmpty(groupCode))
+            {
+                var deptId = _tigercontext.PNM_Dept
+                    .Where(d => d.deptCode == groupCode)
+                    .Select(d => d.deptID)
+                    .FirstOrDefault();
+
+                var deptEmpIds = _tigercontext.PNT_Person
+                    .Where(p => p.deptID == deptId && p.ResignStatus == true)
+                    .Select(p => p.PersonCode)
+                    .ToList();
+
+                filteredBookings = filteredBookings
+                    .Where(b => deptEmpIds.Contains(b.emp_id.ToString()))
+                    .ToList();
+            }
+
+            // Shared lookups
+            var allEmpIds = filteredBookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
+            var empPersons = _tigercontext.PNT_Person
+                .Where(p => allEmpIds.Contains(p.PersonCode))
+                .ToList();
+
+            var empDeptMap = empPersons.ToDictionary(p => p.PersonCode ?? "", p => p.deptID);
+            var allDepts = _tigercontext.PNM_Dept.ToList();
+            var deptNameMap = allDepts.ToDictionary(d => d.deptID, d => d.deptName ?? "Unknown");
+            var empNameMap = empPersons.ToDictionary(p => p.PersonCode ?? "", p => $"{p.FnameE} {p.LnameE}");
+            var carMap = allCars.ToDictionary(c => c.car_id, c => c.car_license_plate);
+
+            var result = new CarReportResult
+            {
+                UsageStats = BuildUsageStats(filteredBookings),
+                DepartmentStats = BuildDepartmentStats(filteredBookings, empDeptMap, deptNameMap),
+                MileageStats = BuildMileageStats(allCars, allBookings, carId, fromDate, toDate),
+                RecentBookings = BuildRecentBookings(filteredBookings, carMap, empNameMap),
+                CarStatuses = BuildCarStatuses(allCars, allBookings)
+            };
+
+            return result;
+        }
+
+        private UsageStatsDto BuildUsageStats(List<Models.CarBooking.TrnCarBookingModel> bookings)
+        {
+            return new UsageStatsDto
+            {
+                Total = bookings.Count,
+                Approved = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.approved),
+                Rejected = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.rejected),
+                Canceled = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.canceled),
+                Pending = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.pending)
+            };
+        }
+
+        private List<DepartmentStatDto> BuildDepartmentStats(
+            List<Models.CarBooking.TrnCarBookingModel> bookings,
+            Dictionary<string, decimal> empDeptMap,
+            Dictionary<decimal, string> deptNameMap)
+        {
+            return bookings
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved)
+                .GroupBy(b =>
+                {
+                    var empCode = b.emp_id.ToString();
+                    if (empDeptMap.TryGetValue(empCode, out var deptId) && deptNameMap.TryGetValue(deptId, out var deptName))
+                        return deptName;
+                    return "Unknown";
+                })
+                .Select(g => new DepartmentStatDto { Department = g.Key, Count = g.Count() })
+                .OrderByDescending(g => g.Count)
+                .ToList();
+        }
+
+        private List<MileageStatDto> BuildMileageStats(
+            List<Models.CarBooking.MasCarModel> allCars,
+            List<Models.CarBooking.TrnCarBookingModel> allBookings,
+            int? carId, DateTime from, DateTime to)
+        {
+            return allCars
+                .Where(c => !carId.HasValue || c.car_id == carId.Value)
+                .Select(car =>
+                {
+                    var carBookings = allBookings
+                        .Where(b => b.car_id == car.car_id
+                            && b.car_mileage_after > 0
+                            && b.car_mileage_after > b.car_mileage_before)
+                        .ToList();
+
+                    var currentMileage = carBookings
+                        .OrderByDescending(b => b.car_booking_to)
+                        .Select(b => b.car_mileage_after)
+                        .FirstOrDefault();
+
+                    if (currentMileage == 0) currentMileage = car.car_first_mileage;
+
+                    // Total mileage used by this car (all time)
+                    var totalMileageUsed = carBookings.Sum(b => b.car_mileage_after - b.car_mileage_before);
+
+                    // Daily usage within the date range
+                    var totalMileageUsage = carBookings
+                        .Where(b => b.car_booking_from < to && b.car_booking_to >= from)
+                        .GroupBy(b => b.car_booking_from.Date)
+                        .Select(g => new DailyUsageDto
+                        {
+                            Date = g.Key.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                            Distance = g.Sum(b => b.car_mileage_after - b.car_mileage_before)
+                        })
+                        .OrderBy(d => d.Date)
+                        .ToList();
+
+                    return new MileageStatDto
+                    {
+                        CarPlate = car.car_license_plate,
+                        CarName = $"{car.car_make} {car.car_model}",
+                        CurrentMileage = currentMileage,
+                        TotalMileageUsedByCar = totalMileageUsed,
+                        TotalMileageUsage = totalMileageUsage
+                    };
+                })
+                .ToList();
+        }
+
+        private List<RecentBookingDto> BuildRecentBookings(
+            List<Models.CarBooking.TrnCarBookingModel> bookings,
+            Dictionary<int, string> carMap,
+            Dictionary<string, string> empNameMap)
+        {
+            return bookings
+                .OrderByDescending(b => b.car_booking_from)
+                .Select(b => new RecentBookingDto
+                {
+                    Id = b.car_booking_id,
+                    Car = carMap.GetValueOrDefault(b.car_id, "Unknown"),
+                    Title = b.car_booking_title,
+                    Employee = empNameMap.GetValueOrDefault(b.emp_id.ToString(), b.emp_id.ToString()),
+                    From = b.car_booking_from.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                    To = b.car_booking_to.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                    Reason = b.car_booking_reason,
+                    Status = b.car_booking_request_status.ToString()
+                })
+                .ToList();
+        }
+
+        private List<CarStatusDto> BuildCarStatuses(
+            List<Models.CarBooking.MasCarModel> allCars,
+            List<Models.CarBooking.TrnCarBookingModel> allBookings)
+        {
+            var now = DateTime.Now;
+            return allCars.Select(car =>
+            {
+                string status;
+                if (!car.car_isactive)
+                {
+                    status = "Inactive";
+                }
+                else
+                {
+                    var activeBooking = allBookings
+                        .Where(b => b.car_id == car.car_id
+                            && b.car_booking_request_status == booking_request_status_type.approved)
+                        .OrderByDescending(b => b.car_booking_from)
+                        .FirstOrDefault(b =>
+                            (b.car_booking_from <= now && b.car_booking_to > now && b.car_mileage_after == 0) ||
+                            (b.car_booking_to <= now && b.car_mileage_after == 0));
+
+                    if (activeBooking != null)
+                    {
+                        if (activeBooking.car_booking_from <= now && activeBooking.car_booking_to > now && activeBooking.car_mileage_after == 0)
+                            status = "In Use";
+                        else if (activeBooking.car_booking_to <= now && activeBooking.car_mileage_after == 0)
+                            status = "Not Returned";
+                        else
+                            status = "Available";
+                    }
+                    else
+                    {
+                        status = "Available";
+                    }
+                }
+
+                return new CarStatusDto
+                {
+                    Plate = car.car_license_plate,
+                    Name = $"{car.car_make} {car.car_model}",
+                    Status = status,
+                    Image = car.car_image
+                };
+            }).ToList();
+        }
+    }
+}

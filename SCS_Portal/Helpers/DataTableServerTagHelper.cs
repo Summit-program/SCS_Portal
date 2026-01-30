@@ -12,11 +12,11 @@ namespace SCS_Portal.Helpers
     /// <datatable-server id="pendingTable"
     ///                   api-url="/api/datatable/bookings"
     ///                   api-params='{"status":"pending","empId":123}'
-    ///                   columns="ID,Title,Room,From,To,Actions"
-    ///                   sortable-columns="booking_id,booking_title,,booking_from,booking_to,"
+    ///                   columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Actions"
     ///                   row-template="pendingRowTemplate">
     /// </datatable-server>
     ///
+    /// Column format: "DisplayName:sort_field" for sortable, "DisplayName" for non-sortable.
     /// Then define the row template in your view's Scripts section.
     /// </summary>
     [HtmlTargetElement("datatable-server")]
@@ -38,18 +38,12 @@ namespace SCS_Portal.Helpers
         public string ApiParams { get; set; } = "{}";
 
         /// <summary>
-        /// Comma-separated column headers to display
+        /// Comma-separated column definitions.
+        /// Format: "DisplayName:sort_field" for sortable columns, "DisplayName" for non-sortable.
+        /// Example: "ID:booking_id, Title:booking_title, Room, From:booking_from"
         /// </summary>
         [HtmlAttributeName("columns")]
         public string Columns { get; set; } = "";
-
-        /// <summary>
-        /// Comma-separated sortable column names matching API fields.
-        /// Empty string = not sortable. Must match column count.
-        /// Example: "booking_id,booking_title,,booking_from" (column 3 not sortable)
-        /// </summary>
-        [HtmlAttributeName("sortable-columns")]
-        public string SortableColumns { get; set; } = "";
 
         /// <summary>
         /// JavaScript function name that renders a table row.
@@ -69,12 +63,16 @@ namespace SCS_Portal.Helpers
 
         public override void Process(TagHelperContext context, TagHelperOutput output)
         {
-            var columnList = Columns.Split(',', StringSplitOptions.None).Select(c => c.Trim()).ToList();
-            var sortableList = SortableColumns.Split(',', StringSplitOptions.None).Select(c => c.Trim()).ToList();
+            var rawColumns = Columns.Split(',', StringSplitOptions.None).Select(c => c.Trim()).ToList();
+            var columnList = new List<string>();
+            var sortableList = new List<string>();
 
-            // Pad sortable list to match columns
-            while (sortableList.Count < columnList.Count)
-                sortableList.Add("");
+            foreach (var raw in rawColumns)
+            {
+                var parts = raw.Split(':', 2);
+                columnList.Add(parts[0].Trim());
+                sortableList.Add(parts.Length > 1 ? parts[1].Trim() : "");
+            }
 
             output.TagName = "div";
             output.Attributes.Clear();

@@ -5,8 +5,9 @@
     var isAdmin = ViewData["role"]?.ToString() == "Admin";
     var filterParam = isAdmin ? "false" : "true";
     var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"];
-    var pendingColumns = isApprover ? "Select,ID,Title,Car,From,To,Employee,Actions" : "ID,Title,Car,From,To,Employee";
-    var pendingSortable = isApprover ? ",car_booking_id,car_booking_title,,car_booking_from,car_booking_to,," : "car_booking_id,car_booking_title,,car_booking_from,car_booking_to,";
+    var pendingColumns = isApprover
+        ? "Select, ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Approver, Actions"
+        : "ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Approver";
 }
 
 <style>
@@ -67,7 +68,6 @@
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"pending","filterByApprover":@filterParam}'
                           columns="@pendingColumns"
-                          sortable-columns="@pendingSortable"
                           row-template="renderPendingRow"
                           page-size="10">
         </datatable-server>
@@ -78,8 +78,7 @@
         <datatable-server id="approvedTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"approved", "filterByApprover":@filterParam}'
-                          columns="ID,Title,Car,From,To,Mileage used,Employee,Approved By,Approved Date,Action"
-                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,,car_booking_approved_on,"
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Mileage used, Employee, Approved By, Approved Date:car_booking_approved_on, Action"
                           row-template="renderApprovedRow"
                           page-size="10">
         </datatable-server>
@@ -90,8 +89,7 @@
         <datatable-server id="rejectedTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"rejected", "filterByApprover":@filterParam}'
-                          columns="ID,Title,Car,From,To,Employee,Rejected By,Rejected Date"
-                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,,car_booking_approved_on"
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Rejected By, Rejected Date:car_booking_approved_on"
                           row-template="renderRejectedRow"
                           page-size="10">
         </datatable-server>
@@ -102,8 +100,7 @@
         <datatable-server id="canceledTable"
                           api-url="/api/datatable/car-bookings"
                           api-params='{"status":"canceled", "filterByApprover":@filterParam}'
-                          columns="ID,Title,Car,From,To,Employee,Canceled Date"
-                          sortable-columns="car_booking_id,car_booking_title,,car_booking_from,car_booking_to,,car_booking_approved_on"
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Canceled Date:car_booking_approved_on"
                           row-template="renderCanceledRow"
                           page-size="10">
         </datatable-server>
@@ -142,6 +139,7 @@
                         <td>${item.car_booking_from}</td>
                         <td>${item.car_booking_to}</td>
                         <td>${escapeHtml(item.emp_name)}</td>
+                        <td>${escapeHtml(item.designated_approver)}</td>
                         <td>${approveBtn}${rejectBtn}</td>`;
             } else {
                 return `<td>${item.car_booking_id}</td>
@@ -149,7 +147,8 @@
                         <td>${escapeHtml(item.car_plate)}</td>
                         <td>${item.car_booking_from}</td>
                         <td>${item.car_booking_to}</td>
-                        <td>${escapeHtml(item.emp_name)}</td>`;
+                        <td>${escapeHtml(item.emp_name)}</td>
+                        <td>${escapeHtml(item.designated_approver)}</td>`;
             }
         }
 

@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace SCS_Portal.Models
+namespace SCS_Portal.Models.TigerEHR
 {
     public class TAM_ApproveGroupModel
     {

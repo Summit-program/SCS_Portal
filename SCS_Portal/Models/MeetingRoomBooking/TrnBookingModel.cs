@@ -3,7 +3,7 @@ using SCS_Portal.Models.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace SCS_Portal.Models
+namespace SCS_Portal.Models.MeetingRoomBooking
 {
     [Table("TrnBooking")]
 

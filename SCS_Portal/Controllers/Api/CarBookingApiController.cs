@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Data;
-using SCS_Portal.Models;
+using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
 
 namespace SCS_Portal.Controllers.Api

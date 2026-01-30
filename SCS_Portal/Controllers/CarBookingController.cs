@@ -2,7 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
 using SCS_Portal.Filters;
-using SCS_Portal.Models;
+using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
 
 namespace SCS_Portal.Controllers
@@ -18,6 +18,33 @@ namespace SCS_Portal.Controllers
             _tigercontext = tigercontext;
             _config = config;
             _s1context = s1context;
+        }
+
+        public IActionResult CarSecurityView()
+        {
+            ViewData["HideNavbar"] = true;
+
+            var today = DateTime.Today;
+            var todayStart = today;
+            var todayEnd = today.AddDays(1);
+
+            var bookings = _s1context.TrnCarBooking
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved
+                        && b.car_booking_from < todayEnd
+                        && b.car_booking_to >= todayStart)
+                .ToList();
+
+            ViewBag.Cars = _s1context.MasCar
+                .Where(c => c.car_isactive == true)
+                .ToList();
+
+            var empIds = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
+            var empNames = _tigercontext.PNT_Person
+                .Where(p => empIds.Contains(p.PersonCode))
+                .ToDictionary(p => p.PersonCode, p => p.FnameE + " " + p.LnameE);
+            ViewBag.EmpNames = empNames;
+
+            return View(bookings);
         }
 
         [GAOnly]
@@ -601,7 +628,7 @@ namespace SCS_Portal.Controllers
 
                                 var approverName = approver?.Name ?? "Approver";
 
-                                SendEmail(approverName, person1Email, "", subject, content, "Car Booking System");
+                                //SendEmail(approverName, person1Email, "", subject, content, "Car Booking System");
                             }
                             
                         }
@@ -826,39 +853,48 @@ namespace SCS_Portal.Controllers
                     return Json(new { success = false, message = "User not found or inactive" });
                 }
 
-                // Authorization check for approve/reject: must be approver for requester's group
+                // Check if current user is admin
+                var isAdmin = _s1context.MasAuthorize
+                    .Any(a => a.personID == currentUser.PersonID
+                           && a.is_active == true
+                           && (a.role == "Admin" || a.role == "User"));
+
+                // Authorization check for approve/reject: must be approver for requester's group (or admin)
                 if (requestedStatus == booking_request_status_type.approved || requestedStatus == booking_request_status_type.rejected)
                 {
-                    // Get the requester's group
-                    var requester = _tigercontext.PNT_Person
-                        .FirstOrDefault(p => p.PersonCode == booking.emp_id.ToString());
-
-                    if (requester == null)
+                    if (!isAdmin)
                     {
-                        return Json(new { success = false, message = "Requester not found" });
-                    }
+                        // Get the requester's group
+                        var requester = _tigercontext.PNT_Person
+                            .FirstOrDefault(p => p.PersonCode == booking.emp_id.ToString());
 
-                    // Check if current user is the approver for requester's group
-                    var requesterGroupCode = _tigercontext.PNM_Group
-                        .Where(g => g.GroupID == requester.GroupCode)
-                        .Select(g => g.GroupCode)
-                        .FirstOrDefault();
+                        if (requester == null)
+                        {
+                            return Json(new { success = false, message = "Requester not found" });
+                        }
 
-                    var isApproverForGroup = _tigercontext.TAM_ApproveGroup
-                        .Any(g => g.personid1 == currentUser.PersonID && g.groupcode == requesterGroupCode);
+                        // Check if current user is the approver for requester's group
+                        var requesterGroupCode = _tigercontext.PNM_Group
+                            .Where(g => g.GroupID == requester.GroupCode)
+                            .Select(g => g.GroupCode)
+                            .FirstOrDefault();
 
-                    if (!isApproverForGroup)
-                    {
-                        return Json(new { success = false, message = "You are not authorized to approve/reject this booking" });
+                        var isApproverForGroup = _tigercontext.TAM_ApproveGroup
+                            .Any(g => g.personid1 == currentUser.PersonID && g.groupcode == requesterGroupCode);
+
+                        if (!isApproverForGroup)
+                        {
+                            return Json(new { success = false, message = "You are not authorized to approve/reject this booking" });
+                        }
                     }
                 }
 
-                // Authorization check for cancel: must be approver for requester's group
+                // Authorization check for cancel: must be owner, approver, or admin
                 if (requestedStatus == booking_request_status_type.canceled)
                 {
                     var isOwner = int.TryParse(employee_id, out int currentEmpId) && booking.emp_id == currentEmpId;
 
-                    if (!isOwner)
+                    if (!isOwner && !isAdmin)
                     {
                         // Check if user is approver for the requester's group
                         var requester = _tigercontext.PNT_Person
@@ -934,7 +970,7 @@ namespace SCS_Portal.Controllers
                             var ccEmails = emails.Skip(1).ToList();
                             var cc = ccEmails.Any() ? string.Join(",", ccEmails) : "";
 
-                            SendEmail("General Administration Team", toEmail!, cc, subject, content, "Car Booking System");
+                            //SendEmail("General Administration Team", toEmail!, cc, subject, content, "Car Booking System");
                         }
                     }
                     catch (Exception emailEx)

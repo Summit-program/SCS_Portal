@@ -2,6 +2,7 @@
 @model IEnumerable<TrnBookingModel>
 @using SCS_Portal.Models
 @using SCS_Portal.Models.Enums
+@using SCS_Portal.Models.MeetingRoomBooking
 
 @{
     var culture = System.Globalization.CultureInfo.InvariantCulture;
@@ -464,7 +465,7 @@
                         slotMinTime: '06:00:00',
                         slotMaxTime: '22:00:00',
                         slotDuration: '00:30:00',
-                        allDaySlot: false,
+                        allDaySlot: true,
                         slotLabelInterval: '01:00:00',
                         slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
                         scrollTime: '08:00:00',
@@ -508,7 +509,12 @@
                     if (!booking) return;
                     document.getElementById('previewTitle').textContent = booking.title;
                     const startDate = new Date(booking.start), endDate = new Date(booking.end);
-                    document.getElementById('previewDateTime').textContent = `${startDate.getDate()} ${startDate.toLocaleDateString('en-US', { month: 'long' })} ${startDate.getFullYear()} ${RoomBooking.utils.formatTime(startDate)} - ${RoomBooking.utils.formatTime(endDate)}`;
+                    const sameDay = startDate.toDateString() === endDate.toDateString();
+                    const dateOpts = { day: 'numeric', month: 'long', year: 'numeric' };
+                    const dateTimeStr = sameDay
+                        ? `${startDate.toLocaleDateString('en-US', dateOpts)} ${RoomBooking.utils.formatTime(startDate)} - ${RoomBooking.utils.formatTime(endDate)}`
+                        : `${startDate.toLocaleDateString('en-US', dateOpts)} ${RoomBooking.utils.formatTime(startDate)} - ${endDate.toLocaleDateString('en-US', dateOpts)} ${RoomBooking.utils.formatTime(endDate)}`;
+                    document.getElementById('previewDateTime').textContent = dateTimeStr;
                     document.getElementById('previewRoom').textContent = booking.room_name;
                     const reasonContainer = document.getElementById('previewReasonContainer');
                     if (booking.booking_reason) { reasonContainer.style.display = 'flex'; document.getElementById('previewReason').textContent = booking.booking_reason; }
@@ -766,22 +772,31 @@
                     endDate = new Date(startDate); endDate.setDate(endDate.getDate() + 1);
                     document.getElementById('timeline-date-info').textContent = dateStr;
 
+                    // Use overlap check: booking overlaps with [startDate, endDate)
                     const filtered = RoomBooking.data.bookings.filter(b => {
-                        const d = new Date(b.start);
-                        return b.room_id == roomId && (b.status === 'approved' || b.status === 'pending') && d >= startDate && d < endDate;
+                        const bStart = new Date(b.start);
+                        const bEnd = new Date(b.end);
+                        return b.room_id == roomId && (b.status === 'approved' || b.status === 'pending') && bStart < endDate && bEnd > startDate;
                     });
 
                     const startHour = 6, endHour = 22, totalHours = endHour - startHour;
+                    const dayStart = new Date(startDate); dayStart.setHours(startHour, 0, 0, 0);
+                    const dayEnd = new Date(startDate); dayEnd.setHours(endHour, 0, 0, 0);
+
                     filtered.forEach(b => {
                         const st = new Date(b.start), et = new Date(b.end);
-                        const sH = st.getHours() + st.getMinutes()/60 - startHour;
-                        const eH = et.getHours() + et.getMinutes()/60 - startHour;
+                        // Clamp to the visible day range (6am - 10pm)
+                        const clampedStart = st < dayStart ? dayStart : st;
+                        const clampedEnd = et > dayEnd ? dayEnd : et;
+                        if (clampedStart >= clampedEnd) return; // outside visible range
+                        const sH = clampedStart.getHours() + clampedStart.getMinutes()/60 - startHour;
+                        const eH = clampedEnd.getHours() + clampedEnd.getMinutes()/60 - startHour;
                         const block = document.createElement('div');
                         block.className = 'timeline-booking-block ' + b.status;
                         block.style.left = (sH/totalHours*100) + '%';
                         block.style.width = ((eH-sH)/totalHours*100) + '%';
                         block.innerHTML = '&nbsp;';
-                        block.title = `${b.title}\n${RoomBooking.utils.formatTime(st)} - ${RoomBooking.utils.formatTime(et)}\nStatus: ${b.status}`;
+                        block.title = `${b.title}\n${st.toLocaleDateString()} ${RoomBooking.utils.formatTime(st)} - ${et.toLocaleDateString()} ${RoomBooking.utils.formatTime(et)}\nStatus: ${b.status}`;
                         bookingsEl.appendChild(block);
                     });
 

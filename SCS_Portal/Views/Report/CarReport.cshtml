@@ -1,0 +1,519 @@
+@using SCS_Portal.Models.CarBooking
+@using SCS_Portal.Models.TigerEHR
+
+@{
+    var cars = ViewBag.Cars as List<MasCarModel> ?? new List<MasCarModel>();
+    var depts = ViewBag.Depts as List<PNM_DeptModel> ?? new List<PNM_DeptModel>();
+}
+
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+
+<style>
+    .report-card {
+        border-radius: 12px;
+        border: none;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        transition: transform 0.15s;
+    }
+    .stat-card {
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        color: #fff;
+        min-width: 140px;
+    }
+    .stat-card h3 { font-size: 2rem; font-weight: 700; margin: 0; }
+    .stat-card small { opacity: 0.9; font-size: 0.85rem; }
+    .stat-total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .stat-approved { background: linear-gradient(135deg, #11998e, #38ef7d); }
+    .stat-rejected { background: linear-gradient(135deg, #eb3349, #f45c43); }
+    .stat-canceled { background: linear-gradient(135deg, #f7971e, #ffd200); }
+    .stat-pending { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .badge-approved { background-color: #198754; }
+    .badge-rejected { background-color: #dc3545; }
+    .badge-canceled { background-color: #ffc107; color: #000; }
+    .badge-pending { background-color: #0dcaf0; color: #000; }
+    .car-status-card {
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        transition: transform 0.15s;
+    }
+    .car-status-card:hover { transform: translateY(-2px); }
+    .car-status-card img {
+        width: 100%;
+        height: 120px;
+        object-fit: cover;
+    }
+    .status-badge-available { background-color: #198754; }
+    .status-badge-inuse { background-color: #0d6efd; }
+    .status-badge-notreturned { background-color: #dc3545; }
+    .status-badge-inactive { background-color: #6c757d; }
+    #report-content { display: none; }
+    .chart-container { position: relative; height: 300px; }
+    .filter-bar {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        padding: 20px;
+        margin-bottom: 24px;
+    }
+    .section-title {
+        font-weight: 600;
+        font-size: 1.1rem;
+        margin-bottom: 16px;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #e9ecef;
+    }
+    .section-title-split {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    @@media print {
+        /* Hide non-report elements */
+        .filter-bar, #report-loading, #sidebar, .navbar,
+        #btn-generate, #btn-export, #btn-print, footer { display: none !important; }
+
+        /* Full width */
+        .container-fluid, .card-body { padding: 0 !important; }
+        .main-content, .content-wrapper, body { margin: 0 !important; padding: 0 !important; }
+
+        /* Remove shadows and borders for cleaner print */
+        .report-card { box-shadow: none !important; border: 1px solid #dee2e6 !important; }
+
+        /* Keep each section together, break between sections */
+        .report-card { break-inside: avoid; page-break-inside: avoid; margin-bottom: 12px !important; }
+        .report-card + .report-card { break-before: auto; }
+
+        /* Charts: fixed height so they render properly */
+        .chart-container { height: 250px !important; }
+        canvas { max-width: 100% !important; }
+
+        /* Tables: avoid row splitting */
+        table { break-inside: auto; }
+        tr { break-inside: avoid; page-break-inside: avoid; }
+        thead { display: table-header-group; }
+
+        /* Stat cards: keep on one line */
+        #stat-cards { break-inside: avoid; }
+
+        /* Car status grid: avoid splitting cards */
+        .car-status-card { break-inside: avoid; page-break-inside: avoid; }
+
+        /* Print background colors */
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+</style>
+
+<div class="container-fluid">
+    <h4 class="fw-bold mb-3"><i class="bi bi-bar-chart-line me-2"></i>Car Report</h4>
+
+    <!-- Filter Bar -->
+    <div class="filter-bar">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3 col-sm-6">
+                <label class="form-label fw-semibold">Car</label>
+                <select class="form-select" id="filter-car">
+                    @foreach (var car in cars)
+                    {
+                        <option value="@car.car_id">@car.car_license_plate - @car.car_make @car.car_model</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 col-sm-6">
+                <label class="form-label fw-semibold">Date From <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" id="filter-from" required />
+            </div>
+            <div class="col-md-2 col-sm-6">
+                <label class="form-label fw-semibold">Date To <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" id="filter-to" required />
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <label class="form-label fw-semibold">Department</label>
+                <select class="form-select" id="filter-dept">
+                    @foreach (var d in depts.Where(d => !string.IsNullOrEmpty(d.deptName)).OrderBy(d => d.deptName))
+                    {
+                        <option value="@d.deptCode">@d.deptName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 col-sm-12 d-flex gap-2">
+                <button class="btn btn-dark flex-grow-1" id="btn-generate" onclick="generateReport()">
+                    <i class="bi bi-search me-1"></i> Generate
+                </button>
+                <button class="btn btn-success" id="btn-export" onclick="exportReport()" title="Export to Excel">
+                    <i class="bi bi-file-earmark-excel"></i>
+                </button>
+                <button class="btn btn-secondary" id="btn-print" onclick="printReport()" title="Print / Save as PDF">
+                    <i class="bi bi-printer"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="report-loading" class="text-center py-5" style="display:none;">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-2 text-muted">Loading report data...</p>
+    </div>
+
+    <!-- Report Content -->
+    <div id="report-content">
+
+        <!-- Section 1: Usage Stats -->
+        <div class="card report-card mb-4">
+            <div class="card-body">
+                <div class="section-title"><i class="bi bi-graph-up me-2"></i>Booking Usage Statistics</div>
+                <div class="d-flex flex-wrap gap-3 mb-4" id="stat-cards"></div>
+                <div class="chart-container">
+                    <canvas id="usageChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 2: Department Usage -->
+        <div class="card report-card mb-4">
+            <div class="card-body">
+                <div class="section-title section-title-split">
+                    <div><i class="bi bi-building me-2"></i>Department Usage</div>
+                    <div>Total: <span id="dept-total">0</span> bookings</div>
+                </div>
+                <div class="row">
+                    <div class="col-md-5">
+                        <div class="chart-container">
+                            <canvas id="deptChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover" id="dept-table">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Department</th>
+                                        <th>Bookings</th>
+                                        <th>Share</th>                        
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Mileage per Car -->
+        <div class="card report-card mb-4">
+            <div class="card-body">
+                <div class="section-title"><i class="bi bi-speedometer2 me-2"></i>Mileage per Car</div>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-hover" id="mileage-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Car</th>
+                                <th>Plate</th>
+                                <th>Current Mileage</th>
+                                <th>Total mileage used</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="chart-container">
+                    <canvas id="mileageChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Bookings -->
+        <div class="card report-card mb-4">
+            <div class="card-body">
+                <div class="section-title"><i class="bi bi-clock-history me-2"></i>Bookings</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover" id="bookings-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Car</th>
+                                <th>Title</th>
+                                <th>Employee</th>
+                                <th>From</th>
+                                <th>To</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 5: Current Car Status -->
+        <div class="card report-card mb-4">
+            <div class="card-body">
+                <div class="section-title"><i class="bi bi-car-front me-2"></i>Current Car Status (Real-time)</div>
+                <div class="row g-3" id="car-status-grid"></div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+    var tsCar = new TomSelect('#filter-car', { allowEmptyOption: true, placeholder: 'All Cars', plugins: ['clear_button'] });
+    var tsDept = new TomSelect('#filter-dept', { allowEmptyOption: true, placeholder: 'All Departments', plugins: ['clear_button'] });
+    tsCar.clear();
+    tsDept.clear();
+    document.getElementById('filter-from').value = '';
+    document.getElementById('filter-to').value = '';
+</script>
+<script>
+    let usageChartInstance = null;
+    let deptChartInstance = null;
+    let mileageChartInstance = null;
+
+    function printReport() {
+        if (document.getElementById('report-content').style.display === 'none') {
+            Swal.fire('Warning', 'Please generate the report first.', 'warning');
+            return;
+        }
+        window.print();
+    }
+
+    function exportReport() {
+        const from = document.getElementById('filter-from').value;
+        const to = document.getElementById('filter-to').value;
+
+        if (!from || !to) {
+            Swal.fire('Warning', 'Please select both From and To dates.', 'warning');
+            return;
+        }
+
+        const carId = document.getElementById('filter-car').value;
+        const dept = document.getElementById('filter-dept').value;
+
+        let url = `/Report/ExportCarReport?from=${from}&to=${to}`;
+        if (carId) url += `&carId=${carId}`;
+        if (dept) url += `&groupCode=${encodeURIComponent(dept)}`;
+
+        window.location.href = url;
+    }
+
+    function generateReport() {
+        const from = document.getElementById('filter-from').value;
+        const to = document.getElementById('filter-to').value;
+
+        if (!from || !to) {
+            Swal.fire('Warning', 'Please select both From and To dates.', 'warning');
+            return;
+        }
+
+        const carId = document.getElementById('filter-car').value;
+        const dept = document.getElementById('filter-dept').value;
+
+        let url = `/Report/GetCarReportData?from=${from}&to=${to}`;
+        if (carId) url += `&carId=${carId}`;
+        if (dept) url += `&groupCode=${encodeURIComponent(dept)}`;
+
+        document.getElementById('report-loading').style.display = 'block';
+        document.getElementById('report-content').style.display = 'none';
+
+        fetch(url)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    Swal.fire('Error', data.error, 'error');
+                    document.getElementById('report-loading').style.display = 'none';
+                    return;
+                }
+                renderReport(data);
+                document.getElementById('report-loading').style.display = 'none';
+                document.getElementById('report-content').style.display = 'block';
+            })
+            .catch(err => {
+                Swal.fire('Error', 'Failed to load report data.', 'error');
+                document.getElementById('report-loading').style.display = 'none';
+            });
+    }
+
+    function renderReport(data) {
+        renderUsageStats(data.usageStats);
+        renderDepartmentStats(data.departmentStats, data.departmentStats.reduce((sum, s) => sum + s.count, 0));
+        renderMileageStats(data.mileageStats);
+        renderRecentBookings(data.recentBookings);
+        renderCarStatuses(data.carStatuses);
+    }
+
+    // Section 1
+    function renderUsageStats(stats) {
+        const cards = document.getElementById('stat-cards');
+        cards.innerHTML = `
+            <div class="stat-card stat-total"><h3>${stats.total}</h3><small>Total</small></div>
+            <div class="stat-card stat-approved"><h3>${stats.approved}</h3><small>Approved</small></div>
+            <div class="stat-card stat-rejected"><h3>${stats.rejected}</h3><small>Rejected</small></div>
+            <div class="stat-card stat-canceled"><h3>${stats.canceled}</h3><small>Canceled</small></div>
+            <div class="stat-card stat-pending"><h3>${stats.pending}</h3><small>Pending</small></div>
+        `;
+
+        if (usageChartInstance) usageChartInstance.destroy();
+        const ctx = document.getElementById('usageChart').getContext('2d');
+        usageChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Approved', 'Rejected', 'Canceled', 'Pending'],
+                datasets: [{
+                    label: 'Bookings',
+                    data: [stats.approved, stats.rejected, stats.canceled, stats.pending],
+                    backgroundColor: ['#38ef7d', '#f45c43', '#ffd200', '#4facfe'],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+
+    // Section 2
+    function renderDepartmentStats(stats, total) {
+        document.getElementById('dept-total').textContent = total;
+        const tbody = document.querySelector('#dept-table tbody');
+        tbody.innerHTML = '';
+        const colors = ['#667eea','#38ef7d','#f45c43','#ffd200','#4facfe','#764ba2','#11998e','#eb3349','#f7971e','#00f2fe'];
+
+        stats.forEach((s, i) => {
+            const pct = total > 0 ? ((s.count / total) * 100).toFixed(1) : 0;
+            tbody.innerHTML += `<tr>
+                <td>${i + 1}</td>
+                <td>${s.department}</td>
+                <td>${s.count}</td>
+                <td>
+                    <div class="progress" style="height:18px;">
+                        <div class="progress-bar" style="width:${pct}%;background:${colors[i % colors.length]};color:black">${pct}%</div>
+                    </div>
+                </td>
+            </tr>`;
+        });
+
+        if (deptChartInstance) deptChartInstance.destroy();
+        const ctx = document.getElementById('deptChart').getContext('2d');
+        deptChartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: stats.map(s => s.department),
+                datasets: [{
+                    data: stats.map(s => s.count),
+                    backgroundColor: stats.map((_, i) => colors[i % colors.length])
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+    }
+
+    // Section 3
+    function renderMileageStats(stats) {
+        const tbody = document.querySelector('#mileage-table tbody');
+        tbody.innerHTML = '';
+        stats.forEach(s => {
+            tbody.innerHTML += `<tr>
+                <td>${s.carName}</td>
+                <td>${s.carPlate}</td>
+                <td>${s.currentMileage.toLocaleString()}</td>
+                <td>${s.totalMileageUsedByCar.toLocaleString()}</td>
+            </tr>`;
+        });
+
+        // Build daily chart - aggregate all cars' daily usage
+        const dateMap = {};
+        stats.forEach(s => {
+            (s.totalMileageUsage || []).forEach(d => {
+                dateMap[d.date] = (dateMap[d.date] || 0) + d.distance;
+            });
+        });
+        const dates = Object.keys(dateMap).sort();
+
+        if (mileageChartInstance) mileageChartInstance.destroy();
+        const ctx = document.getElementById('mileageChart').getContext('2d');
+        mileageChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: dates,
+                datasets: [{
+                    label: 'Total Distance (km)',
+                    data: dates.map(d => dateMap[d]),
+                    backgroundColor: '#667eea',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: true } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+
+    // Section 4
+    function renderRecentBookings(bookings) {
+        const tbody = document.querySelector('#bookings-table tbody');
+        tbody.innerHTML = '';
+        if (bookings.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No bookings found in this period.</td></tr>';
+            return;
+        }
+        bookings.forEach((b, i) => {
+            const badgeClass = `badge-${b.status}`;
+            tbody.innerHTML += `<tr>
+                <td>${i + 1}</td>
+                <td>${b.car}</td>
+                <td>${b.title}</td>
+                <td>${b.employee}</td>
+                <td>${b.from}</td>
+                <td>${b.to}</td>
+                <td>${b.reason}</td>
+                <td><span class="badge ${badgeClass}">${b.status}</span></td>
+            </tr>`;
+        });
+    }
+
+    // Section 5
+    function renderCarStatuses(cars) {
+        const grid = document.getElementById('car-status-grid');
+        grid.innerHTML = '';
+        cars.forEach(c => {
+            let badgeClass = 'status-badge-available';
+            if (c.status === 'In Use') badgeClass = 'status-badge-inuse';
+            else if (c.status === 'Not Returned') badgeClass = 'status-badge-notreturned';
+            else if (c.status === 'Inactive') badgeClass = 'status-badge-inactive';
+
+            const imgSrc = c.image ? `/${c.image}` : '/Images/CarImages/default.png';
+            grid.innerHTML += `
+                <div class="col-xl-2 col-lg-3 col-md-4 col-sm-6">
+                    <div class="car-status-card bg-white">
+                        <img src="${imgSrc}" alt="${c.plate}" onerror="this.src='/Images/CarImages/default.png'" />
+                        <div class="p-2">
+                            <div class="fw-bold small">${c.plate}</div>
+                            <div class="text-muted small">${c.name}</div>
+                            <span class="badge ${badgeClass} mt-1">${c.status}</span>
+                        </div>
+                    </div>
+                </div>`;
+        });
+    }
+</script>
+}

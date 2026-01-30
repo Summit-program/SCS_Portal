@@ -1,6 +1,5 @@
-﻿using SCS_Portal.Models;
-
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Models.TigerEHR;
 
 namespace SCS_Portal.Data
 {
