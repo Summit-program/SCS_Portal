@@ -628,7 +628,7 @@ namespace SCS_Portal.Controllers
 
                                 var approverName = approver?.Name ?? "Approver";
 
-                                //SendEmail(approverName, person1Email, "", subject, content, "Car Booking System");
+                                SendEmail(approverName, person1Email, "", subject, content, "Car Booking System");
                             }
                             
                         }
@@ -970,7 +970,7 @@ namespace SCS_Portal.Controllers
                             var ccEmails = emails.Skip(1).ToList();
                             var cc = ccEmails.Any() ? string.Join(",", ccEmails) : "";
 
-                            //SendEmail("General Administration Team", toEmail!, cc, subject, content, "Car Booking System");
+                            SendEmail("General Administration Team", toEmail!, cc, subject, content, "Car Booking System");
                         }
                     }
                     catch (Exception emailEx)
