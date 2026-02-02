@@ -1,8 +1,10 @@
 @addTagHelper *, SCS_Portal
 
 <style>
-    .pending-checkbox, #selectAllPending { cursor: pointer; }
+    .pending-checkbox { cursor: pointer; }
 </style>
+
+<form id="antiForgeryForm">@Html.AntiForgeryToken()</form>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">Admin - Manage Car Booking Approval</h4>
@@ -209,6 +211,7 @@
                     let completed = 0, failed = 0;
                     ids.forEach(id => {
                         const fd = new FormData(); fd.append('car_booking_id', id); fd.append('status', status);
+                        fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
                         $.ajax({ url: AdminManageCarApproval.data.url, type: 'POST', data: fd, processData: false, contentType: false,
                             success: res => { res.success ? completed++ : failed++; if (completed + failed === ids.length) this.finish(completed, failed, status); },
                             error: () => { failed++; if (completed + failed === ids.length) this.finish(completed, failed, status); }
@@ -237,6 +240,7 @@
                 },
                 execute: function(id, status) {
                     const fd = new FormData(); fd.append('car_booking_id', id); fd.append('status', status);
+                    fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
                     $.ajax({ url: AdminManageCarApproval.data.url, type: 'POST', data: fd, processData: false, contentType: false,
                         success: res => {
                             if (res.success) Swal.fire({ icon: 'success', title: status.charAt(0).toUpperCase() + status.slice(1) + '!', timer: 1000, showConfirmButton: false }).then(() => location.reload());

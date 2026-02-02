@@ -754,7 +754,7 @@ namespace SCS_Portal.Controllers
                 }
 
                 // Validate mileage
-                if (car_mileage_after <= booking.car_mileage_before)
+                if (car_mileage_after < booking.car_mileage_before)
                 {
                     return Json(new { success = false, message = "Mileage after must be greater than mileage before" });
                 }
@@ -819,6 +819,7 @@ namespace SCS_Portal.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult UpdateCarBookingStatus(int car_booking_id, string status)
         {
             try

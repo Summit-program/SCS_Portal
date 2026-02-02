@@ -297,9 +297,9 @@ namespace SCS_Portal.Services.Services
                         };
                     }
                 }
-                catch (Exception emailEx)
+                catch
                 {
-                    return(false, $"Failed to send approval email: {emailEx.Message}", null);
+                    // Booking already saved — just skip email data
                 }
             }
             return (true, "Booking created successfully", emailData);
