@@ -195,12 +195,12 @@ namespace SCS_Portal.Services.Services
             }
 
             // Check for time overlap with pending or approved bookings for the same room
-            var overlappingBooking = _s1context.TrnBooking
+            var overlappingBooking = await _s1context.TrnBooking
                  .Where(b => b.meeting_room_id == request.meeting_room_id)
                  .Where(b => b.booking_request_status == booking_request_status_type.pending ||
                              b.booking_request_status == booking_request_status_type.approved)
                  .Where(b => b.booking_from < request.booking_to && b.booking_to > request.booking_from)
-                 .FirstOrDefault();
+                 .FirstOrDefaultAsync();
 
             if (overlappingBooking != null)
             {
@@ -228,7 +228,7 @@ namespace SCS_Portal.Services.Services
             };
 
             // Set audit fields
-            var creator = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+            var creator = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
             model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
             model.modified_by = null;
@@ -244,21 +244,21 @@ namespace SCS_Portal.Services.Services
                 try
                 {
                     // Get all emails from email_group = 'ga@scseira.com'
-                    var emails = _s1context.MasAuthorize
+                    var emails = await _s1context.MasAuthorize
                         .Where(a => a.email_group == "ga@scseira.com" && a.is_active == true && !string.IsNullOrEmpty(a.email))
                         .Select(a => a.email)
                         .Distinct()
-                        .ToList();
+                        .ToListAsync();
 
                     if (emails.Any())
                     {
                         // Get requester name
-                        var requester = _tigercontext.PNT_Person
-                            .FirstOrDefault(p => p.PersonCode == model.emp_id.ToString());
+                        var requester = await _tigercontext.PNT_Person
+                            .FirstOrDefaultAsync(p => p.PersonCode == model.emp_id.ToString());
                         var requesterName = requester != null ? $"{requester.FnameE} {requester.LnameE}" : "User";
 
                         // Get room info
-                        var room = _s1context.MasMeetingRoom.FirstOrDefault(m => m.meeting_room_id == model.meeting_room_id);
+                        var room = await _s1context.MasMeetingRoom.FirstOrDefaultAsync(m => m.meeting_room_id == model.meeting_room_id);
                         var roomName = room?.meeting_room_name ?? "N/A";
                         var location = room?.meeting_room_location;
 
@@ -312,7 +312,7 @@ namespace SCS_Portal.Services.Services
             )
         {
             var culture = System.Globalization.CultureInfo.InvariantCulture;
-            var booking = _s1context.TrnBooking.Find(request.booking_id);
+            var booking = await _s1context.TrnBooking.FindAsync(request.booking_id);
             if (booking == null)
             {
                 return (false, $"Booking not found");
@@ -341,13 +341,13 @@ namespace SCS_Portal.Services.Services
             }
 
             // Check for time overlap with pending or approved bookings for the same room (excluding current booking)
-            var overlappingBooking = _s1context.TrnBooking
+            var overlappingBooking = await _s1context.TrnBooking
                  .Where(b => b.meeting_room_id == booking.meeting_room_id)
                  .Where(b => b.booking_id != request.booking_id) // Exclude current booking
                  .Where(b => b.booking_request_status == booking_request_status_type.pending ||
                              b.booking_request_status == booking_request_status_type.approved)
                  .Where(b => b.booking_from < request.booking_to && b.booking_to > request.booking_from)
-                 .FirstOrDefault();
+                 .FirstOrDefaultAsync();
 
             if (overlappingBooking != null)
             {
@@ -363,7 +363,7 @@ namespace SCS_Portal.Services.Services
             booking.booking_participant_number = request.booking_participant_number;
 
             // Set audit fields
-            var modifier = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == employee_id);
+            var modifier = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             booking.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
             booking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
