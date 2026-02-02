@@ -59,6 +59,10 @@
                                     <i class="bi bi-person-fill-gear ms-3"></i>
                                     <span class="ps-2">
                                         Admin Panel
+                                        @if (ViewBag.pendingCarAdmin != null && ViewBag.pendingCarAdmin > 0)
+                                        {
+                                            <span class="badge text-bg-danger px-2">@ViewBag.pendingCarAdmin</span>
+                                        }
                                         <i class="bi bi-chevron-down icons"></i>
                                     </span>
                                 </span>
@@ -67,7 +71,13 @@
                                 <ul>
                                     <li class="listli ms-3 m-2 @ViewBag.adminManageCarApproval">
                                         <a class="nav-link p-0" asp-area="" asp-controller="Admin" asp-action="AdminManageCarApproval">
-                                            <span class="ps-2">Manage Car Approval</span>
+                                            <span class="ps-2">
+                                                Manage Car Approval
+                                                @if (ViewBag.pendingCarAdmin != null && ViewBag.pendingCarAdmin > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.pendingCarAdmin</span>
+                                                }
+                                            </span>
                                         </a>
                                     </li>
                                 </ul>
@@ -191,7 +201,7 @@
                                         <span class="ps-2">Car Booking</span>
                                     </a>
                                 </li>
-                                @if (isGA || isApprover || isAdmin)
+                                @if (isGA || isAdmin)
                                 {
                                     <li class="listli ms-3 m-2 @ViewBag.manageCars">
                                         <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCars">
@@ -216,7 +226,21 @@
                                         </a>
                                     </li>
                                 }
-                              
+                                @if (isApprover && !isGA && !isAdmin)
+                                {
+                                    <li class="listli ms-3 m-2 @ViewBag.manageCarApproval">
+                                        <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCarApproval">
+                                            <span class="ps-2">
+                                                Manage Approval
+                                                @if (ViewBag.carPendingBookingNoti != null && ViewBag.carPendingBookingNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.carPendingBookingNoti</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
+                                }
+
                             </ul>
                         </div>
                     </ul>

@@ -10,7 +10,6 @@
     var allBookings = Model.OrderBy(b => b.car_booking_from).ToList();
 }
 
-<meta http-equiv="refresh" content="300">
 
 <link rel="stylesheet" href="~/css/calendar.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -592,20 +591,12 @@
     updateClock();
     setInterval(updateClock, 1000);
 
-    // Collect future booking_from and booking_to times for auto-refresh
-    var pageLoadTime = Date.now();
-    var bookingTriggerTimes = [];
-    document.querySelectorAll('.status-badge').forEach(function (badge) {
-        var from = new Date(badge.getAttribute('data-from'));
-        var to = new Date(badge.getAttribute('data-to'));
-        if (!isNaN(from.getTime()) && from.getTime() > pageLoadTime) { bookingTriggerTimes.push(from.getTime()); }
-        if (!isNaN(to.getTime()) && to.getTime() > pageLoadTime) { bookingTriggerTimes.push(to.getTime()); }
-    });
+    // Auto-refresh page every 5 minutes
+    setInterval(function () { location.reload(); }, 5 * 60 * 1000);
 
     // Red time line + status badges - update every 60 seconds
     function updateTimelineAndStatus() {
         var now = new Date();
-        var nowMs = now.getTime();
         var currentMinutes = now.getHours() * 60 + now.getMinutes();
 
         var timeLines = document.querySelectorAll('[data-time-line="true"]');
@@ -618,14 +609,6 @@
                 line.style.display = 'none';
             }
         });
-
-        // Check if any booking_from or booking_to has just been reached -> refresh for fresh data
-        for (var i = 0; i < bookingTriggerTimes.length; i++) {
-            if (bookingTriggerTimes[i] <= nowMs) {
-                location.reload();
-                return;
-            }
-        }
 
         var badges = document.querySelectorAll('.status-badge');
         badges.forEach(function (badge) {

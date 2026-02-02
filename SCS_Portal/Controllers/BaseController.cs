@@ -240,6 +240,12 @@ namespace SCS_Portal.Controllers
                     .Count();
 
                 ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
+
+                var pendingCarBookingAdminPanel = _s1context.TrnCarBooking
+                    .Where(b => b.car_booking_request_status == booking_request_status_type.pending)
+                    .Count();
+
+                ViewBag.pendingCarAdmin = pendingCarBookingAdminPanel;
             }
             // APPROVER (non-admin): Show only their group's requests + their own
             else if (isApprover)

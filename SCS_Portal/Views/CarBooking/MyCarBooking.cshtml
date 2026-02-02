@@ -359,7 +359,7 @@
                     document.getElementById('return-mileage-before').value = mileageBefore.toLocaleString() + ' km';
                     document.getElementById('return-mileage-after-display').value = '';
                     document.getElementById('return-mileage-after').value = '';
-                    document.getElementById('return-mileage-after-display').dataset.min = mileageBefore + 1;
+                    document.getElementById('return-mileage-after-display').dataset.min = mileageBefore;
                     document.getElementById('return-booking-from').value = btn.dataset.bookingFrom;
                     const to = new Date(btn.dataset.bookingTo);
                     document.getElementById('return-date').value = to.toISOString().split('T')[0];
@@ -409,7 +409,7 @@
 
                     const minVal = parseInt(display.dataset.min);
                     if (raw < minVal) {
-                        display.setCustomValidity('Mileage after must be greater than mileage before (' + (minVal - 1).toLocaleString() + ' km)');
+                        display.setCustomValidity('Mileage after cannot be less than mileage before (' + minVal.toLocaleString() + ' km)');
                         form.reportValidity();
                         display.setCustomValidity('');
                         return;
