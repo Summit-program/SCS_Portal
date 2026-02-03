@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
 using SCS_Portal.Models;
@@ -998,20 +999,30 @@ namespace SCS_Portal.Controllers
             }
 
             // Check for Remember Me cookie
-            if (HttpContext.Request.Cookies.TryGetValue("employee_id", out var cookieEmployeeId))
+            if (HttpContext.Request.Cookies.TryGetValue("employee_id", out var cookieEncrypted))
             {
-                // Verify the employee still exists in database
-                var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId && e.ResignStatus == true);
-                if (employee != null)
+                try
                 {
-                    // Restore session from cookie
-                    HttpContext.Session.SetString("employee_id", cookieEmployeeId);
-                    // Redirect to home
-                    return RedirectToAction("Index", "Home");
+                    var cookieEmployeeId = CookieProtector.Unprotect(cookieEncrypted);
+
+                    // Verify the employee still exists in database
+                    var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId && e.ResignStatus == true);
+                    if (employee != null)
+                    {
+                        // Restore session from cookie
+                        HttpContext.Session.SetString("employee_id", cookieEmployeeId);
+                        // Redirect to home
+                        return RedirectToAction("Index", "Home");
+                    }
+                    else
+                    {
+                        // Employee not found, delete invalid cookie
+                        Response.Cookies.Delete("employee_id");
+                    }
                 }
-                else
+                catch
                 {
-                    // Employee not found, delete invalid cookie
+                    // Cookie was tampered with or from old unencrypted format — delete it
                     Response.Cookies.Delete("employee_id");
                 }
             }
@@ -1072,7 +1083,7 @@ namespace SCS_Portal.Controllers
                     Secure = HttpContext.Request.IsHttps,
                     SameSite = SameSiteMode.Lax
                 };
-                Response.Cookies.Append("employee_id", user.PersonCode, cookieOptions);
+                Response.Cookies.Append("employee_id", CookieProtector.Protect(user.PersonCode), cookieOptions);
             }
 
             return Json(new { success = true, employee_id = user.PersonCode });

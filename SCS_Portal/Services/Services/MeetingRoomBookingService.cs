@@ -191,7 +191,7 @@ namespace SCS_Portal.Services.Services
             }
             if (string.IsNullOrEmpty(employee_id) || !int.TryParse(employee_id, out int emp_id))
             {
-                return (false, $"Employee ID not found in session", null);
+                return (false, "Employee ID not found in session", null);
             }
 
             // Check for time overlap with pending or approved bookings for the same room
@@ -209,7 +209,7 @@ namespace SCS_Portal.Services.Services
 
             if (request.booking_from < DateTime.Now)
             {
-                return (false, $"Booking cannot be made for past dates or times.", null);
+                return (false, "Booking cannot be made for past dates or times.", null);
             }
 
             var model = new TrnBookingModel
@@ -315,12 +315,12 @@ namespace SCS_Portal.Services.Services
             var booking = await _s1context.TrnBooking.FindAsync(request.booking_id);
             if (booking == null)
             {
-                return (false, $"Booking not found");
+                return (false, "Booking not found");
             }
 
             if (string.IsNullOrEmpty(employee_id) || !int.TryParse(employee_id, out int emp_id))
             {
-                return (false, $"Employee ID not found in session");
+                return (false, "Employee ID not found in session");
             }
 
             // Parse visitor group enum from string
@@ -332,12 +332,12 @@ namespace SCS_Portal.Services.Services
             // Validate booking_from is not in the past
             if (request.booking_from < DateTime.Now)
             {
-                return (false, $"Booking cannot be made for past dates or times.");
+                return (false, "Booking cannot be made for past dates or times.");
             }
 
             if (request.booking_to < DateTime.Now)
             {
-                return (false, $"Booking cannot be updated. The booking has already ended.");
+                return (false, "Booking cannot be updated. The booking has already ended.");
             }
 
             // Check for time overlap with pending or approved bookings for the same room (excluding current booking)

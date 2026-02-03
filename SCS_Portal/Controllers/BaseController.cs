@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Data;
 using System.Diagnostics;
 using System.Globalization;
+using Microsoft.AspNetCore.DataProtection;
 using System.Net;
 using System.Net.Mail;
 using System.Net.Mime;
@@ -17,6 +18,12 @@ namespace SCS_Portal.Controllers
         private readonly ApplicationDBContext _contextemp;
         private readonly IConfiguration _config;
         private readonly S1DigitalizeDBContext _s1context;
+
+        // Lazy-resolved Data Protection for cookie encryption (avoids constructor changes in all child controllers)
+        private IDataProtector? _cookieProtector;
+        protected IDataProtector CookieProtector => _cookieProtector ??=
+            HttpContext.RequestServices.GetRequiredService<IDataProtectionProvider>()
+                .CreateProtector("SCS_Portal.RememberMe.v1");
 
         public BaseController(IConfiguration config, ApplicationDBContext contextemp, S1DigitalizeDBContext s1context)
         {
@@ -58,9 +65,17 @@ namespace SCS_Portal.Controllers
                 if (HttpContext.Request.Cookies.TryGetValue("employee_id", out var cookieValue)
                     && !string.IsNullOrEmpty(cookieValue))
                 {
-                    employee_id = cookieValue;
-                    // Restore session from cookie
-                    HttpContext.Session.SetString("employee_id", employee_id);
+                    try
+                    {
+                        employee_id = CookieProtector.Unprotect(cookieValue);
+                        // Restore session from cookie
+                        HttpContext.Session.SetString("employee_id", employee_id);
+                    }
+                    catch
+                    {
+                        // Cookie was tampered with or from old unencrypted format — delete it
+                        Response.Cookies.Delete("employee_id");
+                    }
                 }
             }
 
@@ -246,12 +261,22 @@ namespace SCS_Portal.Controllers
                     .Count();
 
                 ViewBag.pendingCarAdmin = pendingCarBookingAdminPanel;
+
+                // Count overdue car bookings (approved, past end time, not returned)
+                var countCarNotReturned = _s1context.TrnCarBooking
+                    .Where(b => b.car_returned_date == null
+                        && DateTime.Now > b.car_booking_to
+                        && b.car_booking_request_status == booking_request_status_type.approved)
+                    .Count();
+
+                ViewBag.carNotReturnedNoti = countCarNotReturned;
             }
             // APPROVER (non-admin): Show only their group's requests + their own
             else if (isApprover)
             {
                 // Show car requests the admin can approve (only if they're also an approver)
                 int countPendingCarBooking = 0;
+                int countCarNotReturned = 0;
                 if (isApprover && !string.IsNullOrEmpty(approverEmpId))
                 {
                     var approverPerson = _contextemp.PNT_Person
@@ -297,12 +322,21 @@ namespace SCS_Portal.Controllers
                                 && x.car.car_isactive == true
                                 && allGroupEmpIds.Contains(x.booking.emp_id))
                             .Count();
+
+                        // Count overdue car bookings from employees this approver manages
+                        countCarNotReturned = _s1context.TrnCarBooking
+                            .Where(b => b.car_returned_date == null
+                                && DateTime.Now > b.car_booking_to
+                                && b.car_booking_request_status == booking_request_status_type.approved
+                                && allGroupEmpIds.Contains(b.emp_id))
+                            .Count();
                     }
                 }
 
                 ViewBag.pendingBookingNoti = 0; // Approvers don't see room booking notifications
                 ViewBag.carPendingBookingNoti = countPendingCarBooking;
                 ViewBag.carNeedMaintenanceNoti = 0; // Approvers don't see maintenance notifications
+                ViewBag.carNotReturnedNoti = countCarNotReturned;
             }
             // GA (non-admin, non-approver): Show room + maintenance notifications
             else if (isGA)
@@ -353,6 +387,7 @@ namespace SCS_Portal.Controllers
                     .Count();
 
                 ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
+                ViewBag.carNotReturnedNoti = 0;
             }
             // Regular users: No notifications
             else
@@ -360,6 +395,7 @@ namespace SCS_Portal.Controllers
                 ViewBag.pendingBookingNoti = 0;
                 ViewBag.carPendingBookingNoti = 0;
                 ViewBag.carNeedMaintenanceNoti = 0;
+                ViewBag.carNotReturnedNoti = 0;
             }
 
             // show on all dept

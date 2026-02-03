@@ -9,6 +9,7 @@ namespace SCS_Portal.Extensions
         {
             services.AddScoped<ICarReportService, CarReportService>();
             services.AddScoped<IMeetingRoomBookingService, MeetingRoomBookingService>();
+            services.AddScoped<ICarBookingService, CarBookingService>();
         }                                                                                               
     }
 }

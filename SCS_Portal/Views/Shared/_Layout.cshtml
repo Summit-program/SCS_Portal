@@ -59,9 +59,12 @@
                                     <i class="bi bi-person-fill-gear ms-3"></i>
                                     <span class="ps-2">
                                         Admin Panel
-                                        @if (ViewBag.pendingCarAdmin != null && ViewBag.pendingCarAdmin > 0)
+                                        @{
+                                            var totalAdminNoti = (int)(ViewBag.pendingCarAdmin ?? 0) + (int)(ViewBag.carNotReturnedNoti ?? 0);
+                                        }
+                                        @if (totalAdminNoti > 0)
                                         {
-                                            <span class="badge text-bg-danger px-2">@ViewBag.pendingCarAdmin</span>
+                                            <span class="badge text-bg-danger px-2">@totalAdminNoti</span>
                                         }
                                         <i class="bi bi-chevron-down icons"></i>
                                     </span>
@@ -76,6 +79,10 @@
                                                 @if (ViewBag.pendingCarAdmin != null && ViewBag.pendingCarAdmin > 0)
                                                 {
                                                     <span class="badge text-bg-danger px-2">@ViewBag.pendingCarAdmin</span>
+                                                }
+                                                @if (ViewBag.carNotReturnedNoti != null && ViewBag.carNotReturnedNoti > 0)
+                                                {
+                                                    <span class="badge text-bg-danger px-2">@ViewBag.carNotReturnedNoti</span>
                                                 }
                                             </span>
                                         </a>
@@ -182,9 +189,9 @@
                                     Cars
                                     @if (isGA || isApprover || isAdmin)
                                     {
-                                        var totalCarNoti = (isGA && isApprover)
-                                            ? (ViewBag.carPendingBookingNoti ?? 0) + (ViewBag.carNeedMaintenanceNoti ?? 0)
-                                            : (int)(ViewBag.carNeedMaintenanceNoti ?? 0);
+                                        var totalCarNoti = (int)(ViewBag.carPendingBookingNoti ?? 0)
+                                            + (int)(ViewBag.carNeedMaintenanceNoti ?? 0)
+                                            + (int)(ViewBag.carNotReturnedNoti ?? 0);
                                         if (totalCarNoti > 0)
                                         {
                                             <span class="badge text-bg-danger px-2">@totalCarNoti</span>
@@ -218,9 +225,12 @@
                                         <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCarApproval">
                                             <span class="ps-2">
                                                 Manage Approval
-                                                @if (ViewBag.carPendingBookingNoti != null && ViewBag.carPendingBookingNoti > 0)
+                                                @{
+                                                    var totalManageCarNoti = (int)(ViewBag.carPendingBookingNoti ?? 0) + (int)(ViewBag.carNotReturnedNoti ?? 0);
+                                                }
+                                                @if (totalManageCarNoti > 0)
                                                 {
-                                                    <span class="badge text-bg-danger px-2">@ViewBag.carPendingBookingNoti</span>
+                                                    <span class="badge text-bg-danger px-2">@totalManageCarNoti</span>
                                                 }
                                             </span>
                                         </a>
@@ -232,9 +242,12 @@
                                         <a class="nav-link p-0" asp-area="" asp-controller="CarBooking" asp-action="ManageCarApproval">
                                             <span class="ps-2">
                                                 Manage Approval
-                                                @if (ViewBag.carPendingBookingNoti != null && ViewBag.carPendingBookingNoti > 0)
+                                                @{
+                                                    var totalManageCarNotiApprover = (int)(ViewBag.carPendingBookingNoti ?? 0) + (int)(ViewBag.carNotReturnedNoti ?? 0);
+                                                }
+                                                @if (totalManageCarNotiApprover > 0)
                                                 {
-                                                    <span class="badge text-bg-danger px-2">@ViewBag.carPendingBookingNoti</span>
+                                                    <span class="badge text-bg-danger px-2">@totalManageCarNotiApprover</span>
                                                 }
                                             </span>
                                         </a>

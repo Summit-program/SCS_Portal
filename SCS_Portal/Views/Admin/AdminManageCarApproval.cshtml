@@ -124,8 +124,10 @@
                 ? `<button class="btn btn-sm btn-danger cancel-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-x-circle"></i> Cancel</button>`
                 : `<button class="btn btn-sm btn-secondary" disabled><i class="bi bi-x-circle"></i> Cancel</button>`;
 
+            const overdueTag = item.is_overdue ? ` <span class="badge bg-danger">Not Returned</span>` : '';
+
             return `<td>${item.car_booking_id}</td>
-                    <td>${escapeHtml(item.car_booking_title)}</td>
+                    <td>${escapeHtml(item.car_booking_title)}${overdueTag}</td>
                     <td>${escapeHtml(item.car_plate)}</td>
                     <td>${item.car_booking_from}</td>
                     <td>${item.car_booking_to}</td>

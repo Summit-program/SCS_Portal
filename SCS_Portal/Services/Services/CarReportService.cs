@@ -173,7 +173,7 @@ namespace SCS_Portal.Services.Services
                     Title = b.car_booking_title,
                     Employee = empNameMap.GetValueOrDefault(b.emp_id.ToString(), b.emp_id.ToString()),
                     From = b.car_booking_from.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                    To = b.car_booking_to.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                    To = b.car_returned_date?.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-",
                     Reason = b.car_booking_reason,
                     Status = b.car_booking_request_status.ToString()
                 })

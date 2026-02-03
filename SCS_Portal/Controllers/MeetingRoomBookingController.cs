@@ -66,7 +66,6 @@ namespace SCS_Portal.Controllers
             ViewBag.MeetingRoomManagement = "active";
             ViewBag.manageApproval = "active";
 
-            // All data fetched via AJAX from DataTableApiController
             return View();
         }
 
