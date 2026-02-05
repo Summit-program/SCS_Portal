@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 
 namespace SCS_Portal.Filters
@@ -10,7 +11,7 @@ namespace SCS_Portal.Filters
         public override void OnActionExecuting(ActionExecutingContext context)
         {
             var httpContext = context.HttpContext;
-            var employee_id = httpContext.Session.GetString("employee_id");
+            var employee_id = httpContext.Session.GetString(SessionKeys.EmployeeId);
 
             if (string.IsNullOrEmpty(employee_id))
             {
@@ -35,7 +36,7 @@ namespace SCS_Portal.Filters
             var isAdmin = s1context.MasAuthorize
                 .Any(a => a.personID == employee.PersonID
                        && a.is_active == true
-                       && (a.role == "Admin" || a.role == "User"));
+                       && (a.role == AppConstants.Roles.Admin || a.role == AppConstants.Roles.User));
 
             if (!isAdmin)
             {
@@ -53,7 +54,7 @@ namespace SCS_Portal.Filters
         public override void OnActionExecuting(ActionExecutingContext context)
         {
             var httpContext = context.HttpContext;
-            var employee_id = httpContext.Session.GetString("employee_id");
+            var employee_id = httpContext.Session.GetString(SessionKeys.EmployeeId);
 
             if (string.IsNullOrEmpty(employee_id))
             {
@@ -93,7 +94,7 @@ namespace SCS_Portal.Filters
         public override void OnActionExecuting(ActionExecutingContext context)
         {
             var httpContext = context.HttpContext;
-            var employee_id = httpContext.Session.GetString("employee_id");
+            var employee_id = httpContext.Session.GetString(SessionKeys.EmployeeId);
 
             if (string.IsNullOrEmpty(employee_id))
             {
@@ -118,7 +119,7 @@ namespace SCS_Portal.Filters
             }
 
             // Check if department is General Administration
-            var isGA = employee.dept.deptName == "General Administration";
+            var isGA = employee.dept.deptName == AppConstants.Departments.GeneralAdministration;
 
             // Must be BOTH admin AND GA
             if (!isGA)
@@ -137,7 +138,7 @@ namespace SCS_Portal.Filters
         public override void OnActionExecuting(ActionExecutingContext context)
         {
             var httpContext = context.HttpContext;
-            var employee_id = httpContext.Session.GetString("employee_id");
+            var employee_id = httpContext.Session.GetString(SessionKeys.EmployeeId);
 
             if (string.IsNullOrEmpty(employee_id))
             {
@@ -166,7 +167,7 @@ namespace SCS_Portal.Filters
             var isAdmin = s1context.MasAuthorize
                 .Any(a => a.personID == employee.PersonID
                        && a.is_active == true
-                       && (a.role == "Admin" || a.role == "User"));
+                       && (a.role == AppConstants.Roles.Admin || a.role == AppConstants.Roles.User));
 
             if (!isApprover && !isAdmin)
             {

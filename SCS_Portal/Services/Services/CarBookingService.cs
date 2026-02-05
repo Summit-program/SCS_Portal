@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
@@ -97,7 +98,7 @@ namespace SCS_Portal.Services.Services
 
             var creator = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
-            model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            model.created_date = DateTimeHelper.NowUnspecified;
             model.modified_by = null;
             model.modified_date = null;
 
@@ -205,7 +206,7 @@ namespace SCS_Portal.Services.Services
             // Set audit fields
             var modifier = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             car.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
-            car.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            car.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
 
@@ -310,7 +311,7 @@ namespace SCS_Portal.Services.Services
                 emp_id = emp_id,
                 car_booking_request_status = booking_request_status_type.pending,
                 created_by = creatorName,
-                created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified),
+                created_date = DateTimeHelper.NowUnspecified,
                 modified_by = null,
                 modified_date = null
             };
@@ -368,8 +369,8 @@ namespace SCS_Portal.Services.Services
                                      })
                                      .FirstOrDefaultAsync();
 
-                                var approveUrl = $"{baseUrl}/api/CarBookingApi/ApproveBooking?id={newBooking.car_booking_id}";
-                                var rejectUrl = $"{baseUrl}/api/CarBookingApi/RejectBooking?id={newBooking.car_booking_id}";
+                                var approveUrl = $"{baseUrl}/api/car-booking/approve?id={newBooking.car_booking_id}";
+                                var rejectUrl = $"{baseUrl}/api/car-booking/reject?id={newBooking.car_booking_id}";
 
                                 var approverName = approver?.Name ?? "Approver";
                                 var subject = "Car Booking Request - Pending Your Approval";
@@ -470,7 +471,7 @@ namespace SCS_Portal.Services.Services
 
             var modifier = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             booking.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
-            booking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            booking.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
 
@@ -523,7 +524,7 @@ namespace SCS_Portal.Services.Services
             booking.car_mileage_after = request.car_mileage_after;
             booking.car_returned_date = request.car_returned_date;
             booking.modified_by = modifierName;
-            booking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            booking.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
 
@@ -547,7 +548,7 @@ namespace SCS_Portal.Services.Services
                 {
                     futureBooking.car_mileage_before = latestBeforeFuture.car_mileage_after;
                     futureBooking.modified_by = modifierName;
-                    futureBooking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+                    futureBooking.modified_date = DateTimeHelper.NowUnspecified;
                 }
             }
 
@@ -591,7 +592,7 @@ namespace SCS_Portal.Services.Services
             var isAdmin = await _s1context.MasAuthorize
                 .AnyAsync(a => a.personID == currentUser.PersonID
                        && a.is_active == true
-                       && (a.role == "Admin" || a.role == "User"));
+                       && (a.role == AppConstants.Roles.Admin || a.role == AppConstants.Roles.User));
 
             // Authorization check for approve/reject: must be approver for requester's group (or admin)
             if (requestedStatus == booking_request_status_type.approved || requestedStatus == booking_request_status_type.rejected)
@@ -669,7 +670,7 @@ namespace SCS_Portal.Services.Services
                 try
                 {
                     var emails = await _s1context.MasAuthorize
-                        .Where(a => a.email_group == "ga@scseira.com" && a.is_active == true && !string.IsNullOrEmpty(a.email))
+                        .Where(a => a.email_group == EmailGroups.GeneralAdmin && a.is_active == true && !string.IsNullOrEmpty(a.email))
                         .Select(a => a.email)
                         .Distinct()
                         .ToListAsync();

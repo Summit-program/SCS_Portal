@@ -65,7 +65,7 @@
         </div>
 
         <datatable-server id="pendingTable"
-                          api-url="/api/datatable/car-bookings"
+                          api-url="/api/car-booking/datatable"
                           api-params='{"status":"pending","filterByApprover":@filterParam}'
                           columns="@pendingColumns"
                           row-template="renderPendingRow"
@@ -76,7 +76,7 @@
     <!-- Approved Tab -->
     <div class="tab-pane fade" id="approved" role="tabpanel">
         <datatable-server id="approvedTable"
-                          api-url="/api/datatable/car-bookings"
+                          api-url="/api/car-booking/datatable"
                           api-params='{"status":"approved", "filterByApprover":@filterParam}'
                           columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Mileage used, Employee, Approved By, Approved Date:car_booking_approved_on, Action"
                           row-template="renderApprovedRow"
@@ -87,7 +87,7 @@
     <!-- Rejected Tab -->
     <div class="tab-pane fade" id="rejected" role="tabpanel">
         <datatable-server id="rejectedTable"
-                          api-url="/api/datatable/car-bookings"
+                          api-url="/api/car-booking/datatable"
                           api-params='{"status":"rejected", "filterByApprover":@filterParam}'
                           columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Rejected By, Rejected Date:car_booking_approved_on"
                           row-template="renderRejectedRow"
@@ -98,7 +98,7 @@
     <!-- Canceled Tab -->
     <div class="tab-pane fade" id="canceled" role="tabpanel">
         <datatable-server id="canceledTable"
-                          api-url="/api/datatable/car-bookings"
+                          api-url="/api/car-booking/datatable"
                           api-params='{"status":"canceled", "filterByApprover":@filterParam}'
                           columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Canceled Date:car_booking_approved_on"
                           row-template="renderCanceledRow"
@@ -195,7 +195,7 @@
         function fetchBadgeCounts() {
             const filterByApprover = @filterParam;
             ['pending', 'approved', 'rejected', 'canceled'].forEach(status => {
-                fetch(`/api/datatable/car-bookings?status=${status}&filterByApprover=${filterByApprover}&pageSize=1`)
+                fetch(`/api/car-booking/datatable?status=${status}&filterByApprover=${filterByApprover}&pageSize=1`)
                     .then(r => r.json())
                     .then(result => { if (result.success) document.getElementById(`badge-${status}`).textContent = result.totalCount; });
             });

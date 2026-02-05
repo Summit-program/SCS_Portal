@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Filters;
 using SCS_Portal.Models;
@@ -103,7 +104,7 @@ namespace SCS_Portal.Controllers
             ViewBag.IndexPersonnal = "active";
             ViewBag.myBooking = "active";
 
-            var employee_id_str = HttpContext.Session.GetString("employee_id");
+            var employee_id_str = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employee_id_str) || !int.TryParse(employee_id_str, out int employee_id))
             {
                 return RedirectToAction("Login", "Home");
@@ -144,7 +145,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var employee_id = HttpContext.Session.GetString("employee_id");
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
                 if (string.IsNullOrEmpty(employee_id))
                 {
                     return Json(new { success = false, message = "Employee ID not found in session" });
@@ -166,7 +167,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var employee_id = HttpContext.Session.GetString("employee_id");
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
                 if (string.IsNullOrEmpty(employee_id))
                 {
                     return Json(new { success = false, message = "Employee ID not found in session" });
@@ -213,7 +214,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var employee_id = HttpContext.Session.GetString("employee_id");
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
                 if (string.IsNullOrEmpty(employee_id))
                 {
                     return Json(new { success = false, message = "Employee ID not found in session" });
@@ -235,7 +236,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var employee_id = HttpContext.Session.GetString("employee_id");
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
                 if (string.IsNullOrEmpty(employee_id))
                 {
                     return Json(new { success = false, message = "Employee ID not found in session" });
@@ -287,7 +288,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var employee_id = HttpContext.Session.GetString("employee_id");
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
                 if (string.IsNullOrEmpty(employee_id))
                 {
                     return Json(new { success = false, message = "Employee ID not found in session" });
@@ -340,7 +341,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var employee_id_str = HttpContext.Session.GetString("employee_id");
+                var employee_id_str = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
                 if (string.IsNullOrEmpty(employee_id_str))
                 {
@@ -366,7 +367,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var employee_id_str = HttpContext.Session.GetString("employee_id");
+                var employee_id_str = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
                 if (string.IsNullOrEmpty(employee_id_str))
                 {

@@ -38,7 +38,7 @@
     <!-- Pending Tab -->
     <div class="tab-pane fade show active" id="pending" role="tabpanel">
         <datatable-server id="pendingTable"
-                        api-url="/api/datatable/bookings"
+                        api-url="/api/room-booking/datatable"
                         api-params='{"status":"pending","empId":@empId}'
                         columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Visitor Group, Participants, Edit, Cancel"
                         row-template="renderPendingRow"
@@ -49,7 +49,7 @@
     <!-- Approved Tab -->
     <div class="tab-pane fade" id="approved" role="tabpanel">
         <datatable-server id="approvedTable"
-                        api-url="/api/datatable/bookings"
+                        api-url="/api/room-booking/datatable"
                         api-params='{"status":"approved","empId":@empId}'
                         columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Visitor Group, Participants, Approved By, Approved Date:booking_approved_on, Actions"
                         row-template="renderApprovedRow"
@@ -60,7 +60,7 @@
     <!-- Rejected Tab -->
     <div class="tab-pane fade" id="rejected" role="tabpanel">
         <datatable-server id="rejectedTable"
-                        api-url="/api/datatable/bookings"
+                        api-url="/api/room-booking/datatable"
                         api-params='{"status":"rejected","empId":@empId}'
                         columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Visitor Group, Participants, Rejected By, Rejected Date:booking_approved_on"
                         row-template="renderRejectedRow"
@@ -71,7 +71,7 @@
     <!-- Canceled Tab -->
     <div class="tab-pane fade" id="canceled" role="tabpanel">
         <datatable-server id="canceledTable"
-                        api-url="/api/datatable/bookings"
+                        api-url="/api/room-booking/datatable"
                         api-params='{"status":"canceled","empId":@empId}'
                         columns="ID:booking_id, Title:booking_title, Room, From:booking_from, To:booking_to, Visitor Group, Participants, Canceled On:booking_approved_on"
                         row-template="renderCanceledRow"
@@ -274,7 +274,7 @@
             const empId = @empId;
             const statuses = ['pending', 'approved', 'rejected', 'canceled'];
             statuses.forEach(status => {
-                fetch(`/api/datatable/bookings?status=${status}&empId=${empId}&pageSize=1`)
+                fetch(`/api/room-booking/datatable?status=${status}&empId=${empId}&pageSize=1`)
                     .then(r => r.json())
                     .then(result => {
                         if (result.success) {

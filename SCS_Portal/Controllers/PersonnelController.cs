@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 
 namespace SCS_Portal.Controllers
@@ -23,7 +24,7 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var employee_id = HttpContext.Session.GetString("employee_id");
+            var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             var employee = _contextemp.PNT_Person.FirstOrDefault(e => e.PersonCode == employee_id);
 
             if (employee == null)
@@ -41,7 +42,7 @@ namespace SCS_Portal.Controllers
         public IActionResult MyProfile()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-            var employee_id = HttpContext.Session.GetString("employee_id");
+            var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
             var per_emp = (from person in _contextemp.PNT_Person
                            join initial in _contextemp.PNM_Initial

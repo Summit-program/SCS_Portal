@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
+using SCS_Portal.Services.ServiceInterfaces;
 using System.ComponentModel;
 using System.Data;
 using System.Diagnostics;
@@ -25,6 +27,11 @@ namespace SCS_Portal.Controllers
             HttpContext.RequestServices.GetRequiredService<IDataProtectionProvider>()
                 .CreateProtector("SCS_Portal.RememberMe.v1");
 
+        // Lazy-resolved notification service
+        private INotificationService? _notificationService;
+        protected INotificationService NotificationService => _notificationService ??=
+            HttpContext.RequestServices.GetRequiredService<INotificationService>();
+
         public BaseController(IConfiguration config, ApplicationDBContext contextemp, S1DigitalizeDBContext s1context)
         {
             _contextemp = contextemp;
@@ -38,8 +45,8 @@ namespace SCS_Portal.Controllers
             {
                 if (string.IsNullOrEmpty(text))
                 {
-                    // Store employee_id as integer in session
-                    HttpContext.Session.SetString("employee_id", eid);
+                    // Store employee_id in session
+                    HttpContext.Session.SetString(SessionKeys.EmployeeId, eid);
                 }
                 else
                 {
@@ -57,24 +64,24 @@ namespace SCS_Portal.Controllers
         }
         protected bool SetLoginNameInViewData()
         {
-            var employee_id = HttpContext.Session.GetString("employee_id");
+            var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
             // If session is empty, check for Remember Me cookie
             if (string.IsNullOrEmpty(employee_id))
             {
-                if (HttpContext.Request.Cookies.TryGetValue("employee_id", out var cookieValue)
+                if (HttpContext.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieValue)
                     && !string.IsNullOrEmpty(cookieValue))
                 {
                     try
                     {
                         employee_id = CookieProtector.Unprotect(cookieValue);
                         // Restore session from cookie
-                        HttpContext.Session.SetString("employee_id", employee_id);
+                        HttpContext.Session.SetString(SessionKeys.EmployeeId, employee_id);
                     }
                     catch
                     {
                         // Cookie was tampered with or from old unencrypted format — delete it
-                        Response.Cookies.Delete("employee_id");
+                        Response.Cookies.Delete(SessionKeys.EmployeeId);
                     }
                 }
             }
@@ -97,7 +104,7 @@ namespace SCS_Portal.Controllers
                 var admin = _s1context.MasAuthorize
                     .Where(s => s.personID == employee.Employee.PersonID
                             && s.is_active == true
-                            && (s.role == "Admin" || s.role == "User"))
+                            && (s.role == AppConstants.Roles.Admin || s.role == AppConstants.Roles.User))
                     .FirstOrDefault();
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
@@ -107,11 +114,11 @@ namespace SCS_Portal.Controllers
 
                 if (admin != null)
                 {
-                    ViewData["role"] = "Admin";
-                } 
+                    ViewData["role"] = AppConstants.Roles.Admin;
+                }
                 else
                 {
-                    ViewData["role"] = "User";
+                    ViewData["role"] = AppConstants.Roles.User;
                 }
 
                     // Check if user is an approver in TAM_ApproveGroup
@@ -142,280 +149,18 @@ namespace SCS_Portal.Controllers
         protected void SetNotification()
         {
             var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
-            var isAdmin = ViewData["role"]?.ToString() == "Admin";
-            var isGA = ViewData["dept"]?.ToString() == "General Administration";
+            var isAdmin = ViewData["role"]?.ToString() == AppConstants.Roles.Admin;
+            var isGA = ViewData["dept"]?.ToString() == AppConstants.Departments.GeneralAdministration;
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
-            var approverEmpId = HttpContext.Session.GetString("employee_id");
-            int currentEmpId = 0;
-            if (!string.IsNullOrEmpty(approverEmpId))
-            {
-                int.TryParse(approverEmpId, out currentEmpId);
-            }
+            var counts = NotificationService.GetNotificationCounts(employeeId, isAdmin, isApprover, isGA);
 
-            // ADMIN: Show ALL notifications
-            if (isAdmin)
-            {
-                // All pending room bookings
-                var countPendingBooking = _s1context.TrnBooking
-                    .Join(_s1context.MasMeetingRoom,
-                        booking => booking.meeting_room_id,
-                        room => room.meeting_room_id,
-                        (booking, room) => new { booking, room })
-                    .Where(x => x.booking.booking_request_status == booking_request_status_type.pending
-                        && x.room.meeting_room_isactive == true)
-                    .Count();
-
-                ViewBag.pendingBookingNoti = countPendingBooking;
-
-                // Show car requests the admin can approve (only if they're also an approver)
-                int countPendingCarBooking = 0;
-                if (isApprover && !string.IsNullOrEmpty(approverEmpId))
-                {
-                    var approverPerson = _contextemp.PNT_Person
-                        .FirstOrDefault(p => p.PersonCode == approverEmpId);
-
-                    if (approverPerson != null)
-                    {
-                        var approverPersonId = approverPerson.PersonID;
-
-                        // Find all approval groups where this user is the approver (person1)
-                        var approveGroups = _contextemp.TAM_ApproveGroup
-                            .Where(g => g.personid1 == approverPersonId)
-                            .ToList();
-
-                        // Get all employee IDs from groups this approver manages
-                        var allGroupEmpIds = new List<int>();
-                        foreach (var group in approveGroups)
-                        {
-                            var groupId = _contextemp.PNM_Group
-                                .Where(g => g.GroupCode == group.groupcode)
-                                .Select(g => g.GroupID)
-                                .FirstOrDefault();
-
-                            var groupEmpIds = _contextemp.PNT_Person
-                                .Where(p => p.GroupCode == groupId && p.PersonCode != null)
-                                .Select(p => p.PersonCode)
-                                .ToList()
-                                .Where(code => int.TryParse(code, out _))
-                                .Select(code => int.Parse(code!))
-                                .ToList();
-
-                            allGroupEmpIds.AddRange(groupEmpIds);
-                        }
-                        allGroupEmpIds = allGroupEmpIds.Distinct().ToList();
-
-                        // Count pending car bookings from employees this approver manages
-                        countPendingCarBooking = _s1context.TrnCarBooking
-                            .Join(_s1context.MasCar,
-                                booking => booking.car_id,
-                                car => car.car_id,
-                                (booking, car) => new { booking, car })
-                            .Where(x => x.booking.car_booking_request_status == booking_request_status_type.pending
-                                && x.car.car_isactive == true
-                                && allGroupEmpIds.Contains(x.booking.emp_id))
-                            .Count();
-                    }
-                }
-                // If admin is not an approver, they can't approve any car bookings, so show 0
-
-                ViewBag.carPendingBookingNoti = countPendingCarBooking;
-
-                // Cars needing maintenance by DATE
-                var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
-                    .Join(_s1context.MasCar,
-                        booking => booking.car_id,
-                        car => car.car_id,
-                        (booking, car) => new { booking, car })
-                    .Where(x => x.booking.car_mileage_after > 0
-                        && x.car.car_next_maintenance.HasValue
-                        && x.car.car_next_maintenance <= DateOnly.FromDateTime(DateTime.Today)
-                        && x.car.car_isactive == true)
-                    .Select(x => x.car.car_id)
-                    .Distinct()
-                    .ToList();
-
-                // Cars needing maintenance by MILEAGE
-                var carsNeedingMaintenanceMileageIds = _s1context.TrnCarBooking
-                    .Join(_s1context.MasCar,
-                        booking => booking.car_id,
-                        car => car.car_id,
-                        (booking, car) => new { booking, car })
-                    .Where(x => x.booking.car_mileage_after > 0
-                        && x.car.car_next_maintenance_mileage.HasValue
-                        && x.booking.car_mileage_after >= x.car.car_next_maintenance_mileage
-                        && x.car.car_isactive == true)
-                    .Select(x => x.car.car_id)
-                    .Distinct()
-                    .ToList();
-
-                // COMBINE and count UNIQUE cars
-                var combinedMaintenanceCount = carsNeedingMaintenanceDateIds
-                    .Union(carsNeedingMaintenanceMileageIds)
-                    .Distinct()
-                    .Count();
-
-                ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
-
-                var pendingCarBookingAdminPanel = _s1context.TrnCarBooking
-                    .Where(b => b.car_booking_request_status == booking_request_status_type.pending)
-                    .Count();
-
-                ViewBag.pendingCarAdmin = pendingCarBookingAdminPanel;
-
-                // Count overdue car bookings (approved, past end time, not returned)
-                var countCarNotReturned = _s1context.TrnCarBooking
-                    .Where(b => b.car_returned_date == null
-                        && DateTime.Now > b.car_booking_to
-                        && b.car_booking_request_status == booking_request_status_type.approved)
-                    .Count();
-
-                ViewBag.carNotReturnedNoti = countCarNotReturned;
-            }
-            // APPROVER (non-admin): Show only their group's requests + their own
-            else if (isApprover)
-            {
-                // Show car requests the admin can approve (only if they're also an approver)
-                int countPendingCarBooking = 0;
-                int countCarNotReturned = 0;
-                if (isApprover && !string.IsNullOrEmpty(approverEmpId))
-                {
-                    var approverPerson = _contextemp.PNT_Person
-                        .FirstOrDefault(p => p.PersonCode == approverEmpId);
-
-                    if (approverPerson != null)
-                    {
-                        var approverPersonId = approverPerson.PersonID;
-
-                        // Find all approval groups where this user is the approver (person1)
-                        var approveGroups = _contextemp.TAM_ApproveGroup
-                            .Where(g => g.personid1 == approverPersonId)
-                            .ToList();
-
-                        // Get all employee IDs from groups this approver manages
-                        var allGroupEmpIds = new List<int>();
-                        foreach (var group in approveGroups)
-                        {
-                            var groupId = _contextemp.PNM_Group
-                                .Where(g => g.GroupCode == group.groupcode)
-                                .Select(g => g.GroupID)
-                                .FirstOrDefault();
-
-                            var groupEmpIds = _contextemp.PNT_Person
-                                .Where(p => p.GroupCode == groupId && p.PersonCode != null)
-                                .Select(p => p.PersonCode)
-                                .ToList()
-                                .Where(code => int.TryParse(code, out _))
-                                .Select(code => int.Parse(code!))
-                                .ToList();
-
-                            allGroupEmpIds.AddRange(groupEmpIds);
-                        }
-                        allGroupEmpIds = allGroupEmpIds.Distinct().ToList();
-
-                        // Count pending car bookings from employees this approver manages
-                        countPendingCarBooking = _s1context.TrnCarBooking
-                            .Join(_s1context.MasCar,
-                                booking => booking.car_id,
-                                car => car.car_id,
-                                (booking, car) => new { booking, car })
-                            .Where(x => x.booking.car_booking_request_status == booking_request_status_type.pending
-                                && x.car.car_isactive == true
-                                && allGroupEmpIds.Contains(x.booking.emp_id))
-                            .Count();
-
-                        // Count overdue car bookings from employees this approver manages
-                        countCarNotReturned = _s1context.TrnCarBooking
-                            .Where(b => b.car_returned_date == null
-                                && DateTime.Now > b.car_booking_to
-                                && b.car_booking_request_status == booking_request_status_type.approved
-                                && allGroupEmpIds.Contains(b.emp_id))
-                            .Count();
-                    }
-                }
-
-                ViewBag.pendingBookingNoti = 0; // Approvers don't see room booking notifications
-                ViewBag.carPendingBookingNoti = countPendingCarBooking;
-                ViewBag.carNeedMaintenanceNoti = 0; // Approvers don't see maintenance notifications
-                ViewBag.carNotReturnedNoti = countCarNotReturned;
-            }
-            // GA (non-admin, non-approver): Show room + maintenance notifications
-            else if (isGA)
-            {
-                var countPendingBooking = _s1context.TrnBooking
-                    .Join(_s1context.MasMeetingRoom,
-                        booking => booking.meeting_room_id,
-                        room => room.meeting_room_id,
-                        (booking, room) => new { booking, room })
-                    .Where(x => x.booking.booking_request_status == booking_request_status_type.pending
-                        && x.room.meeting_room_isactive == true)
-                    .Count();
-
-                ViewBag.pendingBookingNoti = countPendingBooking;
-                ViewBag.carPendingBookingNoti = 0;
-
-                // Cars needing maintenance by DATE
-                var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
-                    .Join(_s1context.MasCar,
-                        booking => booking.car_id,
-                        car => car.car_id,
-                        (booking, car) => new { booking, car })
-                    .Where(x => x.booking.car_mileage_after > 0
-                        && x.car.car_next_maintenance.HasValue
-                        && x.car.car_next_maintenance <= DateOnly.FromDateTime(DateTime.Today)
-                        && x.car.car_isactive == true)
-                    .Select(x => x.car.car_id)
-                    .Distinct()
-                    .ToList();
-
-                // Cars needing maintenance by MILEAGE
-                var carsNeedingMaintenanceMileageIds = _s1context.TrnCarBooking
-                    .Join(_s1context.MasCar,
-                        booking => booking.car_id,
-                        car => car.car_id,
-                        (booking, car) => new { booking, car })
-                    .Where(x => x.booking.car_mileage_after > 0
-                        && x.car.car_next_maintenance_mileage.HasValue
-                        && x.booking.car_mileage_after >= x.car.car_next_maintenance_mileage
-                        && x.car.car_isactive == true)
-                    .Select(x => x.car.car_id)
-                    .Distinct()
-                    .ToList();
-
-                var combinedMaintenanceCount = carsNeedingMaintenanceDateIds
-                    .Union(carsNeedingMaintenanceMileageIds)
-                    .Distinct()
-                    .Count();
-
-                ViewBag.carNeedMaintenanceNoti = combinedMaintenanceCount;
-                ViewBag.carNotReturnedNoti = 0;
-            }
-            // Regular users: No notifications
-            else
-            {
-                ViewBag.pendingBookingNoti = 0;
-                ViewBag.carPendingBookingNoti = 0;
-                ViewBag.carNeedMaintenanceNoti = 0;
-                ViewBag.carNotReturnedNoti = 0;
-            }
-
-            // show on all dept
-            var employee_id_str = HttpContext.Session.GetString("employee_id");
-
-            if (string.IsNullOrEmpty(employee_id_str) || !int.TryParse(employee_id_str, out int employee_id))
-            {
-                ViewBag.countUserCarNotReturned = 0;
-            }
-            else
-            {
-                var countUserCarNotReturned = _s1context.TrnCarBooking
-                    .Where(c => c.car_returned_date == null
-                        && DateTime.Now > c.car_booking_to
-                        && c.car_booking_request_status == booking_request_status_type.approved
-                        && c.emp_id == employee_id)
-                    .Count();
-
-                ViewBag.countUserCarNotReturned = countUserCarNotReturned;
-            }
+            ViewBag.pendingBookingNoti = counts.PendingBookingNoti;
+            ViewBag.carPendingBookingNoti = counts.CarPendingBookingNoti;
+            ViewBag.carNeedMaintenanceNoti = counts.CarNeedMaintenanceNoti;
+            ViewBag.carNotReturnedNoti = counts.CarNotReturnedNoti;
+            ViewBag.pendingCarAdmin = counts.PendingCarAdmin;
+            ViewBag.countUserCarNotReturned = counts.CountUserCarNotReturned;
         }
 
         protected void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
@@ -731,7 +476,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var username = HttpContext.Session.GetString("employee_id");
+                var username = HttpContext.Session.GetString(SessionKeys.EmployeeId);
                 var ipAddress = HttpContext.Connection.RemoteIpAddress;
                 var forwardedIpAddress = HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
                 var clientIpAddress = !string.IsNullOrEmpty(forwardedIpAddress) ? forwardedIpAddress : ipAddress.ToString();
@@ -796,10 +541,10 @@ namespace SCS_Portal.Controllers
         //                     join mc in _contextemp.MasCertificate
         //                     on c.certificate_id equals mc.certificate_id into certGroup
         //                     from mc in certGroup.DefaultIfEmpty()
-        //                     where c.employee_id == Key && c.trncertificate_history == 0
+        //                     where c.SessionKeys.EmployeeId == Key && c.trncertificate_history == 0
         //                     select new ExportCert
         //                     {
-        //                         employee_id = c.employee_id,
+        //                         SessionKeys.EmployeeId = c.SessionKeys.EmployeeId,
         //                         Certificate_no = c.trncertificate_num,
         //                         Certificate_name = c.trncertificate_name == "" ? mc.certificate_name : c.trncertificate_name,
         //                         Certificate_group = c.trncertificate_group == "" ? mc.certificate_groups : c.trncertificate_group,
@@ -822,7 +567,7 @@ namespace SCS_Portal.Controllers
         //                     where c.trncertificate_history == 0
         //                     select new ExportCert
         //                     {
-        //                         employee_id = c.employee_id,
+        //                         SessionKeys.EmployeeId = c.SessionKeys.EmployeeId,
         //                         Certificate_no = c.trncertificate_num,
         //                         Certificate_name = c.trncertificate_name == "" ? mc.certificate_name : c.trncertificate_name,
         //                         Certificate_group = c.trncertificate_group == "" ? mc.certificate_groups : c.trncertificate_group,
@@ -865,10 +610,10 @@ namespace SCS_Portal.Controllers
         //                        join mc in _contextemp.MasCertificate
         //                        on c.certificate_id equals mc.certificate_id into certGroup
         //                        from mc in certGroup.DefaultIfEmpty()
-        //                        where c.employee_id == Key && c.trncertificate_history == 0 && c.certificate_id != 0
+        //                        where c.SessionKeys.EmployeeId == Key && c.trncertificate_history == 0 && c.certificate_id != 0
         //                        select new ExportbenefitModal
         //                        {
-        //                            employee_id = c.employee_id,
+        //                            SessionKeys.EmployeeId = c.SessionKeys.EmployeeId,
         //                            Certificate_no = c.trncertificate_num,
         //                            benefit_title = c.trncertificate_name,
         //                            benefit_type = c.trncertificate_type == "" ? mc.certificate_type : c.trncertificate_type,
@@ -879,10 +624,10 @@ namespace SCS_Portal.Controllers
         //                        }).ToList();
 
         //        var listBenefit = (from c in _contextemp.TrnBenefit
-        //                           where c.employee_id == Key
+        //                           where c.SessionKeys.EmployeeId == Key
         //                           select new ExportbenefitModal
         //                           {
-        //                               employee_id = c.employee_id,
+        //                               SessionKeys.EmployeeId = c.SessionKeys.EmployeeId,
         //                               benefit_title = c.benefit_title,
         //                               benefit_type = c.benefit_type,
         //                               benefit_status = c.benefit_status == 1 ? "Active" : "Inactive",

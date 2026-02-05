@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Models.MeetingRoomBooking;
@@ -72,7 +73,7 @@ namespace SCS_Portal.Services.Services
             // Set audit fields
             var creator = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
-            model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            model.created_date = DateTimeHelper.NowUnspecified;
             model.modified_by = null;
             model.modified_date = null;
 
@@ -151,7 +152,7 @@ namespace SCS_Portal.Services.Services
             // Set audit fields
             var modifier = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             room.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
-            room.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            room.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
 
@@ -230,7 +231,7 @@ namespace SCS_Portal.Services.Services
             // Set audit fields
             var creator = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
-            model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            model.created_date = DateTimeHelper.NowUnspecified;
             model.modified_by = null;
             model.modified_date = null;
 
@@ -243,9 +244,9 @@ namespace SCS_Portal.Services.Services
             {
                 try
                 {
-                    // Get all emails from email_group = 'ga@scseira.com'
+                    // Get all emails from email_group = EmailGroups.GeneralAdmin
                     var emails = await _s1context.MasAuthorize
-                        .Where(a => a.email_group == "ga@scseira.com" && a.is_active == true && !string.IsNullOrEmpty(a.email))
+                        .Where(a => a.email_group == EmailGroups.GeneralAdmin && a.is_active == true && !string.IsNullOrEmpty(a.email))
                         .Select(a => a.email)
                         .Distinct()
                         .ToListAsync();
@@ -365,7 +366,7 @@ namespace SCS_Portal.Services.Services
             // Set audit fields
             var modifier = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             booking.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
-            booking.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            booking.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
 
@@ -444,7 +445,7 @@ namespace SCS_Portal.Services.Services
 
             var creator = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             model.created_by = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
-            model.created_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            model.created_date = DateTimeHelper.NowUnspecified;
 
             _s1context.MasEquipment.Add(model);
             await _s1context.SaveChangesAsync();
@@ -503,7 +504,7 @@ namespace SCS_Portal.Services.Services
             // Set audit fields
             var modifier = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             equipment.modified_by = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
-            equipment.modified_date = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            equipment.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
 
