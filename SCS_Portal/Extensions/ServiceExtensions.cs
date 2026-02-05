@@ -10,6 +10,10 @@ namespace SCS_Portal.Extensions
             services.AddScoped<ICarReportService, CarReportService>();
             services.AddScoped<IMeetingRoomBookingService, MeetingRoomBookingService>();
             services.AddScoped<ICarBookingService, CarBookingService>();
+            services.AddScoped<IDataTableService, DataTableService>();
+            services.AddScoped<IEmployeeLookupService, EmployeeLookupService>();
+            services.AddScoped<INotificationService, NotificationService>();
+            services.AddScoped<IDashboardService, DashboardService>();
         }                                                                                               
     }
 }
