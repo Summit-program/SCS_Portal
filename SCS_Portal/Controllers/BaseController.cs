@@ -7,7 +7,6 @@ using System.ComponentModel;
 using System.Data;
 using System.Diagnostics;
 using System.Globalization;
-using Microsoft.AspNetCore.DataProtection;
 using System.Net;
 using System.Net.Mail;
 using System.Net.Mime;
@@ -20,12 +19,6 @@ namespace SCS_Portal.Controllers
         private readonly ApplicationDBContext _contextemp;
         private readonly IConfiguration _config;
         private readonly S1DigitalizeDBContext _s1context;
-
-        // Lazy-resolved Data Protection for cookie encryption (avoids constructor changes in all child controllers)
-        private IDataProtector? _cookieProtector;
-        protected IDataProtector CookieProtector => _cookieProtector ??=
-            HttpContext.RequestServices.GetRequiredService<IDataProtectionProvider>()
-                .CreateProtector("SCS_Portal.RememberMe.v1");
 
         // Lazy-resolved notification service
         private INotificationService? _notificationService;
@@ -72,17 +65,9 @@ namespace SCS_Portal.Controllers
                 if (HttpContext.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieValue)
                     && !string.IsNullOrEmpty(cookieValue))
                 {
-                    try
-                    {
-                        employee_id = CookieProtector.Unprotect(cookieValue);
-                        // Restore session from cookie
-                        HttpContext.Session.SetString(SessionKeys.EmployeeId, employee_id);
-                    }
-                    catch
-                    {
-                        // Cookie was tampered with or from old unencrypted format — delete it
-                        Response.Cookies.Delete(SessionKeys.EmployeeId);
-                    }
+                    employee_id = cookieValue;
+                    // Restore session from cookie
+                    HttpContext.Session.SetString(SessionKeys.EmployeeId, employee_id);
                 }
             }
 
