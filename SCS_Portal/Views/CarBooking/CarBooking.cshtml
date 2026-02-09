@@ -408,7 +408,6 @@
                 <div class="hour-label" data-hour="19">19:00</div>
                 <div class="hour-label" data-hour="20">20:00</div>
                 <div class="hour-label" data-hour="21">21:00</div>
-                <div class="hour-label" data-hour="22">22:00</div>
             </div>
             <div class="timeline-track">
                 <div id="timeline-bookings"></div>
@@ -466,7 +465,8 @@
                         booking_reason = b.car_booking_reason,
                         mileage_before = b.car_mileage_before,
                         mileage_after = b.car_mileage_after,
-                        emp_id = b.emp_id
+                        emp_id = b.emp_id,
+                        car_returned_date = b.car_returned_date.HasValue ? b.car_returned_date.Value.ToString("yyyy-MM-ddTHH:mm:ss") : null
                     }))),
                 createBookingUrl: '@Url.Action("CreateCarBooking", "CarBooking")'
             },
@@ -752,7 +752,8 @@
                     // Use overlap check: booking overlaps with [startDate, endDate)
                     const filtered = CarBooking.data.bookings.filter(b => {
                         const bStart = new Date(b.start);
-                        const bEnd = new Date(b.end);
+                        const bBookEnd = new Date(b.end);
+                        const bEnd = b.car_returned_date ? new Date(Math.min(new Date(b.car_returned_date), bBookEnd)) : bBookEnd;
                         return b.car_id == carId && (b.status === 'approved' || b.status === 'pending') && bStart < endDate && bEnd > startDate;
                     });
 
@@ -761,7 +762,9 @@
                     const dayEnd = new Date(startDate); dayEnd.setHours(endHour, 0, 0, 0);
 
                     filtered.forEach(b => {
-                        const st = new Date(b.start), et = new Date(b.end);
+                        const st = new Date(b.start);
+                        const bookEnd = new Date(b.end);
+                        const et = b.car_returned_date ? new Date(Math.min(new Date(b.car_returned_date), bookEnd)) : bookEnd;
                         // Clamp to the visible day range (6am - 10pm)
                         const clampedStart = st < dayStart ? dayStart : st;
                         const clampedEnd = et > dayEnd ? dayEnd : et;

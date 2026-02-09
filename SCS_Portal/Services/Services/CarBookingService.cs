@@ -274,12 +274,9 @@ namespace SCS_Portal.Services.Services
                 (b.car_booking_request_status == booking_request_status_type.approved ||
                  b.car_booking_request_status == booking_request_status_type.pending) &&
                 (
-                    // New booking starts during existing booking
-                    (request.car_booking_from >= b.car_booking_from && request.car_booking_from < b.car_booking_to) ||
-                    // New booking ends during existing booking
-                    (request.car_booking_to > b.car_booking_from && request.car_booking_to <= b.car_booking_to) ||
-                    // New booking completely contains existing booking
-                    (request.car_booking_from <= b.car_booking_from && request.car_booking_to >= b.car_booking_to)
+                    // Use actual return date if returned early, otherwise use booked end time
+                    request.car_booking_from < (b.car_returned_date ?? b.car_booking_to) &&
+                    request.car_booking_to > b.car_booking_from
                 )
             );
 
@@ -426,6 +423,7 @@ namespace SCS_Portal.Services.Services
 
                                 emailData = new EmailData
                                 {
+                                    title = approverName,
                                     ToEmail = person1Email,
                                     CcEmails = "",
                                     Subject = subject,

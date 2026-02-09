@@ -252,7 +252,7 @@ namespace SCS_Portal.Controllers
                     try
                     {
                         SendEmail(
-                            "General Administration Team",
+                            result.emailData.title,
                             result.emailData.ToEmail,
                             result.emailData.CcEmails,
                             result.emailData.Subject,

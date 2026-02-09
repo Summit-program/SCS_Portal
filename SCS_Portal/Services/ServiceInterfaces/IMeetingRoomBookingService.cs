@@ -91,6 +91,7 @@ namespace SCS_Portal.Services.ServiceInterfaces
 
     public class EmailData
     {
+        public string title { get; set; } = string.Empty;
         public string ToEmail { get; set; } = string.Empty;
         public string CcEmails { get; set; } = string.Empty;
         public string Subject { get; set; } = string.Empty;
