@@ -467,7 +467,7 @@ namespace SCS_Portal.Services.Services
                 .Where(b => b.car_booking_id != request.car_booking_id)
                 .Where(b => b.car_booking_request_status == booking_request_status_type.pending ||
                             b.car_booking_request_status == booking_request_status_type.approved)
-                .Where(b => b.car_booking_from < request.car_booking_to && b.car_booking_to > request.car_booking_from)
+                .Where(b => request.car_booking_from < (b.car_returned_date ?? b.car_booking_to) && request.car_booking_to > b.car_booking_from)
                 .FirstOrDefaultAsync();
 
             if (overlappingBooking != null)
@@ -542,8 +542,9 @@ namespace SCS_Portal.Services.Services
 
             var futureBookings = await _s1context.TrnCarBooking
                 .Where(b => b.car_id == booking.car_id &&
-                           b.car_booking_from >= booking.car_booking_to &&
-                           b.car_booking_id != booking.car_booking_id)
+                           b.car_booking_from >= (booking.car_returned_date ?? booking.car_booking_to) &&
+                           b.car_booking_id != booking.car_booking_id &&
+                           b.car_mileage_after == 0)
                 .OrderBy(b => b.car_booking_from)
                 .ToListAsync();
 
@@ -551,9 +552,9 @@ namespace SCS_Portal.Services.Services
             {
                 var latestBeforeFuture = await _s1context.TrnCarBooking
                     .Where(b => b.car_id == booking.car_id &&
-                               b.car_booking_to <= futureBooking.car_booking_from &&
+                               (b.car_returned_date ?? b.car_booking_to) <= futureBooking.car_booking_from &&
                                b.car_mileage_after > 0)
-                    .OrderByDescending(b => b.car_booking_to)
+                    .OrderByDescending(b => b.car_returned_date ?? b.car_booking_to)
                     .FirstOrDefaultAsync();
 
                 if (latestBeforeFuture != null)
@@ -666,6 +667,23 @@ namespace SCS_Portal.Services.Services
             if (int.TryParse(employee_id, out int empId))
             {
                 booking.car_booking_approved_by = empId;
+            }
+
+            // Recalculate mileage_before on approval (may have changed since creation)
+            if (requestedStatus == booking_request_status_type.approved)
+            {
+                var latestReturned = await _s1context.TrnCarBooking
+                    .Where(b => b.car_id == booking.car_id
+                        && b.car_booking_id != booking.car_booking_id
+                        && b.car_mileage_after > 0)
+                    .OrderByDescending(b => b.car_mileage_after)
+                    .Select(b => b.car_mileage_after)
+                    .FirstOrDefaultAsync();
+
+                if (latestReturned > 0)
+                {
+                    booking.car_mileage_before = latestReturned;
+                }
             }
 
             var now = DateTime.Now;
