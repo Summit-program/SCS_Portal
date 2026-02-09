@@ -543,8 +543,7 @@ namespace SCS_Portal.Services.Services
             var futureBookings = await _s1context.TrnCarBooking
                 .Where(b => b.car_id == booking.car_id &&
                            b.car_booking_from >= (booking.car_returned_date ?? booking.car_booking_to) &&
-                           b.car_booking_id != booking.car_booking_id &&
-                           b.car_mileage_after == 0)
+                           b.car_booking_id != booking.car_booking_id)
                 .OrderBy(b => b.car_booking_from)
                 .ToListAsync();
 
