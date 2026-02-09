@@ -66,8 +66,8 @@ namespace SCS_Portal.Controllers.Api
                     .Distinct()
                     .ToList();
                 var employees = _tigercontext.PNT_Person
-                    .Where(p => empCodes.Contains(p.PersonCode))
-                    .ToDictionary(p => int.Parse(p.PersonCode), p => (p.FnameE + " " + p.LnameE).Trim());
+                    .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
+                    .ToDictionary(p => int.Parse(p.PersonCode!), p => (p.FnameE + " " + p.LnameE).Trim());
 
                 var data = bookings.Select(b => new
                 {
@@ -104,7 +104,7 @@ namespace SCS_Portal.Controllers.Api
                     sortDir
                 });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return StatusCode(500, new { success = false, message = "An error occurred while processing your request." });
             }

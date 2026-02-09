@@ -13,7 +13,7 @@ namespace SCS_Portal.Constants
 
         public static class Departments
         {
-            public const string GeneralAdministration = "General Administration";
+            public const string GA = "General Administration";
         }
     }
 }

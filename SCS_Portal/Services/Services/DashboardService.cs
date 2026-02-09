@@ -371,7 +371,7 @@ namespace SCS_Portal.Services.Services
                     (pr, r) => new PopularRoomItem
                     {
                         RoomName = r.meeting_room_name,
-                        RoomShortName = r.meeting_room_shortname,
+                        RoomShortName = r.meeting_room_shortname!,
                         Location = r.meeting_room_location.ToString(),
                         BookingCount = pr.BookingCount,
                         Capacity = r.meeting_room_capacity
@@ -419,7 +419,7 @@ namespace SCS_Portal.Services.Services
                         booking_request_status = b.booking_request_status.ToString(),
                         emp_id = b.emp_id.ToString(),
                         RoomName = r.meeting_room_name,
-                        RoomShortName = r.meeting_room_shortname,
+                        RoomShortName = r.meeting_room_shortname!,
                         Location = r.meeting_room_location.ToString(),
                         booking_participant_number = b.booking_participant_number,
                         created_date = b.created_date
@@ -469,7 +469,7 @@ namespace SCS_Portal.Services.Services
                         booking_from = b.booking_from,
                         booking_to = b.booking_to,
                         RoomName = r.meeting_room_name,
-                        RoomShortName = r.meeting_room_shortname,
+                        RoomShortName = r.meeting_room_shortname!,
                         booking_participant_number = b.booking_participant_number
                     })
                 .ToListAsync();
@@ -531,7 +531,7 @@ namespace SCS_Portal.Services.Services
 
             var empIds = departmentUsage.Select(d => d.EmpId.ToString()).ToList();
             var empDepts = await _context.PNT_Person
-                .Where(e => empIds.Contains(e.PersonCode))
+                .Where(e => e.PersonCode != null && empIds.Contains(e.PersonCode))
                 .Join(_context.PNM_Dept, e => e.deptID, d => d.deptID, (e, d) => new { e.PersonCode, d.deptName })
                 .ToListAsync();
 
@@ -556,7 +556,7 @@ namespace SCS_Portal.Services.Services
 
             var carEmpIds = carDeptUsage.Select(d => d.EmpId.ToString()).ToList();
             var carEmpDepts = await _context.PNT_Person
-                .Where(e => carEmpIds.Contains(e.PersonCode))
+                .Where(e => e.PersonCode != null && carEmpIds.Contains(e.PersonCode))
                 .Join(_context.PNM_Dept, e => e.deptID, d => d.deptID, (e, d) => new { e.PersonCode, d.deptName })
                 .ToListAsync();
 

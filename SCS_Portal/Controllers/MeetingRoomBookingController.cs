@@ -85,7 +85,7 @@ namespace SCS_Portal.Controllers
             // Get employee names from ApplicationDBContext using PersonCode
             var empCodes = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
             var employees = _tigercontext.PNT_Person
-                .Where(p => empCodes.Contains(p.PersonCode))
+                .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
                 .Select(p => new
                 {
                     PersonCode = p.PersonCode,
@@ -93,7 +93,7 @@ namespace SCS_Portal.Controllers
                 })
                 .ToList();
 
-            ViewBag.Employees = employees.ToDictionary(e => int.Parse(e.PersonCode), e => e.FullName);
+            ViewBag.Employees = employees.ToDictionary(e => int.Parse(e.PersonCode!), e => e.FullName);
 
             return View(bookings);
         }

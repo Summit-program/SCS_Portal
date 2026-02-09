@@ -103,9 +103,9 @@ namespace SCS_Portal.Services.Services
         private ApproverInfo? GetApproverForGroupId(decimal groupId)
         {
             var group = _tigercontext.PNM_Group
-                .FirstOrDefault(g => g.GroupID == groupId);
+                .FirstOrDefault(g => g.GroupCode != null && g.GroupID == groupId);
 
-            if (group == null) return null;
+            if (group == null || group.GroupCode == null) return null;
 
             return GetApproverForGroup(group.GroupCode);
         }
@@ -143,7 +143,7 @@ namespace SCS_Portal.Services.Services
             var empCodes = empIds.Select(id => id.ToString()).ToList();
 
             return _tigercontext.PNT_Person
-                .Where(p => empCodes.Contains(p.PersonCode))
+                .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
                 .ToDictionary(
                     p => int.Parse(p.PersonCode!),
                     p => $"{p.FnameE} {p.LnameE}".Trim()

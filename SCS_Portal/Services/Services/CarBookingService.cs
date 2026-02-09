@@ -80,14 +80,15 @@ namespace SCS_Portal.Services.Services
 
             for (int i = 0; i < images.Length; i++)
             {
-                if (images[i] != null && images[i].Length > 0)
+                var img = images[i];
+                if (img != null && img.Length > 0)
                 {
-                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(images[i].FileName);
+                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(img.FileName);
                     var filePath = Path.Combine(uploadPath, fileName);
 
                     using (var stream = new FileStream(filePath, FileMode.Create))
                     {
-                        await images[i].CopyToAsync(stream);
+                        await img.CopyToAsync(stream);
                     }
 
                     var relativePath = $"Images/CarImages/{fileName}";
@@ -173,7 +174,8 @@ namespace SCS_Portal.Services.Services
 
             for (int i = 0; i < images.Length; i++)
             {
-                if (images[i] != null && images[i].Length > 0)
+                var img = images[i];
+                if (img != null && img.Length > 0)
                 {
                     // Get current image path from model
                     var property = car.GetType().GetProperty(imageProperties[i]);
@@ -190,12 +192,12 @@ namespace SCS_Portal.Services.Services
                     }
 
                     // Save new image
-                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(images[i].FileName);
+                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(img.FileName);
                     var filePath = Path.Combine(uploadPath, fileName);
 
                     using (var stream = new FileStream(filePath, FileMode.Create))
                     {
-                        await images[i].CopyToAsync(stream);
+                        await img.CopyToAsync(stream);
                     }
 
                     var relativePath = $"Images/CarImages/{fileName}";
@@ -299,13 +301,25 @@ namespace SCS_Portal.Services.Services
             var creator = await _tigercontext.PNT_Person.FirstOrDefaultAsync(p => p.PersonCode == employee_id);
             var creatorName = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id;
 
+            // Get latest mileage from server, don't trust frontend
+            var latestMileage = await _s1context.TrnCarBooking
+                .Where(b => b.car_id == request.car_id && b.car_mileage_after > 0)
+                .OrderByDescending(b => b.car_mileage_after)
+                .Select(b => b.car_mileage_after)
+                .FirstOrDefaultAsync();
+
+            // Fall back to car's first mileage if no bookings have been returned yet
+            var serverMileageBefore = latestMileage > 0
+                ? latestMileage
+                : carInactive.car_first_mileage;
+
             var newBooking = new TrnCarBookingModel
             {
                 car_booking_title = request.car_booking_title,
                 car_booking_from = request.car_booking_from,
                 car_booking_to = request.car_booking_to,
                 car_id = request.car_id,
-                car_mileage_before = request.car_mileage_before,
+                car_mileage_before = serverMileageBefore,
                 car_mileage_after = 0,
                 car_booking_reason = request.car_booking_reason,
                 emp_id = emp_id,

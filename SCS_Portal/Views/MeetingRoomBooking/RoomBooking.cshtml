@@ -522,6 +522,7 @@
                     document.getElementById('previewParticipants').textContent = `${booking.booking_participant_number || 0} participants`;
                     document.getElementById('previewVisitorGroup').textContent = booking.booking_visitor_group || 'N/A';
                     document.getElementById('previewBooker').textContent = booking.booker_name || 'Unknown';
+                    document.getElementById('previewReason').textContent = booking.booking_reason || '';
                     new bootstrap.Modal(document.getElementById('eventPreviewModal')).show();
                 }
             },

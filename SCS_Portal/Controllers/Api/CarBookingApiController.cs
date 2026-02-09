@@ -124,13 +124,13 @@ namespace SCS_Portal.Controllers.Api
                     .Distinct()
                     .ToList();
                 var employees = _tigercontext.PNT_Person
-                    .Where(p => empCodes.Contains(p.PersonCode))
-                    .ToDictionary(p => int.Parse(p.PersonCode), p => new {
+                    .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
+                    .ToDictionary(p => int.Parse(p.PersonCode!), p => new {
                         Name = (p.FnameE + " " + p.LnameE).Trim(),
                         GroupCode = p.GroupCode
                     });
 
-                Dictionary<int?, bool> canApproveMap = new Dictionary<int?, bool>();
+                var canApproveMap = new Dictionary<int, bool>();
 
                 if (currentUserPersonId.HasValue)
                 {
@@ -221,6 +221,7 @@ namespace SCS_Portal.Controllers.Api
                         can_update_return = canUpdateReturn,
                         designated_approver = employees.TryGetValue(b.emp_id, out var reqEmp)
                             && groupCodeMap.TryGetValue(reqEmp.GroupCode, out var reqGroupCode)
+                            && reqGroupCode != null
                             && approvalGroupMap.TryGetValue(reqGroupCode, out var approverId)
                             && approverNames.TryGetValue(approverId, out var dApproverName)
                             ? dApproverName : "-",
@@ -245,7 +246,7 @@ namespace SCS_Portal.Controllers.Api
                     sortDir
                 });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return StatusCode(500, new { success = false, message = "An error occurred while processing your request." });
             }

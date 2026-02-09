@@ -49,7 +49,7 @@ namespace SCS_Portal.Controllers
 
                 return RedirectToAction(ac, con, new { id = id });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 //writeEventLog(ex.Message);
                 return RedirectToAction("Login", "Home");
@@ -133,9 +133,9 @@ namespace SCS_Portal.Controllers
 
         protected void SetNotification()
         {
-            var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
+            var isApprover = ViewData["IsApprover"] is bool val && val;
             var isAdmin = ViewData["role"]?.ToString() == AppConstants.Roles.Admin;
-            var isGA = ViewData["dept"]?.ToString() == AppConstants.Departments.GeneralAdministration;
+            var isGA = ViewData["dept"]?.ToString() == AppConstants.Departments.GA;
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
             var counts = NotificationService.GetNotificationCounts(employeeId, isAdmin, isApprover, isGA);
@@ -151,11 +151,11 @@ namespace SCS_Portal.Controllers
         protected void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
         {
             // Get email settings from appsettings.json
-            var smtpHost = _config["EmailSettings:SmtpHost"];
-            var smtpPort = int.Parse(_config["EmailSettings:SmtpPort"]);
+            var smtpHost = _config["EmailSettings:SmtpHost"]!;
+            var smtpPort = int.Parse(_config["EmailSettings:SmtpPort"]!);
             var smtpUsername = _config["EmailSettings:SmtpUsername"];
             var smtpPassword = _config["EmailSettings:SmtpPassword"];
-            var fromEmail = _config["EmailSettings:FromEmail"];
+            var fromEmail = _config["EmailSettings:FromEmail"]!;
 
             MailMessage message = new MailMessage();
             message.From = new MailAddress(fromEmail);
@@ -464,7 +464,7 @@ namespace SCS_Portal.Controllers
                 var username = HttpContext.Session.GetString(SessionKeys.EmployeeId);
                 var ipAddress = HttpContext.Connection.RemoteIpAddress;
                 var forwardedIpAddress = HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-                var clientIpAddress = !string.IsNullOrEmpty(forwardedIpAddress) ? forwardedIpAddress : ipAddress.ToString();
+                var clientIpAddress = !string.IsNullOrEmpty(forwardedIpAddress) ? forwardedIpAddress : ipAddress!.ToString();
 
                 string logMessage = $"{DateTime.Now:dd-MM-yyyy HH:mm:ss} : {username}[{clientIpAddress}] :: {Message}";
 

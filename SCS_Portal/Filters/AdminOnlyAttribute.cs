@@ -19,8 +19,8 @@ namespace SCS_Portal.Filters
                 return;
             }
 
-            var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
-            var s1context = httpContext.RequestServices.GetService<S1DigitalizeDBContext>();
+            var dbContext = httpContext.RequestServices.GetRequiredService<ApplicationDBContext>();
+            var s1context = httpContext.RequestServices.GetRequiredService<S1DigitalizeDBContext>();
 
             // Query 1: Get employee from ApplicationDBContext (must be active)
             var employee = dbContext.PNT_Person
@@ -62,7 +62,7 @@ namespace SCS_Portal.Filters
                 return;
             }
 
-            var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
+            var dbContext = httpContext.RequestServices.GetRequiredService<ApplicationDBContext>();
 
             // Query 1: Get employee from ApplicationDBContext (must be active)
             var employee = dbContext.PNT_Person
@@ -102,7 +102,7 @@ namespace SCS_Portal.Filters
                 return;
             }
 
-            var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
+            var dbContext = httpContext.RequestServices.GetRequiredService<ApplicationDBContext>();
 
             // Query 1: Get employee with department from ApplicationDBContext
             var employee = dbContext.PNT_Person
@@ -119,7 +119,7 @@ namespace SCS_Portal.Filters
             }
 
             // Check if department is General Administration
-            var isGA = employee.dept.deptName == AppConstants.Departments.GeneralAdministration;
+            var isGA = employee.dept.deptName == AppConstants.Departments.GA;
 
             // Must be BOTH admin AND GA
             if (!isGA)
@@ -146,8 +146,8 @@ namespace SCS_Portal.Filters
                 return;
             }
 
-            var dbContext = httpContext.RequestServices.GetService<ApplicationDBContext>();
-            var s1context = httpContext.RequestServices.GetService<S1DigitalizeDBContext>();
+            var dbContext = httpContext.RequestServices.GetRequiredService<ApplicationDBContext>();
+            var s1context = httpContext.RequestServices.GetRequiredService<S1DigitalizeDBContext>();
 
             // Query 1: Get employee from ApplicationDBContext (must be active)
             var employee = dbContext.PNT_Person

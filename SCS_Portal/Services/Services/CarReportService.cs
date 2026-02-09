@@ -58,7 +58,7 @@ namespace SCS_Portal.Services.Services
             // Shared lookups
             var allEmpIds = filteredBookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
             var empPersons = _tigercontext.PNT_Person
-                .Where(p => allEmpIds.Contains(p.PersonCode))
+                .Where(p => p.PersonCode != null && allEmpIds.Contains(p.PersonCode))
                 .ToList();
 
             var empDeptMap = empPersons.ToDictionary(p => p.PersonCode ?? "", p => p.deptID);

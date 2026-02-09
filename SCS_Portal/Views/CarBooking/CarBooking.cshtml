@@ -459,8 +459,8 @@
                         end = b.car_booking_to.ToString("yyyy-MM-ddTHH:mm:ss"),
                         car_id = b.car_id,
                         car_plate = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id)?.car_license_plate ?? "N/A",
-                        car_name = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id) != null
-                            ? $"{((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id).car_make} {((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id).car_model}"
+                        car_name = ((List<MasCarModel>)ViewBag.Cars).FirstOrDefault(c => c.car_id == b.car_id) is MasCarModel car
+                            ? $"{car.car_make} {car.car_model}"
                             : "N/A",
                         status = b.car_booking_request_status.ToString(),
                         booking_reason = b.car_booking_reason,
@@ -538,6 +538,7 @@
                     const reasonContainer = document.getElementById('previewReasonContainer');
                     if (booking.booking_reason) { reasonContainer.style.display = 'flex'; document.getElementById('previewReason').textContent = booking.booking_reason; }
                     else { reasonContainer.style.display = 'none'; }
+                    document.getElementById('previewReason').textContent = booking.booking_reason || '';
                     new bootstrap.Modal(document.getElementById('eventPreviewModal')).show();
                 }
             },

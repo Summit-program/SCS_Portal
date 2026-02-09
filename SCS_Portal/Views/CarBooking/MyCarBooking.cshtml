@@ -81,7 +81,7 @@
 </div>
 
 <!-- Edit Car Booking Modal -->
-<data-modal id="editCarBookingModal" title="Edit Car Booking" size="modal-lg" mode="edit">
+<data-modal id="editCarBookingModal" title="Edit Car Booking" size="modal-lg" mode="update">
     <form id="editCarBookingForm">
         @Html.AntiForgeryToken()
         <input type="hidden" id="edit-booking-id" name="car_booking_id">
@@ -127,7 +127,7 @@
 </data-modal>
 
 <!-- Update Return Modal -->
-<data-modal id="updateReturnModal" title="Update Car Return" size="modal-lg" mode="edit">
+<data-modal id="updateReturnModal" title="Update Car Return" size="modal-lg" mode="update">
     <form id="updateReturnForm">
         @Html.AntiForgeryToken()
         <input type="hidden" id="return-booking-id" name="car_booking_id">

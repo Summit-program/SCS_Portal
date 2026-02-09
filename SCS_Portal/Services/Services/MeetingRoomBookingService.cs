@@ -51,16 +51,17 @@ namespace SCS_Portal.Services.Services
 
             for (int i = 0; i < images.Length; i++)
             {
-                if (images[i] != null && images[i].Length > 0)
+                var img = images[i];
+                if (img != null && img.Length > 0)
                 {
                     // Generate unique filename
-                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(images[i].FileName);
+                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(img.FileName);
                     var filePath = Path.Combine(uploadPath, fileName);
 
                     // Save file
                     using (var stream = new FileStream(filePath, FileMode.Create))
                     {
-                        await images[i].CopyToAsync(stream);
+                        await img.CopyToAsync(stream);
                     }
 
                     // Store relative path in model
@@ -118,7 +119,8 @@ namespace SCS_Portal.Services.Services
 
             for (int i = 0; i < images.Length; i++)
             {
-                if (images[i] != null && images[i].Length > 0)
+                var img = images[i];
+                if (img != null && img.Length > 0)
                 {
                     var property = room.GetType().GetProperty(imageProperties[i]);
                     var currentImagePath = property?.GetValue(room) as string;
@@ -134,13 +136,13 @@ namespace SCS_Portal.Services.Services
                     }
 
                     // Generate unique filename
-                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(images[i].FileName);
+                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(img.FileName);
                     var filePath = Path.Combine(uploadPath, fileName);
 
                     // Save file
                     using (var stream = new FileStream(filePath, FileMode.Create))
                     {
-                        await images[i].CopyToAsync(stream);
+                        await img.CopyToAsync(stream);
                     }
 
                     // Store relative path in model
