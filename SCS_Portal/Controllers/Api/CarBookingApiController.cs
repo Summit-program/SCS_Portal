@@ -216,7 +216,7 @@ namespace SCS_Portal.Controllers.Api
                         car_mileage_after = b.car_mileage_after,
                         used_mileage = usedMileage,
                         emp_id = b.emp_id,
-                        emp_name = employees.GetValueOrDefault(b.emp_id)?.Name ?? "Unknown",
+                        emp_name = employees.GetValueOrDefault(b.emp_id)?.Name ?? b.created_by ?? "Unknown",
                         car_booking_approved_by = b.car_booking_approved_by,
                         approver_name = b.car_booking_approved_by.HasValue && employees.ContainsKey(b.car_booking_approved_by.Value)
                             ? employees[b.car_booking_approved_by.Value].Name

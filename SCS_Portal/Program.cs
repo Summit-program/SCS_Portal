@@ -2,6 +2,7 @@
 //Test database connection on startup
 
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Extensions;
 
@@ -35,6 +36,19 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseSession();
+
+app.Use(async (context, next) =>
+{
+    var empId = context.Session.GetString(SessionKeys.EmployeeId);
+
+    if (string.IsNullOrEmpty(empId) &&
+        context.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieEmpId))
+    {
+        context.Session.SetString(SessionKeys.EmployeeId, cookieEmpId);
+    }
+
+    await next();
+});
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();

@@ -153,7 +153,8 @@ namespace SCS_Portal.Controllers
 
         public IActionResult Logout()
         {
-            HttpContext.Session.SetString(SessionKeys.EmployeeId, "");
+            HttpContext.Session.Clear();
+            Response.Cookies.Delete(SessionKeys.EmployeeId);
 
             // Clear Remember Me cookie
             if (HttpContext.Request.Cookies.ContainsKey(SessionKeys.EmployeeId))
@@ -193,17 +194,17 @@ namespace SCS_Portal.Controllers
 
             HttpContext.Session.SetString(SessionKeys.EmployeeId, user.PersonCode);
 
-            // If Remember Me is checked, set a persistent cookie
+            // If Remember Me is checked, set a persistent cookie; otherwise clear any old one
             if (rememberMe)
             {
-                var cookieOptions = new CookieOptions
+                Response.Cookies.Append(SessionKeys.EmployeeId, user.PersonCode, new CookieOptions
                 {
                     Expires = DateTimeOffset.Now.AddDays(30),
                     HttpOnly = true,
-                    Secure = HttpContext.Request.IsHttps,
-                    SameSite = SameSiteMode.Lax
-                };
-                Response.Cookies.Append(SessionKeys.EmployeeId, user.PersonCode, cookieOptions);
+                    Secure = false,
+                    SameSite = SameSiteMode.Strict
+                });
+
             }
 
             return Json(new { success = true, employee_id = user.PersonCode });

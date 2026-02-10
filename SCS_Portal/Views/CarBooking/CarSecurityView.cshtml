@@ -491,7 +491,7 @@
                                     var widthPct = (double)(endMinutes - startMinutes) / 960 * 100;
 
                                     var empKey = booking.emp_id.ToString();
-                                    var empName = empNames.ContainsKey(empKey) ? empNames[empKey] : "Employee #" + booking.emp_id;
+                                    var empName = empNames.ContainsKey(empKey) ? empNames[empKey] : booking.created_by ?? "Unknown";
                                     var tooltipText = $"{booking.car_booking_title} | {empName} | {booking.car_booking_from.ToString("HH:mm", culture)} - {booking.car_booking_to.ToString("HH:mm", culture)}";
 
                                     <div class="sec-booking-block"
@@ -539,7 +539,7 @@
                             rowNum++;
                             var car = cars.FirstOrDefault(c => c.car_id == booking.car_id);
                             var empKey = booking.emp_id.ToString();
-                            var empName = empNames.ContainsKey(empKey) ? empNames[empKey] : "Employee #" + booking.emp_id;
+                            var empName = empNames.ContainsKey(empKey) ? empNames[empKey] : booking.created_by ?? "Unknown";
 
                             <tr>
                                 <td class="text-center row-num">@rowNum</td>

@@ -81,7 +81,7 @@ namespace SCS_Portal.Controllers.Api
                     booking_visitor_group = b.booking_visitor_group.ToString(),
                     booking_participant_number = b.booking_participant_number,
                     emp_id = b.emp_id,
-                    emp_name = employees.GetValueOrDefault(b.emp_id, "Unknown"),
+                    emp_name = employees.GetValueOrDefault(b.emp_id) ?? b.created_by ?? "Unknown",
                     booking_approved_by = b.booking_approved_by,
                     approver_name = b.booking_approved_by.HasValue && employees.ContainsKey(b.booking_approved_by.Value)
                         ? employees[b.booking_approved_by.Value]

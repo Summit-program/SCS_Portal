@@ -94,7 +94,7 @@
                                         var employees = (Dictionary<int, string>)ViewBag.Employees;
                                         var employeeName = employees.ContainsKey(currentBooking.emp_id)
                                         ? employees[currentBooking.emp_id]
-                                        : "Unknown";
+                                        : currentBooking.created_by ?? "Unknown";
 
                                         <div class="text-secondary small mb-1">
                                             <i class="fas fa-clock me-1"></i>
@@ -122,7 +122,7 @@
                                             var employees = (Dictionary<int, string>)ViewBag.Employees;
                                             var employeeName = employees.ContainsKey(nextBooking.emp_id)
                                             ? employees[nextBooking.emp_id]
-                                            : "Unknown";
+                                            : nextBooking.created_by ?? "Unknown";
 
                                             <div class="text-secondary small mb-1">
                                                 <i class="fas fa-calendar-alt me-1"></i>
@@ -443,7 +443,7 @@
                         booking_reason = b.booking_reason,
                         booking_participant_number = b.booking_participant_number,
                         booking_visitor_group = b.booking_visitor_group.ToString(),
-                        booker_name = ((Dictionary<int, string>)ViewBag.Employees).ContainsKey(b.emp_id) ? ((Dictionary<int, string>)ViewBag.Employees)[b.emp_id] : "Unknown"
+                        booker_name = ((Dictionary<int, string>)ViewBag.Employees).ContainsKey(b.emp_id) ? ((Dictionary<int, string>)ViewBag.Employees)[b.emp_id] : b.created_by ?? "Unknown"
                     }))),
                 urls: {
                     createBooking: '@Url.Action("CreateBooking", "MeetingRoomBooking")',
