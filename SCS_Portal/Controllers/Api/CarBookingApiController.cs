@@ -64,7 +64,7 @@ namespace SCS_Portal.Controllers.Api
 
                 if (notReturned)
                 {
-                    query = query.Where(b => b.car_mileage_after == 0 && b.car_returned_date == null);
+                    query = query.Where(b => b.car_mileage_after == 0 && b.car_returned_date == null && b.car_booking_to < DateTimeHelper.NowUnspecified);
                 }
 
                 if (empId.HasValue)
