@@ -317,6 +317,7 @@
                     if (td && th && tm) document.getElementById('edit-booking-to').value = `${td}T${th}:${tm}`;
                 },
                 submit: function() {
+                    this.updateHidden();
                     const form = document.getElementById('editCarBookingForm');
                     if (!form.checkValidity()) { form.reportValidity(); return; }
                     $.ajax({
@@ -395,6 +396,7 @@
                     if (d && h && m) document.getElementById('return-booking-to').value = `${d}T${h}:${m}`;
                 },
                 submit: function() {
+                    this.updateHidden();
                     const form = document.getElementById('updateReturnForm');
                     const display = document.getElementById('return-mileage-after-display');
                     const hidden = document.getElementById('return-mileage-after');
@@ -416,8 +418,16 @@
                     }
 
                     if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const fd = new FormData();
+                    fd.append('car_booking_id', document.getElementById('return-booking-id').value);
+                    fd.append('car_mileage_after', hidden.value);
+                    const d = document.getElementById('return-date').value;
+                    const h = document.getElementById('return-hour').value.padStart(2,'0');
+                    const m = document.getElementById('return-minute').value.padStart(2,'0');
+                    fd.append('car_returned_date', `${d}T${h}:${m}:00`);
+                    fd.append('__RequestVerificationToken', form.querySelector('input[name="__RequestVerificationToken"]').value);
                     $.ajax({
-                        url: MyCarBooking.data.urls.updateReturn, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        url: MyCarBooking.data.urls.updateReturn, type: 'POST', data: fd, processData: false, contentType: false,
                         success: res => {
                             if (res.success) { bootstrap.Modal.getInstance(document.getElementById('updateReturnModal')).hide(); Swal.fire({ icon: 'success', title: 'Updated!', timer: 1000, showConfirmButton: false }).then(() => location.reload()); }
                             else Swal.fire({ icon: 'error', title: 'Error', text: res.message });

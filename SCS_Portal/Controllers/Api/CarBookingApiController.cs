@@ -38,7 +38,8 @@ namespace SCS_Portal.Controllers.Api
             string sortCol = "car_booking_id",
             string sortDir = "desc",
             int? empId = null,
-            bool filterByApprover = false)
+            bool filterByApprover = false,
+            bool notReturned = false)
         {
             try
             {
@@ -60,6 +61,11 @@ namespace SCS_Portal.Controllers.Api
 
                 var query = _s1context.TrnCarBooking.AsNoTracking()
                     .Where(b => b.car_booking_request_status == statusType);
+
+                if (notReturned)
+                {
+                    query = query.Where(b => b.car_mileage_after == 0 && b.car_returned_date == null);
+                }
 
                 if (empId.HasValue)
                 {

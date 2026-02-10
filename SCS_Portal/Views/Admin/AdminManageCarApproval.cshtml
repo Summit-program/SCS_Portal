@@ -32,6 +32,11 @@
             Canceled <span class="badge bg-secondary" id="badge-canceled">0</span>
         </button>
     </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="notreturned-tab" data-bs-toggle="tab" data-bs-target="#notreturned" type="button" role="tab">
+            Not Returned <span class="badge bg-info" id="badge-notreturned">0</span>
+        </button>
+    </li>
 </ul>
 
 <!-- Tab Content -->
@@ -90,6 +95,17 @@
                           api-params='{"status":"canceled","filterByApprover":false}'
                           columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Canceled Date:car_booking_approved_on"
                           row-template="renderCanceledRow"
+                          page-size="10">
+        </datatable-server>
+    </div>
+
+    <!-- Not Returned Tab -->
+    <div class="tab-pane fade" id="notreturned" role="tabpanel">
+        <datatable-server id="notreturnedTable"
+                          api-url="/api/car-booking/datatable"
+                          api-params='{"status":"approved","filterByApprover":false,"notReturned":true}'
+                          columns="ID:car_booking_id, Title:car_booking_title, Car, From:car_booking_from, To:car_booking_to, Employee, Approved By, Approved Date:car_booking_approved_on"
+                          row-template="renderNotReturnedRow"
                           page-size="10">
         </datatable-server>
     </div>
@@ -159,12 +175,29 @@
                     <td>${item.car_booking_approved_on || '-'}</td>`;
         }
 
+        function renderNotReturnedRow(item) {
+            const overdueTag = item.is_overdue ? ' <span class="badge bg-danger">Overdue</span>' : '';
+            const ongoingTag = item.is_ongoing ? ' <span class="badge bg-primary">Ongoing</span>' : '';
+            const futureTag = item.is_future ? ' <span class="badge bg-secondary">Upcoming</span>' : '';
+            return `<td>${item.car_booking_id}</td>
+                    <td>${escapeHtml(item.car_booking_title)}${overdueTag}${ongoingTag}${futureTag}</td>
+                    <td>${escapeHtml(item.car_plate)}</td>
+                    <td>${item.car_booking_from}</td>
+                    <td>${item.car_booking_to}</td>
+                    <td>${escapeHtml(item.emp_name)}</td>
+                    <td>${escapeHtml(item.approver_name)}</td>
+                    <td>${item.car_booking_approved_on || '-'}</td>`;
+        }
+
         function fetchBadgeCounts() {
             ['pending', 'approved', 'rejected', 'canceled'].forEach(status => {
                 fetch(`/api/car-booking/datatable?status=${status}&filterByApprover=false&pageSize=1`)
                     .then(r => r.json())
                     .then(result => { if (result.success) document.getElementById(`badge-${status}`).textContent = result.totalCount; });
             });
+            fetch(`/api/car-booking/datatable?status=approved&filterByApprover=false&notReturned=true&pageSize=1`)
+                .then(r => r.json())
+                .then(result => { if (result.success) document.getElementById('badge-notreturned').textContent = result.totalCount; });
         }
 
         const AdminManageCarApproval = {
