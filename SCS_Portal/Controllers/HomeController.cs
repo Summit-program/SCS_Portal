@@ -202,7 +202,7 @@ namespace SCS_Portal.Controllers
                     Expires = DateTimeOffset.Now.AddDays(30),
                     HttpOnly = true,
                     Secure = false,
-                    SameSite = SameSiteMode.Strict
+                    SameSite = SameSiteMode.Lax
                 });
 
             }

@@ -456,7 +456,7 @@ namespace SCS_Portal.Services.Services
             // UPCOMING ROOM BOOKINGS TODAY
             // =========================================================
             vm.UpcomingToday = await roomBookingsQuery
-                .Where(b => b.booking_from >= now && b.booking_from < todayEnd &&
+                .Where(b => b.booking_from >= now &&
                            b.booking_request_status == booking_request_status_type.approved)
                 .OrderBy(b => b.booking_from)
                 .Take(5)
@@ -478,7 +478,7 @@ namespace SCS_Portal.Services.Services
             // UPCOMING CAR BOOKINGS TODAY
             // =========================================================
             vm.UpcomingCarsToday = await carBookingsQuery
-                .Where(b => b.car_booking_from >= now && b.car_booking_from < todayEnd &&
+                .Where(b => b.car_booking_from >= now &&
                            b.car_booking_request_status == booking_request_status_type.approved)
                 .OrderBy(b => b.car_booking_from)
                 .Take(5)

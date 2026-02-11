@@ -387,7 +387,7 @@
                                         @booking.car_booking_from.ToString("dd MMM yy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)<br>
                                         <small style="color: #6b7280;">to @booking.car_booking_to.ToString("HH:mm")</small>
                                     </td>
-                                    <td>@(booking.car_booking_reason ?? "-")</td>
+                                    <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="@(booking.car_booking_reason ?? "-")">@(booking.car_booking_reason ?? "-")</td>
                                     <td>
                                         @{
                                             var carStatusClass = booking.car_booking_request_status.ToLower();

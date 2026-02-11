@@ -485,7 +485,7 @@
                 <td>${b.employee}</td>
                 <td>${b.from}</td>
                 <td>${b.to}</td>
-                <td>${b.reason}</td>
+                <td>${b.reason ? b.reason : "-"}</td>
                 <td><span class="badge ${badgeClass}">${b.status}</span></td>
             </tr>`;
         });
