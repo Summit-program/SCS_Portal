@@ -465,15 +465,23 @@ function renderTable(data) {{
 #{Id}-wrapper .table-view {{ display: block; }}
 #{Id}-wrapper .card-view {{ display: none; }}
 
-/* Mobile: Hide table, show cards */
+/* Card styles - MATCHING DataTableTagHelper */
+.card-view {{ display: none; }}
+.data-card {{ background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }}
+.data-card:hover {{ box-shadow: 0 4px 8px rgba(0,0,0,0.1); }}
+.card-row {{ display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #f0f0f0; }}
+.card-row:last-child {{ border-bottom: none; }}
+.card-label {{ font-weight: 600; font-size: 0.875rem; color: #495057; flex: 0 0 40%; }}
+.card-value {{ font-size: 0.875rem; color: #212529; flex: 1; text-align: right; }}
+
+/* Responsive behavior - MATCHING DataTableTagHelper */
 @media (max-width: 768px) {{
-    #{Id}-wrapper .table-view {{ display: none !important; }}
-    #{Id}-wrapper .card-view {{ display: block !important; }}
-    #{Id}-wrapper .data-card {{ padding: 0.75rem; }}
-    #{Id}-wrapper .card-row {{ flex-wrap: wrap; gap: 0.25rem; }}
-    #{Id}-wrapper .card-label {{ flex: 0 0 100%; font-size: 0.75rem; color: #6c757d; }}
-    #{Id}-wrapper .card-value {{ flex: 0 0 100%; text-align: left; font-size: 0.875rem; }}
-    #{Id}-wrapper .card-value .btn {{ padding: 0.5rem 0.75rem; margin: 0.125rem; }}
+    #{{Id}}-wrapper > .table-view {{ display: none !important; }}
+    #{{Id}}-wrapper > .card-view {{ display: block !important; }}
+}}
+@media (min-width: 769px) {{
+    #{{Id}}-wrapper > .table-view {{ display: block !important; }}
+    #{{Id}}-wrapper > .card-view {{ display: none !important; }}
 }}
 </style>";
         }

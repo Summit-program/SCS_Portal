@@ -3,6 +3,7 @@ using SCS_Portal.Models;
 using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Models.MeetingRoomBooking;
+using SCS_Portal.Models.ScrapRecorder;
 
 namespace SCS_Portal.Data
 {
@@ -19,6 +20,9 @@ namespace SCS_Portal.Data
         public DbSet<MasCarModel> MasCar { get; set; }
         public DbSet<TrnCarBookingModel> TrnCarBooking { get; set; }
         public DbSet<MasAuthorizeModel> MasAuthorize { get; set; }
+        public DbSet<MasMapWorkCenterModel> MasMapWorkCenter { get; set; }
+        public DbSet<MasScrapReasonModel> MasScrapReason { get; set; }
+        public DbSet<TrnScrapModel> TrnScrap { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -50,6 +54,15 @@ namespace SCS_Portal.Data
             modelBuilder.Entity<TrnCarBookingModel>()
                 .Property(e => e.car_booking_request_status)
                 .HasConversion<string>();
+
+            modelBuilder.Entity<TrnScrapModel>()
+                 .Property(e => e.scrap_category)
+                 .HasConversion<string>();
+
+            modelBuilder.Entity<TrnScrapModel>()
+                .Property(e => e.scrap_status)
+                .HasConversion<string>();
+
         }
 
 

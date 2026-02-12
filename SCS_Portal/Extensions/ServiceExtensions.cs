@@ -14,6 +14,7 @@ namespace SCS_Portal.Extensions
             services.AddScoped<IEmployeeLookupService, EmployeeLookupService>();
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<IDashboardService, DashboardService>();
+            services.AddScoped<IScrapRecorderService, ScrapRecorderService>();
         }                                                                                               
     }
 }

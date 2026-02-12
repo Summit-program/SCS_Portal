@@ -80,7 +80,7 @@ namespace SCS_Portal.Controllers
                     CarPlate = b.CarPlate,
                     FromDate = b.car_booking_from,
                     ToDate = b.car_booking_to,
-                    Reason = b.car_booking_reason,
+                    Reason = b.car_booking_reason!,
                     Status = b.car_booking_request_status
                 }).ToList()
             };
@@ -175,7 +175,7 @@ namespace SCS_Portal.Controllers
 
             var user = _context.PNT_Person.FirstOrDefault(u => u.PersonCode == empID);
 
-            if (user == null || user.ResignStatus == false)
+            if (user == null || user.PersonCode == null || user.ResignStatus == false)
             {
                 return Json(new { success = false, message = "User not found or inactive" });
             }

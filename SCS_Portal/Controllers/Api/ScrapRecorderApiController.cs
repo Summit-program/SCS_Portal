@@ -1,0 +1,158 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Data;
+using SCS_Portal.Models.Enums;
+using SCS_Portal.Models.ScrapRecorder;
+using SCS_Portal.Services.ServiceInterfaces;
+
+namespace SCS_Portal.Controllers.Api
+{
+    [Route("api/scrap")]
+    [ApiController]
+    public class ScrapRecorderApiController : ControllerBase
+    {
+        private readonly S1DigitalizeDBContext _s1context;
+        private readonly ApplicationDBContext _tigercontext;
+        private readonly IDataTableService _dataTableService;
+
+        public ScrapRecorderApiController(
+            S1DigitalizeDBContext s1context,
+            ApplicationDBContext tigercontext,
+            IDataTableService dataTableService)
+        {
+            _s1context = s1context;
+            _tigercontext = tigercontext;
+            _dataTableService = dataTableService;
+        }
+
+        [HttpGet("datatable")]
+        public IActionResult GetScrapData(
+            string status = "pending",
+            int page = 1,
+            int pageSize = 10,
+            string sortCol = "scrap_id",
+            string sortDir = "desc",
+            string? fromDate = null,
+            string? toDate = null,
+            string? dept = null,
+            int? machineId = null,
+            string? empId = null)
+        {
+            try
+            {
+                if (!Enum.TryParse<scrap_status>(status, true, out var statusType))
+                {
+                    return BadRequest(new { success = false, message = "Invalid status" });
+                }
+
+                var query = _s1context.TrnScrap.AsNoTracking()
+                    .Where(s => s.scrap_status == statusType);
+
+                // Filter by date range
+                if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, out var from))
+                {
+                    query = query.Where(s => s.scrap_date >= from);
+                }
+                if (!string.IsNullOrEmpty(toDate) && DateTime.TryParse(toDate, out var to))
+                {
+                    query = query.Where(s => s.scrap_date <= to.Date.AddDays(1));
+                }
+
+                // Filter by dept via machine's work center
+                if (!string.IsNullOrEmpty(dept))
+                {
+                    var machineIds = _s1context.MasMapWorkCenter
+                        .Where(m => m.map_work_center_dept == dept)
+                        .Select(m => m.map_work_center_id)
+                        .ToList();
+                    query = query.Where(s => machineIds.Contains(s.map_work_center_id));
+                }
+
+                // Filter by specific machine
+                if (machineId.HasValue)
+                {
+                    query = query.Where(s => s.map_work_center_id == machineId.Value);
+                }
+
+                // Filter by recorder
+                if (!string.IsNullOrEmpty(empId))
+                {
+                    query = query.Where(s => s.scrap_emp_id == empId);
+                }
+
+                var totalCount = query.Count();
+
+                query = ApplySorting(query, sortCol, sortDir);
+
+                var scraps = _dataTableService.ApplyPagination(query, page, pageSize);
+
+                // Get machine names
+                var wcIds = scraps.Select(s => s.map_work_center_id).Distinct().ToList();
+                var machines = _s1context.MasMapWorkCenter
+                    .Where(m => wcIds.Contains(m.map_work_center_id))
+                    .ToDictionary(m => m.map_work_center_id, m => new { m.map_work_center_machine, m.map_work_center_dept });
+
+                // Get employee names
+                var empCodes = scraps.Select(s => s.scrap_emp_id)
+                    .Union(scraps.Where(s => !string.IsNullOrEmpty(s.scrap_emp_id_checker)).Select(s => s.scrap_emp_id_checker!))
+                    .Distinct()
+                    .ToList();
+                var employees = _tigercontext.PNT_Person
+                    .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
+                    .ToDictionary(p => p.PersonCode!, p => (p.FnameE + " " + p.LnameE).Trim());
+
+                var culture = System.Globalization.CultureInfo.InvariantCulture;
+                var data = scraps.Select(s => new
+                {
+                    scrap_id = s.scrap_id,
+                    scrap_date = s.scrap_date.ToString("dd MMM yy HH:mm", culture),
+                    dept = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_dept : "-",
+                    machine = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_machine : "-",
+                    scrap_category = s.scrap_category.ToString(),
+                    scrap_part = s.scrap_part,
+                    scrap_lot = s.scrap_lot,
+                    scrap_woc = s.scrap_woc ?? "-",
+                    scrap_weight = s.scrap_weight?.ToString("F2") ?? "0.00",
+                    scrap_ng_weight = s.scrap_ng_weight.ToString("F2"),
+                    scrap_ng_quantity = s.scrap_ng_quantity?.ToString("F0") ?? "0",
+                    scrap_reason = s.scrap_reason,
+                    recorder_name = employees.GetValueOrDefault(s.scrap_emp_id) ?? s.created_by ?? "Unknown",
+                    checker_name = !string.IsNullOrEmpty(s.scrap_emp_id_checker) ? employees.GetValueOrDefault(s.scrap_emp_id_checker) ?? "-" : "-",
+                    scrap_image_entry = s.scrap_image_entry,
+                    scrap_remark = s.scrap_remark ?? "-"
+                }).ToList();
+
+                return Ok(new
+                {
+                    success = true,
+                    data,
+                    totalCount,
+                    page,
+                    pageSize,
+                    totalPages = (int)Math.Ceiling((double)totalCount / pageSize),
+                    sortCol,
+                    sortDir
+                });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new { success = false, message = "An error occurred while processing your request." });
+            }
+        }
+
+        private IQueryable<TrnScrapModel> ApplySorting(IQueryable<TrnScrapModel> query, string sortCol, string sortDir)
+        {
+            bool isAsc = sortDir?.ToLower() == "asc";
+
+            return sortCol?.ToLower() switch
+            {
+                "scrap_id" or "id" => isAsc ? query.OrderBy(s => s.scrap_id) : query.OrderByDescending(s => s.scrap_id),
+                "scrap_date" => isAsc ? query.OrderBy(s => s.scrap_date) : query.OrderByDescending(s => s.scrap_date),
+                "scrap_part" => isAsc ? query.OrderBy(s => s.scrap_part) : query.OrderByDescending(s => s.scrap_part),
+                "scrap_weight" => isAsc ? query.OrderBy(s => s.scrap_weight) : query.OrderByDescending(s => s.scrap_weight),
+                "scrap_ng_weight" => isAsc ? query.OrderBy(s => s.scrap_ng_weight) : query.OrderByDescending(s => s.scrap_ng_weight),
+                _ => query.OrderByDescending(s => s.scrap_id)
+            };
+        }
+    }
+}
