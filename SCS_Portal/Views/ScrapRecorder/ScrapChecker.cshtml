@@ -56,10 +56,10 @@
             <label class="form-label">แผนก</label>
             <select class="form-select form-select-sm" id="filterDept">
                 <option value="">-- ทั้งหมด --</option>
-                <option value="FM">FM</option>
-                <option value="TP">TP</option>
-                <option value="CT">CT</option>
-                <option value="FI">FI</option>
+                @foreach (var dept in Enum.GetValues(typeof(SCS_Portal.Models.Enums.scrap_dept)))
+                {
+                    <option value="@dept.ToString()">@dept</option>
+                }
             </select>
         </div>
         <div class="form-group col-md-3">
@@ -72,9 +72,10 @@
             <label class="form-label">ประเภท</label>
             <select class="form-select form-select-sm" id="filterCategory">
                 <option value="">-- ทั้งหมด --</option>
-                <option value="Scrap">Scrap</option>
-                <option value="NG">NG</option>
-                <option value="ขี้กลึง">ขี้กลึง</option>
+                @foreach (var cat in Enum.GetValues(typeof(SCS_Portal.Models.Enums.scrap_category)))
+                {
+                    <option value="@cat.ToString()">@cat</option>
+                }
             </select>
         </div>
         <div class="form-group col-md-3">
@@ -102,30 +103,36 @@
     </div>
 </div>
 
-<div class="summary-card row g-3 mb-3">
+<div class="summary-card mb-3">
     <div class="d-flex align-items-center mb-2 filterBackground w-100">
-        <h6 class="mb-0"><i class="bi bi-funnel"></i> สรุปผลรายงาน (Summary Statistics)</h6>
+        <h6 class="mb-0"><i class="bi bi-clipboard2-data"></i> สรุปผลรายงาน (Summary Statistics)</h6>
     </div>
-    <div class="form-group col-md-3">
-        <label>จำนวนรายการทั้งหมด</label>
-        <input type="text" class="form-control form-control-sm" id="totalRecord" disabled>
-    </div>
-    <div class="form-group col-md-3">
-        <label>น้ำหนัก NG รวม</label>
-        <input type="text" class="form-control form-control-sm" id="totalNGWeight" disabled>
-    </div>
-    <div class="form-group col-md-3">
-        <label>น้ำหนัก Scrap รวม</label>
-        <input type="text" class="form-control form-control-sm" id="totalScrapWeight" disabled>
-    </div>
-    <div class="form-group col-md-3">
-        <label>น้ำหนักรวมทั้งหมด</label>
-        <input type="text" class="form-control form-control-sm" id="totalWeight" disabled>
+    <div class="row g-3 justify-content-center align-items-center">
+        <div class="form-group col-md-2">
+            <label>จำนวนรายการทั้งหมด</label>
+            <input type="text" class="form-control form-control-sm" id="totalRecord" disabled>
+        </div>
+        <div class="form-group col-md-2">
+            <label>น้ำหนัก NG รวม</label>
+            <input type="text" class="form-control form-control-sm" id="totalNGWeight" disabled>
+        </div>
+        <div class="form-group col-md-2">
+            <label>น้ำหนัก Scrap รวม</label>
+            <input type="text" class="form-control form-control-sm" id="totalScrapWeight" disabled>
+        </div>
+        <div class="form-group col-md-2">
+            <label>น้ำหนัก ขี้กลึง รวม</label>
+            <input type="text" class="form-control form-control-sm" id="totalKheeWeight" disabled>
+        </div>
+        <div class="form-group col-md-2">
+            <label>น้ำหนักรวมทั้งหมด</label>
+            <input type="text" class="form-control form-control-sm" id="totalWeight" disabled>
+        </div>
     </div>
 </div>
 
 <div class="d-flex align-items-center mb-3 filterBackground">
-    <h6 class="mb-0"><i class="bi bi-funnel"></i> รายงานรายละเอียดธุรกรรม (Transaction Details)</h6>
+    <h6 class="mb-0"><i class="bi bi-database"></i> รายงานรายละเอียดธุรกรรม (Transaction Details)</h6>
 </div>
 <!-- Status Tabs -->
 <ul class="nav nav-tabs mb-3" id="scrapTabs" role="tablist">
@@ -200,7 +207,7 @@
 
         function renderApprovedRow(item) {
             const baseUrl = '@Html.Raw(Url.Action("ScrapDataEntry", "ScrapRecorder"))';
-            const printBtn = `<button class="btn btn-sm btn-secondary me-1" title="Print" onclick="alert('Print not implemented yet')"><i class="bi bi-printer"></i></button>`;
+            const printBtn = `<button class="btn btn-sm btn-secondary me-1" title="Print" onclick="ScrapChecker.print.execute(${item.scrap_id})"><i class="bi bi-printer"></i></button>`;
             const editBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=edit" class="btn btn-sm btn-primary" title="Edit"><i class="bi bi-pencil-square"></i></a>`;
 
             return `
@@ -208,7 +215,13 @@
                 <td>${item.scrap_date}</td>
                 <td><span class="badge bg-primary">${item.dept}</span></td>
                 <td>${item.machine}</td>
-                <td><span class="badge bg-${item.scrap_category === 'Scrap' ? 'danger' : 'warning'}">${item.scrap_category}</span></td>
+                <td>
+                    <span class="badge bg-${item.scrap_category === 'Scrap' ? 'warning' :
+                                            item.scrap_category === 'NG' ? 'danger' :
+                                            item.scrap_category === 'ขี้กลึง' ? 'primary' : 'secondary'}">
+                        ${item.scrap_category}
+                    </span>
+                </td>
                 <td>${escapeHtml(item.scrap_part)}</td>
                 <td>${escapeHtml(item.scrap_lot)}</td>
                 <td>${item.scrap_woc}</td>
@@ -256,6 +269,7 @@
                         document.getElementById('totalRecord').value = result.totalRecord;
                         document.getElementById('totalNGWeight').value = result.totalNGWeight + ' kg';
                         document.getElementById('totalScrapWeight').value = result.totalScrapWeight + ' kg';
+                        document.getElementById('totalKheeWeight').value = result.totalKheeWeight + ' kg';
                         document.getElementById('totalWeight').value = result.totalWeight + ' kg';
                     }
                 });
@@ -345,6 +359,37 @@
 
                     document.getElementById('filterToDate').valueAsDate = today;
                     document.getElementById('filterFromDate').valueAsDate = sevenDaysAgo;
+
+                    // Initialize min/max from default values
+                    toDate.min = fromDate.value;
+                    fromDate.max = toDate.value;
+
+                    // Date/time range validation
+                    const fromDate = document.getElementById('filterFromDate');
+                    const toDate   = document.getElementById('filterToDate');
+                    const fromTime = document.getElementById('filterFromTime');
+                    const toTime   = document.getElementById('filterToTime');
+
+                    fromDate.addEventListener('change', () => {
+                        toDate.min = fromDate.value;
+                        if (toDate.value && toDate.value < fromDate.value) toDate.value = fromDate.value;
+                    });
+                    toDate.addEventListener('change', () => {
+                        fromDate.max = toDate.value;
+                        if (fromDate.value && fromDate.value > toDate.value) fromDate.value = toDate.value;
+                    });
+                    fromTime.addEventListener('change', () => {
+                        if (fromDate.value && toDate.value && fromDate.value === toDate.value) {
+                            toTime.min = fromTime.value;
+                            if (toTime.value && toTime.value < fromTime.value) toTime.value = fromTime.value;
+                        }
+                    });
+                    toTime.addEventListener('change', () => {
+                        if (fromDate.value && toDate.value && fromDate.value === toDate.value) {
+                            fromTime.max = toTime.value;
+                            if (fromTime.value && fromTime.value > toTime.value) fromTime.value = toTime.value;
+                        }
+                    });
                 },
 
                 apply: function() {
@@ -360,8 +405,8 @@
                     const recorder = document.getElementById('filterRecorder').value;
 
                     ScrapChecker.data.currentFilters = {
-                        ...(fromDate && { fromDate: fromDate + (fromTime ? 'T' + fromTime : '') }),
-                        ...(toDate && { toDate: toDate + (toTime ? 'T' + toTime : '') }),
+                        ...(fromDate && { fromDate: fromDate + 'T' + (fromTime || '00:00:00') }),
+                        ...(toDate && { toDate: toDate + 'T' + (toTime || '23:59:59') }),
                         ...(dept && { dept }),
                         ...(machineId && { machineId }),
                         ...(category && { category }),
@@ -388,6 +433,10 @@
                     document.getElementById('filterReason').innerHTML = '<option value="">-- เลือกแผนกและประเภทก่อน --</option>';
                     document.getElementById('filterReason').disabled = true;
                     document.getElementById('filterRecorder').value = '';
+                    document.getElementById('filterFromDate').removeAttribute('max');
+                    document.getElementById('filterToDate').removeAttribute('min');
+                    document.getElementById('filterFromTime').removeAttribute('max');
+                    document.getElementById('filterToTime').removeAttribute('min');
 
                     ScrapChecker.data.currentFilters = {};
                     this.updateTables();
@@ -514,11 +563,40 @@
                 },
 
             },
+            print: {
+                execute: function (scrapId) {
+                    if (!scrapId) {
+                        Swal.fire({ icon: 'error', title: 'ข้อผิดพลาด', text: 'ไม่พบข้อมูล Scrap ID' });
+                        return;
+                    }
+                    const printWindow = window.open('/ScrapRecorder/PrintScrap?scrapId=' + scrapId, '_blank', 'width=800,height=600');
+                    if (!printWindow) {
+                        Swal.fire({ icon: 'warning', title: 'การบล็อก Pop-up', text: 'กรุณาอนุญาตให้เปิด Pop-up สำหรับการพิมพ์' });
+                        return;
+                    }
+                    const checkPrintStatus = setInterval(function () {
+                        if (printWindow.closed) {
+                            clearInterval(checkPrintStatus);
+                            $.ajax({
+                                url: '/ScrapRecorder/UpdatePrintStatus',
+                                type: 'POST',
+                                data: { scrapId: scrapId },
+                                success: function (response) {
+                                    if (response.success) {
+                                        approvedTable_reload({ status: 'approved', ...ScrapChecker.data.currentFilters });
+                                    }
+                                }
+                            });
+                        }
+                    }, 500);
+                }
+            },
 
             init: function() {
                 this.tabs.init();
                 this.filters.init();
                 this.actions.init();
+                this.print;
                 fetchBadgeCounts();
                 fetchSummary();
             }

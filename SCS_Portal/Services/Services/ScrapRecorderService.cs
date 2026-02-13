@@ -39,7 +39,7 @@ namespace SCS_Portal.Services.Services
                 scrap_part = request.part_name,
                 scrap_lot = request.lot_number,
                 scrap_woc = request.woc,
-                scrap_category = request.scenario == "scrap" ? scrap_category.Scrap : scrap_category.NG,
+                scrap_category = Enum.Parse<scrap_category>(request.scenario),
                 scrap_total_weight = request.total_weight,
                 scrap_tare_weight = request.tare_weight,
                 scrap_tray_weight = request.tray_weight,
@@ -84,7 +84,7 @@ namespace SCS_Portal.Services.Services
             }
 
             scrap.scrap_date = DateTimeHelper.ToUnspecified(request.scrap_date);
-            scrap.scrap_category = request.scenario == "scrap" ? scrap_category.Scrap : scrap_category.NG;
+            scrap.scrap_category = Enum.Parse<scrap_category>(request.scenario);
             scrap.map_work_center_id = request.machine;
             scrap.scrap_part = request.part_name;
             scrap.scrap_lot = request.lot_number;
@@ -302,7 +302,7 @@ namespace SCS_Portal.Services.Services
                         s.scrap_part,
                         s.scrap_lot,
                         s.scrap_woc,
-                        s.scrap_ng_weight,
+                        s.scrap_weight,
                         s.scrap_ng_quantity,
                         s.scrap_reason,
                         s.scrap_remark,
@@ -346,12 +346,12 @@ namespace SCS_Portal.Services.Services
                     ScrapId = scrap.scrap_id,
                     ScrapNo = $"NG-{scrap.scrap_id:D6}",
                     ScrapDate = scrap.scrap_date,
-                    Department = workCenter?.map_work_center_dept ?? "-",
+                    Department = workCenter?.map_work_center_dept.ToString() ?? "-",
                     Machine = workCenter?.map_work_center_machine ?? "-",
                     PartName = scrap.scrap_part,
                     Lot = scrap.scrap_lot,
                     WOC = scrap.scrap_woc ?? "-",
-                    ScrapNGWeight = scrap.scrap_ng_weight,
+                    ScrapNGWeight = scrap.scrap_weight,
                     NGQuantity = scrap.scrap_ng_quantity,
                     Reason = scrap.scrap_reason,
                     Remark = scrap.scrap_remark ?? "-",
@@ -367,7 +367,7 @@ namespace SCS_Portal.Services.Services
             }
         }
 
-        public async Task<(bool success, string message)> UpdateScrapPrintStatusAsync(int scrapId)
+        public async Task<(bool success, string message)> UpdateScrapPrintStatusAsync(int scrapId, string employee_id)
         {
             try
             {
@@ -376,6 +376,7 @@ namespace SCS_Portal.Services.Services
                     return (false, "ไม่พบข้อมูล");
 
                 scrap.scrap_print = true;
+                scrap.modified_by = employee_id;
                 scrap.modified_date = DateTime.Now;
                 await _s1context.SaveChangesAsync();
 

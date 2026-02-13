@@ -14,6 +14,8 @@ namespace SCS_Portal.Services.ServiceInterfaces
         Task<(bool success, string message)> CreateScrapReasonAsync(string name, string dept, string category, string employee_id);
         Task<(bool success, string message)> UpdateScrapReasonAsync(int id, string name, string dept, string category, string employee_id);
         Task<(bool success, string message)> DeleteScrapReasonAsync(int id);
+        Task<(bool success, string message, ScrapPrintModel? data)> GetScrapForPrintAsync(int scrapId);
+        Task<(bool success, string message)> UpdateScrapPrintStatusAsync(int scrapId, string employee_id);
     }
 
     public class ScrapDetailResponse
@@ -39,8 +41,7 @@ namespace SCS_Portal.Services.ServiceInterfaces
         public string? dept { get; set; }
         public string? machine { get; set; }
         public string? recorder_name { get; set; }
-        Task<(bool success, string message, ScrapPrintModel? data)> GetScrapForPrintAsync(int scrapId);
-        Task<(bool success, string message)> UpdateScrapPrintStatusAsync(int scrapId);
+        
     }
 
     public class CreateScrapRequest

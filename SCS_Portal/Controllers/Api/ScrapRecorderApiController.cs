@@ -132,6 +132,7 @@ namespace SCS_Portal.Controllers.Api
                 var totalRecord = query.Count();
                 var totalNGWeight = query.Where(s => s.scrap_category == scrap_category.NG).Sum(s => s.scrap_weight ?? 0);
                 var totalScrapWeight = query.Where(s => s.scrap_category == scrap_category.Scrap).Sum(s => s.scrap_weight ?? 0);
+                var totalKheeWeight = query.Where(s => s.scrap_category == scrap_category.ขี้กลึง).Sum(s => s.scrap_weight ?? 0);
                 var totalWeight = query.Sum(s => s.scrap_weight ?? 0);
 
                 return Ok(new
@@ -140,6 +141,7 @@ namespace SCS_Portal.Controllers.Api
                     totalRecord,
                     totalNGWeight = totalNGWeight.ToString("F2"),
                     totalScrapWeight = totalScrapWeight.ToString("F2"),
+                    totalKheeWeight = totalKheeWeight.ToString("F2"),
                     totalWeight = totalWeight.ToString("F2")
                 });
             }

@@ -330,9 +330,10 @@
             <label>Scenario:</label>
             <select id="scenario">
                 <option value="">-- เลือกประเภท --</option>
-                <option value="Scrap">Scrap</option>
-                <option value="NG">NG</option>
-                <option value="ขี้กลึง">ขี้กลึง</option>
+                @foreach (var category in Enum.GetValues(typeof(SCS_Portal.Models.Enums.scrap_category)))
+                {
+                    <option value="@category.ToString()">@category</option>
+                }
             </select>
         </div>
 
@@ -346,10 +347,10 @@
             <label>แผนก <span class="required">*</span></label>
             <select id="dept" required>
                 <option value="">-- เลือกแผนก --</option>
-                <option value="FM">FM</option>
-                <option value="TP">TP</option>
-                <option value="CT">CT</option>
-                <option value="FI">FI</option>
+                @foreach (var dept in Enum.GetValues(typeof(SCS_Portal.Models.Enums.scrap_dept)))
+                {
+                    <option value="@dept.ToString()">@dept</option>
+                }
             </select>
         </div>
 
@@ -835,6 +836,51 @@
                 // Hide scan buttons
                 form.querySelectorAll('.btn-scan').forEach(btn => btn.style.display = 'none');
             },
+            print: {
+                execute: function (scrapId) {
+                    if (!scrapId) {
+                        Swal.fire({ icon: 'error', title: 'ข้อผิดพลาด', text: 'ไม่พบข้อมูล Scrap ID' });
+                        return;
+                    }
+                    const printWindow = window.open('/ScrapRecorder/PrintScrap?scrapId=' + scrapId, '_blank', 'width=800,height=600');
+                    if (!printWindow) {
+                        Swal.fire({ icon: 'warning', title: 'การบล็อก Pop-up', text: 'กรุณาอนุญาตให้เปิด Pop-up สำหรับการพิมพ์' });
+                        return;
+                    }
+                    const checkPrintStatus = setInterval(function () {
+                        if (printWindow.closed) {
+                            clearInterval(checkPrintStatus);
+                            $.ajax({
+                                url: '/ScrapRecorder/UpdatePrintStatus',
+                                type: 'POST',
+                                data: { scrapId: scrapId },
+                                success: function (response) {
+                                    if (response.success && typeof loadScrapList === 'function') {
+                                        loadScrapList();
+                                    }
+                                }
+                            });
+                        }
+                    }, 500);
+                },
+                promptAfterSave: function (scrapId) {
+                    Swal.fire({
+                        title: 'บันทึกสำเร็จ!',
+                        text: 'ต้องการพิมพ์ใบบันทึก NG หรือไม่?',
+                        icon: 'success',
+                        showCancelButton: true,
+                        confirmButtonColor: '#28a745',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: '<i class="fas fa-print"></i> พิมพ์',
+                        cancelButtonText: 'ไม่พิมพ์'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            ScrapDataEntry.print.execute(scrapId);
+                        }
+                        window.location.href = '@Url.Action("ScrapChecker", "ScrapRecorder")';
+                    });
+                }
+            },
 
             submit: {
                 init: function () {
@@ -881,32 +927,35 @@
 
                     $.ajax({
                         url, type: 'POST', data: formData, processData: false, contentType: false,
-                        success: res => {
-                            if (res.success) {
-                                Swal.fire({ icon: 'success', title: 'สำเร็จ', text: successMsg, timer: 1500, showConfirmButton: false })
-                                    .then(() => {
-                                        if (ScrapDataEntry.data.isEditMode || ScrapDataEntry.data.isCheckerMode) {
-                                            window.location.href = '@Url.Action("ScrapChecker", "ScrapRecorder")';
-                                        } else {
-                                            const form = document.getElementById('ngScrapForm');
-                                            form.reset();
-                                            ScrapDataEntry.dateTime.reset();
-                                            document.getElementById('machine').innerHTML = '<option value="">-- เลือกเครื่องจักร --</option>';
-                                            document.getElementById('reason').innerHTML  = '<option value="">-- เลือกสาเหตุ --</option>';
-                                            const preview = document.getElementById('photoPreview');
-                                            if (preview) preview.style.display = 'none';
-                                            const icon = document.getElementById('photoIcon');
-                                            if (icon) icon.style.display = '';
-                                            const text = document.getElementById('photoText');
-                                            if (text) text.textContent = 'แตะเพื่อถ่ายรูป';
-                                            const req = document.getElementById('photoRequired');
-                                            if (req) req.style.display = '';
-                                        }
-                                    });
-                            } else {
-                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
-                            }
-                        },
+                                success: res => {
+                                if (res.success) {
+                                    if (ScrapDataEntry.data.isCheckerMode) {
+                                        ScrapDataEntry.print.promptAfterSave(ScrapDataEntry.data.scrapId);
+                                    } else if (ScrapDataEntry.data.isEditMode) {
+                                        Swal.fire({ icon: 'success', title: 'สำเร็จ', text: successMsg, timer: 1500, showConfirmButton: false })
+                                            .then(() => window.location.href = '@Url.Action("ScrapChecker", "ScrapRecorder")');
+                                    } else {
+                                        Swal.fire({ icon: 'success', title: 'สำเร็จ', text: successMsg, timer: 1500, showConfirmButton: false })
+                                            .then(() => {
+                                                const form = document.getElementById('ngScrapForm');
+                                                form.reset();
+                                                ScrapDataEntry.dateTime.reset();
+                                                document.getElementById('machine').innerHTML = '<option value="">-- เลือกเครื่องจักร --</option>';
+                                                document.getElementById('reason').innerHTML  = '<option value="">-- เลือกสาเหตุ --</option>';
+                                                const preview = document.getElementById('photoPreview');
+                                                if (preview) preview.style.display = 'none';
+                                                const icon = document.getElementById('photoIcon');
+                                                if (icon) icon.style.display = '';
+                                                const text = document.getElementById('photoText');
+                                                if (text) text.textContent = 'แตะเพื่อถ่ายรูป';
+                                                const req = document.getElementById('photoRequired');
+                                                if (req) req.style.display = '';
+                                            });
+                                    }
+                                } else {
+                                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
+                                }
+                            },
                         error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'An error occurred. Contact IT Admin' })
                     });
                 },

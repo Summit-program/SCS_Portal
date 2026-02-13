@@ -200,8 +200,8 @@ namespace SCS_Portal.Controllers
                 Response.Cookies.Append(SessionKeys.EmployeeId, user.PersonCode, new CookieOptions
                 {
                     Expires = DateTimeOffset.Now.AddDays(30),
-                    HttpOnly = true,
-                    Secure = false,
+                    HttpOnly = false,
+                    Secure = true,
                     SameSite = SameSiteMode.Lax
                 });
 

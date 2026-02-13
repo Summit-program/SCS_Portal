@@ -40,7 +40,7 @@ namespace SCS_Portal.Models.ScrapRecorder
         public string PartName { get; set; } = string.Empty;
         public string Lot { get; set; } = string.Empty;
         public string WOC { get; set; } = string.Empty;
-        public decimal ScrapNGWeight { get; set; }
+        public decimal? ScrapNGWeight { get; set; }
         public decimal? NGQuantity { get; set; }
         public string Reason { get; set; } = string.Empty;
         public string Remark { get; set; } = string.Empty;

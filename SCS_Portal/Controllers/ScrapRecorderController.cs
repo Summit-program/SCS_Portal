@@ -310,7 +310,11 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var result = await _scrapService.UpdateScrapPrintStatusAsync(scrapId);
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+                if (string.IsNullOrEmpty(employee_id))
+                    return Json(new { success = false, message = "Session expired. Please login again." });
+
+                var result = await _scrapService.UpdateScrapPrintStatusAsync(scrapId, employee_id);
                 return Json(new { success = result.success, message = result.message });
             }
             catch (Exception ex)
