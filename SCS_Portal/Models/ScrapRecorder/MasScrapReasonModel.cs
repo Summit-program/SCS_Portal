@@ -7,7 +7,8 @@ namespace SCS_Portal.Models.ScrapRecorder
     {
         [Key]
         public int scrap_reason_id { get; set; }
-        public string scrap_reason_name { get; set; } = string.Empty;
-        public string scrap_reason_dept { get; set; } = string.Empty;
+        public string? scrap_reason_name { get; set; }
+        public string? scrap_reason_dept { get; set; }
+        public string? scrap_reason_category { get; set; }
     }
 }

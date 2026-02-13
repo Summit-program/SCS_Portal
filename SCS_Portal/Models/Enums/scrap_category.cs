@@ -3,6 +3,7 @@
     public enum scrap_category
     {
         Scrap,
-        NG
+        NG,
+        ขี้กลึง
     }
 }
