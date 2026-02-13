@@ -11,9 +11,17 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         @@page { 
-            size: A7 landscape;
+            size: landscape;
             margin: 0; 
         }
+        @@media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+        }
+
         body { 
             font-family: 'Sarabun', 'Tahoma', sans-serif;
             font-size: 9pt;
@@ -60,7 +68,7 @@
         .no-value { 
             font-size: 10pt; 
             font-weight: bold; 
-            background: #e8e8e8; 
+            background: #ffffff; 
             padding: 1mm 3mm; 
             border-radius: 2mm; 
         }
@@ -77,7 +85,7 @@
             grid-template-columns: 1fr;
         }
         .field { 
-            background: #f5f5f5; 
+            background: #ffffff; 
             padding: 1mm 2mm;
             border-radius: 1mm; }
         .field-label { 
