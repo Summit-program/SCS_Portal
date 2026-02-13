@@ -28,5 +28,6 @@ namespace SCS_Portal.Models.ScrapRecorder
         public string? scrap_image_entry { get; set; }
         public string? scrap_emp_id_checker { get; set; }
         public string? scrap_image_checker { get; set; }
+        public bool scrap_print { get; set; }
     }
 }
