@@ -288,5 +288,51 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = $"{ex.Message} | Inner: {innerMessage}" });
             }
         }
+
+        [HttpGet]
+        public async Task<IActionResult> GetScrapForPrint(int scrapId)
+        {
+            try
+            {
+                var result = await _scrapService.GetScrapForPrintAsync(scrapId);
+                if (!result.success)
+                    return Json(new { success = false, message = result.message });
+                return Json(new { success = true, data = result.data });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdatePrintStatus(int scrapId)
+        {
+            try
+            {
+                var result = await _scrapService.UpdateScrapPrintStatusAsync(scrapId);
+                return Json(new { success = result.success, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> PrintScrap(int scrapId)
+        {
+            try
+            {
+                var result = await _scrapService.GetScrapForPrintAsync(scrapId);
+                if (!result.success || result.data == null)
+                    return Content($"<script>alert('{result.message}'); window.close();</script>", "text/html");
+                return View(result.data);
+            }
+            catch (Exception ex)
+            {
+                return Content($"<script>alert('เกิดข้อผิดพลาด: {ex.Message}'); window.close();</script>", "text/html");
+            }
+        }
     }
 }

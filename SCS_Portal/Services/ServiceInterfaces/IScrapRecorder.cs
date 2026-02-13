@@ -1,4 +1,6 @@
-﻿namespace SCS_Portal.Services.ServiceInterfaces
+﻿using SCS_Portal.Models.ScrapRecorder;
+
+namespace SCS_Portal.Services.ServiceInterfaces
 {
     public interface IScrapRecorderService
     {
@@ -37,6 +39,8 @@
         public string? dept { get; set; }
         public string? machine { get; set; }
         public string? recorder_name { get; set; }
+        Task<(bool success, string message, ScrapPrintModel? data)> GetScrapForPrintAsync(int scrapId);
+        Task<(bool success, string message)> UpdateScrapPrintStatusAsync(int scrapId);
     }
 
     public class CreateScrapRequest
