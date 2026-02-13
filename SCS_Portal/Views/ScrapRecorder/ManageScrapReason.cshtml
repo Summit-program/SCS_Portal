@@ -1,0 +1,276 @@
+@addTagHelper *, SCS_Portal
+@model IEnumerable<SCS_Portal.Models.ScrapRecorder.MasScrapReasonModel>
+@using SCS_Portal.Models.Enums
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Scrap Reason</h4>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createReasonModal">
+        <i class="bi bi-plus-circle me-1"></i> เพิ่มข้อมูล
+    </button>
+</div>
+
+<div class="d-flex justify-content-end gap-2 mb-3">
+    <div class="col-auto">
+        <select class="form-select form-select-sm" id="filter-category">
+            <option value="">-- Category --</option>
+            @foreach (var c in Enum.GetValues(typeof(scrap_category)))
+            {
+                <option value="@c">@c</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <select class="form-select form-select-sm" id="filter-dept">
+            <option value="">-- Department --</option>
+            @foreach (var d in Enum.GetValues(typeof(scrap_dept)))
+            {
+                <option value="@d">@d</option>
+            }
+        </select>
+    </div>
+    <div class="col-3">
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control" placeholder="ค้นหา Reason..." id="filter-name">
+            <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+        </div>
+    </div>
+</div>
+
+<datatable id="manageReasonTable" page-size="10">
+    <dt-thead>
+        <tr>
+            <dt-th col="1" sortable="true">#</dt-th>
+            <dt-th col="3" sortable="true">Reason Name</dt-th>
+            <dt-th col="3" sortable="true">Department</dt-th>
+            <dt-th col="2" sortable="true">Category</dt-th>
+            <dt-th col="1">Edit</dt-th>
+            <dt-th col="1">Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @{
+            foreach (var item in Model)
+            {
+                <tr data-dept="@item.scrap_reason_dept" data-category="@item.scrap_reason_category">
+                    <td>@item.scrap_reason_id</td>
+                    <td>@item.scrap_reason_name</td>
+                    <td>@item.scrap_reason_dept</td>
+                    <td>@item.scrap_reason_category</td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 edit-reason-btn"
+                                data-id="@item.scrap_reason_id"
+                                data-name="@item.scrap_reason_name"
+                                data-dept="@item.scrap_reason_dept"
+                                data-category="@item.scrap_reason_category">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                    </td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 delete-reason-btn"
+                                data-id="@item.scrap_reason_id"
+                                data-name="@item.scrap_reason_name">
+                            <i class="bi bi-trash text-danger"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="createReasonModal" title="เพิ่ม Scrap Reason" size="modal-md" mode="create">
+    <form id="createReasonForm">
+        @Html.AntiForgeryToken()
+        <div class="mb-3">
+            <label class="form-label">Reason Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="scrap_reason_name" id="create-name" required placeholder="ชื่อสาเหตุ">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Department <span class="text-danger">*</span></label>
+            <select class="form-select" name="scrap_reason_dept" id="create-dept" required>
+                <option value="">-- เลือกแผนก --</option>
+                @foreach (var d in Enum.GetValues(typeof(scrap_dept)))
+                {
+                    <option value="@d">@d</option>
+                }
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Category <span class="text-danger">*</span></label>
+            <select class="form-select" name="scrap_reason_category" id="create-category" required>
+                <option value="">-- เลือกหมวดหมู่ --</option>
+                @foreach (var c in Enum.GetValues(typeof(scrap_category)))
+                {
+                    <option value="@c">@c</option>
+                }
+            </select>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editReasonModal" title="แก้ไข Scrap Reason" size="modal-md" mode="update">
+    <form id="editReasonForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="scrap_reason_id" id="edit-id">
+        <div class="mb-3">
+            <label class="form-label">Reason Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="scrap_reason_name" id="edit-name" required placeholder="ชื่อสาเหตุ">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Department <span class="text-danger">*</span></label>
+            <select class="form-select" name="scrap_reason_dept" id="edit-dept" required>
+                <option value="">-- เลือกแผนก --</option>
+                @foreach (var d in Enum.GetValues(typeof(scrap_dept)))
+                {
+                    <option value="@d">@d</option>
+                }
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Category <span class="text-danger">*</span></label>
+            <select class="form-select" name="scrap_reason_category" id="edit-category" required>
+                <option value="">-- เลือกหมวดหมู่ --</option>
+                @foreach (var c in Enum.GetValues(typeof(scrap_category)))
+                {
+                    <option value="@c">@c</option>
+                }
+            </select>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const ManageReason = {
+            data: {
+                urls: {
+                    create: '@Url.Action("CreateScrapReason", "ScrapRecorder")',
+                    update: '@Url.Action("UpdateScrapReason", "ScrapRecorder")',
+                    delete: '@Url.Action("DeleteScrapReason", "ScrapRecorder")'
+                }
+            },
+
+            filter: {
+                init: function () {
+                    document.getElementById('filter-category').addEventListener('change', () => this.apply());
+                    document.getElementById('filter-dept').addEventListener('change', () => this.apply());
+                    document.getElementById('filter-name').addEventListener('input', () => this.apply());
+                },
+                apply: function () {
+                    const category = document.getElementById('filter-category').value;
+                    const dept = document.getElementById('filter-dept').value;
+                    const name = document.getElementById('filter-name').value.toLowerCase();
+                    manageReasonTable_filter(function (row) {
+                        const catMatch = !category || row.getAttribute('data-category') === category;
+                        const deptMatch = !dept || row.getAttribute('data-dept') === dept;
+                        const nameMatch = !name || (row.cells[1]?.textContent || '').toLowerCase().includes(name);
+                        return catMatch && deptMatch && nameMatch;
+                    });
+                }
+            },
+
+            create: {
+                init: function () {
+                    document.getElementById('createReasonModalSaveBtn').addEventListener('click', () => this.submit());
+                },
+                submit: function () {
+                    const form = document.getElementById('createReasonForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageReason.data.urls.create, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('createReasonModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            edit: {
+                init: function () {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-reason-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('editReasonModalSaveBtn').addEventListener('click', () => this.submit());
+                },
+                open: function (btn) {
+                    document.getElementById('edit-id').value = btn.dataset.id;
+                    document.getElementById('edit-name').value = btn.dataset.name || '';
+                    document.getElementById('edit-dept').value = btn.dataset.dept || '';
+                    document.getElementById('edit-category').value = btn.dataset.category || '';
+                    new bootstrap.Modal(document.getElementById('editReasonModal')).show();
+                },
+                submit: function () {
+                    const form = document.getElementById('editReasonForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageReason.data.urls.update, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('editReasonModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            delete: {
+                init: function () {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-reason-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.name);
+                    });
+                },
+                confirm: function (id, name) {
+                    Swal.fire({
+                        title: 'ยืนยันการลบ?',
+                        text: `ลบ "${name}"? ไม่สามารถย้อนกลับได้!`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'ใช่, ลบเลย!',
+                        cancelButtonText: 'ยกเลิก'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(id);
+                    });
+                },
+                execute: function (id) {
+                    const formData = new FormData();
+                    formData.append('scrap_reason_id', id);
+                    formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+                    $.ajax({
+                        url: ManageReason.data.urls.delete, type: 'POST', data: formData, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'ลบแล้ว!', text: res.message, timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            init: function () {
+                this.filter.init();
+                this.create.init();
+                this.edit.init();
+                this.delete.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageReason.init());
+    </script>
+}

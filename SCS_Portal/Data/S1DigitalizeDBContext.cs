@@ -63,6 +63,17 @@ namespace SCS_Portal.Data
                 .Property(e => e.scrap_status)
                 .HasConversion<string>();
 
+            modelBuilder.Entity<MasMapWorkCenterModel>()
+                .Property(e => e.map_work_center_dept)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<MasScrapReasonModel>()
+                .Property(e => e.scrap_reason_dept)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<MasScrapReasonModel>()
+                .Property(e => e.scrap_reason_category)
+                .HasConversion<string>();
         }
 
 

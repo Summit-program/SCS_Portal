@@ -9,10 +9,12 @@ namespace SCS_Portal.Services.Services
     public class ScrapRecorderService : IScrapRecorderService
     {
         private readonly S1DigitalizeDBContext _s1context;
+        private readonly ApplicationDBContext _tigercontext;
 
-        public ScrapRecorderService(S1DigitalizeDBContext s1context)
+        public ScrapRecorderService(S1DigitalizeDBContext s1context, ApplicationDBContext tigercontext)
         {
             _s1context = s1context;
+            _tigercontext = tigercontext;
         }
 
         public async Task<(bool success, string message)> CreateScrapAsync(CreateScrapRequest request, string employee_id)
@@ -119,6 +121,154 @@ namespace SCS_Portal.Services.Services
 
             await _s1context.SaveChangesAsync();
             return (true, "บันทึกการตรวจสอบสำเร็จ");
+        }
+
+        public ScrapDetailResponse? GetScrapById(int id)
+        {
+            var scrap = _s1context.TrnScrap
+                .Where(s => s.scrap_id == id)
+                .Select(s => new
+                {
+                    s.scrap_id,
+                    s.scrap_date,
+                    s.scrap_category,
+                    s.map_work_center_id,
+                    s.scrap_part,
+                    s.scrap_lot,
+                    s.scrap_woc,
+                    s.scrap_total_weight,
+                    s.scrap_tare_weight,
+                    s.scrap_tray_weight,
+                    s.scrap_weight,
+                    s.scrap_ng_weight,
+                    s.scrap_ng_quantity,
+                    s.scrap_reason,
+                    s.scrap_container_id,
+                    s.scrap_remark,
+                    s.scrap_image_entry,
+                    s.scrap_emp_id,
+                    dept = _s1context.MasMapWorkCenter
+                        .Where(m => m.map_work_center_id == s.map_work_center_id)
+                        .Select(m => m.map_work_center_dept)
+                        .FirstOrDefault(),
+                    machine = _s1context.MasMapWorkCenter
+                        .Where(m => m.map_work_center_id == s.map_work_center_id)
+                        .Select(m => m.map_work_center_machine)
+                        .FirstOrDefault()
+                })
+                .FirstOrDefault();
+
+            if (scrap == null) return null;
+
+            var recorderName = _tigercontext.PNT_Person
+                .Where(p => p.PersonCode == scrap.scrap_emp_id)
+                .Select(p => (p.FnameE + " " + p.LnameE).Trim())
+                .FirstOrDefault() ?? scrap.scrap_emp_id;
+
+            return new ScrapDetailResponse
+            {
+                scrap_id = scrap.scrap_id,
+                scrap_date = scrap.scrap_date,
+                scrap_category = scrap.scrap_category.ToString(),
+                map_work_center_id = scrap.map_work_center_id,
+                scrap_part = scrap.scrap_part,
+                scrap_lot = scrap.scrap_lot,
+                scrap_woc = scrap.scrap_woc,
+                scrap_total_weight = scrap.scrap_total_weight,
+                scrap_tare_weight = scrap.scrap_tare_weight,
+                scrap_tray_weight = scrap.scrap_tray_weight,
+                scrap_weight = scrap.scrap_weight,
+                scrap_ng_weight = scrap.scrap_ng_weight,
+                scrap_ng_quantity = scrap.scrap_ng_quantity,
+                scrap_reason = scrap.scrap_reason,
+                scrap_container_id = scrap.scrap_container_id,
+                scrap_remark = scrap.scrap_remark,
+                scrap_image_entry = scrap.scrap_image_entry,
+                scrap_emp_id = scrap.scrap_emp_id,
+                dept = scrap.dept.ToString(),
+                machine = scrap.machine,
+                recorder_name = recorderName
+            };
+        }
+
+        public async Task<(bool success, string message)> CreateMachineAsync(string machine, string dept, string employee_id)
+        {
+            var entry = new MasMapWorkCenterModel
+            {
+                map_work_center_machine = machine,
+                map_work_center_dept = Enum.Parse<scrap_dept>(dept),
+                created_by = employee_id,
+                created_date = DateTimeHelper.NowUnspecified
+            };
+
+            _s1context.MasMapWorkCenter.Add(entry);
+            await _s1context.SaveChangesAsync();
+            return (true, "เพิ่มข้อมูลสำเร็จ");
+        }
+
+        public async Task<(bool success, string message)> UpdateMachineAsync(int id, string machine, string dept, string employee_id)
+        {
+            var entry = await _s1context.MasMapWorkCenter.FindAsync(id);
+            if (entry == null) return (false, "ไม่พบข้อมูล");
+
+            entry.map_work_center_machine = machine;
+            entry.map_work_center_dept = Enum.Parse<scrap_dept>(dept);
+            entry.modified_by = employee_id;
+            entry.modified_date = DateTimeHelper.NowUnspecified;
+
+            await _s1context.SaveChangesAsync();
+            return (true, "อัปเดตข้อมูลสำเร็จ");
+        }
+
+        public async Task<(bool success, string message)> DeleteMachineAsync(int id)
+        {
+            var entry = await _s1context.MasMapWorkCenter.FindAsync(id);
+            if (entry == null) return (false, "ไม่พบข้อมูล");
+
+            _s1context.MasMapWorkCenter.Remove(entry);
+            await _s1context.SaveChangesAsync();
+            return (true, "ลบข้อมูลสำเร็จ");
+        }
+
+        public async Task<(bool success, string message)> CreateScrapReasonAsync(string name, string dept, string category, string employee_id)
+        {
+            var entry = new MasScrapReasonModel
+            {
+                scrap_reason_name = name,
+                scrap_reason_dept = Enum.Parse<scrap_dept>(dept),
+                scrap_reason_category = Enum.Parse<scrap_category>(category),
+                created_by = employee_id,
+                created_date = DateTimeHelper.NowUnspecified
+            };
+
+            _s1context.MasScrapReason.Add(entry);
+            await _s1context.SaveChangesAsync();
+            return (true, "เพิ่มข้อมูลสำเร็จ");
+        }
+
+        public async Task<(bool success, string message)> UpdateScrapReasonAsync(int id, string name, string dept, string category, string employee_id)
+        {
+            var entry = await _s1context.MasScrapReason.FindAsync(id);
+            if (entry == null) return (false, "ไม่พบข้อมูล");
+
+            entry.scrap_reason_name = name;
+            entry.scrap_reason_dept = Enum.Parse<scrap_dept>(dept);
+            entry.scrap_reason_category = Enum.Parse<scrap_category>(category);
+            entry.modified_by = employee_id;
+            entry.modified_date = DateTimeHelper.NowUnspecified;
+
+            await _s1context.SaveChangesAsync();
+            return (true, "อัปเดตข้อมูลสำเร็จ");
+        }
+
+        public async Task<(bool success, string message)> DeleteScrapReasonAsync(int id)
+        {
+            var entry = await _s1context.MasScrapReason.FindAsync(id);
+            if (entry == null) return (false, "ไม่พบข้อมูล");
+
+            _s1context.MasScrapReason.Remove(entry);
+            await _s1context.SaveChangesAsync();
+            return (true, "ลบข้อมูลสำเร็จ");
         }
 
         private async Task<string> SavePhotoAsync(IFormFile photo)

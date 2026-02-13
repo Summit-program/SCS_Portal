@@ -1,0 +1,240 @@
+@addTagHelper *, SCS_Portal
+@model IEnumerable<SCS_Portal.Models.ScrapRecorder.MasMapWorkCenterModel>
+@using SCS_Portal.Models.Enums
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Machine / Department</h4>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createMachineModal">
+        <i class="bi bi-plus-circle me-1"></i> เพิ่มข้อมูล
+    </button>
+</div>
+
+<div class="d-flex justify-content-end gap-2 mb-3">
+    <div class="col-auto">
+        <select class="form-select form-select-sm" id="filter-dept">
+            <option value="">-- Department --</option>
+            @foreach (var d in Enum.GetValues(typeof(scrap_dept)))
+            {
+                <option value="@d">@d</option>
+            }
+        </select>
+    </div>
+    <div class="col-3">
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control" placeholder="ค้นหา Machine..." id="filter-machine">
+            <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+        </div>
+    </div>
+</div>
+
+<datatable id="manageMachineTable" page-size="10">
+    <dt-thead>
+        <tr>
+            <dt-th col="1" sortable="true">#</dt-th>
+            <dt-th col="4" sortable="true">Machine</dt-th>
+            <dt-th col="4" sortable="true">Department</dt-th>
+            <dt-th col="1">Edit</dt-th>
+            <dt-th col="1">Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @{
+            foreach (var item in Model)
+            {
+                <tr data-dept="@item.map_work_center_dept">
+                    <td>@item.map_work_center_id</td>
+                    <td>@item.map_work_center_machine</td>
+                    <td>@item.map_work_center_dept</td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 edit-machine-btn"
+                                data-id="@item.map_work_center_id"
+                                data-machine="@item.map_work_center_machine"
+                                data-dept="@item.map_work_center_dept">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                    </td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 delete-machine-btn"
+                                data-id="@item.map_work_center_id"
+                                data-name="@item.map_work_center_machine">
+                            <i class="bi bi-trash text-danger"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="createMachineModal" title="เพิ่ม Machine / Department" size="modal-md" mode="create">
+    <form id="createMachineForm">
+        @Html.AntiForgeryToken()
+        <div class="mb-3">
+            <label class="form-label">Machine <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="map_work_center_machine" id="create-machine" required placeholder="ชื่อเครื่องจักร">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Department <span class="text-danger">*</span></label>
+            <select class="form-select" name="map_work_center_dept" id="create-dept" required>
+                <option value="">-- เลือกแผนก --</option>
+                @foreach (var d in Enum.GetValues(typeof(scrap_dept)))
+                {
+                    <option value="@d">@d</option>
+                }
+            </select>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editMachineModal" title="แก้ไข Machine / Department" size="modal-md" mode="update">
+    <form id="editMachineForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="map_work_center_id" id="edit-id">
+        <div class="mb-3">
+            <label class="form-label">Machine <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="map_work_center_machine" id="edit-machine" required placeholder="ชื่อเครื่องจักร">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Department <span class="text-danger">*</span></label>
+            <select class="form-select" name="map_work_center_dept" id="edit-dept" required>
+                <option value="">-- เลือกแผนก --</option>
+                @foreach (var d in Enum.GetValues(typeof(scrap_dept)))
+                {
+                    <option value="@d">@d</option>
+                }
+            </select>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const ManageMachine = {
+            data: {
+                urls: {
+                    create: '@Url.Action("CreateMachine", "ScrapRecorder")',
+                    update: '@Url.Action("UpdateMachine", "ScrapRecorder")',
+                    delete: '@Url.Action("DeleteMachine", "ScrapRecorder")'
+                }
+            },
+
+            search: {
+                init: function () {
+                    document.getElementById('filter-machine').addEventListener('input', () => this.apply());
+                    document.getElementById('filter-dept').addEventListener('change', () => this.apply());
+                },
+                apply: function () {
+                    const text = document.getElementById('filter-machine').value.toLowerCase();
+                    const dept = document.getElementById('filter-dept').value;
+                    manageMachineTable_filter(function (row) {
+                        const machineMatch = !text || (row.cells[1]?.textContent || '').toLowerCase().includes(text);
+                        const deptMatch = !dept || row.getAttribute('data-dept') === dept;
+                        return machineMatch && deptMatch;
+                    });
+                }
+            },
+
+            create: {
+                init: function () {
+                    document.getElementById('createMachineModalSaveBtn').addEventListener('click', () => this.submit());
+                },
+                submit: function () {
+                    const form = document.getElementById('createMachineForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageMachine.data.urls.create, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('createMachineModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            edit: {
+                init: function () {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-machine-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('editMachineModalSaveBtn').addEventListener('click', () => this.submit());
+                },
+                open: function (btn) {
+                    document.getElementById('edit-id').value = btn.dataset.id;
+                    document.getElementById('edit-machine').value = btn.dataset.machine || '';
+                    document.getElementById('edit-dept').value = btn.dataset.dept || '';
+                    new bootstrap.Modal(document.getElementById('editMachineModal')).show();
+                },
+                submit: function () {
+                    const form = document.getElementById('editMachineForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    $.ajax({
+                        url: ManageMachine.data.urls.update, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('editMachineModal')).hide();
+                                Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            delete: {
+                init: function () {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-machine-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.name);
+                    });
+                },
+                confirm: function (id, name) {
+                    Swal.fire({
+                        title: 'ยืนยันการลบ?',
+                        text: `ลบ "${name}"? ไม่สามารถย้อนกลับได้!`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'ใช่, ลบเลย!',
+                        cancelButtonText: 'ยกเลิก'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(id);
+                    });
+                },
+                execute: function (id) {
+                    const formData = new FormData();
+                    formData.append('map_work_center_id', id);
+                    formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+                    $.ajax({
+                        url: ManageMachine.data.urls.delete, type: 'POST', data: formData, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'ลบแล้ว!', text: res.message, timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' })
+                    });
+                }
+            },
+
+            init: function () {
+                this.search.init();
+                this.create.init();
+                this.edit.init();
+                this.delete.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageMachine.init());
+    </script>
+}

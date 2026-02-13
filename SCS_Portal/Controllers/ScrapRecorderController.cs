@@ -41,13 +41,148 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        public IActionResult ManageMachineDept()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            ViewBag.ScrapRecorder = "active";
+            ViewBag.manageMachineDept = "active";
+
+            var machines = _s1context.MasMapWorkCenter.OrderBy(m => m.map_work_center_dept).ThenBy(m => m.map_work_center_machine).ToList();
+            return View(machines);
+        }
+
+        public IActionResult ManageScrapReason()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            ViewBag.ScrapRecorder = "active";
+            ViewBag.manageScrapReason = "active";
+
+            var reasons = _s1context.MasScrapReason.OrderBy(r => r.scrap_reason_dept).ThenBy(r => r.scrap_reason_category).ThenBy(r => r.scrap_reason_name).ToList();
+            return View(reasons);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateMachine(string map_work_center_machine, string map_work_center_dept)
+        {
+            try
+            {
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+                if (string.IsNullOrEmpty(employee_id))
+                    return Json(new { success = false, message = "Session expired. Please login again." });
+
+                var result = await _scrapService.CreateMachineAsync(map_work_center_machine, map_work_center_dept, employee_id);
+                return Json(new { success = result.success, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                var innerMessage = ex.InnerException?.Message ?? ex.Message;
+                return Json(new { success = false, message = $"{ex.Message} | Inner: {innerMessage}" });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateMachine(int map_work_center_id, string map_work_center_machine, string map_work_center_dept)
+        {
+            try
+            {
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+                if (string.IsNullOrEmpty(employee_id))
+                    return Json(new { success = false, message = "Session expired. Please login again." });
+
+                var result = await _scrapService.UpdateMachineAsync(map_work_center_id, map_work_center_machine, map_work_center_dept, employee_id);
+                return Json(new { success = result.success, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                var innerMessage = ex.InnerException?.Message ?? ex.Message;
+                return Json(new { success = false, message = $"{ex.Message} | Inner: {innerMessage}" });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteMachine(int map_work_center_id)
+        {
+            try
+            {
+                var result = await _scrapService.DeleteMachineAsync(map_work_center_id);
+                return Json(new { success = result.success, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                var innerMessage = ex.InnerException?.Message ?? ex.Message;
+                return Json(new { success = false, message = $"{ex.Message} | Inner: {innerMessage}" });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateScrapReason(string scrap_reason_name, string scrap_reason_dept, string scrap_reason_category)
+        {
+            try
+            {
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+                if (string.IsNullOrEmpty(employee_id))
+                    return Json(new { success = false, message = "Session expired. Please login again." });
+
+                var result = await _scrapService.CreateScrapReasonAsync(scrap_reason_name, scrap_reason_dept, scrap_reason_category, employee_id);
+                return Json(new { success = result.success, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                var innerMessage = ex.InnerException?.Message ?? ex.Message;
+                return Json(new { success = false, message = $"{ex.Message} | Inner: {innerMessage}" });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateScrapReason(int scrap_reason_id, string scrap_reason_name, string scrap_reason_dept, string scrap_reason_category)
+        {
+            try
+            {
+                var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+                if (string.IsNullOrEmpty(employee_id))
+                    return Json(new { success = false, message = "Session expired. Please login again." });
+
+                var result = await _scrapService.UpdateScrapReasonAsync(scrap_reason_id, scrap_reason_name, scrap_reason_dept, scrap_reason_category, employee_id);
+                return Json(new { success = result.success, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                var innerMessage = ex.InnerException?.Message ?? ex.Message;
+                return Json(new { success = false, message = $"{ex.Message} | Inner: {innerMessage}" });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteScrapReason(int scrap_reason_id)
+        {
+            try
+            {
+                var result = await _scrapService.DeleteScrapReasonAsync(scrap_reason_id);
+                return Json(new { success = result.success, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                var innerMessage = ex.InnerException?.Message ?? ex.Message;
+                return Json(new { success = false, message = $"{ex.Message} | Inner: {innerMessage}" });
+            }
+        }
+
         [HttpGet]
         public IActionResult GetMachinesByDept(string dept)
         {
             try
             {
+                var deptEnum = Enum.Parse<scrap_dept>(dept);
                 var machines = _s1context.MasMapWorkCenter
-                    .Where(m => m.map_work_center_dept == dept)
+                    .Where(m => m.map_work_center_dept == deptEnum)
                     .Select(m => new
                     {
                         id = m.map_work_center_id,
@@ -87,8 +222,10 @@ namespace SCS_Portal.Controllers
         {
             try
             {
+                var deptEnum = Enum.Parse<scrap_dept>(dept);
+                var categoryEnum = Enum.Parse<scrap_category>(category);
                 var reasons = _s1context.MasScrapReason
-                    .Where(r => r.scrap_reason_dept == dept && r.scrap_reason_category == category)
+                    .Where(r => r.scrap_reason_dept == deptEnum && r.scrap_reason_category == categoryEnum)
                     .Select(r => new
                     {
                         id = r.scrap_reason_id,
@@ -107,57 +244,11 @@ namespace SCS_Portal.Controllers
         [HttpGet]
         public IActionResult GetScrapById(int id)
         {
-            try
-            {
-                var scrap = _s1context.TrnScrap
-                    .Where(s => s.scrap_id == id)
-                    .Select(s => new
-                    {
-                        s.scrap_id,
-                        s.scrap_date,
-                        s.scrap_category,
-                        s.map_work_center_id,
-                        s.scrap_part,
-                        s.scrap_lot,
-                        s.scrap_woc,
-                        s.scrap_total_weight,
-                        s.scrap_tare_weight,
-                        s.scrap_tray_weight,
-                        s.scrap_weight,
-                        s.scrap_ng_weight,
-                        s.scrap_ng_quantity,
-                        s.scrap_reason,
-                        s.scrap_container_id,
-                        s.scrap_remark,
-                        s.scrap_image_entry,
-                        s.scrap_status,
-                        s.scrap_emp_id,
-                        dept = _s1context.MasMapWorkCenter
-                            .Where(m => m.map_work_center_id == s.map_work_center_id)
-                            .Select(m => m.map_work_center_dept)
-                            .FirstOrDefault(),
-                        machine = _s1context.MasMapWorkCenter
-                            .Where(m => m.map_work_center_id == s.map_work_center_id)
-                            .Select(m => m.map_work_center_machine)
-                            .FirstOrDefault()
-                    })
-                    .FirstOrDefault();
+            var scrap = _scrapService.GetScrapById(id);
+            if (scrap == null)
+                return Json(new { success = false, message = "Record not found." });
 
-                if (scrap == null)
-                    return Json(new { success = false, message = "Record not found." });
-
-                // Look up recorder name from separate DB context
-                var recorderName = _tigercontext.PNT_Person
-                    .Where(p => p.PersonCode == scrap.scrap_emp_id)
-                    .Select(p => (p.FnameE + " " + p.LnameE).Trim())
-                    .FirstOrDefault() ?? scrap.scrap_emp_id;
-
-                return Json(new { success = true, data = new { scrap.scrap_id, scrap.scrap_date, scrap_category = scrap.scrap_category.ToString(), scrap.map_work_center_id, scrap.scrap_part, scrap.scrap_lot, scrap.scrap_woc, scrap.scrap_total_weight, scrap.scrap_tare_weight, scrap.scrap_tray_weight, scrap.scrap_weight, scrap.scrap_ng_weight, scrap.scrap_ng_quantity, scrap.scrap_reason, scrap.scrap_container_id, scrap.scrap_remark, scrap.scrap_image_entry, scrap.scrap_status, scrap.scrap_emp_id, scrap.dept, scrap.machine, recorder_name = recorderName } });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = ex.Message });
-            }
+            return Json(new { success = true, data = scrap });
         }
 
         [HttpPost]

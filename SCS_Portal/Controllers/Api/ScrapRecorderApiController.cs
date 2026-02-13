@@ -79,7 +79,7 @@ namespace SCS_Portal.Controllers.Api
                 {
                     scrap_id = s.scrap_id,
                     scrap_date = s.scrap_date.ToString("dd MMM yy HH:mm", culture),
-                    dept = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_dept : "-",
+                    dept = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_dept.ToString() : "-",
                     machine = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_machine : "-",
                     scrap_category = s.scrap_category.ToString(),
                     scrap_part = s.scrap_part,
@@ -166,8 +166,9 @@ namespace SCS_Portal.Controllers.Api
 
             if (!string.IsNullOrEmpty(dept))
             {
+                var deptEnum = Enum.Parse<scrap_dept>(dept);
                 var deptMachineIds = _s1context.MasMapWorkCenter
-                    .Where(m => m.map_work_center_dept == dept)
+                    .Where(m => m.map_work_center_dept == deptEnum)
                     .Select(m => m.map_work_center_id)
                     .ToList();
                 query = query.Where(s => deptMachineIds.Contains(s.map_work_center_id));

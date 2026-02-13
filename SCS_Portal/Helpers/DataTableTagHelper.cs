@@ -63,7 +63,7 @@ namespace SCS_Portal.Helpers
                             </select>
                         </div>
                     </div>
-                    <ul class=""pagination mb-0"" id=""{Id}-pagination""></ul>
+                    <ul class=""pagination pagination-sm mb-0"" id=""{Id}-pagination""></ul>
                 </div>");
 
             html.AppendLine(GenerateClientSideJS(Id, PageSize));
@@ -145,6 +145,18 @@ namespace SCS_Portal.Helpers
         }}
     }}
 
+    // External filter API: pass a function(row) that returns true/false
+    window[tableId + '_filter'] = function(filterFn) {{
+        if (!originalRows) return;
+        if (filterFn) {{
+            filteredRows = originalRows.filter(filterFn);
+        }} else {{
+            filteredRows = originalRows.slice();
+        }}
+        currentPage = 1;
+        paginate();
+    }};
+
     function paginate() {{
         if (!filteredRows) return;
 
@@ -209,24 +221,27 @@ namespace SCS_Portal.Helpers
         prevLi.onclick = function() {{ if (currentPage > 1) {{ currentPage--; paginate(); }} }};
         container.appendChild(prevLi);
 
-        // Pages
-        for (var i = 1; i <= totalPages; i++) {{
-            if (totalPages > 5 && i > 2 && i < totalPages - 1 && Math.abs(i - currentPage) > 1) {{
-                if (i === 3 || i === totalPages - 2) {{
-                    var ellipsis = document.createElement('li');
-                    ellipsis.className = 'page-item disabled';
-                    ellipsis.innerHTML = '<span class=""page-link"">...</span>';
-                    container.appendChild(ellipsis);
-                }}
-                continue;
-            }}
-            var li = document.createElement('li');
-            li.className = 'page-item' + (i === currentPage ? ' active' : '');
-            li.innerHTML = '<button class=""page-link"">' + i + '</button>';
-            (function(page) {{
-                li.onclick = function() {{ currentPage = page; paginate(); }};
-            }})(i);
-            container.appendChild(li);
+        // Always show first page
+        container.appendChild(createPageItem(1));
+
+        // Ellipsis if current page is far from first
+        if (currentPage > 2) {{
+            container.appendChild(createEllipsis());
+        }}
+
+        // Current page (if not first or last)
+        if (currentPage !== 1 && currentPage !== totalPages) {{
+            container.appendChild(createPageItem(currentPage));
+        }}
+
+        // Ellipsis if current page is far from last
+        if (currentPage < totalPages - 1) {{
+            container.appendChild(createEllipsis());
+        }}
+
+        // Always show last page
+        if (totalPages > 1) {{
+            container.appendChild(createPageItem(totalPages));
         }}
 
         // Next
@@ -235,6 +250,23 @@ namespace SCS_Portal.Helpers
         nextLi.innerHTML = '<button class=""page-link"">&gt;</button>';
         nextLi.onclick = function() {{ if (currentPage < totalPages) {{ currentPage++; paginate(); }} }};
         container.appendChild(nextLi);
+    }}
+
+    function createPageItem(page) {{
+        var li = document.createElement('li');
+        li.className = 'page-item' + (page === currentPage ? ' active' : '');
+        li.innerHTML = '<button class=""page-link"">' + page + '</button>';
+        (function(p) {{
+            li.onclick = function() {{ currentPage = p; paginate(); }};
+        }})(page);
+        return li;
+    }}
+
+    function createEllipsis() {{
+        var li = document.createElement('li');
+        li.className = 'page-item disabled';
+        li.innerHTML = '<span class=""page-link"">...</span>';
+        return li;
     }}
 
     function sortColumn(colIndex) {{
