@@ -25,19 +25,7 @@ namespace SCS_Portal.Services.Services
             string? imagePath = null;
             if (request.photo != null && request.photo.Length > 0)
             {
-                var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "ScrapImages");
-                if (!Directory.Exists(uploadPath))
-                {
-                    Directory.CreateDirectory(uploadPath);
-                }
-
-                var fileName = Guid.NewGuid().ToString() + Path.GetExtension(request.photo.FileName);
-                var filePath = Path.Combine(uploadPath, fileName);
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await request.photo.CopyToAsync(stream);
-                }
-                imagePath = $"Images/ScrapImages/{fileName}";
+                imagePath = await SavePhotoAsync(request.photo);
             }
 
             var scrap = new TrnScrapModel
@@ -71,37 +59,83 @@ namespace SCS_Portal.Services.Services
             return (true, "บันทึกข้อมูลสำเร็จ");
         }
 
-        //public async Task<(bool success, string message)> UpdateScrapAsync(UpdateScrapRequest request, string employeeId)
-        //{
-        //    var scrap = await _s1context.TrnScrap.FindAsync(request.scrap_id);
-        //    if (scrap == null) return (false, "Record not found.");
+        public async Task<(bool success, string message)> UpdateScrapAsync(UpdateScrapRequest request, string employee_id)
+        {
+            var scrap = await _s1context.TrnScrap.FindAsync(request.scrap_id);
+            if (scrap == null) return (false, "ไม่พบข้อมูล");
 
-        //    scrap.scrap_date = DateTime.Parse(request.scrap_date);
-        //    scrap.scrap_category = request.scenario == "scrap" ? scrap_category.Scrap : scrap_category.NG;
-        //    scrap.map_work_center_id = request.machine;
-        //    scrap.scrap_part = request.part_name;
-        //    scrap.scrap_lot = request.lot_number;
-        //    scrap.scrap_woc = request.woc;
-        //    scrap.scrap_total_weight = request.total_weight;
-        //    scrap.scrap_tare_weight = request.tare_weight;
-        //    scrap.scrap_tray_weight = request.tray_weight;
-        //    scrap.scrap_ng_weight = request.ng_weight;
-        //    scrap.scrap_reason = request.reason;
-        //    scrap.scrap_container_id = request.container_id;
-        //    scrap.scrap_remark = request.remark;
-        //    scrap.updated_by = employeeId;
-        //    scrap.updated_date = DateTime.Now;
+            // Calculate weights
+            decimal scrapWeight = request.total_weight - (request.tare_weight ?? 0) - (request.tray_weight ?? 0);
+            decimal? ngQuantity = request.ng_weight > 0 ? Math.Floor((scrapWeight * 1000) / request.ng_weight) : 0;
 
-        //    // Save checker photo if provided
-        //    if (request.photo != null)
-        //    {
-        //        var imagePath = await SavePhotoAsync(request.photo); // reuse your existing save logic
-        //                                                             // Store as checker image - adapt field name as needed
-        //        scrap.scrap_image_checker = imagePath;
-        //    }
+            // Save new entry photo if provided
+            if (request.photo != null && request.photo.Length > 0)
+            {
+                scrap.scrap_image_entry = await SavePhotoAsync(request.photo);
+            }
 
-        //    await _s1context.SaveChangesAsync();
-        //    return (true, "Record updated successfully.");
-        //}
+            // Save checker photo if provided
+            if (request.checker_photo != null && request.checker_photo.Length > 0)
+            {
+                scrap.scrap_image_checker = await SavePhotoAsync(request.checker_photo);
+            }
+
+            scrap.scrap_date = DateTimeHelper.ToUnspecified(request.scrap_date);
+            scrap.scrap_category = request.scenario == "scrap" ? scrap_category.Scrap : scrap_category.NG;
+            scrap.map_work_center_id = request.machine;
+            scrap.scrap_part = request.part_name;
+            scrap.scrap_lot = request.lot_number;
+            scrap.scrap_woc = request.woc;
+            scrap.scrap_total_weight = request.total_weight;
+            scrap.scrap_tare_weight = request.tare_weight;
+            scrap.scrap_tray_weight = request.tray_weight;
+            scrap.scrap_weight = scrapWeight;
+            scrap.scrap_ng_weight = request.ng_weight;
+            scrap.scrap_ng_quantity = ngQuantity;
+            scrap.scrap_reason = request.reason;
+            scrap.scrap_container_id = request.container_id;
+            scrap.scrap_remark = request.remark;
+            scrap.scrap_emp_id_checker = request.approver;
+            scrap.modified_by = employee_id;
+            scrap.modified_date = DateTimeHelper.NowUnspecified;
+
+            await _s1context.SaveChangesAsync();
+            return (true, "อัปเดตข้อมูลสำเร็จ");
+        }
+
+        public async Task<(bool success, string message)> CheckScrapAsync(int scrap_id, IFormFile? checker_photo, string employee_id)
+        {
+            var scrap = await _s1context.TrnScrap.FindAsync(scrap_id);
+            if (scrap == null) return (false, "ไม่พบข้อมูล");
+
+            if (checker_photo != null && checker_photo.Length > 0)
+            {
+                scrap.scrap_image_checker = await SavePhotoAsync(checker_photo);
+            }
+            scrap.scrap_status = scrap_status.approved;
+            scrap.scrap_emp_id_checker = employee_id;
+            scrap.modified_by = employee_id;
+            scrap.modified_date = DateTimeHelper.NowUnspecified;
+
+            await _s1context.SaveChangesAsync();
+            return (true, "บันทึกการตรวจสอบสำเร็จ");
+        }
+
+        private async Task<string> SavePhotoAsync(IFormFile photo)
+        {
+            var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "ScrapImages");
+            if (!Directory.Exists(uploadPath))
+            {
+                Directory.CreateDirectory(uploadPath);
+            }
+
+            var fileName = Guid.NewGuid().ToString() + Path.GetExtension(photo.FileName);
+            var filePath = Path.Combine(uploadPath, fileName);
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await photo.CopyToAsync(stream);
+            }
+            return $"Images/ScrapImages/{fileName}";
+        }
     }
 }

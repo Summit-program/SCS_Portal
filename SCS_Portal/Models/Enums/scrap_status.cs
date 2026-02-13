@@ -3,8 +3,6 @@
     public enum scrap_status
     {
         pending,
-        approved,
-        rejected,
-        cancelled
+        approved
     }
 }

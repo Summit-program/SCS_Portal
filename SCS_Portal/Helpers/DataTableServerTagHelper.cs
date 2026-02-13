@@ -410,6 +410,16 @@ function renderTable(data) {{
         }}
     }}
 
+    // Reload with new params (replaces baseParams)
+    window.{Id}_reload = function(newParams) {{
+        if (newParams) {{
+            Object.keys(baseParams).forEach(key => delete baseParams[key]);
+            Object.assign(baseParams, newParams);
+        }}
+        currentPage = 1;
+        fetchData();
+    }};
+
     // Sort by column
     window.{Id}_sort = function(field) {{
         if (sortCol === field) {{

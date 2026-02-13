@@ -36,7 +36,11 @@ namespace SCS_Portal.Controllers.Api
             string? toDate = null,
             string? dept = null,
             int? machineId = null,
-            string? empId = null)
+            string? empId = null,
+            string? category = null,
+            string? partName = null,
+            string? reason = null,
+            string? recorderName = null)
         {
             try
             {
@@ -45,40 +49,9 @@ namespace SCS_Portal.Controllers.Api
                     return BadRequest(new { success = false, message = "Invalid status" });
                 }
 
-                var query = _s1context.TrnScrap.AsNoTracking()
-                    .Where(s => s.scrap_status == statusType);
-
-                // Filter by date range
-                if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, out var from))
-                {
-                    query = query.Where(s => s.scrap_date >= from);
-                }
-                if (!string.IsNullOrEmpty(toDate) && DateTime.TryParse(toDate, out var to))
-                {
-                    query = query.Where(s => s.scrap_date <= to.Date.AddDays(1));
-                }
-
-                // Filter by dept via machine's work center
-                if (!string.IsNullOrEmpty(dept))
-                {
-                    var machineIds = _s1context.MasMapWorkCenter
-                        .Where(m => m.map_work_center_dept == dept)
-                        .Select(m => m.map_work_center_id)
-                        .ToList();
-                    query = query.Where(s => machineIds.Contains(s.map_work_center_id));
-                }
-
-                // Filter by specific machine
-                if (machineId.HasValue)
-                {
-                    query = query.Where(s => s.map_work_center_id == machineId.Value);
-                }
-
-                // Filter by recorder
-                if (!string.IsNullOrEmpty(empId))
-                {
-                    query = query.Where(s => s.scrap_emp_id == empId);
-                }
+                var query = ApplyFilters(
+                    _s1context.TrnScrap.AsNoTracking().Where(s => s.scrap_status == statusType),
+                    fromDate, toDate, dept, machineId, empId, category, partName, reason, recorderName);
 
                 var totalCount = query.Count();
 
@@ -138,6 +111,93 @@ namespace SCS_Portal.Controllers.Api
             {
                 return StatusCode(500, new { success = false, message = "An error occurred while processing your request." });
             }
+        }
+
+        [HttpGet("summary")]
+        public IActionResult GetSummary(
+            string? fromDate = null,
+            string? toDate = null,
+            string? dept = null,
+            int? machineId = null,
+            string? empId = null,
+            string? category = null,
+            string? partName = null,
+            string? reason = null,
+            string? recorderName = null)
+        {
+            try
+            {
+                var query = ApplyFilters(_s1context.TrnScrap.AsNoTracking(), fromDate, toDate, dept, machineId, empId, category, partName, reason, recorderName);
+
+                var totalRecord = query.Count();
+                var totalNGWeight = query.Where(s => s.scrap_category == scrap_category.NG).Sum(s => s.scrap_weight ?? 0);
+                var totalScrapWeight = query.Where(s => s.scrap_category == scrap_category.Scrap).Sum(s => s.scrap_weight ?? 0);
+                var totalWeight = query.Sum(s => s.scrap_weight ?? 0);
+
+                return Ok(new
+                {
+                    success = true,
+                    totalRecord,
+                    totalNGWeight = totalNGWeight.ToString("F2"),
+                    totalScrapWeight = totalScrapWeight.ToString("F2"),
+                    totalWeight = totalWeight.ToString("F2")
+                });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new { success = false, message = "An error occurred." });
+            }
+        }
+
+        private IQueryable<TrnScrapModel> ApplyFilters(
+            IQueryable<TrnScrapModel> query,
+            string? fromDate, string? toDate, string? dept, int? machineId,
+            string? empId, string? category, string? partName, string? reason,
+            string? recorderName = null)
+        {
+            if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, out var from))
+                query = query.Where(s => s.scrap_date >= from);
+
+            if (!string.IsNullOrEmpty(toDate) && DateTime.TryParse(toDate, out var to))
+            {
+                var toEnd = to.TimeOfDay == TimeSpan.Zero ? to.Date.AddDays(1) : to;
+                query = query.Where(s => s.scrap_date <= toEnd);
+            }
+
+            if (!string.IsNullOrEmpty(dept))
+            {
+                var deptMachineIds = _s1context.MasMapWorkCenter
+                    .Where(m => m.map_work_center_dept == dept)
+                    .Select(m => m.map_work_center_id)
+                    .ToList();
+                query = query.Where(s => deptMachineIds.Contains(s.map_work_center_id));
+            }
+
+            if (machineId.HasValue)
+                query = query.Where(s => s.map_work_center_id == machineId.Value);
+
+            if (!string.IsNullOrEmpty(category) && Enum.TryParse<scrap_category>(category, true, out var cat))
+                query = query.Where(s => s.scrap_category == cat);
+
+            if (!string.IsNullOrEmpty(partName))
+                query = query.Where(s => s.scrap_part.Contains(partName));
+
+            if (!string.IsNullOrEmpty(reason))
+                query = query.Where(s => s.scrap_reason.Contains(reason));
+
+            if (!string.IsNullOrEmpty(empId))
+                query = query.Where(s => s.scrap_emp_id == empId);
+
+            if (!string.IsNullOrEmpty(recorderName))
+            {
+                var matchingEmpIds = _tigercontext.PNT_Person
+                    .Where(p => p.PersonCode != null && (p.FnameE + " " + p.LnameE).Contains(recorderName))
+                    .Select(p => p.PersonCode!)
+                    .ToList();
+                query = query.Where(s => matchingEmpIds.Contains(s.scrap_emp_id));
+            }
+
+            return query;
         }
 
         private IQueryable<TrnScrapModel> ApplySorting(IQueryable<TrnScrapModel> query, string sortCol, string sortDir)

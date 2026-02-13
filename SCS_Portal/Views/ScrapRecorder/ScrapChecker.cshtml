@@ -1,81 +1,132 @@
 ﻿@addTagHelper *, SCS_Portal
 
 <style>
-    .pending-checkbox, #selectAllPending {
-        cursor: pointer;
-    }
-
-        .pending-checkbox:disabled, #selectAllPending:disabled {
-            cursor: not-allowed;
-        }
-
     .filter-card {
         background: #f8f9fa;
         border-radius: 8px;
         padding: 15px;
         margin-bottom: 20px;
     }
-
-    .filter-row {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 15px;
+    .titleHeader {
+        background: #032737;
+        color: #ffffff;
     }
-
-    .btn-filter {
-        margin-top: 23px;
+    .filterBackground {
+        background: #dae1f2;
     }
 </style>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4 class="mb-0">Scrap/NG Checker</h4>
+<div class="d-flex justify-content-center align-items-center mb-1 titleHeader">
+    <h4>NG/SCRAP TRANSACTION REPORT</h4>
+</div>
+<div class="text-center mb-1">
+    <p class="mb-0">รายงานการบันทึก NG/Scrap แบบ Transaction Level</p>
+    <p>วันที่พิมพ์ @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2 filterBackground">
+    <h6 class="mb-0">
+        <i class="bi bi-funnel"></i> ตัวกรองรายงาน (Report Filters)
+    </h6>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="ScrapChecker.filters.clear()">
+        <i class="bi bi-x-circle"></i> Clear
+    </button>
 </div>
 
 <!-- Filter Section -->
 <div class="filter-card">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h6 class="mb-0"><i class="bi bi-funnel"></i> Filters</h6>
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="ScrapChecker.filters.clear()">
-            <i class="bi bi-x-circle"></i> Clear
-        </button>
-    </div>
-    <div class="filter-row">
-        <div class="form-group">
-            <label for="filterFromDate" class="form-label">From Date</label>
+    <div class="row g-3">
+        <div class="form-group col-md-3">
+            <label class="form-label">ตั้งแต่วันที่</label>
             <input type="date" class="form-control form-control-sm" id="filterFromDate">
         </div>
-        <div class="form-group">
-            <label for="filterToDate" class="form-label">To Date</label>
+        <div class="form-group col-md-3">
+            <label class="form-label">ถีงวันที่</label>
             <input type="date" class="form-control form-control-sm" id="filterToDate">
         </div>
-        <div class="form-group">
-            <label for="filterDept" class="form-label">Department</label>
+        <div class="form-group col-md-3">
+            <label class="form-label">ตั้งแต่เวลา</label>
+            <input type="time" class="form-control form-control-sm" id="filterFromTime">
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ถึงเวลา</label>
+            <input type="time" class="form-control form-control-sm" id="filterToTime">
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">แผนก</label>
             <select class="form-select form-select-sm" id="filterDept">
-                <option value="">-- All Departments --</option>
+                <option value="">-- ทั้งหมด --</option>
                 <option value="FM">FM</option>
                 <option value="TP">TP</option>
                 <option value="CT">CT</option>
                 <option value="FI">FI</option>
             </select>
         </div>
-        <div class="form-group">
-            <label for="filterMachine" class="form-label">Machine</label>
+        <div class="form-group col-md-3">
+            <label class="form-label">เครื่อง</label>
             <select class="form-select form-select-sm" id="filterMachine" disabled>
-                <option value="">-- Select Department First --</option>
+                <option value="">-- เลือกแผนกก่อน --</option>
             </select>
         </div>
-        <div class="form-group">
-            <label for="filterRecorder" class="form-label">Recorder</label>
+        <div class="form-group col-md-3">
+            <label class="form-label">ประเภท</label>
+            <select class="form-select form-select-sm" id="filterCategory">
+                <option value="">-- ทั้งหมด --</option>
+                <option value="Scrap">Scrap</option>
+                <option value="NG">NG</option>
+                <option value="ขี้กลึง">ขี้กลึง</option>
+            </select>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ชื่อ Part</label>
+            <input type="text" class="form-control form-control-sm" id="filterPartName" placeholder="Search part...">
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">เหตุผล</label>
+            <select class="form-select form-select-sm" id="filterReason" disabled>
+                <option value="">-- เลือกแผนกและประเภทก่อน --</option>
+            </select>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ชื่อผู้บันทึก (ภาษาอังกฤษ)</label>
             <input type="text" class="form-control form-control-sm" id="filterRecorder" placeholder="Search recorder...">
         </div>
-        <div class="form-group">
-            <button type="button" class="btn btn-primary btn-sm btn-filter w-100" onclick="ScrapChecker.filters.apply()">
-                <i class="bi bi-search"></i> Apply Filters
-            </button>
-        </div>
+    </div>
+    <div class="d-flex gap-2 mt-3 justify-content-center">
+        <button type="button" class="btn btn-primary btn-sm" onclick="ScrapChecker.filters.apply()">
+            <i class="bi bi-search"></i> Apply Filters
+        </button>
+        <button type="button" class="btn btn-success btn-sm" onclick="ScrapChecker.filters.apply()">
+            <i class="bi bi-file-earmark-excel"></i> Export to Excel
+        </button>
     </div>
 </div>
 
+<div class="summary-card row g-3 mb-3">
+    <div class="d-flex align-items-center mb-2 filterBackground w-100">
+        <h6 class="mb-0"><i class="bi bi-funnel"></i> สรุปผลรายงาน (Summary Statistics)</h6>
+    </div>
+    <div class="form-group col-md-3">
+        <label>จำนวนรายการทั้งหมด</label>
+        <input type="text" class="form-control form-control-sm" id="totalRecord" disabled>
+    </div>
+    <div class="form-group col-md-3">
+        <label>น้ำหนัก NG รวม</label>
+        <input type="text" class="form-control form-control-sm" id="totalNGWeight" disabled>
+    </div>
+    <div class="form-group col-md-3">
+        <label>น้ำหนัก Scrap รวม</label>
+        <input type="text" class="form-control form-control-sm" id="totalScrapWeight" disabled>
+    </div>
+    <div class="form-group col-md-3">
+        <label>น้ำหนักรวมทั้งหมด</label>
+        <input type="text" class="form-control form-control-sm" id="totalWeight" disabled>
+    </div>
+</div>
+
+<div class="d-flex align-items-center mb-3 filterBackground">
+    <h6 class="mb-0"><i class="bi bi-funnel"></i> รายงานรายละเอียดธุรกรรม (Transaction Details)</h6>
+</div>
 <!-- Status Tabs -->
 <ul class="nav nav-tabs mb-3" id="scrapTabs" role="tablist">
     <li class="nav-item" role="presentation">
@@ -88,35 +139,16 @@
             Approved <span class="badge bg-success" id="badge-approved">0</span>
         </button>
     </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link" id="rejected-tab" data-bs-toggle="tab" data-bs-target="#rejected" type="button" role="tab">
-            Rejected <span class="badge bg-danger" id="badge-rejected">0</span>
-        </button>
-    </li>
 </ul>
 
 <!-- Tab Content -->
 <div class="tab-content" id="scrapTabsContent">
     <!-- Pending Tab -->
     <div class="tab-pane fade show active" id="pending" role="tabpanel">
-        <div class="d-flex justify-content-between align-items-center mb-2 px-2">
-            <div class="d-flex gap-1">
-                <button type="button" class="btn btn-sm btn-primary" id="btnSelect" onclick="selectPendingData()">
-                    <i class="bi bi-check2-square"></i> Select
-                </button>
-                <button type="button" class="btn btn-sm btn-success d-none" id="btnApprove" onclick="approveSelected()" disabled>
-                    <i class="bi bi-check-circle-fill"></i> Approve
-                </button>
-                <button type="button" class="btn btn-sm btn-danger d-none" id="btnReject" onclick="rejectSelected()" disabled>
-                    <i class="bi bi-x-circle-fill"></i> Reject
-                </button>
-            </div>
-        </div>
-
         <datatable-server id="pendingTable"
                           api-url="/api/scrap/datatable"
                           api-params='{"status":"pending"}'
-                          columns="Select, ID:scrap_id, Date:scrap_date, Dept:dept, Machine:machine, Category:scrap_category, Part:scrap_part, LOT:scrap_lot, WOC:scrap_woc, Weight:scrap_weight, NG Weight:scrap_ng_weight, NG Qty:scrap_ng_quantity, Reason:scrap_reason, Recorder:recorder_name, Actions"
+                          columns="ID:scrap_id, Date:scrap_date, Dept:dept, Machine:machine, Category:scrap_category, Part:scrap_part, LOT:scrap_lot, WOC:scrap_woc, Weight:scrap_weight, NG Weight:scrap_ng_weight, NG Qty:scrap_ng_quantity, Reason:scrap_reason, Recorder:recorder_name, Actions"
                           row-template="renderPendingRow"
                           page-size="10">
         </datatable-server>
@@ -127,54 +159,33 @@
         <datatable-server id="approvedTable"
                           api-url="/api/scrap/datatable"
                           api-params='{"status":"approved"}'
-                          columns="ID:scrap_id, Date:scrap_date, Dept:dept, Machine:machine, Category:scrap_category, Part:scrap_part, LOT:scrap_lot, WOC:scrap_woc, Weight:scrap_weight, NG Weight:scrap_ng_weight, NG Qty:scrap_ng_quantity, Reason:scrap_reason, Recorder:recorder_name, Checker:checker_name, Remark:scrap_remark"
+                          columns="ID:scrap_id, Date:scrap_date, Dept:dept, Machine:machine, Category:scrap_category, Part:scrap_part, LOT:scrap_lot, WOC:scrap_woc, Weight:scrap_weight, NG Weight:scrap_ng_weight, NG Qty:scrap_ng_quantity, Reason:scrap_reason, Recorder:recorder_name, Checker:checker_name, Remark:scrap_remark, Actions"
                           row-template="renderApprovedRow"
                           page-size="10">
         </datatable-server>
     </div>
-
-    <!-- Rejected Tab -->
-    <div class="tab-pane fade" id="rejected" role="tabpanel">
-        <datatable-server id="rejectedTable"
-                          api-url="/api/scrap/datatable"
-                          api-params='{"status":"rejected"}'
-                          columns="ID:scrap_id, Date:scrap_date, Dept:dept, Machine:machine, Category:scrap_category, Part:scrap_part, LOT:scrap_lot, WOC:scrap_woc, Weight:scrap_weight, NG Weight:scrap_ng_weight, NG Qty:scrap_ng_quantity, Reason:scrap_reason, Recorder:recorder_name, Checker:checker_name, Remark:scrap_remark"
-                          row-template="renderRejectedRow"
-                          page-size="10">
-        </datatable-server>
-    </div>
 </div>
 
-<!-- Image Modal -->
-<div class="modal fade" id="imageModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Scrap Images</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body" id="imageModalBody">
-                <!-- Images will be loaded here -->
-            </div>
-        </div>
-    </div>
-</div>
 
 @section Scripts {
     <script>
         // Row template functions
         function renderPendingRow(item) {
-            const checkbox = `<input type="checkbox" class="pending-checkbox" value="${item.scrap_id}" onclick="updateButtons()" disabled>`;
-            const viewBtn = `<button class="btn btn-sm btn-info me-1 view-btn" data-scrapid="${item.scrap_id}" data-images="${escapeHtml(item.scrap_image_entry || '')}" title="View Images"><i class="bi bi-image"></i></button>`;
-            const editBtn = `<a href="@Url.Action("ScrapDataEntry", "ScrapRecorder")?id=${item.scrap_id}" class="btn btn-sm btn-warning" title="Edit"><i class="bi bi-pencil-square"></i> Edit</a>`;
+            const baseUrl = '@Html.Raw(Url.Action("ScrapDataEntry", "ScrapRecorder"))';
+            const editBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=checker" class="btn btn-sm btn-warning" title="Check"><i class="bi bi-clipboard-check"></i> Check</a>`;
 
             return `
-                <td>${checkbox}</td>
                 <td>${item.scrap_id}</td>
                 <td>${item.scrap_date}</td>
                 <td><span class="badge bg-primary">${item.dept}</span></td>
                 <td>${item.machine}</td>
-                <td><span class="badge bg-${item.scrap_category === 'Scrap' ? 'danger' : 'warning'}">${item.scrap_category}</span></td>
+                <td>
+                    <span class="badge bg-${item.scrap_category === 'Scrap' ? 'warning' :
+                                            item.scrap_category === 'NG' ? 'danger' :
+                                            item.scrap_category === 'ขี้กลึง' ? 'primary' : 'secondary'}">
+                        ${item.scrap_category}
+                    </span>
+                </td>
                 <td>${escapeHtml(item.scrap_part)}</td>
                 <td>${escapeHtml(item.scrap_lot)}</td>
                 <td>${item.scrap_woc}</td>
@@ -183,12 +194,14 @@
                 <td>${item.scrap_ng_quantity} pcs</td>
                 <td>${escapeHtml(item.scrap_reason)}</td>
                 <td>${escapeHtml(item.recorder_name)}</td>
-                <td>${viewBtn}${editBtn}</td>
+                <td>${editBtn}</td>
             `;
         }
 
         function renderApprovedRow(item) {
-            const viewBtn = `<button class="btn btn-sm btn-info view-btn" data-scrapid="${item.scrap_id}" data-images="${escapeHtml(item.scrap_image_entry || '')}" title="View Images"><i class="bi bi-image"></i></button>`;
+            const baseUrl = '@Html.Raw(Url.Action("ScrapDataEntry", "ScrapRecorder"))';
+            const printBtn = `<button class="btn btn-sm btn-secondary me-1" title="Print" onclick="alert('Print not implemented yet')"><i class="bi bi-printer"></i></button>`;
+            const editBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=edit" class="btn btn-sm btn-primary" title="Edit"><i class="bi bi-pencil-square"></i></a>`;
 
             return `
                 <td>${item.scrap_id}</td>
@@ -206,30 +219,10 @@
                 <td>${escapeHtml(item.recorder_name)}</td>
                 <td>${item.checker_name}</td>
                 <td>${item.scrap_remark}</td>
+                <td>${printBtn}${editBtn}</td>
             `;
         }
 
-        function renderRejectedRow(item) {
-            const viewBtn = `<button class="btn btn-sm btn-info view-btn" data-scrapid="${item.scrap_id}" data-images="${escapeHtml(item.scrap_image_entry || '')}" title="View Images"><i class="bi bi-image"></i></button>`;
-
-            return `
-                <td>${item.scrap_id}</td>
-                <td>${item.scrap_date}</td>
-                <td><span class="badge bg-primary">${item.dept}</span></td>
-                <td>${item.machine}</td>
-                <td><span class="badge bg-${item.scrap_category === 'Scrap' ? 'danger' : 'warning'}">${item.scrap_category}</span></td>
-                <td>${escapeHtml(item.scrap_part)}</td>
-                <td>${escapeHtml(item.scrap_lot)}</td>
-                <td>${item.scrap_woc}</td>
-                <td>${item.scrap_weight} kg</td>
-                <td>${item.scrap_ng_weight} g</td>
-                <td>${item.scrap_ng_quantity} pcs</td>
-                <td>${escapeHtml(item.scrap_reason)}</td>
-                <td>${escapeHtml(item.recorder_name)}</td>
-                <td>${item.checker_name}</td>
-                <td>${item.scrap_remark}</td>
-            `;
-        }
 
         function escapeHtml(text) {
             if (!text) return '';
@@ -240,7 +233,7 @@
 
         // Fetch badge counts
         function fetchBadgeCounts(params = {}) {
-            const statuses = ['pending', 'approved', 'rejected'];
+            const statuses = ['pending', 'approved'];
             statuses.forEach(status => {
                 const queryParams = new URLSearchParams({ ...params, status, pageSize: 1 });
                 fetch(`/api/scrap/datatable?${queryParams}`)
@@ -253,47 +246,97 @@
             });
         }
 
+        // Fetch summary data
+        function fetchSummary(params = {}) {
+            const queryParams = new URLSearchParams(params);
+            fetch('/api/scrap/summary?' + queryParams.toString())
+                .then(r => r.json())
+                .then(result => {
+                    if (result.success) {
+                        document.getElementById('totalRecord').value = result.totalRecord;
+                        document.getElementById('totalNGWeight').value = result.totalNGWeight + ' kg';
+                        document.getElementById('totalScrapWeight').value = result.totalScrapWeight + ' kg';
+                        document.getElementById('totalWeight').value = result.totalWeight + ' kg';
+                    }
+                });
+        }
+
         const ScrapChecker = {
             data: {
                 urls: {
                     updateStatus: '@Url.Action("UpdateScrapStatus", "ScrapRecorder")',
-                    getMachines: '@Url.Action("GetMachinesByDept", "ScrapRecorder")'
+                    getMachines: '@Html.Raw(Url.Action("GetMachinesByDept", "ScrapRecorder"))',
+                    getReasons: '@Html.Raw(Url.Action("GetReasonsByDeptAndCategory", "ScrapRecorder"))'
                 },
                 currentFilters: {}
             },
 
             filters: {
                 init: function() {
-                    // Department change - load machines
+                    // Load reasons when both dept and category are selected
+                    async function loadReasons() {
+                        const dept = document.getElementById('filterDept').value;
+                        const category = document.getElementById('filterCategory').value;
+                        const reasonSelect = document.getElementById('filterReason');
+
+                        if (!dept || !category) {
+                            reasonSelect.innerHTML = '<option value="">-- เลือกแผนกและประเภทก่อน --</option>';
+                            reasonSelect.disabled = true;
+                            return;
+                        }
+
+                        try {
+                            const response = await fetch(ScrapChecker.data.urls.getReasons + '?dept=' + dept + '&category=' + category);
+                            const result = await response.json();
+
+                            reasonSelect.innerHTML = '<option value="">-- เหตุผลทั้งหมด --</option>';
+                            if (result.success && result.data) {
+                                result.data.forEach(r => {
+                                    const option = document.createElement('option');
+                                    option.value = r.name;
+                                    option.textContent = r.name;
+                                    reasonSelect.appendChild(option);
+                                });
+                            }
+                            reasonSelect.disabled = false;
+                        } catch (error) {
+                            console.error('Error loading reasons:', error);
+                        }
+                    }
+
+                    // Department change - load machines + reasons
                     document.getElementById('filterDept').addEventListener('change', async function() {
                         const dept = this.value;
                         const machineSelect = document.getElementById('filterMachine');
 
                         if (!dept) {
-                            machineSelect.innerHTML = '<option value="">-- Select Department First --</option>';
+                            machineSelect.innerHTML = '<option value="">-- เลือกแผนกก่อน --</option>';
                             machineSelect.disabled = true;
-                            return;
-                        }
+                        } else {
+                            try {
+                                const response = await fetch(ScrapChecker.data.urls.getMachines + '?dept=' + dept);
+                                const result = await response.json();
 
-                        try {
-                            const response = await fetch(`@Url.Action("GetMachinesByDept", "ScrapRecorder")?dept=${dept}`);
-                            const result = await response.json();
-
-                            machineSelect.innerHTML = '<option value="">-- All Machines --</option>';
-                            if (result.success && result.data) {
-                                result.data.forEach(m => {
-                                    const option = document.createElement('option');
-                                    option.value = m.id;
-                                    option.textContent = m.name;
-                                    machineSelect.appendChild(option);
-                                });
+                                machineSelect.innerHTML = '<option value="">-- เครื่องทั้งหมด --</option>';
+                                if (result.success && result.data) {
+                                    result.data.forEach(m => {
+                                        const option = document.createElement('option');
+                                        option.value = m.id;
+                                        option.textContent = m.name;
+                                        machineSelect.appendChild(option);
+                                    });
+                                }
+                                machineSelect.disabled = false;
+                            } catch (error) {
+                                console.error('Error loading machines:', error);
                             }
-                            machineSelect.disabled = false;
-                        } catch (error) {
-                            console.error('Error loading machines:', error);
-                            machineSelect.innerHTML = '<option value="">-- Error Loading Machines --</option>';
                         }
+
+                        loadReasons();
                     });
+
+                    // Category change - load reasons
+                    document.getElementById('filterCategory').addEventListener('change', loadReasons);
 
                     // Set default dates (last 7 days)
                     const today = new Date();
@@ -307,49 +350,55 @@
                 apply: function() {
                     const fromDate = document.getElementById('filterFromDate').value;
                     const toDate = document.getElementById('filterToDate').value;
+                    const fromTime = document.getElementById('filterFromTime').value;
+                    const toTime = document.getElementById('filterToTime').value;
                     const dept = document.getElementById('filterDept').value;
                     const machineId = document.getElementById('filterMachine').value;
+                    const category = document.getElementById('filterCategory').value;
+                    const partName = document.getElementById('filterPartName').value;
+                    const reason = document.getElementById('filterReason').value;
                     const recorder = document.getElementById('filterRecorder').value;
 
                     ScrapChecker.data.currentFilters = {
-                        ...(fromDate && { fromDate }),
-                        ...(toDate && { toDate }),
+                        ...(fromDate && { fromDate: fromDate + (fromTime ? 'T' + fromTime : '') }),
+                        ...(toDate && { toDate: toDate + (toTime ? 'T' + toTime : '') }),
                         ...(dept && { dept }),
                         ...(machineId && { machineId }),
-                        ...(recorder && { empId: recorder })
+                        ...(category && { category }),
+                        ...(partName && { partName }),
+                        ...(reason && { reason }),
+                        ...(recorder && { recorderName: recorder })
                     };
 
-                    // Update all tables
                     this.updateTables();
-
-                    // Update badge counts with filters
                     fetchBadgeCounts(ScrapChecker.data.currentFilters);
+                    fetchSummary(ScrapChecker.data.currentFilters);
                 },
 
                 clear: function() {
                     document.getElementById('filterFromDate').value = '';
                     document.getElementById('filterToDate').value = '';
+                    document.getElementById('filterFromTime').value = '';
+                    document.getElementById('filterToTime').value = '';
                     document.getElementById('filterDept').value = '';
-                    document.getElementById('filterMachine').innerHTML = '<option value="">-- Select Department First --</option>';
+                    document.getElementById('filterMachine').innerHTML = '<option value="">-- เลือกแผนกก่อน --</option>';
                     document.getElementById('filterMachine').disabled = true;
+                    document.getElementById('filterCategory').value = '';
+                    document.getElementById('filterPartName').value = '';
+                    document.getElementById('filterReason').innerHTML = '<option value="">-- เลือกแผนกและประเภทก่อน --</option>';
+                    document.getElementById('filterReason').disabled = true;
                     document.getElementById('filterRecorder').value = '';
 
                     ScrapChecker.data.currentFilters = {};
                     this.updateTables();
                     fetchBadgeCounts();
+                    fetchSummary();
                 },
 
                 updateTables: function() {
-                    const tables = ['pendingTable', 'approvedTable', 'rejectedTable'];
-                    tables.forEach(tableId => {
-                        const table = document.getElementById(tableId);
-                        if (table && table.updateParams) {
-                            const currentParams = JSON.parse(table.getAttribute('api-params') || '{}');
-                            const newParams = { ...currentParams, ...ScrapChecker.data.currentFilters };
-                            table.setAttribute('api-params', JSON.stringify(newParams));
-                            table.reload();
-                        }
-                    });
+                    const filters = ScrapChecker.data.currentFilters;
+                    pendingTable_reload({ status: 'pending', ...filters });
+                    approvedTable_reload({ status: 'approved', ...filters });
                 }
             },
 
@@ -368,75 +417,16 @@
                 }
             },
 
-            multiSelect: {
-                enable: function() {
-                    document.querySelectorAll('.pending-checkbox').forEach(cb => cb.disabled = false);
-                    document.getElementById('btnSelect').classList.add('d-none');
-                    document.getElementById('btnApprove').classList.remove('d-none');
-                    document.getElementById('btnReject').classList.remove('d-none');
-                },
-                updateButtons: function() {
-                    const count = document.querySelectorAll('.pending-checkbox:checked').length;
-                    document.getElementById('btnApprove').disabled = count === 0;
-                    document.getElementById('btnReject').disabled = count === 0;
-                },
-                getSelectedIds: function() {
-                    return Array.from(document.querySelectorAll('.pending-checkbox:checked')).map(cb => cb.value);
-                }
-            },
 
             actions: {
                 init: function() {
                     document.addEventListener('click', e => {
                         const approveBtn = e.target.closest('.approve-btn');
                         const rejectBtn = e.target.closest('.reject-btn');
-                        const viewBtn = e.target.closest('.view-btn');
 
                         if (approveBtn) this.confirmSingle(approveBtn.dataset.scrapid, approveBtn.dataset.part, 'approved');
                         if (rejectBtn) this.confirmSingle(rejectBtn.dataset.scrapid, rejectBtn.dataset.part, 'rejected');
-                        if (viewBtn) this.viewImages(viewBtn.dataset.images);
                     });
-                },
-
-                viewImages: function(imagesJson) {
-                    const modal = new bootstrap.Modal(document.getElementById('imageModal'));
-                    const modalBody = document.getElementById('imageModalBody');
-
-                    if (!imagesJson || imagesJson === '' || imagesJson === 'null') {
-                        modalBody.innerHTML = '<p class="text-center text-muted py-4">No images available</p>';
-                        modal.show();
-                        return;
-                    }
-
-                    try {
-                        // Try to parse as JSON array
-                        const images = JSON.parse(imagesJson);
-                        if (!Array.isArray(images) || images.length === 0) {
-                            modalBody.innerHTML = '<p class="text-center text-muted py-4">No images available</p>';
-                        } else {
-                            // Display multiple images in a grid
-                            modalBody.innerHTML = `
-                                <div class="row g-2">
-                                    ${images.map((img, index) => `
-                                        <div class="col-12 col-md-6">
-                                            <div class="border rounded p-2">
-                                                <img src="/${img}" class="img-fluid w-100" style="cursor: zoom-in;" alt="Image ${index + 1}" onclick="window.open('${img}', '_blank')">
-                                                <p class="text-center text-muted small mb-0 mt-1">Image ${index + 1}</p>
-                                            </div>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            `;
-                        }
-                        } catch (e) {
-                            modalBody.innerHTML = `
-                                <div class="text-center">
-                                    <img src="@Url.Content("~/")${imagesJson}" class="img-fluid" style="max-width: 100%; cursor: zoom-in;" alt="Scrap Image" onclick="window.open('@Url.Content("~/")${imagesJson}', '_blank')">
-                                </div>
-                            `;
-                        }
-
-                    modal.show();
                 },
 
                 confirmSingle: function(scrapId, part, status) {
@@ -523,89 +513,6 @@
                     });
                 },
 
-                confirmBulk: function(status) {
-                    const ids = ScrapChecker.multiSelect.getSelectedIds();
-                    if (ids.length === 0) return;
-
-                    const config = {
-                        approved: {
-                            title: 'Approve Selected Records?',
-                            icon: 'question',
-                            color: '#28a745',
-                            text: 'approve',
-                            input: false
-                        },
-                        rejected: {
-                            title: 'Reject Selected Records?',
-                            icon: 'warning',
-                            color: '#dc3545',
-                            text: 'reject',
-                            input: true,
-                            inputLabel: 'Rejection Reason (Optional)'
-                        }
-                    }[status];
-
-                    const swalConfig = {
-                        title: config.title,
-                        text: `Do you want to ${config.text} ${ids.length} record(s)?`,
-                        icon: config.icon,
-                        showCancelButton: true,
-                        confirmButtonColor: config.color,
-                        cancelButtonColor: '#6c757d',
-                        confirmButtonText: `Yes, ${config.text} them!`,
-                        cancelButtonText: 'Cancel'
-                    };
-
-                    if (config.input) {
-                        swalConfig.input = 'textarea';
-                        swalConfig.inputLabel = config.inputLabel;
-                        swalConfig.inputPlaceholder = 'Enter reason...';
-                    }
-
-                    Swal.fire(swalConfig).then(result => {
-                        if (result.isConfirmed) {
-                            const remark = result.value || '';
-                            this.bulkUpdate(ids, status, remark);
-                        }
-                    });
-                },
-
-                bulkUpdate: function(scrapIds, status, remark = '') {
-                    let completed = 0, failed = 0;
-                    scrapIds.forEach(id => {
-                        const formData = new FormData();
-                        formData.append('scrap_id', id);
-                        formData.append('status', status);
-                        if (remark) formData.append('remark', remark);
-
-                        $.ajax({
-                            url: ScrapChecker.data.urls.updateStatus,
-                            type: 'POST',
-                            data: formData,
-                            processData: false,
-                            contentType: false,
-                            success: res => {
-                                res.success ? completed++ : failed++;
-                                if (completed + failed === scrapIds.length) this.finishBulk(completed, failed, status);
-                            },
-                            error: () => {
-                                failed++;
-                                if (completed + failed === scrapIds.length) this.finishBulk(completed, failed, status);
-                            }
-                        });
-                    });
-                },
-
-                finishBulk: function(completed, failed, status) {
-                    const text = status === 'approved' ? 'approved' : 'rejected';
-                    Swal.fire({
-                        icon: failed === 0 ? 'success' : 'warning',
-                        title: 'Completed',
-                        text: `${completed} record(s) ${text}${failed > 0 ? `, ${failed} failed` : ''}`,
-                        timer: 1500,
-                        showConfirmButton: false
-                    }).then(() => location.reload());
-                }
             },
 
             init: function() {
@@ -613,14 +520,10 @@
                 this.filters.init();
                 this.actions.init();
                 fetchBadgeCounts();
+                fetchSummary();
             }
         };
 
-        // Global functions for HTML onclick
-        function selectPendingData() { ScrapChecker.multiSelect.enable(); }
-        function updateButtons() { ScrapChecker.multiSelect.updateButtons(); }
-        function approveSelected() { ScrapChecker.actions.confirmBulk('approved'); }
-        function rejectSelected() { ScrapChecker.actions.confirmBulk('rejected'); }
 
         document.addEventListener('DOMContentLoaded', () => ScrapChecker.init());
     </script>

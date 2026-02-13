@@ -2,8 +2,7 @@
     For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 *@
 @{
-    var scrapId = Context.Request.Query["id"].ToString();
-    var isEditMode = !string.IsNullOrEmpty(scrapId);
+    // Mode detection handled by JS via URLSearchParams
 }
 <style>
     * {
@@ -298,21 +297,21 @@
 <div class="container">
     <div class="header">
         <h1>📝 ฟอร์มบันทึกข้อมูล NG/SCRAP</h1>
-        <p>NG/SCRAP Data Entry Form @(isEditMode ? "(Edit Mode)" : "(Create Mode)")</p>
+        <p id="headerSubtitle">NG/SCRAP Data Entry Form</p>
     </div>
 
     <form class="form-content" id="ngScrapForm">
-        <input type="hidden" id="scrap_id" value="@scrapId">
+        <input type="hidden" id="scrap_id">
 
         <!-- Date Time Section -->
         <div class="date-time-row">
             <div class="form-group">
                 <label>วันที่:</label>
-                <input type="date" id="scrap_date" required>
+                <input type="date" id="scrap_date" disabled required>
             </div>
             <div class="form-group">
                 <label>เวลา:</label>
-                <input type="time" id="scrap_time" required>
+                <input type="time" id="scrap_time" disabled required>
             </div>
         </div>
 
@@ -331,8 +330,9 @@
             <label>Scenario:</label>
             <select id="scenario">
                 <option value="">-- เลือกประเภท --</option>
-                <option value="scrap">Scrap</option>
-                <option value="ng">NG</option>
+                <option value="Scrap">Scrap</option>
+                <option value="NG">NG</option>
+                <option value="ขี้กลึง">ขี้กลึง</option>
             </select>
         </div>
 
@@ -485,53 +485,39 @@
             <span>รูปภาพผู้กรอกข้อมูล</span>
         </div>
 
-        @if (isEditMode)
-        {
-            <!-- Show existing entry image in edit mode -->
-            <div class="existing-image-box" id="existingEntryImageBox" style="display:none;">
-                <p>📎 รูปภาพที่บันทึกไว้</p>
-                <div id="existingEntryImages"></div>
-            </div>
-        }
+        <!-- Existing entry image (shown by JS in edit/checker mode) -->
+        <div class="existing-image-box" id="existingEntryImageBox" style="display:none;">
+            <p>📎 รูปภาพที่บันทึกไว้</p>
+            <div id="existingEntryImages"></div>
+        </div>
 
-        <div class="form-group">
+        <!-- Entry photo upload (hidden by JS in checker mode) -->
+        <div class="form-group" id="entryPhotoSection">
             <label class="photo-upload" for="photo_upload">
                 <div class="upload-icon" id="photoIcon">📷</div>
                 <div class="text" id="photoText">แตะเพื่อถ่ายรูป</div>
-                <div class="subtext" id="photoSubtext">
-                    (JPG, PNG 1 รูป)
-                    @if (!isEditMode)
-                    {
-                        <span class="required">*</span>
-                    }
-                </div>
-                @if (!isEditMode)
-                {
-                    <div class="subtext" style="color: #e74c3c; margin-top: 8px;" id="photoRequired">*ต้องถ่ายรูป*</div>
-                }
+                <div class="subtext" id="photoSubtext">(JPG, PNG 1 รูป) <span class="required" id="photoRequiredStar">*</span></div>
+                <div class="subtext" style="color: #e74c3c; margin-top: 8px;" id="photoRequired">*ต้องถ่ายรูป*</div>
                 <img id="photoPreview" style="display:none; max-width:100%; max-height:300px; border-radius:8px; margin-top:10px;" />
-                <input type="file" id="photo_upload" accept="image/jpeg,image/png" @(!isEditMode ? "required" : "")>
+                <input type="file" id="photo_upload" accept="image/jpeg,image/png" required>
             </label>
         </div>
 
-        <!-- Approver Section -->
-        <div class="section-header">
-            <span class="icon">✅</span>
-            <span>การอนุมัติ</span>
+        <!-- Approver Section (checker mode only) -->
+        <div id="approverSection" style="display:none;">
+            <div class="section-header">
+                <span class="icon">✅</span>
+                <span>การอนุมัติ</span>
+            </div>
+
+            <div class="form-group">
+                <label>ผู้อนุมัติ</label>
+                <input type="text" id="approver" value="@ViewData["name_en"]" disabled>
+            </div>
         </div>
 
-        <div class="form-group">
-            <label>ผู้อนุมัติ <span class="required">*</span></label>
-            <select id="approver" required>
-                <option value="">-- เลือกผู้อนุมัติ --</option>
-                <option value="25111004">25111004 - Approver 1</option>
-                <option value="25111005">25111005 - Approver 2</option>
-            </select>
-        </div>
-
-        @if (isEditMode)
-        {
-            <!-- Checker Photo Section — only in edit mode, unique IDs -->
+        <!-- Checker Photo Section (hidden by JS in create mode) -->
+        <div id="checkerPhotoSection" style="display:none;">
             <div class="section-header">
                 <span class="icon">📸</span>
                 <span>รูปภาพผู้ตรวจข้อมูล</span>
@@ -541,12 +527,12 @@
                 <label class="photo-upload" for="checker_photo_upload">
                     <div class="upload-icon" id="checkerPhotoIcon">📷</div>
                     <div class="text" id="checkerPhotoText">แตะเพื่อถ่ายรูป</div>
-                    <div class="subtext">(JPG, PNG 1 รูป)</div>
+                    <div class="subtext">(JPG, PNG 1 รูป) <span class="required" id="checkerRequiredStar" style="display:none;">*</span></div>
                     <img id="checkerPhotoPreview" style="display:none; max-width:100%; max-height:300px; border-radius:8px; margin-top:10px;" />
                     <input type="file" id="checker_photo_upload" accept="image/jpeg,image/png">
                 </label>
             </div>
-        }
+        </div>
 
         <!-- Buttons -->
         <div class="button-group">
@@ -556,7 +542,7 @@
             </button>
             <button type="submit" class="btn btn-submit">
                 <span>✅</span>
-                <span>@(isEditMode ? "อัปเดตข้อมูล" : "ส่งข้อมูล")</span>
+                <span id="submitBtnText">ส่งข้อมูล</span>
             </button>
         </div>
     </form>
@@ -567,19 +553,27 @@
 @section Scripts {
     <script>
         const ScrapDataEntry = {
-            data: {
-                urls: {
-                    createScrap: '@Url.Action("CreateScrap", "ScrapRecorder")',
-                    updateScrap: '@Url.Action("UpdateScrap", "ScrapRecorder")',
-                    getScrapById: '@Url.Action("GetScrapById", "ScrapRecorder")',
-                    getMachines: '@Url.Action("GetMachinesByDept", "ScrapRecorder")',
-                    getReasons: '@Url.Action("GetReasonsByDept", "ScrapRecorder")'
-                },
-                scanner: null,
-                scanTarget: null,
-                isEditMode: @(isEditMode ? "true" : "false"),
-                scrapId: '@scrapId'
-            },
+            data: (function () {
+                const params = new URLSearchParams(window.location.search);
+                const id = params.get('id') || '';
+                const mode = params.get('mode') || '';
+                return {
+                    urls: {
+                        createScrap: '@Url.Action("CreateScrap", "ScrapRecorder")',
+                        updateScrap: '@Url.Action("UpdateScrap", "ScrapRecorder")',
+                        checkScrap: '@Url.Action("CheckScrap", "ScrapRecorder")',
+                        getScrapById: '@Url.Action("GetScrapById", "ScrapRecorder")',
+                        getMachines: '@Url.Action("GetMachinesByDept", "ScrapRecorder")',
+                        getReasons: '@Url.Action("GetReasonsByDeptAndCategory", "ScrapRecorder")'
+                    },
+                    scanner: null,
+                    scanTarget: null,
+                    isEditMode: !!id && mode === 'edit',
+                    isCheckerMode: !!id && mode === 'checker',
+                    isCreateMode: !id,
+                    scrapId: id
+                };
+            })(),
 
             dateTime: {
                 init: function () {
@@ -624,6 +618,11 @@
             dropdown: {
                 init: function () {
                     document.getElementById('dept').addEventListener('change', (e) => this.loadByDept(e.target.value));
+                    document.getElementById('scenario').addEventListener('change', () => {
+                        const dept = document.getElementById('dept').value;
+                        const category = document.getElementById('scenario').value;
+                        this.loadByDeptAndCategory(dept, category);
+                    });
                 },
                 loadByDept: function (dept, callback) {
                     const machineSelect = document.getElementById('machine');
@@ -641,7 +640,21 @@
                         }
                     });
 
-                    const reasonPromise = $.get(ScrapDataEntry.data.urls.getReasons, { dept }, function (result) {
+                    const category = document.getElementById('scenario').value;
+                    if (category) {
+                        ScrapDataEntry.dropdown.loadByDeptAndCategory(dept, category);
+                    }
+
+                    if (callback) {
+                        $.when(machinePromise).then(callback);
+                    }
+                },
+                loadByDeptAndCategory: function (dept, category, callback) {
+                    const reasonSelect  = document.getElementById('reason');
+                    reasonSelect.innerHTML  = '<option value="">-- เลือกสาเหตุ --</option>';
+                    if (!dept || !category) return;
+
+                    const reasonPromise = $.get(ScrapDataEntry.data.urls.getReasons, { dept, category }, function (result) {
                         if (result.success) {
                             result.data.forEach(r => {
                                 reasonSelect.innerHTML += `<option value="${r.name}">${r.name}</option>`;
@@ -650,7 +663,7 @@
                     });
 
                     if (callback) {
-                        $.when(machinePromise, reasonPromise).then(callback);
+                        $.when(reasonPromise).then(callback);
                     }
                 }
             },
@@ -731,7 +744,7 @@
             },
 
             loadExistingData: function () {
-                if (!this.data.isEditMode) return;
+                if (this.data.isCreateMode) return;
 
                 $.get(this.data.urls.getScrapById, { id: this.data.scrapId }, function (result) {
                     if (!result.success) {
@@ -743,7 +756,6 @@
                     const d = result.data;
 
                     // ---------- date / time ----------
-                    // Handles both "2025-01-15T10:30:00" and "2025-01-15 10:30:00"
                     const rawDate = (d.scrap_date || '').replace(' ', 'T');
                     const dt = new Date(rawDate);
                     if (!isNaN(dt)) {
@@ -752,16 +764,24 @@
                             String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
                     }
 
-                    // ---------- scenario ----------
-                    // DB stores "Scrap" / "NG" — select values are "scrap" / "ng"
-                    const scenarioVal = (d.scrap_category || '').toString().toLowerCase();
-                    document.getElementById('scenario').value = scenarioVal;
+                    // ---------- recorder name ----------
+                    document.getElementById('created_by').value = d.recorder_name || d.scrap_emp_id || '';
 
-                    // ---------- dept + machine + reason (wait for AJAX) ----------
+                    // ---------- scenario & dept ----------
+                    const scenarioVal = d.scrap_category || '';
+                    document.getElementById('scenario').value = scenarioVal;
                     document.getElementById('dept').value = d.dept || '';
+
                     ScrapDataEntry.dropdown.loadByDept(d.dept, function () {
                         document.getElementById('machine').value = d.map_work_center_id || '';
-                        document.getElementById('reason').value  = d.scrap_reason       || '';
+                    });
+
+                    // Load reasons separately using dept + category
+                    ScrapDataEntry.dropdown.loadByDeptAndCategory(d.dept, scenarioVal, function () {
+                        document.getElementById('reason').value = d.scrap_reason || '';
+                        if (ScrapDataEntry.data.isCheckerMode) {
+                            ScrapDataEntry.disableFormFields();
+                        }
                     });
 
                     // ---------- part info ----------
@@ -805,6 +825,17 @@
                 });
             },
 
+            disableFormFields: function () {
+                const form = document.getElementById('ngScrapForm');
+                form.querySelectorAll('input, select, textarea').forEach(el => {
+                    if (el.id !== 'checker_photo_upload') {
+                        el.disabled = true;
+                    }
+                });
+                // Hide scan buttons
+                form.querySelectorAll('.btn-scan').forEach(btn => btn.style.display = 'none');
+            },
+
             submit: {
                 init: function () {
                     document.getElementById('ngScrapForm').addEventListener('submit', (e) => {
@@ -813,15 +844,73 @@
                     });
                 },
                 execute: function () {
-                    const form = document.getElementById('ngScrapForm');
-                    if (!form.checkValidity()) { form.reportValidity(); return; }
-
                     const formData = new FormData();
+                    let url, successMsg;
 
-                    if (ScrapDataEntry.data.isEditMode) {
+                    if (ScrapDataEntry.data.isCheckerMode) {
+                        // Checker mode — only send scrap_id + checker_photo
+                        const checkerInput = document.getElementById('checker_photo_upload');
+                        if (!checkerInput || !checkerInput.files[0]) {
+                            Swal.fire({ icon: 'warning', title: 'กรุณาถ่ายรูป', text: 'กรุณาอัปโหลดรูปภาพผู้ตรวจ' });
+                            return;
+                        }
                         formData.append('scrap_id', ScrapDataEntry.data.scrapId);
+                        formData.append('checker_photo', checkerInput.files[0]);
+                        url = ScrapDataEntry.data.urls.checkScrap;
+                        successMsg = 'บันทึกการตรวจสอบสำเร็จ';
+
+                    } else if (ScrapDataEntry.data.isEditMode) {
+                        // Edit mode — send all fields
+                        const form = document.getElementById('ngScrapForm');
+                        if (!form.checkValidity()) { form.reportValidity(); return; }
+
+                        formData.append('scrap_id', ScrapDataEntry.data.scrapId);
+                        this.appendAllFields(formData);
+                        url = ScrapDataEntry.data.urls.updateScrap;
+                        successMsg = 'อัปเดตข้อมูลสำเร็จ';
+
+                    } else {
+                        // Create mode
+                        const form = document.getElementById('ngScrapForm');
+                        if (!form.checkValidity()) { form.reportValidity(); return; }
+
+                        this.appendAllFields(formData);
+                        url = ScrapDataEntry.data.urls.createScrap;
+                        successMsg = 'บันทึกข้อมูลสำเร็จ';
                     }
 
+                    $.ajax({
+                        url, type: 'POST', data: formData, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'สำเร็จ', text: successMsg, timer: 1500, showConfirmButton: false })
+                                    .then(() => {
+                                        if (ScrapDataEntry.data.isEditMode || ScrapDataEntry.data.isCheckerMode) {
+                                            window.location.href = '@Url.Action("ScrapChecker", "ScrapRecorder")';
+                                        } else {
+                                            const form = document.getElementById('ngScrapForm');
+                                            form.reset();
+                                            ScrapDataEntry.dateTime.reset();
+                                            document.getElementById('machine').innerHTML = '<option value="">-- เลือกเครื่องจักร --</option>';
+                                            document.getElementById('reason').innerHTML  = '<option value="">-- เลือกสาเหตุ --</option>';
+                                            const preview = document.getElementById('photoPreview');
+                                            if (preview) preview.style.display = 'none';
+                                            const icon = document.getElementById('photoIcon');
+                                            if (icon) icon.style.display = '';
+                                            const text = document.getElementById('photoText');
+                                            if (text) text.textContent = 'แตะเพื่อถ่ายรูป';
+                                            const req = document.getElementById('photoRequired');
+                                            if (req) req.style.display = '';
+                                        }
+                                    });
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'An error occurred. Contact IT Admin' })
+                    });
+                },
+                appendAllFields: function (formData) {
                     formData.append('scrap_date',   document.getElementById('scrap_date').value + 'T' + document.getElementById('scrap_time').value);
                     formData.append('scenario',     document.getElementById('scenario').value);
                     formData.append('machine',      document.getElementById('machine').value);
@@ -837,51 +926,52 @@
                     formData.append('remark',       document.getElementById('remark').value);
                     formData.append('approver',     document.getElementById('approver').value);
 
-                    // Entry photo
-                    const photoFile = document.getElementById('photo_upload').files[0];
-                    if (photoFile) formData.append('photo', photoFile);
+                    const photoFile = document.getElementById('photo_upload');
+                    if (photoFile && photoFile.files[0]) formData.append('photo', photoFile.files[0]);
 
-                    // Checker photo (edit mode only)
                     const checkerInput = document.getElementById('checker_photo_upload');
-                    if (checkerInput && checkerInput.files[0]) {
-                        formData.append('checker_photo', checkerInput.files[0]);
-                    }
+                    if (checkerInput && checkerInput.files[0]) formData.append('checker_photo', checkerInput.files[0]);
+                }
+            },
 
-                    const url = ScrapDataEntry.data.isEditMode
-                        ? ScrapDataEntry.data.urls.updateScrap
-                        : ScrapDataEntry.data.urls.createScrap;
+            setupMode: function () {
+                const d = this.data;
+                document.getElementById('scrap_id').value = d.scrapId;
 
-                    $.ajax({
-                        url, type: 'POST', data: formData, processData: false, contentType: false,
-                        success: res => {
-                            if (res.success) {
-                                const msg = ScrapDataEntry.data.isEditMode ? 'อัปเดตข้อมูลสำเร็จ' : 'บันทึกข้อมูลสำเร็จ';
-                                Swal.fire({ icon: 'success', title: 'สำเร็จ', text: msg, timer: 1500, showConfirmButton: false })
-                                    .then(() => {
-                                        if (ScrapDataEntry.data.isEditMode) {
-                                            window.location.href = '@Url.Action("ScrapChecker", "ScrapRecorder")';
-                                        } else {
-                                            form.reset();
-                                            ScrapDataEntry.dateTime.reset();
-                                            document.getElementById('machine').innerHTML = '<option value="">-- เลือกเครื่องจักร --</option>';
-                                            document.getElementById('reason').innerHTML  = '<option value="">-- เลือกสาเหตุ --</option>';
-                                            document.getElementById('photoPreview').style.display = 'none';
-                                            document.getElementById('photoIcon').style.display = '';
-                                            document.getElementById('photoText').textContent = 'แตะเพื่อถ่ายรูป';
-                                            const req = document.getElementById('photoRequired');
-                                            if (req) req.style.display = '';
-                                        }
-                                    });
-                            } else {
-                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
-                            }
-                        },
-                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'An error occurred. Contact IT Admin' })
-                    });
+                // Header subtitle
+                const subtitle = d.isCheckerMode ? '(Checker Mode)' : d.isEditMode ? '(Edit Mode)' : '(Create Mode)';
+                document.getElementById('headerSubtitle').textContent = 'NG/SCRAP Data Entry Form ' + subtitle;
+
+                // Submit button text
+                const btnText = d.isCheckerMode ? 'ยืนยันตรวจสอบ' : d.isEditMode ? 'อัปเดตข้อมูล' : 'ส่งข้อมูล';
+                document.getElementById('submitBtnText').textContent = btnText;
+
+                if (d.isEditMode) {
+                    // Edit mode: can edit all fields, entry photo not required (already uploaded)
+                    const photoInput = document.getElementById('photo_upload');
+                    if (photoInput) photoInput.removeAttribute('required');
+                    const reqStar = document.getElementById('photoRequiredStar');
+                    if (reqStar) reqStar.style.display = 'none';
+                    const reqText = document.getElementById('photoRequired');
+                    if (reqText) reqText.style.display = 'none';
+                }
+
+                if (d.isCheckerMode) {
+                    // Hide entry photo upload entirely
+                    document.getElementById('entryPhotoSection').style.display = 'none';
+
+                    // Show approver section + checker photo section
+                    document.getElementById('approverSection').style.display = '';
+                    document.getElementById('checkerPhotoSection').style.display = '';
+
+                    // Checker photo required
+                    document.getElementById('checkerRequiredStar').style.display = '';
+                    document.getElementById('checker_photo_upload').setAttribute('required', '');
                 }
             },
 
             init: function () {
+                this.setupMode();
                 this.dateTime.init();
                 this.weight.init();
                 this.dropdown.init();
