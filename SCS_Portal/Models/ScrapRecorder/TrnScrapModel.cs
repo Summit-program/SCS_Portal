@@ -30,4 +30,21 @@ namespace SCS_Portal.Models.ScrapRecorder
         public string? scrap_image_checker { get; set; }
         public bool scrap_print { get; set; }
     }
+    public class ScrapPrintModel
+    {
+        public int ScrapId { get; set; }
+        public string ScrapNo { get; set; } = string.Empty;
+        public DateTime ScrapDate { get; set; }
+        public string Department { get; set; } = string.Empty;
+        public string Machine { get; set; } = string.Empty;
+        public string PartName { get; set; } = string.Empty;
+        public string Lot { get; set; } = string.Empty;
+        public string WOC { get; set; } = string.Empty;
+        public decimal ScrapNGWeight { get; set; }
+        public decimal? NGQuantity { get; set; }
+        public string Reason { get; set; } = string.Empty;
+        public string Remark { get; set; } = string.Empty;
+        public string RecordedBy { get; set; } = string.Empty;
+        public string ApprovedBy { get; set; } = string.Empty;
+    }
 }
