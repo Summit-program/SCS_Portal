@@ -6,7 +6,7 @@ using SCS_Portal.Filters;
 using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Services.CarBooking;
-using SCS_Portal.Services.Services;
+using SCS_Portal.Services.SharedServices;
 
 namespace SCS_Portal.Controllers
 {

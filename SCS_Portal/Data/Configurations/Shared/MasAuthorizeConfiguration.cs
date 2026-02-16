@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using SCS_Portal.Models.CarBooking;
+using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Data.Configurations.Shared
 {

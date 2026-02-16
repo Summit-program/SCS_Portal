@@ -1,0 +1,35 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using SCS_Portal.Data;
+using SCS_Portal.Services.CarBooking;
+using SCS_Portal.Services.Dashboard;
+using SCS_Portal.Services.SharedServices;
+
+namespace SCS_Portal.Controllers
+{
+    public class DashboardController : BaseController
+    {
+        private readonly ApplicationDBContext _tigercontext;
+        private readonly IConfiguration _config;
+        private readonly S1DigitalizeDBContext _s1context;
+        private readonly IDashboardService _dashboardService;
+
+        public DashboardController(ApplicationDBContext tigercontext, IConfiguration config, S1DigitalizeDBContext s1context, IDashboardService dashboardService) : base(config, tigercontext, s1context)
+        {
+            _tigercontext = tigercontext;
+            _config = config;
+            _s1context = s1context;
+            _dashboardService = dashboardService;
+        }
+
+        public async Task<IActionResult> MeetingRoomAndCarDashboard(string? id, int period = 30)
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            ViewBag.Reports = "active";
+            ViewBag.meetingRoomAndCarDashboard = "active";
+
+            var model = await _dashboardService.GetDashboardAsync(period);
+            return View(model);
+        }
+    }
+}

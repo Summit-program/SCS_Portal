@@ -1,10 +1,10 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
 using SCS_Portal.Models;
 using SCS_Portal.Models.Enums;
-using SCS_Portal.Services.ServiceInterfaces;
+using SCS_Portal.Services.Dashboard;
 
-namespace SCS_Portal.Services.Services
+namespace SCS_Portal.Services.Dashboard
 {
     public class DashboardService : IDashboardService
     {

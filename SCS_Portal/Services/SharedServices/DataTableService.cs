@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
 using SCS_Portal.Services.ServiceInterfaces;
 
-namespace SCS_Portal.Services.Services
+namespace SCS_Portal.Services.SharedServices
 {
     public class DataTableService : IDataTableService
     {

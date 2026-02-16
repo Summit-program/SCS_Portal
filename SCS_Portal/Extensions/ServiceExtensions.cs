@@ -1,8 +1,10 @@
 ﻿using SCS_Portal.Services.CarBooking;
 using SCS_Portal.Services.CarReport;
+using SCS_Portal.Services.Dashboard;
+using SCS_Portal.Services.MeetingRoomBooking;
 using SCS_Portal.Services.ScrapRecorder;
 using SCS_Portal.Services.ServiceInterfaces;
-using SCS_Portal.Services.Services;
+using SCS_Portal.Services.SharedServices;
 
 namespace SCS_Portal.Extensions
 {

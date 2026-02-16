@@ -34,6 +34,8 @@ namespace SCS_Portal.Controllers.Api
             string sortDir = "desc",
             string? fromDate = null,
             string? toDate = null,
+            string? fromTime = null,
+            string? toTime = null,
             string? dept = null,
             int? machineId = null,
             string? empId = null,
@@ -51,7 +53,7 @@ namespace SCS_Portal.Controllers.Api
 
                 var query = ApplyFilters(
                     _s1context.TrnScrap.AsNoTracking().Where(s => s.scrap_status == statusType),
-                    fromDate, toDate, dept, machineId, empId, category, partName, reason, recorderName);
+                    fromDate, toDate, fromTime, toTime, dept, machineId, empId, category, partName, reason, recorderName);
 
                 var totalCount = query.Count();
 
@@ -117,6 +119,8 @@ namespace SCS_Portal.Controllers.Api
         public IActionResult GetSummary(
             string? fromDate = null,
             string? toDate = null,
+            string? fromTime = null,
+            string? toTime = null,
             string? dept = null,
             int? machineId = null,
             string? empId = null,
@@ -127,7 +131,7 @@ namespace SCS_Portal.Controllers.Api
         {
             try
             {
-                var query = ApplyFilters(_s1context.TrnScrap.AsNoTracking(), fromDate, toDate, dept, machineId, empId, category, partName, reason, recorderName);
+                var query = ApplyFilters(_s1context.TrnScrap.AsNoTracking(), fromDate, toDate, fromTime, toTime, dept, machineId, empId, category, partName, reason, recorderName);
 
                 var totalRecord = query.Count();
                 var totalNGWeight = query.Where(s => s.scrap_category == scrap_category.NG).Sum(s => s.scrap_weight ?? 0);
@@ -153,7 +157,8 @@ namespace SCS_Portal.Controllers.Api
 
         private IQueryable<TrnScrapModel> ApplyFilters(
             IQueryable<TrnScrapModel> query,
-            string? fromDate, string? toDate, string? dept, int? machineId,
+            string? fromDate, string? toDate, string? fromTime, string? toTime,
+            string? dept, int? machineId,
             string? empId, string? category, string? partName, string? reason,
             string? recorderName = null)
         {
@@ -165,6 +170,13 @@ namespace SCS_Portal.Controllers.Api
                 var toEnd = to.TimeOfDay == TimeSpan.Zero ? to.Date.AddDays(1) : to;
                 query = query.Where(s => s.scrap_date <= toEnd);
             }
+
+            // Time-of-day filter: filters the hour/minute across all dates
+            if (!string.IsNullOrEmpty(fromTime) && TimeSpan.TryParse(fromTime, out var fromTs))
+                query = query.Where(s => s.scrap_date.TimeOfDay >= fromTs);
+
+            if (!string.IsNullOrEmpty(toTime) && TimeSpan.TryParse(toTime, out var toTs))
+                query = query.Where(s => s.scrap_date.TimeOfDay <= toTs);
 
             if (!string.IsNullOrEmpty(dept))
             {
@@ -201,6 +213,146 @@ namespace SCS_Portal.Controllers.Api
             }
 
             return query;
+        }
+
+        [HttpGet("report")]
+        public IActionResult GetScrapReport(
+            string? fromDate = null,
+            string? toDate = null,
+            string? fromTime = null,
+            string? toTime = null,
+            string? dept = null,
+            int? machineId = null,
+            string? category = null,
+            string? partName = null,
+            string? reason = null,
+            string? recorderName = null)
+        {
+            try
+            {
+                var query = ApplyFilters(
+                    _s1context.TrnScrap.AsNoTracking(),
+                    fromDate, toDate, fromTime, toTime, dept, machineId, null, category, partName, reason, recorderName);
+
+                var scraps = query.ToList();
+
+                // Machine lookup
+                var wcIds = scraps.Select(s => s.map_work_center_id).Distinct().ToList();
+                var machines = _s1context.MasMapWorkCenter
+                    .Where(m => wcIds.Contains(m.map_work_center_id))
+                    .ToDictionary(m => m.map_work_center_id, m => new { m.map_work_center_machine, m.map_work_center_dept });
+
+                // Summary
+                var ngScraps = scraps.Where(s => s.scrap_category == scrap_category.NG).ToList();
+                var scrapScraps = scraps.Where(s => s.scrap_category == scrap_category.Scrap).ToList();
+                var totalNGCount = ngScraps.Count;
+                var totalNGWeight = ngScraps.Sum(s => s.scrap_total_weight);
+                var totalNGQty = ngScraps.Sum(s => s.scrap_ng_quantity ?? 0);
+                var totalScrapCount = scrapScraps.Count;
+                var totalScrapWeight = scrapScraps.Sum(s => s.scrap_total_weight);
+
+                // Weight by date per category
+                var weightByDate = scraps
+                    .GroupBy(s => new { Date = s.scrap_date.Date, s.scrap_category })
+                    .Select(g => new { date = g.Key.Date.ToString("yyyy-MM-dd"), category = g.Key.scrap_category.ToString(), weight = g.Sum(s => s.scrap_weight ?? 0) })
+                    .OrderBy(x => x.date)
+                    .ToList();
+
+                // Weight by dept per category
+                var weightByDept = scraps
+                    .GroupBy(s => new { Dept = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_dept.ToString() : "Unknown", s.scrap_category })
+                    .Select(g => new { dept = g.Key.Dept, category = g.Key.scrap_category.ToString(), weight = g.Sum(s => s.scrap_weight ?? 0) })
+                    .ToList();
+
+                // Top 10 weight by machine per category
+                var weightByMachine = scraps
+                    .GroupBy(s => new { Machine = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_machine : "Unknown", s.scrap_category })
+                    .Select(g => new { machine = g.Key.Machine, category = g.Key.scrap_category.ToString(), weight = g.Sum(s => s.scrap_weight ?? 0) })
+                    .ToList();
+
+                // Top 10 weight by part per category
+                var weightByPart = scraps
+                    .GroupBy(s => new { s.scrap_part, s.scrap_category })
+                    .Select(g => new { part = g.Key.scrap_part, category = g.Key.scrap_category.ToString(), weight = g.Sum(s => s.scrap_weight ?? 0) })
+                    .ToList();
+
+                // NG weight by part and date (for line chart)
+                var ngPartByDate = scraps
+                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .GroupBy(s => new { Date = s.scrap_date.Date, s.scrap_part })
+                    .Select(g => new { date = g.Key.Date.ToString("yyyy-MM-dd"), part = g.Key.scrap_part, weight = g.Sum(s => s.scrap_weight ?? 0) })
+                    .OrderBy(x => x.date)
+                    .ToList();
+
+                // Total weight (scrap_total_weight) by dept
+                var totalWeightByDept = scraps
+                    .GroupBy(s => machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_dept.ToString() : "Unknown")
+                    .Select(g => new { dept = g.Key, totalWeight = g.Sum(s => s.scrap_total_weight) })
+                    .ToList();
+
+                // NG quantity by machine
+                var ngQtyByMachine = scraps
+                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .GroupBy(s => machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_machine : "Unknown")
+                    .Select(g => new { machine = g.Key, qty = g.Sum(s => s.scrap_ng_quantity ?? 0) })
+                    .ToList();
+
+                // NG quantity by part
+                var ngQtyByPart = scraps
+                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .GroupBy(s => s.scrap_part)
+                    .Select(g => new { part = g.Key, qty = g.Sum(s => s.scrap_ng_quantity ?? 0) })
+                    .ToList();
+
+                // Total weight by reason (NG)
+                var ngWeightByReason = scraps
+                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .GroupBy(s => s.scrap_reason)
+                    .Select(g => new { reason = g.Key, totalWeight = g.Sum(s => s.scrap_total_weight) })
+                    .ToList();
+
+                // Total weight by reason (Scrap)
+                var scrapWeightByReason = scraps
+                    .Where(s => s.scrap_category == scrap_category.Scrap)
+                    .GroupBy(s => s.scrap_reason)
+                    .Select(g => new { reason = g.Key, totalWeight = g.Sum(s => s.scrap_total_weight) })
+                    .ToList();
+
+                // NG quantity by reason
+                var ngQtyByReason = scraps
+                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .GroupBy(s => s.scrap_reason)
+                    .Select(g => new { reason = g.Key, qty = g.Sum(s => s.scrap_ng_quantity ?? 0) })
+                    .ToList();
+
+                return Ok(new
+                {
+                    success = true,
+                    summary = new
+                    {
+                        totalNGCount,
+                        totalNGWeight = totalNGWeight.ToString("F2"),
+                        totalNGQty = totalNGQty.ToString("F0"),
+                        totalScrapCount,
+                        totalScrapWeight = totalScrapWeight.ToString("F2")
+                    },
+                    weightByDate,
+                    weightByDept,
+                    weightByMachine,
+                    weightByPart,
+                    ngPartByDate,
+                    totalWeightByDept,
+                    ngQtyByMachine,
+                    ngQtyByPart,
+                    ngWeightByReason,
+                    scrapWeightByReason,
+                    ngQtyByReason
+                });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new { success = false, message = "An error occurred." });
+            }
         }
 
         private IQueryable<TrnScrapModel> ApplySorting(IQueryable<TrnScrapModel> query, string sortCol, string sortDir)

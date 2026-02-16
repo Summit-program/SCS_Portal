@@ -24,13 +24,22 @@ namespace SCS_Portal.Controllers
         [GAOnly]
         public IActionResult CarReport()
         {
-            ViewBag.Reports = "active";
-            ViewBag.carReport = "active";
-
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
+            ViewBag.Reports = "active";
+            ViewBag.carReport = "active";
             ViewBag.Cars = _s1context.MasCar.ToList();
             ViewBag.Depts = _tigercontext.PNM_Dept.ToList();
+
+            return View();
+        }
+
+        public IActionResult ScrapReport()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            ViewBag.Reports = "active";
+            ViewBag.scrapReport = "active";
 
             return View();
         }

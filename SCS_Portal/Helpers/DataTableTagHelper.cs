@@ -157,6 +157,16 @@ namespace SCS_Portal.Helpers
         paginate();
     }};
 
+    // External reinit API: re-read rows from tbody (useful after dynamic AJAX population)
+    window[tableId + '_reinit'] = function() {{
+        var tbody = document.getElementById(bodyId);
+        if (!tbody) return;
+        originalRows = Array.from(tbody.querySelectorAll('tr'));
+        filteredRows = originalRows.slice();
+        currentPage = 1;
+        paginate();
+    }};
+
     function paginate() {{
         if (!filteredRows) return;
 

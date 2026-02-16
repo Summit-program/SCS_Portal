@@ -1,6 +1,6 @@
-using SCS_Portal.Models;
+﻿using SCS_Portal.Models;
 
-namespace SCS_Portal.Services.ServiceInterfaces
+namespace SCS_Portal.Services.Dashboard
 {
     public interface IDashboardService
     {

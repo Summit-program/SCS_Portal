@@ -370,7 +370,7 @@
         <div class="form-group">
             <label>Part Name <span class="required">*</span></label>
             <div class="input-with-scan">
-                <input type="text" id="part_name" placeholder="สแกนบาร์โค้ด Part" required>
+                <input type="text" id="part_name" placeholder="สแกนบาร์โค้ด Part" required readonly>
                 <button type="button" class="btn-scan" onclick="ScrapDataEntry.scanner.start('part_name')">📷</button>
             </div>
         </div>
@@ -383,7 +383,7 @@
         <div class="form-group">
             <label>WOC (Optional)</label>
             <div class="input-with-scan">
-                <input type="text" id="woc" placeholder="สแกนบาร์โค้ด WOC">
+                <input type="text" id="woc" placeholder="สแกนบาร์โค้ด WOC" readonly>
                 <button type="button" class="btn-scan" onclick="ScrapDataEntry.scanner.start('woc')">📷</button>
             </div>
         </div>
@@ -729,18 +729,24 @@
                         },
                         () => {}
                     ).catch(err => {
-                        Swal.fire({ icon: 'error', title: 'เปิดกล้องไม่ได้', text: err.toString() });
                         ScrapDataEntry.scanner.stop();
+                        Swal.fire({ icon: 'error', title: 'เปิดกล้องไม่ได้'});
                     });
                 },
                 stop: function () {
-                    if (ScrapDataEntry.data.scanner) {
-                        ScrapDataEntry.data.scanner.stop().then(() => {
-                            ScrapDataEntry.data.scanner.clear();
-                            ScrapDataEntry.data.scanner = null;
-                        }).catch(() => {});
-                    }
                     document.getElementById('scannerModal').style.display = 'none';
+                    if (ScrapDataEntry.data.scanner) {
+                        try {
+                            ScrapDataEntry.data.scanner.stop().then(() => {
+                                ScrapDataEntry.data.scanner.clear();
+                                ScrapDataEntry.data.scanner = null;
+                            }).catch(() => {
+                                ScrapDataEntry.data.scanner = null;
+                            });
+                        } catch (e) {
+                            ScrapDataEntry.data.scanner = null;
+                        }
+                    }
                 }
             },
 

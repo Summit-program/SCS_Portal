@@ -1,0 +1,944 @@
+@addTagHelper *, SCS_Portal
+
+<style>
+    .filter-card {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+    }
+    .titleHeader {
+        background: #032737;
+        color: #ffffff;
+    }
+    .filterBackground {
+        background: #dae1f2;
+    }
+    .chart-card {
+        background: #fff;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 15px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        height: 100%;
+    }
+    .chart-card h6 {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #032737;
+        margin-bottom: 10px;
+        text-align: center;
+    }
+    .chart-row {
+        margin-bottom: 20px;
+    }
+    .kpi-card {
+        border: 1px solid #dee2e6;
+        overflow: hidden;
+        background: #fff;
+    }
+    .kpi-value {
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: #032737;
+        padding: 8px 0 2px;
+    }
+    .kpi-label {
+        font-size: 0.75rem;
+        color: #6c757d;
+        padding-bottom: 8px;
+    }
+    .row-label {
+        background: #032737;
+        color: #fff;
+        padding: 5px 12px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-bottom: 10px;
+        display: inline-block;
+    }
+</style>
+
+<div class="d-flex justify-content-center align-items-center mb-1 titleHeader">
+    <h4>Dashboard สรุปข้อมูล NG/SCRAP</h4>
+</div>
+<div class="text-center mb-1 d-none" id="printSubtitle">
+    <p>อัพเดทล่าสุด @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+</div>
+
+<!-- Section 1: Filters -->
+<div class="d-flex justify-content-between align-items-center mb-2 filterBackground">
+    <h6 class="mb-0">
+        <i class="bi bi-funnel"></i> ตัวกรองรายงาน (Report Filters)
+    </h6>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="ScrapReport.filters.clear()">
+        <i class="bi bi-x-circle"></i> Clear
+    </button>
+</div>
+
+<div class="filter-card">
+    <div class="row g-3">
+        <div class="form-group col-md-3">
+            <label class="form-label">ตั้งแต่วันที่ <span class="text-danger">*</span></label>
+            <input type="date" class="form-control form-control-sm" id="filterFromDate" required>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ถึงวันที่ <span class="text-danger">*</span></label>
+            <input type="date" class="form-control form-control-sm" id="filterToDate" required>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">แผนก</label>
+            <select class="form-select form-select-sm" id="filterDept">
+                <option value="">-- ทั้งหมด --</option>
+                @foreach (var dept in Enum.GetValues(typeof(SCS_Portal.Models.Enums.scrap_dept)))
+                {
+                    <option value="@dept.ToString()">@dept</option>
+                }
+            </select>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">เครื่อง</label>
+            <select class="form-select form-select-sm" id="filterMachine" disabled>
+                <option value="">-- เลือกแผนกก่อน --</option>
+            </select>
+        </div>
+    </div>
+    <div class="d-flex gap-2 mt-3 justify-content-center">
+        <button type="button" class="btn btn-primary btn-sm" onclick="ScrapReport.filters.apply()">
+            <i class="bi bi-search"></i> Apply Filters
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="ScrapReport.printReport()">
+            <i class="bi bi-printer"></i> Print PDF
+        </button>
+    </div>
+</div>
+
+<!-- Section 2: Summary -->
+<div class="d-flex align-items-center mb-2 filterBackground w-100">
+    <h6 class="mb-0"><i class="bi bi-clipboard2-data"></i> ตัวชี้วัดหลัก (Key Performance Indicators)</h6>
+</div>
+<div class="row g-3 justify-content-center align-items-stretch mb-3">
+    <div class="col">
+        <div class="kpi-card text-center h-100">
+            <div class="bg-danger text-white py-1 fw-bold">NG</div>
+            <div class="kpi-value" id="totalNGCount">-</div>
+            <div class="kpi-label">รายการ</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="kpi-card text-center h-100">
+            <div class="bg-primary text-white py-1 fw-bold">น้ำหนัก NG</div>
+            <div class="kpi-value" id="totalNGWeight">-</div>
+            <div class="kpi-label">น้ำหนักรวม (kg)</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="kpi-card text-center h-100">
+            <div class="bg-primary text-white py-1 fw-bold">จำนวน NG</div>
+            <div class="kpi-value" id="totalNGQty">-</div>
+            <div class="kpi-label">จำนวน (pcs)</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="kpi-card text-center h-100">
+            <div class="bg-warning text-dark py-1 fw-bold">Scrap</div>
+            <div class="kpi-value" id="totalScrapCount">-</div>
+            <div class="kpi-label">รายการ</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="kpi-card text-center h-100">
+            <div class="bg-primary text-dark py-1 fw-bold">น้ำหนัก Scrap</div>
+            <div class="kpi-value" id="totalScrapWeight">-</div>
+            <div class="kpi-label">น้ำหนักรวม (kg)</div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 3: Charts -->
+<div class="d-flex align-items-center mb-2 filterBackground w-100">
+    <h6 class="mb-0"><i class="bi bi-graph-up"></i> กราฟรายงาน (Charts)</h6>
+</div>
+
+<div id="chartSection" style="display:none;">
+
+    <!-- Column Headers (visible md+ only) -->
+    <div class="row g-0 d-none d-md-flex">
+        <div class="col-md-4 text-center bg-danger">
+            <div class="text-white py-2 fw-bold" style="font-size: 0.9rem;">NG</div>
+        </div>
+        <div class="col-md-4 text-center bg-warning">
+            <div class="text-dark py-2 fw-bold" style="font-size: 0.9rem;">Scrap</div>
+        </div>
+        <div class="col-md-4 text-center bg-primary">
+            <div class="text-white py-2 fw-bold" style="font-size: 0.9rem;">ขี้กลึง</div>
+        </div>
+    </div>
+    <div class="row g-0 d-none d-md-flex">
+        <div class="col-md-12 text-center bg-info">
+            <div class="text-white py-2 fw-bold" style="font-size: 0.9rem;">น้ำหนัก</div>
+        </div>
+    </div>
+
+    <!-- Row 1: Line Charts - Weight by Date -->
+    <div class="chart-row">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>NG (kg)</h6>
+                    <canvas id="chartDateNG"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>Scrap (kg)</h6>
+                    <canvas id="chartDateScrap"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>ขี้กลึง (kg)</h6>
+                    <canvas id="chartDateKhee"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 2: Pie Charts - Weight by Dept -->
+    <div class="chart-row">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>NG (kg)</h6>
+                    <canvas id="chartDeptNG"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>Scrap (kg)</h6>
+                    <canvas id="chartDeptScrap"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>ขี้กลึง (kg)</h6>
+                    <canvas id="chartDeptKhee"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 3: Bar Charts - Top 5 Weight by Machine -->
+    <div class="chart-row">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>NG (kg)</h6>
+                    <canvas id="chartMachineNG"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>Scrap (kg)</h6>
+                    <canvas id="chartMachineScrap"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>ขี้กลึง (kg)</h6>
+                    <canvas id="chartMachineKhee"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 4: Bar Charts - Top 5 Weight by Part -->
+    <div class="chart-row">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>NG (kg)</h6>
+                    <canvas id="chartPartNG"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>Scrap (kg)</h6>
+                    <canvas id="chartPartScrap"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>ขี้กลึง (kg)</h6>
+                    <canvas id="chartPartKhee"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 d-none d-md-flex">
+        <div class="col-md-12 text-center bg-danger">
+            <div class=" text-white py-2 fw-bold" style="font-size: 0.9rem;">NG</div>
+        </div>
+    </div>
+    <div class="row g-3 mb-2 d-none d-md-flex">
+        <div class="col-md-12 text-center bg-primary">
+            <div class=" text-white py-2 fw-bold" style="font-size: 0.9rem;">จำนวนชิ้น</div>
+        </div>
+    </div>
+
+    <!-- Row 5: NG Part by Date (Line) + Total Weight by Dept (Pie) -->
+    <div class="chart-row">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="chart-card">
+                    <h6>NG Part / วันที่ (kg)</h6>
+                    <canvas id="chartNGPartDate"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-card">
+                    <h6>น้ำหนักรวมทั้งหมด (Total Weight) ตามแผนก</h6>
+                    <canvas id="chartTotalWeightDept"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 6: NG Quantity by Machine + NG Quantity by Part -->
+    <div class="chart-row">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="chart-card">
+                    <h6>จำนวน NG ตามเครื่อง (pcs)</h6>
+                    <canvas id="chartNGQtyMachine"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-card">
+                    <h6>จำนวน NG ตาม Part (pcs)</h6>
+                    <canvas id="chartNGQtyPart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 7: Top 5 by Reason -->
+    <div class="chart-row">
+        <div class="d-flex align-items-center mb-2 filterBackground w-100">
+            <h6 class="mb-0"><i class="bi bi-clipboard2-data"></i> สรุปสาเหตุ NG/Scrap</h6>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>NG - Total Weight ตามเหตุผล (kg)</h6>
+                    <canvas id="chartNGWeightReason"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>Scrap - Total Weight ตามเหตุผล (kg)</h6>
+                    <canvas id="chartScrapWeightReason"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-card">
+                    <h6>NG - จำนวนตามเหตุผล (pcs)</h6>
+                    <canvas id="chartNGQtyReason"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        var chartInstances = {};
+
+        var COLORS = {
+            NG:      { bg: 'rgba(220, 53, 69, 0.7)', border: '#dc3545' },
+            Scrap:   { bg: 'rgba(255, 193, 7, 0.7)',  border: '#ffc107' },
+            Khee:    { bg: 'rgba(13, 110, 253, 0.7)', border: '#0d6efd' }
+        };
+
+        var BAR_COLOR = { bg: 'rgba(13, 110, 253, 0.7)', border: '#0d6efd' };
+
+        var DEPT_COLORS = {
+            'FM': { bg: 'rgba(220, 53, 69, 0.7)', border: '#dc3545' },
+            'TP': { bg: 'rgba(255, 193, 7, 0.7)',  border: '#ffc107' },
+            'CT': { bg: 'rgba(13, 110, 253, 0.7)', border: '#0d6efd' },
+            'FI': { bg: 'rgba(25, 135, 84, 0.7)',  border: '#198754' }
+        };
+
+        var PIE_COLORS_DEFAULT = [
+            'rgba(111, 66, 193, 0.7)', 'rgba(253, 126, 20, 0.7)',
+            'rgba(32, 201, 151, 0.7)', 'rgba(214, 51, 132, 0.7)', 'rgba(108, 117, 125, 0.7)',
+            'rgba(13, 202, 240, 0.7)'
+        ];
+
+        function getDeptColors(labels) {
+            return labels.map(function(label, i) {
+                return DEPT_COLORS[label] ? DEPT_COLORS[label].bg : PIE_COLORS_DEFAULT[i % PIE_COLORS_DEFAULT.length];
+            });
+        }
+
+        function destroyChart(id) {
+            if (chartInstances[id]) { chartInstances[id].destroy(); delete chartInstances[id]; }
+        }
+
+        function createLineChart(canvasId, labels, data, color) {
+            destroyChart(canvasId);
+            chartInstances[canvasId] = new Chart(document.getElementById(canvasId), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'kg',
+                        data: data,
+                        borderColor: color.border,
+                        backgroundColor: color.border,
+                        fill: false,
+                        tension: 0.3,
+                        pointRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { font: { size: 9 }, maxRotation: 45 } },
+                        y: { beginAtZero: true, ticks: { font: { size: 9 } } }
+                    }
+                }
+            });
+        }
+
+        function createPieChart(canvasId, labels, data) {
+            destroyChart(canvasId);
+            chartInstances[canvasId] = new Chart(document.getElementById(canvasId), {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: getDeptColors(labels),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { size: 9 }, boxWidth: 12 } }
+                    }
+                }
+            });
+        }
+
+        function createMultiLineChart(canvasId, dates, partDataMap) {
+            destroyChart(canvasId);
+            var colorList = [
+                '#dc3545', '#ffc107', '#0d6efd', '#198754', '#6f42c1',
+                '#fd7e14', '#20c997', '#d63384', '#6c757d', '#0dcaf0'
+            ];
+            var datasets = Object.keys(partDataMap).map(function(part, i) {
+                return {
+                    label: part,
+                    data: dates.map(function(d) { return partDataMap[part][d] || 0; }),
+                    borderColor: colorList[i % colorList.length],
+                    backgroundColor: 'transparent',
+                    tension: 0.3,
+                    pointRadius: 2,
+                    borderWidth: 2
+                };
+            });
+            chartInstances[canvasId] = new Chart(document.getElementById(canvasId), {
+                type: 'line',
+                data: {
+                    labels: dates.map(function(d) { var p = d.split('-'); return p[2] + '/' + p[1]; }),
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'bottom', labels: { font: { size: 9 }, boxWidth: 12 } } },
+                    scales: {
+                        x: { ticks: { font: { size: 9 }, maxRotation: 45 } },
+                        y: { beginAtZero: true, ticks: { font: { size: 9 } } }
+                    }
+                }
+            });
+        }
+
+        function createPieChartWithValues(canvasId, labels, data) {
+            destroyChart(canvasId);
+            var total = data.reduce(function(a, b) { return a + b; }, 0);
+            chartInstances[canvasId] = new Chart(document.getElementById(canvasId), {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: getDeptColors(labels),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { size: 9 }, boxWidth: 12 } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    var val = ctx.parsed;
+                                    var pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                                    return ctx.label + ': ' + val.toFixed(2) + ' kg (' + pct + '%)';
+                                }
+                            }
+                        },
+                        datalabels: undefined
+                    }
+                }
+            });
+        }
+
+        function createBarChartQty(canvasId, labels, data, color) {
+            destroyChart(canvasId);
+            chartInstances[canvasId] = new Chart(document.getElementById(canvasId), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'pcs',
+                        data: data,
+                        backgroundColor: color.bg,
+                        borderColor: color.border,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    indexAxis: 'x',
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, ticks: { font: { size: 9 } } },
+                        y: { ticks: { font: { size: 9 } } }
+                    }
+                }
+            });
+        }
+
+        function createBarChart(canvasId, labels, data, color) {
+            destroyChart(canvasId);
+            chartInstances[canvasId] = new Chart(document.getElementById(canvasId), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'kg',
+                        data: data,
+                        backgroundColor: color.bg,
+                        borderColor: color.border,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    indexAxis: 'x',
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, ticks: { font: { size: 9 } } },
+                        y: { ticks: { font: { size: 9 } } }
+                    }
+                }
+            });
+        }
+
+        function filterByCategory(arr, cat, keyField) {
+            var items = arr.filter(function(d) { return d.category === cat; });
+            // group and sum
+            var map = {};
+            items.forEach(function(d) {
+                var key = d[keyField];
+                map[key] = (map[key] || 0) + parseFloat(d.weight);
+            });
+            return map;
+        }
+
+        function top10(map) {
+            var entries = Object.entries(map).sort(function(a, b) { return b[1] - a[1]; });
+            return entries.slice(0, 5);
+        }
+
+        var ScrapReport = {
+            data: {
+                urls: {
+                    getMachines: '@Html.Raw(Url.Action("GetMachinesByDept", "ScrapRecorder"))'
+                },
+                currentFilters: {}
+            },
+
+            filters: {
+                init: function() {
+                    document.getElementById('filterDept').addEventListener('change', async function() {
+                        var dept = this.value;
+                        var machineSelect = document.getElementById('filterMachine');
+
+                        if (!dept) {
+                            machineSelect.innerHTML = '<option value="">-- เลือกแผนกก่อน --</option>';
+                            machineSelect.disabled = true;
+                        } else {
+                            try {
+                                var response = await fetch(ScrapReport.data.urls.getMachines + '?dept=' + dept);
+                                var result = await response.json();
+                                machineSelect.innerHTML = '<option value="">-- เครื่องทั้งหมด --</option>';
+                                if (result.success && result.data) {
+                                    result.data.forEach(function(m) {
+                                        var option = document.createElement('option');
+                                        option.value = m.id;
+                                        option.textContent = m.name;
+                                        machineSelect.appendChild(option);
+                                    });
+                                }
+                                machineSelect.disabled = false;
+                            } catch (error) {
+                                console.error('Error loading machines:', error);
+                            }
+                        }
+                    });
+
+                    var fromDate = document.getElementById('filterFromDate');
+                    var toDate = document.getElementById('filterToDate');
+                    fromDate.addEventListener('change', function() {
+                        toDate.min = fromDate.value;
+                        if (toDate.value && toDate.value < fromDate.value) toDate.value = fromDate.value;
+                    });
+                    toDate.addEventListener('change', function() {
+                        fromDate.max = toDate.value;
+                        if (fromDate.value && fromDate.value > toDate.value) fromDate.value = toDate.value;
+                    });
+                },
+
+                validate: function() {
+                    var fromDate = document.getElementById('filterFromDate').value;
+                    var toDate = document.getElementById('filterToDate').value;
+                    if (!fromDate || !toDate) {
+                        Swal.fire({ icon: 'warning', title: 'กรุณากรอกข้อมูล', text: 'กรุณาระบุ "ตั้งแต่วันที่" และ "ถึงวันที่"', confirmButtonColor: '#3085d6' });
+                        return false;
+                    }
+                    return true;
+                },
+
+                apply: function() {
+                    if (!this.validate()) return;
+
+                    var fromDate = document.getElementById('filterFromDate').value;
+                    var toDate = document.getElementById('filterToDate').value;
+                    var dept = document.getElementById('filterDept').value;
+                    var machineId = document.getElementById('filterMachine').value;
+
+                    ScrapReport.data.currentFilters = {
+                        ...(fromDate && { fromDate: fromDate + 'T00:00:00' }),
+                        ...(toDate && { toDate: toDate + 'T23:59:59' }),
+                        ...(dept && { dept: dept }),
+                        ...(machineId && { machineId: machineId })
+                    };
+
+                    ScrapReport.loadReport();
+                },
+
+                clear: function() {
+                    document.getElementById('filterFromDate').value = '';
+                    document.getElementById('filterToDate').value = '';
+                    document.getElementById('filterDept').value = '';
+                    document.getElementById('filterMachine').innerHTML = '<option value="">-- เลือกแผนกก่อน --</option>';
+                    document.getElementById('filterMachine').disabled = true;
+                    document.getElementById('filterFromDate').removeAttribute('max');
+                    document.getElementById('filterToDate').removeAttribute('min');
+
+                    ScrapReport.data.currentFilters = {};
+                    document.getElementById('chartSection').style.display = 'none';
+                    document.getElementById('totalNGCount').textContent = '-';
+                    document.getElementById('totalNGWeight').textContent = '-';
+                    document.getElementById('totalNGQty').textContent = '-';
+                    document.getElementById('totalScrapCount').textContent = '-';
+                    document.getElementById('totalScrapWeight').textContent = '-';
+                }
+            },
+
+            loadReport: function() {
+                var params = new URLSearchParams(ScrapReport.data.currentFilters);
+                fetch('/api/scrap/report?' + params.toString())
+                    .then(function(r) { return r.json(); })
+                    .then(function(result) {
+                        if (!result.success) {
+                            Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to load report data' });
+                            return;
+                        }
+
+                        // Summary
+                        document.getElementById('totalNGCount').textContent = result.summary.totalNGCount;
+                        document.getElementById('totalNGWeight').textContent = result.summary.totalNGWeight;
+                        document.getElementById('totalNGQty').textContent = result.summary.totalNGQty;
+                        document.getElementById('totalScrapCount').textContent = result.summary.totalScrapCount;
+                        document.getElementById('totalScrapWeight').textContent = result.summary.totalScrapWeight;
+
+                        document.getElementById('chartSection').style.display = 'block';
+
+                        // Row 1: Line charts - weight by date
+                        var categories = ['NG', 'Scrap', '\u0E02\u0E35\u0E49\u0E01\u0E25\u0E36\u0E07'];
+                        var colorKeys = ['NG', 'Scrap', 'Khee'];
+                        var dateCanvasIds = ['chartDateNG', 'chartDateScrap', 'chartDateKhee'];
+
+                        categories.forEach(function(cat, i) {
+                            var map = filterByCategory(result.weightByDate, cat, 'date');
+                            var keys = Object.keys(map).sort();
+                            var labels = keys.map(function(d) {
+                                var parts = d.split('-');
+                                return parts[2] + '/' + parts[1];
+                            });
+                            createLineChart(dateCanvasIds[i], labels, keys.map(function(k) { return map[k]; }), COLORS[colorKeys[i]]);
+                        });
+
+                        // Row 2: Pie charts - weight by dept
+                        var deptCanvasIds = ['chartDeptNG', 'chartDeptScrap', 'chartDeptKhee'];
+                        categories.forEach(function(cat, i) {
+                            var map = filterByCategory(result.weightByDept, cat, 'dept');
+                            var entries = Object.entries(map).sort(function(a, b) { return b[1] - a[1]; });
+                            createPieChart(deptCanvasIds[i], entries.map(function(e) { return e[0]; }), entries.map(function(e) { return e[1]; }));
+                        });
+
+                        // Row 3: Bar charts - top 10 weight by machine
+                        var machineCanvasIds = ['chartMachineNG', 'chartMachineScrap', 'chartMachineKhee'];
+                        categories.forEach(function(cat, i) {
+                            var map = filterByCategory(result.weightByMachine, cat, 'machine');
+                            var entries = top10(map);
+                            createBarChart(machineCanvasIds[i], entries.map(function(e) { return e[0]; }), entries.map(function(e) { return e[1]; }), COLORS[colorKeys[i]]);
+                        });
+
+                        // Row 4: Bar charts - top 10 weight by part
+                        var partCanvasIds = ['chartPartNG', 'chartPartScrap', 'chartPartKhee'];
+                        categories.forEach(function(cat, i) {
+                            var map = filterByCategory(result.weightByPart, cat, 'part');
+                            var entries = top10(map);
+                            createBarChart(partCanvasIds[i], entries.map(function(e) { return e[0]; }), entries.map(function(e) { return e[1]; }), COLORS[colorKeys[i]]);
+                        });
+
+                        // Row 5 Left: NG Part by Date (multi-line)
+                        var ngDates = [];
+                        var ngPartMap = {};
+                        (result.ngPartByDate || []).forEach(function(d) {
+                            if (ngDates.indexOf(d.date) === -1) ngDates.push(d.date);
+                            if (!ngPartMap[d.part]) ngPartMap[d.part] = {};
+                            ngPartMap[d.part][d.date] = (ngPartMap[d.part][d.date] || 0) + d.weight;
+                        });
+                        ngDates.sort();
+                        // Keep top 10 parts by total weight
+                        var partTotals = Object.keys(ngPartMap).map(function(p) {
+                            var sum = Object.values(ngPartMap[p]).reduce(function(a, b) { return a + b; }, 0);
+                            return { part: p, total: sum };
+                        }).sort(function(a, b) { return b.total - a.total; }).slice(0, 5);
+                        var top10PartMap = {};
+                        partTotals.forEach(function(pt) { top10PartMap[pt.part] = ngPartMap[pt.part]; });
+                        createMultiLineChart('chartNGPartDate', ngDates, top10PartMap);
+
+                        // Row 5 Right: Total Weight by Dept (pie with num + %)
+                        var twdLabels = (result.totalWeightByDept || []).map(function(d) { return d.dept; });
+                        var twdData = (result.totalWeightByDept || []).map(function(d) { return d.totalWeight; });
+                        createPieChartWithValues('chartTotalWeightDept', twdLabels, twdData);
+
+                        // Row 6 Left: NG Qty by Machine (bar)
+                        var nqmEntries = (result.ngQtyByMachine || [])
+                            .sort(function(a, b) { return b.qty - a.qty; }).slice(0, 5);
+                        createBarChartQty('chartNGQtyMachine',
+                            nqmEntries.map(function(e) { return e.machine; }),
+                            nqmEntries.map(function(e) { return e.qty; }),
+                            COLORS.NG);
+
+                        // Row 6 Right: NG Qty by Part (bar)
+                        var nqpEntries = (result.ngQtyByPart || [])
+                            .sort(function(a, b) { return b.qty - a.qty; }).slice(0, 5);
+                        createBarChartQty('chartNGQtyPart',
+                            nqpEntries.map(function(e) { return e.part; }),
+                            nqpEntries.map(function(e) { return e.qty; }),
+                            COLORS.NG);
+
+                        // Row 7 Left: NG total weight by reason (top 5)
+                        var nwrEntries = (result.ngWeightByReason || [])
+                            .sort(function(a, b) { return b.totalWeight - a.totalWeight; }).slice(0, 5);
+                        createBarChart('chartNGWeightReason',
+                            nwrEntries.map(function(e) { return e.reason; }),
+                            nwrEntries.map(function(e) { return e.totalWeight; }),
+                            COLORS.NG);
+
+                        // Row 7 Middle: Scrap total weight by reason (top 5)
+                        var swrEntries = (result.scrapWeightByReason || [])
+                            .sort(function(a, b) { return b.totalWeight - a.totalWeight; }).slice(0, 5);
+                        createBarChart('chartScrapWeightReason',
+                            swrEntries.map(function(e) { return e.reason; }),
+                            swrEntries.map(function(e) { return e.totalWeight; }),
+                            COLORS.Scrap);
+
+                        // Row 7 Right: NG qty by reason (top 5)
+                        var nqrEntries = (result.ngQtyByReason || [])
+                            .sort(function(a, b) { return b.qty - a.qty; }).slice(0, 5);
+                        createBarChartQty('chartNGQtyReason',
+                            nqrEntries.map(function(e) { return e.reason; }),
+                            nqrEntries.map(function(e) { return e.qty; }),
+                            COLORS.NG);
+                    });
+            },
+
+            printReport: function() {
+                var chartSection = document.getElementById('chartSection');
+                if (chartSection.style.display === 'none') {
+                    Swal.fire({ icon: 'warning', title: 'ไม่มีข้อมูล', text: 'กรุณากด "Apply Filters" เพื่อค้นหาข้อมูลก่อน Print', confirmButtonColor: '#3085d6' });
+                    return;
+                }
+
+                // Gather filter summary
+                var fromDate = document.getElementById('filterFromDate').value || '-';
+                var toDate = document.getElementById('filterToDate').value || '-';
+                var dept = document.getElementById('filterDept').value || 'ทั้งหมด';
+                var machine = document.getElementById('filterMachine').selectedOptions[0]?.text || 'ทั้งหมด';
+
+                // Gather KPI
+                var totalNGCount = document.getElementById('totalNGCount').textContent || '-';
+                var totalNGWeight = document.getElementById('totalNGWeight').textContent || '-';
+                var totalNGQty = document.getElementById('totalNGQty').textContent || '-';
+                var totalScrapCount = document.getElementById('totalScrapCount').textContent || '-';
+                var totalScrapWeight = document.getElementById('totalScrapWeight').textContent || '-';
+
+                // Convert all chart canvases to images
+                var canvases = chartSection.querySelectorAll('canvas');
+                var chartImages = {};
+                canvases.forEach(function(c) {
+                    chartImages[c.id] = c.toDataURL('image/png');
+                });
+
+                // Build chart rows HTML from the actual DOM structure
+                var chartRowsHtml = '';
+                var chartRows = chartSection.querySelectorAll('.chart-row');
+                chartRows.forEach(function(row) {
+                    var label = row.querySelector('.row-label');
+                    chartRowsHtml += '<div class="chart-row-block">';
+                    chartRowsHtml += '<div class="section-header">' + (label ? label.textContent.trim() : '') + '<\/div>';
+                    chartRowsHtml += '<div class="chart-grid">';
+                    var cards = row.querySelectorAll('.chart-card');
+                    cards.forEach(function(card) {
+                        var title = card.querySelector('h6');
+                        var canvas = card.querySelector('canvas');
+                        var colClass = cards.length === 2 ? 'chart-item-half' : 'chart-item-third';
+                        chartRowsHtml += '<div class="' + colClass + '">';
+                        chartRowsHtml += '<div class="chart-box">';
+                        if (title) chartRowsHtml += '<div class="chart-title">' + title.textContent + '<\/div>';
+                        if (canvas && chartImages[canvas.id]) {
+                            chartRowsHtml += '<img src="' + chartImages[canvas.id] + '" style="width:100%;height:auto;">';
+                        }
+                        chartRowsHtml += '<\/div><\/div>';
+                    });
+                    chartRowsHtml += '<\/div><\/div>';
+                });
+
+                var css = '';
+                css += '* { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }';
+                css += "body { font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 9px; padding: 8px; color: #333; }";
+                css += '.title { text-align: center; background: #032737; color: #fff; padding: 4px; margin-bottom: 3px; }';
+                css += '.title h2 { margin: 0; font-size: 13px; }';
+                css += '.subtitle { text-align: center; margin-bottom: 4px; font-size: 9px; }';
+                css += '.section-header { background: #dae1f2; padding: 2px 8px; font-weight: bold; font-size: 9px; margin: 4px 0 3px 0; }';
+                css += '.filter-summary { display: flex; flex-wrap: wrap; gap: 2px 15px; padding: 2px 8px; font-size: 9px; margin-bottom: 3px; }';
+                css += '.filter-summary span { white-space: nowrap; }';
+                css += '.filter-summary strong { margin-right: 2px; }';
+                css += '.kpi-row { display: flex; gap: 6px; padding: 2px 0; margin-bottom: 6px; }';
+                css += '.kpi-card { border: 1px solid #ccc; text-align: center; flex: 1; overflow: hidden; }';
+                css += '.kpi-card-header { color: #fff; font-weight: bold; font-size: 9px; padding: 2px 0; }';
+                css += '.kpi-card-header.ng { background: #dc3545; }';
+                css += '.kpi-card-header.scrap { background: #ffc107; color: #333; }';
+                css += '.kpi-card-header.blue { background: #0d6efd; }';
+                css += '.kpi-card-value { font-size: 16px; font-weight: 700; color: #032737; padding: 4px 0 1px; }';
+                css += '.kpi-card-label { font-size: 8px; color: #6c757d; padding-bottom: 4px; }';
+                css += '.chart-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }';
+                css += '.chart-item-third { width: calc(33.333% - 3px); }';
+                css += '.chart-item-half { width: calc(50% - 2px); }';
+                css += '.chart-box { border: 1px solid #dee2e6; border-radius: 4px; padding: 4px; background: #fff; }';
+                css += '.chart-title { font-size: 8px; font-weight: 600; color: #032737; text-align: center; margin-bottom: 2px; }';
+                css += '.chart-box img { max-height: 150px; object-fit: contain; }';
+                css += '.chart-row-block { page-break-inside: avoid; }';
+
+                var body = '';
+                body += '<div class="title"><h2>Dashboard สรุปข้อมูล NG/SCRAP<\/h2><\/div>';
+                body += '<div class="subtitle">';
+                body += 'อัพเดทล่าสุด ' + new Date().toLocaleString('th-TH');
+                body += '<\/div>';
+
+                body += '<div class="section-header">ตัวกรองรายงาน (Report Filters)<\/div>';
+                body += '<div class="filter-summary">';
+                body += '<span><strong>ตั้งแต่วันที่:<\/strong> ' + fromDate + '<\/span>';
+                body += '<span><strong>ถึงวันที่:<\/strong> ' + toDate + '<\/span>';
+                body += '<span><strong>แผนก:<\/strong> ' + dept + '<\/span>';
+                body += '<span><strong>เครื่อง:<\/strong> ' + machine + '<\/span>';
+                body += '<\/div>';
+
+                body += '<div class="section-header">ตัวชี้วัดหลัก (Key Performance Indicators)<\/div>';
+                body += '<div class="kpi-row">';
+
+                body += '<div class="kpi-card">';
+                body += '<div class="kpi-card-header ng">NG<\/div>';
+                body += '<div class="kpi-card-value">' + totalNGCount + '<\/div>';
+                body += '<div class="kpi-card-label">รายการ<\/div>';
+                body += '<\/div>';
+
+                body += '<div class="kpi-card">';
+                body += '<div class="kpi-card-header blue">น้ำหนัก NG<\/div>';
+                body += '<div class="kpi-card-value">' + totalNGWeight + '<\/div>';
+                body += '<div class="kpi-card-label">น้ำหนักรวม (kg)<\/div>';
+                body += '<\/div>';
+
+                body += '<div class="kpi-card">';
+                body += '<div class="kpi-card-header blue">จำนวน NG<\/div>';
+                body += '<div class="kpi-card-value">' + totalNGQty + '<\/div>';
+                body += '<div class="kpi-card-label">จำนวน (pcs)<\/div>';
+                body += '<\/div>';
+
+                body += '<div class="kpi-card">';
+                body += '<div class="kpi-card-header scrap">Scrap<\/div>';
+                body += '<div class="kpi-card-value">' + totalScrapCount + '<\/div>';
+                body += '<div class="kpi-card-label">รายการ<\/div>';
+                body += '<\/div>';
+
+                body += '<div class="kpi-card">';
+                body += '<div class="kpi-card-header blue">น้ำหนัก Scrap<\/div>';
+                body += '<div class="kpi-card-value">' + totalScrapWeight + '<\/div>';
+                body += '<div class="kpi-card-label">น้ำหนักรวม (kg)<\/div>';
+                body += '<\/div>';
+
+                body += '<\/div>';
+
+                body += chartRowsHtml;
+
+                var printWindow = window.open('', '_blank', 'width=1100,height=800');
+                if (!printWindow) {
+                    Swal.fire({ icon: 'warning', title: 'Pop-up ถูกบล็อก', text: 'กรุณาอนุญาตให้เปิด Pop-up สำหรับการพิมพ์' });
+                    return;
+                }
+                printWindow.document.open();
+                printWindow.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Scrap Dashboard<\/title>');
+                printWindow.document.write('<style>' + css + '<\/style>');
+                printWindow.document.write('<style>@@page { size: landscape; margin: 5mm; } @@media print { body { padding: 0; } }<\/style>');
+                printWindow.document.write('<\/head><body>');
+                printWindow.document.write(body);
+                printWindow.document.write('<\/body><\/html>');
+                printWindow.document.close();
+                printWindow.onload = function() { printWindow.print(); };
+            },
+
+            init: function() {
+                this.filters.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', function() { ScrapReport.init(); });
+    </script>
+}

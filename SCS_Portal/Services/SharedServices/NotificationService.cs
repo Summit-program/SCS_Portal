@@ -2,7 +2,7 @@ using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Services.ServiceInterfaces;
 
-namespace SCS_Portal.Services.Services
+namespace SCS_Portal.Services.SharedServices
 {
     public class NotificationService : INotificationService
     {

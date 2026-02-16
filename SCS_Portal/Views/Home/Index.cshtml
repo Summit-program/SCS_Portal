@@ -1,973 +1,275 @@
-@model SCS_Portal.Models.DashboardViewModel
 @{
-    ViewData["Title"] = "Dashboard - S1 Digitalize";
+    var isGA = ViewData["dept"]?.ToString() == "General Administration";
+    var isAdmin = ViewData["role"]?.ToString() == "Admin";
+    var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
 }
 
-<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+<style>
+    .module-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 16px;
+        padding: 10px 0;
+    }
+    .module-card {
+        background: #fff;
+        border: 1px solid #e0e0e0;
+        border-radius: 10px;
+        padding: 24px 16px;
+        text-align: center;
+        text-decoration: none;
+        color: #333;
+        transition: box-shadow 0.2s, transform 0.15s;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+    }
+    .module-card:hover {
+        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        transform: translateY(-2px);
+        text-decoration: none;
+        color: #333;
+    }
+    .module-card .module-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.6rem;
+        color: #fff;
+    }
+    .module-card .module-name {
+        font-size: 0.85rem;
+        font-weight: 600;
+        line-height: 1.2;
+    }
+    .module-card .module-desc {
+        font-size: 0.7rem;
+        color: #888;
+        line-height: 1.3;
+    }
+    .section-title {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #6c757d;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin: 24px 0 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #e0e0e0;
+    }
+    .search-box {
+        max-width: 400px;
+    }
+</style>
 
-<div class="dashboard-container">
-    <!-- Header -->
-    <div class="dashboard-header">
-        <div>
-            <h1><i class="bi bi-speedometer2 me-2"></i>Dashboard</h1>
-            <div class="period-selector mt-2">
-                <div class="btn-group" role="group">
-                    <a href="?period=7" class="btn btn-sm @(Model.SelectedPeriod == 7 ? "btn-primary" : "btn-outline-primary")">7 Days</a>
-                    <a href="?period=30" class="btn btn-sm @(Model.SelectedPeriod == 30 ? "btn-primary" : "btn-outline-primary")">30 Days</a>
-                    <a href="?period=90" class="btn btn-sm @(Model.SelectedPeriod == 90 ? "btn-primary" : "btn-outline-primary")">90 Days</a>
-                </div>
-            </div>
-        </div>
-        <div class="dashboard-date">
-            <div>
-                <div class="date">@Model.CurrentDate</div>
-                <div class="time">@Model.CurrentTime</div>
-            </div>
-            <div style="display: flex; gap: 0.5rem;">
-                <button onclick="window.print()" class="btn btn-danger" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <i class="bi bi-printer-fill"></i>
-                    <span>Export PDF</span>
-                </button>
-                <a href="@Url.Action("DownloadExcel", "Home")" class="btn btn-success" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <i class="bi bi-file-excel"></i>
-                    <span>Export Excel</span>
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Stats Cards -->
-    <div class="stats-grid">
-        <!-- Room Bookings Today -->
-        <div class="stat-card">
-            <div class="stat-card-header">
-                <span class="stat-card-title">Room Bookings Today</span>
-                <div class="stat-card-icon" style="background: #dbeafe; color: #3b82f6;">
-                    <i class="bi bi-door-open"></i>
-                </div>
-            </div>
-            <div class="stat-card-value">@Model.TodayRoomBookings</div>
-            <div class="stat-card-trend @(Model.RoomBookingTrendDirection == "up" ? "trend-positive" : Model.RoomBookingTrendDirection == "down" ? "trend-negative" : "trend-neutral")">
-                <i class="bi bi-arrow-@(Model.RoomBookingTrendDirection)"></i>
-                <span>@Math.Abs(Model.RoomBookingTrend)%</span>
-                <span style="color: #9ca3af;">from yesterday</span>
-            </div>
-        </div>
-
-        <!-- Car Bookings Today -->
-        <div class="stat-card">
-            <div class="stat-card-header">
-                <span class="stat-card-title">Car Bookings Today</span>
-                <div class="stat-card-icon" style="background: #d1fae5; color: #10b981;">
-                    <i class="bi bi-car-front"></i>
-                </div>
-            </div>
-            <div class="stat-card-value">@Model.TodayCarBookings</div>
-            <div class="stat-card-trend @(Model.CarBookingTrendDirection == "up" ? "trend-positive" : Model.CarBookingTrendDirection == "down" ? "trend-negative" : "trend-neutral")">
-                <i class="bi bi-arrow-@(Model.CarBookingTrendDirection)"></i>
-                <span>@Math.Abs(Model.CarBookingTrend)%</span>
-                <span style="color: #9ca3af;">from yesterday</span>
-            </div>
-        </div>
-
-        <!-- Active Bookings -->
-        <div class="stat-card">
-            <div class="stat-card-header">
-                <span class="stat-card-title">Active Bookings Now</span>
-                <div class="stat-card-icon" style="background: #fef3c7; color: #f59e0b;">
-                    <i class="bi bi-clock-history"></i>
-                </div>
-            </div>
-            <div class="stat-card-value">@Model.ActiveBookings</div>
-            <div class="stat-card-trend trend-neutral">
-                <span style="color: #9ca3af;">Rooms & Cars in use</span>
-            </div>
-        </div>
-
-        <!-- Pending Approvals -->
-        <div class="stat-card">
-            <div class="stat-card-header">
-                <span class="stat-card-title">Pending Approvals</span>
-                <div class="stat-card-icon" style="background: #f3e8ff; color: #a855f7;">
-                    <i class="bi bi-hourglass-split"></i>
-                </div>
-            </div>
-            <div class="stat-card-value">@Model.PendingApprovals</div>
-            <div class="stat-card-trend trend-neutral">
-                <span style="color: #9ca3af;">Awaiting approval</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- KPI Cards - Row 1: Core Metrics -->
-    <div class="kpi-grid">
-        <!-- Room KPIs -->
-        <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
-            <div class="kpi-value">@Model.OccupancyRatePeriod<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-door-open"></i> Room Usage Rate (Last @Model.SelectedPeriod Days)</div>
-        </div>
-        <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
-            <div class="kpi-value">@Model.AvgMeetingDuration<span class="kpi-unit">hrs</span></div>
-            <div class="kpi-label"><i class="bi bi-clock"></i> Avg Meeting Duration</div>
-        </div>
-        <div class="kpi-card" style="border-top: 3px solid #3b82f6;">
-            <div class="kpi-value">@Model.CancellationRate<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-x-circle"></i> Room Cancellation Rate</div>
-        </div>
-
-        <!-- Car KPIs -->
-        <div class="kpi-card" style="border-top: 3px solid #10b981;">
-            <div class="kpi-value">@Model.CarUtilizationRatePeriod<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-car-front"></i> Car Usage Rate (Last @Model.SelectedPeriod Days)</div>
-        </div>
-        <div class="kpi-card" style="border-top: 3px solid #10b981;">
-            <div class="kpi-value">@Model.AvgCarBookingDuration<span class="kpi-unit">hrs</span></div>
-            <div class="kpi-label"><i class="bi bi-clock"></i> Avg Car Booking Duration</div>
-        </div>
-        <div class="kpi-card" style="border-top: 3px solid #10b981;">
-            <div class="kpi-value">@Model.CarCancellationRate<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-x-circle"></i> Car Cancellation Rate</div>
-        </div>
-    </div>
-
-    <!-- KPI Cards - Row 2: Behavior Analytics -->
-    <div class="kpi-grid">
-        <!-- Room Behavior -->
-        <div class="kpi-card" style="border-top: 3px solid #8b5cf6;">
-            <div class="kpi-value">@Model.AvgRoomLeadTimeDays<span class="kpi-unit">days</span></div>
-            <div class="kpi-label"><i class="bi bi-calendar-plus"></i> Room Lead Time</div>
-        </div>
-        <div class="kpi-card" style="border-top: 3px solid #8b5cf6;">
-            <div class="kpi-value">@Model.LastMinuteRoomRate<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-lightning"></i> Last-Minute Rooms</div>
-        </div>
-        <div class="kpi-card" style="border-top: 3px solid #8b5cf6;">
-            <div class="kpi-value">@Model.RoomTurnoverRate<span class="kpi-unit">/day</span></div>
-            <div class="kpi-label"><i class="bi bi-arrow-repeat"></i> Room Turnover</div>
-        </div>
-
-        <!-- Car Behavior -->
-        <div class="kpi-card" style="border-top: 3px solid #f59e0b;">
-            <div class="kpi-value">@Model.AvgCarLeadTimeDays<span class="kpi-unit">days</span></div>
-            <div class="kpi-label"><i class="bi bi-calendar-plus"></i> Car Lead Time</div>
-        </div>
-        <div class="kpi-card" style="border-top: 3px solid #f59e0b;">
-            <div class="kpi-value">@Model.LastMinuteCarRate<span class="kpi-unit">%</span></div>
-            <div class="kpi-label"><i class="bi bi-lightning"></i> Last-Minute Cars</div>
-        </div>
-        <div class="kpi-card" style="border-top: 3px solid #f59e0b;">
-            <div class="kpi-value">@Model.CarTurnoverRate<span class="kpi-unit">/day</span></div>
-            <div class="kpi-label"><i class="bi bi-arrow-repeat"></i> Car Turnover</div>
-        </div>
-    </div>
-
-    <!-- Main Grid -->
-    <div class="dashboard-grid">
-        <!-- Left Column -->
-        <div>
-            <!-- Room & Car Availability Row -->
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
-                <!-- Room Availability -->
-                <div class="dashboard-card">
-                    <div class="card-header">
-                        <div>
-                            <h3 class="card-title">Meeting Rooms Status</h3>
-                            <div class="card-subtitle">Current Availability</div>
-                        </div>
-                        <span class="card-menu-btn">&#x22EF;</span>
-                    </div>
-                    @{
-                        var totalRooms = Model.TotalRooms;
-                        var occupiedPct = totalRooms > 0 ? (Model.OccupiedRooms * 100.0 / totalRooms) : 0;
-                        var reservedPct = totalRooms > 0 ? (Model.ReservedRooms * 100.0 / totalRooms) : 0;
-                        var availablePct = totalRooms > 0 ? (Model.AvailableRooms * 100.0 / totalRooms) : 0;
-                    }
-                    <div class="availability-visual">
-                        <div class="availability-bar">
-                            <div class="bar-segment" style="background: #3b82f6; height: @(occupiedPct)%;"></div>
-                        </div>
-                        <div class="availability-bar">
-                            <div class="bar-segment" style="background: #fbbf24; height: @(reservedPct)%;"></div>
-                        </div>
-                        <div class="availability-bar">
-                            <div class="bar-segment" style="background: #10b981; height: @(availablePct)%;"></div>
-                        </div>
-                    </div>
-                    <div class="availability-grid">
-                        <div class="availability-item">
-                            <div class="availability-label">Occupied</div>
-                            <div class="availability-value">@Model.OccupiedRooms</div>
-                        </div>
-                        <div class="availability-item">
-                            <div class="availability-label">Reserved</div>
-                            <div class="availability-value">@Model.ReservedRooms</div>
-                        </div>
-                        <div class="availability-item">
-                            <div class="availability-label">Available</div>
-                            <div class="availability-value">@Model.AvailableRooms</div>
-                        </div>
-                        <div class="availability-item">
-                            <div class="availability-label">Total Rooms</div>
-                            <div class="availability-value">@Model.TotalRooms</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Car Availability -->
-                <div class="dashboard-card">
-                    <div class="card-header">
-                        <div>
-                            <h3 class="card-title">Company Cars Status</h3>
-                            <div class="card-subtitle">Current Availability</div>
-                        </div>
-                        <span class="card-menu-btn">&#x22EF;</span>
-                    </div>
-                    @{
-                        var totalCars = Model.TotalCars;
-                        var usedCarsPct = totalCars > 0 ? (Model.UsedCars * 100.0 / totalCars) : 0;
-                        var reservedCarsPct = totalCars > 0 ? (Model.ReservedCars * 100.0 / totalCars) : 0;
-                        var availableCarsPct = totalCars > 0 ? (Model.AvailableCars * 100.0 / totalCars) : 0;
-                    }
-                    <div class="availability-visual">
-                        <div class="availability-bar">
-                            <div class="bar-segment" style="background: #ef4444; height: @(usedCarsPct)%;"></div>
-                        </div>
-                        <div class="availability-bar">
-                            <div class="bar-segment" style="background: #f59e0b; height: @(reservedCarsPct)%;"></div>
-                        </div>
-                        <div class="availability-bar">
-                            <div class="bar-segment" style="background: #10b981; height: @(availableCarsPct)%;"></div>
-                        </div>
-                    </div>
-                    <div class="availability-grid">
-                        <div class="availability-item">
-                            <div class="availability-label">In Use</div>
-                            <div class="availability-value">@Model.UsedCars</div>
-                        </div>
-                        <div class="availability-item">
-                            <div class="availability-label">Reserved</div>
-                            <div class="availability-value">@Model.ReservedCars</div>
-                        </div>
-                        <div class="availability-item">
-                            <div class="availability-label">Available</div>
-                            <div class="availability-value">@Model.AvailableCars</div>
-                        </div>
-                        <div class="availability-item">
-                            <div class="availability-label">Total Cars</div>
-                            <div class="availability-value">@Model.TotalCars</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Booking Trends Chart -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <h3 class="card-title">Booking Trends</h3>
-                    <span class="card-subtitle">Last @Model.SelectedPeriod Days</span>
-                </div>
-                <div class="chart-container">
-                    <canvas id="bookingTrendsChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Peak Hours Heatmap -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="bi bi-grid-3x3 me-2" style="color: #8b5cf6;"></i>Peak Hours Heatmap</h3>
-                    <span class="card-subtitle">Room bookings by Day & Hour (@Model.SelectedPeriod d)</span>
-                </div>
-                <div class="heatmap-container" style="overflow-x: auto;">
-                    <div id="peakHoursHeatmap" style="min-width: 600px;"></div>
-                </div>
-            </div>
-
-            <!-- Booking Status Distribution -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="bi bi-door-open me-2" style="color: #3b82f6;"></i>Room Booking Status</h3>
-                </div>
-                <div class="chart-container">
-                    <canvas id="statusChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Car Booking Status Distribution -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="bi bi-car-front me-2" style="color: #10b981;"></i>Car Booking Status</h3>
-                </div>
-                <div class="chart-container">
-                    <canvas id="carStatusChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Recent Bookings Table -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="bi bi-door-open me-2" style="color: #3b82f6;"></i>Recent Room Bookings</h3>
-                </div>
-                @if (Model.RecentBookings != null && Model.RecentBookings.Count > 0)
-                {
-                    <table class="booking-table">
-                        <thead>
-                            <tr>
-                                <th>BOOKING ID</th>
-                                <th>TITLE</th>
-                                <th>ROOM</th>
-                                <th>DATE & TIME</th>
-                                <th>PARTICIPANTS</th>
-                                <th>STATUS</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var booking in Model.RecentBookings)
-                            {
-                                <tr>
-                                    <td>#@booking.booking_id</td>
-                                    <td>@booking.booking_title</td>
-                                    <td>
-                                        <strong>@booking.RoomShortName</strong><br>
-                                        <small style="color: #6b7280;">@booking.Location</small>
-                                    </td>
-                                    <td>
-                                        @booking.booking_from.ToString("dd MMM yy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)<br>
-                                        <small style="color: #6b7280;">to @booking.booking_to.ToString("HH:mm")</small>
-                                    </td>
-                                    <td>@booking.booking_participant_number</td>
-                                    <td>
-                                        @{
-                                            var statusClass = booking.booking_request_status.ToLower();
-                                        }
-                                        <span class="status-badge status-@statusClass">@booking.booking_request_status</span>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-inbox"></i>
-                        <p>No recent bookings</p>
-                    </div>
-                }
-            </div>
-
-            <!-- Recent Car Bookings Table -->
-            <div class="dashboard-card">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="bi bi-car-front me-2" style="color: #10b981;"></i>Recent Car Bookings</h3>
-                </div>
-                @if (Model.RecentCarBookings != null && Model.RecentCarBookings.Count > 0)
-                {
-                    <table class="booking-table">
-                        <thead>
-                            <tr>
-                                <th>BOOKING ID</th>
-                                <th>TITLE</th>
-                                <th>CAR</th>
-                                <th>DATE & TIME</th>
-                                <th>REASON</th>
-                                <th>STATUS</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var booking in Model.RecentCarBookings)
-                            {
-                                <tr>
-                                    <td>#@booking.car_booking_id</td>
-                                    <td>@booking.car_booking_title</td>
-                                    <td>
-                                        <strong>@booking.CarMake @booking.CarModel</strong><br>
-                                        <small style="color: #6b7280;">@booking.CarPlate</small>
-                                    </td>
-                                    <td>
-                                        @booking.car_booking_from.ToString("dd MMM yy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)<br>
-                                        <small style="color: #6b7280;">to @booking.car_booking_to.ToString("HH:mm")</small>
-                                    </td>
-                                    <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="@(booking.car_booking_reason ?? "-")">@(booking.car_booking_reason ?? "-")</td>
-                                    <td>
-                                        @{
-                                            var carStatusClass = booking.car_booking_request_status.ToLower();
-                                        }
-                                        <span class="status-badge status-@carStatusClass">@booking.car_booking_request_status</span>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-inbox"></i>
-                        <p>No recent car bookings</p>
-                    </div>
-                }
-            </div>
-        </div>
-
-        <!-- Right Column -->
-        <div>
-            <!-- Popular Rooms -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <div>
-                        <h3 class="card-title"><i class="bi bi-door-open me-2" style="color: #3b82f6;"></i>Popular Rooms</h3>
-                        <div class="card-subtitle">Most Booked</div>
-                    </div>
-                </div>
-                @if (Model.PopularRooms != null && Model.PopularRooms.Count > 0)
-                {
-                    <div class="popular-rooms-list">
-                        @foreach (var room in Model.PopularRooms)
-                        {
-                            <div class="room-item">
-                                <div class="room-info">
-                                    <div class="room-name">@room.RoomName</div>
-                                    <div class="room-meta">
-                                        <i class="bi bi-geo-alt"></i> @room.Location
-                                        <span class="mx-1">&#x2022;</span>
-                                        <i class="bi bi-people"></i> @room.Capacity seats
-                                    </div>
-                                </div>
-                                <div class="room-count" style="background: linear-gradient(135deg, #3b82f6, #2563eb);">@room.BookingCount</div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-bar-chart"></i>
-                        <p>No data available</p>
-                    </div>
-                }
-            </div>
-
-            <!-- Popular Cars -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <div>
-                        <h3 class="card-title"><i class="bi bi-car-front me-2" style="color: #10b981;"></i>Popular Cars</h3>
-                        <div class="card-subtitle">Most Booked</div>
-                    </div>
-                </div>
-                @if (Model.PopularCars != null && Model.PopularCars.Count > 0)
-                {
-                    <div class="popular-rooms-list">
-                        @foreach (var car in Model.PopularCars)
-                        {
-                            <div class="room-item">
-                                <div class="room-info">
-                                    <div class="room-name">@car.CarMake @car.CarModel</div>
-                                    <div class="room-meta">
-                                        <i class="bi bi-credit-card"></i> @car.CarPlate
-                                        <span class="mx-1">&#x2022;</span>
-                                        <i class="bi bi-people"></i> @car.Seats seats
-                                        <span class="mx-1">&#x2022;</span>
-                                        <i class="bi bi-tag"></i> @car.Category
-                                    </div>
-                                </div>
-                                <div class="room-count" style="background: linear-gradient(135deg, #10b981, #059669);">@car.BookingCount</div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-car-front"></i>
-                        <p>No data available</p>
-                    </div>
-                }
-            </div>
-
-            <!-- Department Room Usage -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <div>
-                        <h3 class="card-title"><i class="bi bi-building me-2"></i>Top Departments</h3>
-                        <div class="card-subtitle">By Room Usage</div>
-                    </div>
-                </div>
-                @if (Model.DepartmentUsage != null && Model.DepartmentUsage.Count > 0)
-                {
-                    var maxCount = Model.DepartmentUsage[0].BookingCount;
-                    <div class="department-list">
-                        @foreach (var dept in Model.DepartmentUsage)
-                        {
-                            var percentage = maxCount > 0 ? (dept.BookingCount * 100.0 / maxCount) : 0;
-                            <div class="department-item">
-                                <div class="department-name">@(dept.DepartmentName ?? "N/A")</div>
-                                <div class="department-bar">
-                                    <div class="department-bar-fill" style="width: @(percentage)%;"></div>
-                                </div>
-                                <div class="department-count">@dept.BookingCount</div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-building"></i>
-                        <p>No department data</p>
-                    </div>
-                }
-            </div>
-
-            <!-- Department Car Usage -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <div>
-                        <h3 class="card-title"><i class="bi bi-building me-2"></i>Top Departments</h3>
-                        <div class="card-subtitle">By Car Usage</div>
-                    </div>
-                </div>
-                @if (Model.DepartmentCarUsage != null && Model.DepartmentCarUsage.Count > 0)
-                {
-                    var maxCarCount = Model.DepartmentCarUsage[0].BookingCount;
-                    <div class="department-list">
-                        @foreach (var dept in Model.DepartmentCarUsage)
-                        {
-                            var percentage = maxCarCount > 0 ? (dept.BookingCount * 100.0 / maxCarCount) : 0;
-                            <div class="department-item">
-                                <div class="department-name">@(dept.DepartmentName ?? "N/A")</div>
-                                <div class="department-bar">
-                                    <div class="department-bar-fill" style="background: linear-gradient(90deg, #10b981, #059669); width: @(percentage)%;"></div>
-                                </div>
-                                <div class="department-count">@dept.BookingCount</div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-building"></i>
-                        <p>No department data</p>
-                    </div>
-                }
-            </div>
-
-            <!-- Upcoming Room Bookings Today -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <div>
-                        <h3 class="card-title"><i class="bi bi-door-open me-2" style="color: #3b82f6;"></i>Upcoming Rooms</h3>
-                        <div class="card-subtitle">Next 5 Bookings</div>
-                    </div>
-                </div>
-                @if (Model.UpcomingToday != null && Model.UpcomingToday.Count > 0)
-                {
-                    <div class="upcoming-list">
-                        @foreach (var booking in Model.UpcomingToday)
-                        {
-                            <div class="upcoming-item">
-                                <div class="upcoming-time">
-                                    <i class="bi bi-clock"></i> @booking.booking_from.ToString("HH:mm") - @booking.booking_to.ToString("HH:mm")
-                                </div>
-                                <div class="upcoming-title">@booking.booking_title</div>
-                                <div class="upcoming-room">
-                                    <i class="bi bi-door-open"></i> @booking.RoomShortName
-                                    <span class="mx-1">&#x2022;</span>
-                                    <i class="bi bi-people"></i> @booking.booking_participant_number people
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-calendar-check"></i>
-                        <p>No upcoming bookings today</p>
-                    </div>
-                }
-            </div>
-
-            <!-- Upcoming Car Bookings Today -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <div>
-                        <h3 class="card-title"><i class="bi bi-car-front me-2" style="color: #10b981;"></i>Upcoming Cars</h3>
-                        <div class="card-subtitle">Next 5 Bookings</div>
-                    </div>
-                </div>
-                @if (Model.UpcomingCarsToday != null && Model.UpcomingCarsToday.Count > 0)
-                {
-                    <div class="upcoming-list">
-                        @foreach (var booking in Model.UpcomingCarsToday)
-                        {
-                            <div class="upcoming-item" style="border-left-color: #10b981;">
-                                <div class="upcoming-time">
-                                    <i class="bi bi-clock"></i> @booking.car_booking_from.ToString("HH:mm") - @booking.car_booking_to.ToString("HH:mm")
-                                </div>
-                                <div class="upcoming-title">@booking.car_booking_title</div>
-                                <div class="upcoming-room">
-                                    <i class="bi bi-car-front"></i> @booking.CarMake @booking.CarModel (@booking.CarPlate)
-                                    @if (!string.IsNullOrEmpty(booking.car_booking_reason))
-                                    {
-                                        <br>
-                                        <small><i class="bi bi-info-circle"></i> @booking.car_booking_reason</small>
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-calendar-check"></i>
-                        <p>No upcoming car bookings today</p>
-                    </div>
-                }
-            </div>
-
-            <!-- Active Car Trips -->
-            <div class="dashboard-card" style="margin-bottom: 1.5rem;">
-                <div class="card-header">
-                    <div>
-                        <h3 class="card-title"><i class="bi bi-geo-alt me-2" style="color: #f59e0b;"></i>Active Car Trips</h3>
-                        <div class="card-subtitle">Currently in use</div>
-                    </div>
-                </div>
-                @if (Model.ActiveCarTrips != null && Model.ActiveCarTrips.Count > 0)
-                {
-                    <div class="upcoming-list">
-                        @foreach (var trip in Model.ActiveCarTrips)
-                        {
-                            <div class="upcoming-item" style="border-left-color: #f59e0b;">
-                                <div class="upcoming-title">@trip.car_booking_title</div>
-                                <div class="upcoming-room">
-                                    <i class="bi bi-car-front"></i> @trip.CarMake @trip.CarModel (@trip.CarPlate)
-                                    <br>
-                                    <small><i class="bi bi-clock"></i> Until @trip.car_booking_to.ToString("HH:mm")</small>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-car-front"></i>
-                        <p>No active trips</p>
-                    </div>
-                }
-            </div>
-
-            <!-- Cars Needing Maintenance -->
-            <div class="dashboard-card">
-                <div class="card-header">
-                    <div>
-                        <h3 class="card-title"><i class="bi bi-wrench me-2" style="color: #ef4444;"></i>Maintenance Alert</h3>
-                        <div class="card-subtitle">Due in next 30 days</div>
-                    </div>
-                </div>
-                @if (Model.CarsNeedingMaintenance != null && Model.CarsNeedingMaintenance.Count > 0)
-                {
-                    <div class="upcoming-list">
-                        @foreach (var car in Model.CarsNeedingMaintenance)
-                        {
-                            var urgency = car.DaysUntilMaintenance <= 7 ? "ef4444" : car.DaysUntilMaintenance <= 14 ? "f59e0b" : "6b7280";
-                            <div class="upcoming-item" style="border-left-color: #@urgency;">
-                                <div class="upcoming-title">@car.CarMake @car.CarModel</div>
-                                <div class="upcoming-room">
-                                    <i class="bi bi-credit-card"></i> @car.CarPlate
-                                    <br>
-                                    <small style="color: #@urgency;">
-                                        <i class="bi bi-calendar-event"></i>
-                                        @if (car.DaysUntilMaintenance < 0)
-                                        {
-                                            <strong>OVERDUE by @Math.Abs(car.DaysUntilMaintenance) days!</strong>
-                                        }
-                                        else if (car.DaysUntilMaintenance == 0)
-                                        {
-                                            <strong>Due TODAY</strong>
-                                        }
-                                        else
-                                        {
-                                            <text>In @car.DaysUntilMaintenance days (@car.NextMaintenanceDate.Value.ToString("MMM dd, yyyy"))</text>
-                                        }
-                                    </small>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="empty-state">
-                        <i class="bi bi-check-circle" style="color: #10b981;"></i>
-                        <p>All cars up to date!</p>
-                    </div>
-                }
-            </div>
-        </div>
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0 fw-bold">Apps</h5>
+    <div class="search-box">
+        <input type="text" class="form-control form-control-sm" id="moduleSearch" placeholder="Search apps...">
     </div>
 </div>
 
+<!-- Personal -->
+<div class="section-title">Personal</div>
+<div class="module-grid" id="moduleGrid">
+
+    <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
+        <div class="module-icon" style="background: #017e84;">
+            <i class="bi bi-calendar-check"></i>
+        </div>
+        <div class="module-name">My Room Bookings</div>
+        <div class="module-desc">ดูการจองห้องประชุมของฉัน</div>
+    </a>
+
+    <a class="module-card" asp-controller="CarBooking" asp-action="MyCarBooking">
+        <div class="module-icon" style="background: #714B67;">
+            <i class="bi bi-car-front"></i>
+        </div>
+        <div class="module-name">My Car Bookings</div>
+        <div class="module-desc">ดูการจองรถของฉัน</div>
+    </a>
+
+</div>
+
+<!-- Meeting Rooms -->
+<div class="section-title">Meeting Rooms</div>
+<div class="module-grid">
+
+    <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
+        <div class="module-icon" style="background: #017e84;">
+            <i class="bi bi-door-open"></i>
+        </div>
+        <div class="module-name">Room Booking</div>
+        <div class="module-desc">จองห้องประชุม</div>
+    </a>
+
+    @if (isGA || isAdmin)
+    {
+        <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="ManageRooms">
+            <div class="module-icon" style="background: #2196F3;">
+                <i class="bi bi-building-gear"></i>
+            </div>
+            <div class="module-name">Manage Rooms</div>
+            <div class="module-desc">จัดการห้องประชุม</div>
+        </a>
+
+        <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="ManageEquipments">
+            <div class="module-icon" style="background: #2196F3;">
+                <i class="bi bi-tools"></i>
+            </div>
+            <div class="module-name">Manage Equipments</div>
+            <div class="module-desc">จัดการอุปกรณ์</div>
+        </a>
+
+        <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="ManageApproval">
+            <div class="module-icon" style="background: #E91E63;">
+                <i class="bi bi-check2-square"></i>
+            </div>
+            <div class="module-name">Room Approval</div>
+            <div class="module-desc">อนุมัติการจองห้อง</div>
+        </a>
+    }
+
+</div>
+
+<!-- Cars -->
+<div class="section-title">Cars</div>
+<div class="module-grid">
+
+    <a class="module-card" asp-controller="CarBooking" asp-action="CarBooking">
+        <div class="module-icon" style="background: #714B67;">
+            <i class="bi bi-car-front-fill"></i>
+        </div>
+        <div class="module-name">Car Booking</div>
+        <div class="module-desc">จองรถ</div>
+    </a>
+
+    @if (isGA || isAdmin)
+    {
+        <a class="module-card" asp-controller="CarBooking" asp-action="ManageCars">
+            <div class="module-icon" style="background: #FF9800;">
+                <i class="bi bi-gear-wide-connected"></i>
+            </div>
+            <div class="module-name">Manage Cars</div>
+            <div class="module-desc">จัดการรถ</div>
+        </a>
+    }
+
+    @if (isGA || isApprover || isAdmin)
+    {
+        <a class="module-card" asp-controller="CarBooking" asp-action="ManageCarApproval">
+            <div class="module-icon" style="background: #E91E63;">
+                <i class="bi bi-clipboard-check"></i>
+            </div>
+            <div class="module-name">Car Approval</div>
+            <div class="module-desc">อนุมัติการจองรถ</div>
+        </a>
+    }
+
+</div>
+
+<!-- Scrap Recorder -->
+<div class="section-title">Scrap Recorder</div>
+<div class="module-grid">
+
+    <a class="module-card" asp-controller="ScrapRecorder" asp-action="ScrapDataEntry">
+        <div class="module-icon" style="background: #4CAF50;">
+            <i class="bi bi-pencil-square"></i>
+        </div>
+        <div class="module-name">Scrap Data Entry</div>
+        <div class="module-desc">บันทึกข้อมูล NG/Scrap</div>
+    </a>
+
+    <a class="module-card" asp-controller="ScrapRecorder" asp-action="ScrapChecker">
+        <div class="module-icon" style="background: #4CAF50;">
+            <i class="bi bi-clipboard-check"></i>
+        </div>
+        <div class="module-name">Scrap Checker</div>
+        <div class="module-desc">ตรวจสอบ NG/Scrap</div>
+    </a>
+
+    <a class="module-card" asp-controller="ScrapRecorder" asp-action="ManageMachineDept">
+        <div class="module-icon" style="background: #607D8B;">
+            <i class="bi bi-cpu"></i>
+        </div>
+        <div class="module-name">Manage Machine & Dept</div>
+        <div class="module-desc">จัดการเครื่องจักร/แผนก</div>
+    </a>
+
+    <a class="module-card" asp-controller="ScrapRecorder" asp-action="ManageScrapReason">
+        <div class="module-icon" style="background: #607D8B;">
+            <i class="bi bi-list-ul"></i>
+        </div>
+        <div class="module-name">Manage Scrap Reason</div>
+        <div class="module-desc">จัดการสาเหตุ Scrap</div>
+    </a>
+
+</div>
+
+<!-- Reports -->
+<div class="section-title">Reports & Dashboard</div>
+<div class="module-grid">
+
+    <a class="module-card" asp-controller="Dashboard" asp-action="MeetingRoomAndCarDashboard">
+        <div class="module-icon" style="background: #9C27B0;">
+            <i class="bi bi-speedometer2"></i>
+        </div>
+        <div class="module-name">Meeting Room & Car</div>
+        <div class="module-desc">Dashboard ห้องประชุม & รถ</div>
+    </a>
+
+    <a class="module-card" asp-controller="Report" asp-action="ScrapReport">
+        <div class="module-icon" style="background: #dc3545;">
+            <i class="bi bi-graph-up"></i>
+        </div>
+        <div class="module-name">Scrap Report</div>
+        <div class="module-desc">Dashboard สรุป NG/Scrap</div>
+    </a>
+
+    @if (isGA || isAdmin)
+    {
+        <a class="module-card" asp-controller="Report" asp-action="CarReport">
+            <div class="module-icon" style="background: #9C27B0;">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+            </div>
+            <div class="module-name">Car Report</div>
+            <div class="module-desc">รายงานการใช้รถ</div>
+        </a>
+    }
+
+</div>
+
+@if (isAdmin)
+{
+    <!-- Admin -->
+    <div class="section-title">Administration</div>
+    <div class="module-grid">
+
+        <a class="module-card" asp-controller="Admin" asp-action="AdminManageCarApproval">
+            <div class="module-icon" style="background: #333;">
+                <i class="bi bi-shield-lock"></i>
+            </div>
+            <div class="module-name">Admin Car Approval</div>
+            <div class="module-desc">จัดการอนุมัติรถ (Admin)</div>
+        </a>
+
+    </div>
+}
+
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        // Booking Trends Chart
-        const bookingTrendsCtx = document.getElementById('bookingTrendsChart').getContext('2d');
-        const last7DaysData = @Html.Raw(Json.Serialize(Model.BookingTrends));
-
-        new Chart(bookingTrendsCtx, {
-            type: 'line',
-            data: {
-                labels: last7DaysData.map(d => d.date),
-                datasets: [
-                    {
-                        label: 'Room Bookings',
-                        data: last7DaysData.map(d => d.roomBookings),
-                        borderColor: '#3b82f6',
-                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                        tension: 0.4,
-                        fill: true,
-                        pointRadius: 4,
-                        pointHoverRadius: 6,
-                        pointBackgroundColor: '#3b82f6',
-                        borderWidth: 2
-                    },
-                    {
-                        label: 'Car Bookings',
-                        data: last7DaysData.map(d => d.carBookings),
-                        borderColor: '#10b981',
-                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                        tension: 0.4,
-                        fill: true,
-                        pointRadius: 4,
-                        pointHoverRadius: 6,
-                        pointBackgroundColor: '#10b981',
-                        borderWidth: 2
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        display: true,
-                        position: 'top',
-                        align: 'end',
-                        labels: {
-                            boxWidth: 12,
-                            boxHeight: 12,
-                            usePointStyle: true,
-                            pointStyle: 'circle',
-                            color: '#6b7280',
-                            padding: 15
-                        }
-                    },
-                    tooltip: {
-                        backgroundColor: '#1f2937',
-                        padding: 12,
-                        titleColor: '#fff',
-                        bodyColor: '#fff',
-                        displayColors: true
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            color: '#9ca3af',
-                            stepSize: 5
-                        },
-                        grid: {
-                            color: '#f3f4f6'
-                        }
-                    },
-                    x: {
-                        ticks: {
-                            color: '#9ca3af'
-                        },
-                        grid: {
-                            display: false
-                        }
-                    }
-                }
-            }
-        });
-
-        // Room Status Distribution Chart
-        const statusCtx = document.getElementById('statusChart').getContext('2d');
-        new Chart(statusCtx, {
-            type: 'doughnut',
-            data: {
-                labels: ['Approved', 'Pending', 'Rejected', 'Cancelled'],
-                datasets: [{
-                    data: [
-                        @Model.ApprovedPercentage,
-                        @Model.PendingPercentage,
-                        @Model.RejectedPercentage,
-                        @Model.CancelledPercentage
-                    ],
-                    backgroundColor: [
-                        '#10b981',
-                        '#f59e0b',
-                        '#ef4444',
-                        '#9ca3af'
-                    ],
-                    borderWidth: 0
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        display: true,
-                        position: 'right',
-                        labels: {
-                            boxWidth: 12,
-                            boxHeight: 12,
-                            usePointStyle: true,
-                            pointStyle: 'circle',
-                            color: '#6b7280',
-                            padding: 12,
-                            font: {
-                                size: 12
-                            },
-                            generateLabels: function(chart) {
-                                const data = chart.data;
-                                return data.labels.map((label, i) => ({
-                                    text: data.datasets[0].data[i] + '% ' + label,
-                                    fillStyle: data.datasets[0].backgroundColor[i],
-                                    hidden: false,
-                                    index: i
-                                }));
-                            }
-                        }
-                    },
-                    tooltip: {
-                        backgroundColor: '#1f2937',
-                        padding: 12,
-                        titleColor: '#fff',
-                        bodyColor: '#fff',
-                        callbacks: {
-                            label: function(context) {
-                                return context.label + ': ' + context.parsed + '%';
-                            }
-                        }
-                    }
-                },
-                cutout: '65%'
-            }
-        });
-
-        // Car Status Distribution Chart
-        const carStatusCtx = document.getElementById('carStatusChart').getContext('2d');
-        new Chart(carStatusCtx, {
-            type: 'doughnut',
-            data: {
-                labels: ['Approved', 'Pending', 'Rejected', 'Cancelled'],
-                datasets: [{
-                    data: [
-                        @Model.CarApprovedPercentage,
-                        @Model.CarPendingPercentage,
-                        @Model.CarRejectedPercentage,
-                        @Model.CarCancelledPercentage
-                    ],
-                    backgroundColor: [
-                        '#10b981',
-                        '#f59e0b',
-                        '#ef4444',
-                        '#9ca3af'
-                    ],
-                    borderWidth: 0
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        display: true,
-                        position: 'right',
-                        labels: {
-                            boxWidth: 12,
-                            boxHeight: 12,
-                            usePointStyle: true,
-                            pointStyle: 'circle',
-                            color: '#6b7280',
-                            padding: 12,
-                            font: {
-                                size: 12
-                            },
-                            generateLabels: function(chart) {
-                                const data = chart.data;
-                                return data.labels.map((label, i) => ({
-                                    text: data.datasets[0].data[i] + '% ' + label,
-                                    fillStyle: data.datasets[0].backgroundColor[i],
-                                    hidden: false,
-                                    index: i
-                                }));
-                            }
-                        }
-                    },
-                    tooltip: {
-                        backgroundColor: '#1f2937',
-                        padding: 12,
-                        titleColor: '#fff',
-                        bodyColor: '#fff',
-                        callbacks: {
-                            label: function(context) {
-                                return context.label + ': ' + context.parsed + '%';
-                            }
-                        }
-                    }
-                },
-                cutout: '65%'
-            }
-        });
-
-        // Peak Hours Heatmap
-        (function() {
-            const heatmapData = @Html.Raw(Json.Serialize(Model.PeakHoursHeatmap));
-            const container = document.getElementById('peakHoursHeatmap');
-            if (!container) return;
-
-            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-            const hours = Array.from({length: 14}, (_, i) => i + 7); // 7:00 to 20:00 (working hours)
-
-            // Build matrix
-            const matrix = {};
-            days.forEach(d => { matrix[d] = {}; hours.forEach(h => { matrix[d][h] = 0; }); });
-            heatmapData.forEach(item => {
-                if (matrix[item.day] && hours.includes(item.hour)) {
-                    matrix[item.day][item.hour] = item.count;
-                }
+        document.getElementById('moduleSearch').addEventListener('input', function () {
+            var query = this.value.toLowerCase();
+            document.querySelectorAll('.module-card').forEach(function (card) {
+                var name = card.querySelector('.module-name').textContent.toLowerCase();
+                var desc = card.querySelector('.module-desc').textContent.toLowerCase();
+                card.style.display = (name.includes(query) || desc.includes(query)) ? '' : 'none';
             });
-
-            // Find max for color scaling
-            const maxCount = Math.max(1, ...heatmapData.map(d => d.count));
-
-            // Build HTML table
-            let html = '<table class="heatmap-table"><thead><tr><th></th>';
-            hours.forEach(h => { html += `<th>${h}:00</th>`; });
-            html += '</tr></thead><tbody>';
-
-            days.forEach(day => {
-                html += `<tr><th>${day}</th>`;
-                hours.forEach(hour => {
-                    const count = matrix[day][hour] || 0;
-                    const level = count === 0 ? 0 : Math.min(5, Math.ceil(count / maxCount * 5));
-                    html += `<td><div class="heatmap-cell heat-${level}" title="${day} ${hour}:00 - ${count} bookings">${count > 0 ? count : ''}</div></td>`;
-                });
-                html += '</tr>';
-            });
-
-            html += '</tbody></table>';
-            container.innerHTML = html;
-        })();
+        });
     </script>
 }
