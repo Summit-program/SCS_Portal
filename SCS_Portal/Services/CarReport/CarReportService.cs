@@ -1,8 +1,8 @@
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
-using SCS_Portal.Services.ServiceInterfaces;
+using SCS_Portal.Services.CarReport;
 
-namespace SCS_Portal.Services.Services
+namespace SCS_Portal.Services.CarReport
 {
     public class CarReportService : ICarReportService
     {

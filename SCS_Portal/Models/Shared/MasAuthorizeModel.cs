@@ -1,7 +1,7 @@
 ﻿using SCS_Portal.Models.Base;
 using System.ComponentModel.DataAnnotations;
 
-namespace SCS_Portal.Models
+namespace SCS_Portal.Models.Shared
 {
     public class MasAuthorizeModel : BaseModel
     {

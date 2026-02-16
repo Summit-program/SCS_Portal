@@ -1,4 +1,4 @@
-namespace SCS_Portal.Services.ServiceInterfaces
+namespace SCS_Portal.Services.CarReport
 {
     public interface ICarReportService
     {

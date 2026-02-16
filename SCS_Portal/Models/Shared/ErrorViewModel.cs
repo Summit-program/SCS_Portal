@@ -1,4 +1,4 @@
-namespace SCS_Portal.Models
+namespace SCS_Portal.Models.Shared
 {
     public class ErrorViewModel
     {

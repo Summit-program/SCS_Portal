@@ -5,7 +5,7 @@ using SCS_Portal.Data;
 using SCS_Portal.Filters;
 using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
-using SCS_Portal.Services.ServiceInterfaces;
+using SCS_Portal.Services.CarBooking;
 using SCS_Portal.Services.Services;
 
 namespace SCS_Portal.Controllers

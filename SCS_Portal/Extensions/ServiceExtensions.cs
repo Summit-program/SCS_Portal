@@ -1,4 +1,7 @@
-﻿using SCS_Portal.Services.ServiceInterfaces;
+﻿using SCS_Portal.Services.CarBooking;
+using SCS_Portal.Services.CarReport;
+using SCS_Portal.Services.ScrapRecorder;
+using SCS_Portal.Services.ServiceInterfaces;
 using SCS_Portal.Services.Services;
 
 namespace SCS_Portal.Extensions

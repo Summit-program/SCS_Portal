@@ -2,7 +2,7 @@
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
-using SCS_Portal.Services.ServiceInterfaces;
+using SCS_Portal.Services.ScrapRecorder;
 
 namespace SCS_Portal.Controllers
 {

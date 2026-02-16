@@ -1,0 +1,24 @@
+﻿using SCS_Portal.Constants;
+using SCS_Portal.Models.Enums;
+using SCS_Portal.Models.ScrapRecorder;
+
+namespace SCS_Portal.Services.ScrapRecorder
+{
+    public partial class ScrapRecorderService
+    {
+        public async Task<(bool success, string message)> CreateMachineAsync(string machine, string dept, string employee_id)
+        {
+            var entry = new MasMapWorkCenterModel
+            {
+                map_work_center_machine = machine,
+                map_work_center_dept = Enum.Parse<scrap_dept>(dept),
+                created_by = employee_id,
+                created_date = DateTimeHelper.NowUnspecified
+            };
+
+            _s1context.MasMapWorkCenter.Add(entry);
+            await _s1context.SaveChangesAsync();
+            return (true, "เพิ่มข้อมูลสำเร็จ");
+        }
+    }
+}
