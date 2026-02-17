@@ -88,7 +88,7 @@ namespace SCS_Portal.Controllers.Api
                     scrap_lot = s.scrap_lot,
                     scrap_woc = s.scrap_woc ?? "-",
                     scrap_weight = s.scrap_weight?.ToString("F2") ?? "0.00",
-                    scrap_ng_weight = s.scrap_ng_weight.ToString("F2"),
+                    scrap_ng_weight = s.scrap_ng_weight?.ToString("F2") ?? "0.00",
                     scrap_ng_quantity = s.scrap_ng_quantity?.ToString("F0") ?? "0",
                     scrap_reason = s.scrap_reason,
                     recorder_name = employees.GetValueOrDefault(s.scrap_emp_id) ?? s.created_by ?? "Unknown",
@@ -245,11 +245,13 @@ namespace SCS_Portal.Controllers.Api
                 // Summary
                 var ngScraps = scraps.Where(s => s.scrap_category == scrap_category.NG).ToList();
                 var scrapScraps = scraps.Where(s => s.scrap_category == scrap_category.Scrap).ToList();
+                var kheeScraps = scraps.Where(s => s.scrap_category == scrap_category.ขี้กลึง).ToList();
                 var totalNGCount = ngScraps.Count;
-                var totalNGWeight = ngScraps.Sum(s => s.scrap_total_weight);
+                var totalNGWeight = ngScraps.Sum(s => s.scrap_total_weight ?? 0);
                 var totalNGQty = ngScraps.Sum(s => s.scrap_ng_quantity ?? 0);
                 var totalScrapCount = scrapScraps.Count;
-                var totalScrapWeight = scrapScraps.Sum(s => s.scrap_total_weight);
+                var totalScrapWeight = scrapScraps.Sum(s => s.scrap_total_weight ?? 0);
+                var totalKheeCount = kheeScraps.Count;
 
                 // Weight by date per category
                 var weightByDate = scraps
@@ -334,7 +336,8 @@ namespace SCS_Portal.Controllers.Api
                         totalNGWeight = totalNGWeight.ToString("F2"),
                         totalNGQty = totalNGQty.ToString("F0"),
                         totalScrapCount,
-                        totalScrapWeight = totalScrapWeight.ToString("F2")
+                        totalScrapWeight = totalScrapWeight.ToString("F2"),
+                        totalKheeCount
                     },
                     weightByDate,
                     weightByDept,

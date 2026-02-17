@@ -1,0 +1,727 @@
+@addTagHelper *, SCS_Portal
+
+<style>
+    .filter-card {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+    }
+    .titleHeader {
+        background: #032737;
+        color: #ffffff;
+    }
+    .filterBackground {
+        background: #dae1f2;
+    }
+</style>
+
+<div class="d-flex justify-content-center align-items-center mb-1 titleHeader">
+    <h4>MY SCRAP RECORDS</h4>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2 filterBackground">
+    <h6 class="mb-0">
+        <i class="bi bi-funnel"></i> ตัวกรองรายงาน (Report Filters)
+    </h6>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="MyScrap.filters.clear()">
+        <i class="bi bi-x-circle"></i> Clear
+    </button>
+</div>
+
+<!-- Filter Section -->
+<div class="filter-card">
+    <div class="row g-3">
+        <div class="form-group col-md-3">
+            <label class="form-label">ตั้งแต่วันที่ <span class="text-danger">*</span></label>
+            <input type="date" class="form-control form-control-sm" id="filterFromDate" required>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ถึงวันที่ <span class="text-danger">*</span></label>
+            <input type="date" class="form-control form-control-sm" id="filterToDate" required>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ตั้งแต่เวลา</label>
+            <input type="time" class="form-control form-control-sm" id="filterFromTime">
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ถึงเวลา</label>
+            <input type="time" class="form-control form-control-sm" id="filterToTime">
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">แผนก</label>
+            <select class="form-select form-select-sm" id="filterDept">
+                <option value="">-- ทั้งหมด --</option>
+                @foreach (var dept in Enum.GetValues(typeof(SCS_Portal.Models.Enums.scrap_dept)))
+                {
+                    <option value="@dept.ToString()">@dept</option>
+                }
+            </select>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">เครื่อง</label>
+            <select class="form-select form-select-sm" id="filterMachine" disabled>
+                <option value="">-- เลือกแผนกก่อน --</option>
+            </select>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ประเภท</label>
+            <select class="form-select form-select-sm" id="filterCategory">
+                <option value="">-- ทั้งหมด --</option>
+                @foreach (var cat in Enum.GetValues(typeof(SCS_Portal.Models.Enums.scrap_category)))
+                {
+                    <option value="@cat.ToString()">@cat</option>
+                }
+            </select>
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ชื่อ Part</label>
+            <input type="text" class="form-control form-control-sm" id="filterPartName" placeholder="Search part...">
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">เหตุผล</label>
+            <select class="form-select form-select-sm" id="filterReason" disabled>
+                <option value="">-- เลือกแผนกและประเภทก่อน --</option>
+            </select>
+        </div>
+    </div>
+    <div class="d-flex gap-2 mt-3 justify-content-center">
+        <button type="button" class="btn btn-primary btn-sm" onclick="MyScrap.filters.apply()">
+            <i class="bi bi-search"></i> Apply Filters
+        </button>
+    </div>
+</div>
+
+<div class="summary-card mb-3">
+    <div class="d-flex align-items-center mb-2 filterBackground w-100">
+        <h6 class="mb-0"><i class="bi bi-clipboard2-data"></i> สรุปผลรายงาน (Summary Statistics)</h6>
+    </div>
+    <div class="row g-3 justify-content-center align-items-center">
+        <div class="form-group col-md-2">
+            <label>จำนวนรายการทั้งหมด</label>
+            <input type="text" class="form-control form-control-sm" id="totalRecord" disabled>
+        </div>
+        <div class="form-group col-md-2">
+            <label>น้ำหนัก NG รวม</label>
+            <input type="text" class="form-control form-control-sm" id="totalNGWeight" disabled>
+        </div>
+        <div class="form-group col-md-2">
+            <label>น้ำหนัก Scrap รวม</label>
+            <input type="text" class="form-control form-control-sm" id="totalScrapWeight" disabled>
+        </div>
+        <div class="form-group col-md-2">
+            <label>น้ำหนัก ขี้กลึง รวม</label>
+            <input type="text" class="form-control form-control-sm" id="totalKheeWeight" disabled>
+        </div>
+        <div class="form-group col-md-2">
+            <label>น้ำหนักรวมทั้งหมด</label>
+            <input type="text" class="form-control form-control-sm" id="totalWeight" disabled>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex align-items-center mb-3 filterBackground">
+    <h6 class="mb-0"><i class="bi bi-database"></i> รายงานรายละเอียดธุรกรรม (Transaction Details)</h6>
+</div>
+<!-- Status Tabs -->
+<ul class="nav nav-tabs mb-3" id="scrapTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending" type="button" role="tab">
+            Pending <span class="badge bg-warning text-dark" id="badge-pending">0</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved" type="button" role="tab">
+            Approved <span class="badge bg-success" id="badge-approved">0</span>
+        </button>
+    </li>
+</ul>
+
+<!-- Tab Content -->
+<div class="tab-content" id="scrapTabsContent">
+    <!-- Pending Tab -->
+    <div class="tab-pane fade show active" id="pending" role="tabpanel">
+        <datatable id="pendingTable" paginate="false" enable-card-view="false">
+            <dt-thead>
+                <tr>
+                    <dt-th sortable>ID</dt-th>
+                    <dt-th sortable>Date</dt-th>
+                    <dt-th sortable>Dept</dt-th>
+                    <dt-th sortable>Machine</dt-th>
+                    <dt-th sortable>Category</dt-th>
+                    <dt-th sortable>Part</dt-th>
+                    <dt-th>LOT</dt-th>
+                    <dt-th>WOC</dt-th>
+                    <dt-th sortable>Weight</dt-th>
+                    <dt-th sortable>NG Weight</dt-th>
+                    <dt-th sortable>NG Qty</dt-th>
+                    <dt-th sortable>Reason</dt-th>
+                    <dt-th>Actions</dt-th>
+                </tr>
+            </dt-thead>
+            <dt-tbody></dt-tbody>
+        </datatable>
+    </div>
+
+    <!-- Approved Tab -->
+    <div class="tab-pane fade" id="approved" role="tabpanel">
+        <datatable id="approvedTable" paginate="false" enable-card-view="false">
+            <dt-thead>
+                <tr>
+                    <dt-th sortable>ID</dt-th>
+                    <dt-th sortable>Date</dt-th>
+                    <dt-th sortable>Dept</dt-th>
+                    <dt-th sortable>Machine</dt-th>
+                    <dt-th sortable>Category</dt-th>
+                    <dt-th sortable>Part</dt-th>
+                    <dt-th>LOT</dt-th>
+                    <dt-th>WOC</dt-th>
+                    <dt-th sortable>Weight</dt-th>
+                    <dt-th sortable>NG Weight</dt-th>
+                    <dt-th sortable>NG Qty</dt-th>
+                    <dt-th sortable>Reason</dt-th>
+                    <dt-th>Checker</dt-th>
+                    <dt-th>Remark</dt-th>
+                </tr>
+            </dt-thead>
+            <dt-tbody></dt-tbody>
+        </datatable>
+    </div>
+</div>
+
+<!-- Scrap Detail Modal -->
+<div class="modal fade" id="scrapDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header" style="background: #032737; color: #fff;">
+                <h5 class="modal-title">รายละเอียด Scrap - <span id="modal-scrap-id"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-borderless table-sm">
+                            <tr><th width="40%">รหัส</th><td id="modal-id"></td></tr>
+                            <tr><th>สถานะ</th><td id="modal-status"></td></tr>
+                            <tr><th>วันที่</th><td id="modal-date"></td></tr>
+                            <tr><th>ประเภท</th><td id="modal-category"></td></tr>
+                            <tr><th>แผนก</th><td id="modal-dept"></td></tr>
+                            <tr><th>เครื่อง</th><td id="modal-machine"></td></tr>
+                            <tr><th>ชื่อ Part</th><td id="modal-part"></td></tr>
+                            <tr><th>LOT</th><td id="modal-lot"></td></tr>
+                            <tr><th>WOC</th><td id="modal-woc"></td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-borderless table-sm">
+                            <tr><th width="40%">น้ำหนักรวม (Kg)</th><td id="modal-total-weight"></td></tr>
+                            <tr><th>น้ำหนักภาชนะ (Kg)</th><td id="modal-tare-weight"></td></tr>
+                            <tr><th>น้ำหนักถาด (Kg)</th><td id="modal-tray-weight"></td></tr>
+                            <tr><th>น้ำหนัก NG/Scrap</th><td id="modal-scrap-weight"></td></tr>
+                            <tr><th>น้ำหนักชิ้นงาน NG (g)</th><td id="modal-ng-weight"></td></tr>
+                            <tr><th>จำนวน NG (pcs)</th><td id="modal-ng-qty"></td></tr>
+                            <tr><th>เหตุผล</th><td id="modal-reason"></td></tr>
+                            <tr><th>Container</th><td id="modal-container"></td></tr>
+                            <tr><th>หมายเหตุ</th><td id="modal-remark"></td></tr>
+                        </table>
+                    </div>
+                </div>
+                <hr>
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-borderless table-sm">
+                            <tr><th width="40%">ผู้บันทึก</th><td id="modal-recorder"></td></tr>
+                        </table>
+                        <div id="modal-entry-image-section">
+                            <label class="fw-bold">รูปภาพบันทึก</label>
+                            <div id="modal-entry-images" class="mt-1"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6" id="modal-checker-section" style="display:none;">
+                        <table class="table table-borderless table-sm">
+                            <tr><th width="40%">ผู้ตรวจสอบ</th><td id="modal-checker"></td></tr>
+                        </table>
+                        <div id="modal-checker-image-section">
+                            <label class="fw-bold">รูปภาพตรวจสอบ</label>
+                            <div id="modal-checker-images" class="mt-1"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const CURRENT_EMP_ID = '@ViewBag.employee_id';
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function categoryBadge(cat) {
+            const color = cat === 'Scrap' ? 'warning' :
+                          cat === 'NG' ? 'danger' :
+                          cat === 'ขี้กลึง' ? 'primary' : 'secondary';
+            return `<span class="badge bg-${color}">${cat}</span>`;
+        }
+
+        function fetchTableData(status, filters) {
+            const params = new URLSearchParams({ ...filters, empId: CURRENT_EMP_ID, status, page: 1, pageSize: 99999 });
+            return fetch('/api/scrap/datatable?' + params.toString())
+                .then(r => r.json());
+        }
+
+        function fetchSummary(params = {}) {
+            const queryParams = new URLSearchParams({ ...params, empId: CURRENT_EMP_ID });
+            fetch('/api/scrap/summary?' + queryParams.toString())
+                .then(r => r.json())
+                .then(result => {
+                    if (result.success) {
+                        document.getElementById('totalRecord').value = result.totalRecord;
+                        document.getElementById('totalNGWeight').value = result.totalNGWeight + ' kg';
+                        document.getElementById('totalScrapWeight').value = result.totalScrapWeight + ' kg';
+                        document.getElementById('totalKheeWeight').value = result.totalKheeWeight + ' kg';
+                        document.getElementById('totalWeight').value = result.totalWeight + ' kg';
+                    }
+                });
+        }
+
+        const MyScrap = {
+            data: {
+                urls: {
+                    getMachines: '@Html.Raw(Url.Action("GetMachinesByDept", "ScrapRecorder"))',
+                    getReasons: '@Html.Raw(Url.Action("GetReasonsByDeptAndCategory", "ScrapRecorder"))',
+                    scrapDataEntry: '@Html.Raw(Url.Action("ScrapDataEntry", "ScrapRecorder"))',
+                    getScrapById: '@Html.Raw(Url.Action("GetScrapById", "ScrapRecorder"))'
+                },
+                currentFilters: {}
+            },
+
+            filters: {
+                init: function() {
+                    async function loadReasons() {
+                        const dept = document.getElementById('filterDept').value;
+                        const category = document.getElementById('filterCategory').value;
+                        const reasonSelect = document.getElementById('filterReason');
+
+                        if (!dept || !category) {
+                            reasonSelect.innerHTML = '<option value="">-- เลือกแผนกและประเภทก่อน --</option>';
+                            reasonSelect.disabled = true;
+                            return;
+                        }
+
+                        try {
+                            const response = await fetch(MyScrap.data.urls.getReasons + '?dept=' + dept + '&category=' + category);
+                            const result = await response.json();
+
+                            reasonSelect.innerHTML = '<option value="">-- เหตุผลทั้งหมด --</option>';
+                            if (result.success && result.data) {
+                                result.data.forEach(r => {
+                                    const option = document.createElement('option');
+                                    option.value = r.name;
+                                    option.textContent = r.name;
+                                    reasonSelect.appendChild(option);
+                                });
+                            }
+                            reasonSelect.disabled = false;
+                        } catch (error) {
+                            console.error('Error loading reasons:', error);
+                        }
+                    }
+
+                    document.getElementById('filterDept').addEventListener('change', async function() {
+                        const dept = this.value;
+                        const machineSelect = document.getElementById('filterMachine');
+
+                        if (!dept) {
+                            machineSelect.innerHTML = '<option value="">-- เลือกแผนกก่อน --</option>';
+                            machineSelect.disabled = true;
+                        } else {
+                            try {
+                                const response = await fetch(MyScrap.data.urls.getMachines + '?dept=' + dept);
+                                const result = await response.json();
+
+                                machineSelect.innerHTML = '<option value="">-- เครื่องทั้งหมด --</option>';
+                                if (result.success && result.data) {
+                                    result.data.forEach(m => {
+                                        const option = document.createElement('option');
+                                        option.value = m.id;
+                                        option.textContent = m.name;
+                                        machineSelect.appendChild(option);
+                                    });
+                                }
+                                machineSelect.disabled = false;
+                            } catch (error) {
+                                console.error('Error loading machines:', error);
+                            }
+                        }
+
+                        loadReasons();
+                    });
+
+                    document.getElementById('filterCategory').addEventListener('change', loadReasons);
+
+                    const fromDate = document.getElementById('filterFromDate');
+                    const toDate   = document.getElementById('filterToDate');
+                    const fromTime = document.getElementById('filterFromTime');
+                    const toTime   = document.getElementById('filterToTime');
+
+                    fromDate.addEventListener('change', () => {
+                        toDate.min = fromDate.value;
+                        if (toDate.value && toDate.value < fromDate.value) toDate.value = fromDate.value;
+                    });
+                    toDate.addEventListener('change', () => {
+                        fromDate.max = toDate.value;
+                        if (fromDate.value && fromDate.value > toDate.value) fromDate.value = toDate.value;
+                    });
+                    fromTime.addEventListener('change', () => {
+                        if (fromDate.value && toDate.value && fromDate.value === toDate.value) {
+                            toTime.min = fromTime.value;
+                            if (toTime.value && toTime.value < fromTime.value) toTime.value = fromTime.value;
+                        }
+                    });
+                    toTime.addEventListener('change', () => {
+                        if (fromDate.value && toDate.value && fromDate.value === toDate.value) {
+                            fromTime.max = toTime.value;
+                            if (fromTime.value && fromTime.value > toTime.value) fromTime.value = toTime.value;
+                        }
+                    });
+                },
+
+                validate: function() {
+                    const fromDate = document.getElementById('filterFromDate').value;
+                    const toDate = document.getElementById('filterToDate').value;
+
+                    if (!fromDate || !toDate) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'กรุณากรอกข้อมูล',
+                            text: 'กรุณาระบุ "ตั้งแต่วันที่" และ "ถึงวันที่"',
+                            confirmButtonColor: '#3085d6'
+                        });
+                        return false;
+                    }
+                    return true;
+                },
+
+                apply: function() {
+                    if (!this.validate()) return;
+
+                    const fromDate = document.getElementById('filterFromDate').value;
+                    const toDate = document.getElementById('filterToDate').value;
+                    const fromTime = document.getElementById('filterFromTime').value;
+                    const toTime = document.getElementById('filterToTime').value;
+                    const dept = document.getElementById('filterDept').value;
+                    const machineId = document.getElementById('filterMachine').value;
+                    const category = document.getElementById('filterCategory').value;
+                    const partName = document.getElementById('filterPartName').value;
+                    const reason = document.getElementById('filterReason').value;
+
+                    MyScrap.data.currentFilters = {
+                        ...(fromDate && { fromDate }),
+                        ...(toDate && { toDate }),
+                        ...(fromTime && { fromTime }),
+                        ...(toTime && { toTime }),
+                        ...(dept && { dept }),
+                        ...(machineId && { machineId }),
+                        ...(category && { category }),
+                        ...(partName && { partName }),
+                        ...(reason && { reason })
+                    };
+
+                    // Save filters to sessionStorage
+                    sessionStorage.setItem('myScrapFilters', JSON.stringify({
+                        fromDate, toDate, fromTime, toTime, dept, machineId, category, partName, reason
+                    }));
+
+                    this.loadTables();
+                    fetchSummary(MyScrap.data.currentFilters);
+                },
+
+                loadTables: function() {
+                    const filters = MyScrap.data.currentFilters;
+                    const baseUrl = MyScrap.data.urls.scrapDataEntry;
+
+                    // Load pending table
+                    fetchTableData('pending', filters).then(result => {
+                        const tbody = document.querySelector('#pendingTable tbody');
+                        tbody.innerHTML = '';
+                        if (result.success && result.data) {
+                            document.getElementById('badge-pending').textContent = result.totalCount;
+                            result.data.forEach(item => {
+                                const editBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=edit" class="btn btn-sm btn-primary" title="Edit"><i class="bi bi-pencil-square"></i> Edit</a>`;
+                                const tr = document.createElement('tr');
+                                tr.innerHTML = `
+                                    <td><a href="#" class="text-primary fw-bold" onclick="MyScrap.view.show(${item.scrap_id}); return false;">${item.scrap_id}</a></td>
+                                    <td>${item.scrap_date}</td>
+                                    <td><span class="badge bg-primary">${item.dept}</span></td>
+                                    <td>${item.machine}</td>
+                                    <td>${categoryBadge(item.scrap_category)}</td>
+                                    <td>${escapeHtml(item.scrap_part)}</td>
+                                    <td>${escapeHtml(item.scrap_lot)}</td>
+                                    <td>${item.scrap_woc}</td>
+                                    <td>${item.scrap_weight} kg</td>
+                                    <td>${item.scrap_ng_weight} g</td>
+                                    <td>${item.scrap_ng_quantity} pcs</td>
+                                    <td>${escapeHtml(item.scrap_reason)}</td>
+                                    <td>${editBtn}</td>
+                                `;
+                                tbody.appendChild(tr);
+                            });
+                        }
+                        if (window.pendingTable_reinit) pendingTable_reinit();
+                    });
+
+                    // Load approved table
+                    fetchTableData('approved', filters).then(result => {
+                        const tbody = document.querySelector('#approvedTable tbody'); 
+                        tbody.innerHTML = '';
+                        if (result.success && result.data) {
+                            document.getElementById('badge-approved').textContent = result.totalCount;
+                            result.data.forEach(item => {
+                                const tr = document.createElement('tr');
+                                tr.innerHTML = `
+                                    <td><a href="#" class="text-primary fw-bold" onclick="MyScrap.view.show(${item.scrap_id}); return false;">${item.scrap_id}</a></td>
+                                    <td>${item.scrap_date}</td>
+                                    <td><span class="badge bg-primary">${item.dept}</span></td>
+                                    <td>${item.machine}</td>
+                                    <td>${categoryBadge(item.scrap_category)}</td>
+                                    <td>${escapeHtml(item.scrap_part)}</td>
+                                    <td>${escapeHtml(item.scrap_lot)}</td>
+                                    <td>${item.scrap_woc}</td>
+                                    <td>${item.scrap_weight} kg</td>
+                                    <td>${item.scrap_ng_weight} g</td>
+                                    <td>${item.scrap_ng_quantity} pcs</td>
+                                    <td>${escapeHtml(item.scrap_reason)}</td>
+                                    <td>${item.checker_name}</td>
+                                    <td>${item.scrap_remark}</td>
+                                `;
+                                tbody.appendChild(tr);
+                            });
+                        }
+                        if (window.approvedTable_reinit) approvedTable_reinit();
+                    });
+                },
+
+                clear: function() {
+                    document.getElementById('filterFromDate').value = '';
+                    document.getElementById('filterToDate').value = '';
+                    document.getElementById('filterFromTime').value = '';
+                    document.getElementById('filterToTime').value = '';
+                    document.getElementById('filterDept').value = '';
+                    document.getElementById('filterMachine').innerHTML = '<option value="">-- เลือกแผนกก่อน --</option>';
+                    document.getElementById('filterMachine').disabled = true;
+                    document.getElementById('filterCategory').value = '';
+                    document.getElementById('filterPartName').value = '';
+                    document.getElementById('filterReason').innerHTML = '<option value="">-- เลือกแผนกและประเภทก่อน --</option>';
+                    document.getElementById('filterReason').disabled = true;
+                    document.getElementById('filterFromDate').removeAttribute('max');
+                    document.getElementById('filterToDate').removeAttribute('min');
+                    document.getElementById('filterFromTime').removeAttribute('max');
+                    document.getElementById('filterToTime').removeAttribute('min');
+
+                    MyScrap.data.currentFilters = {};
+                    sessionStorage.removeItem('myScrapFilters');
+
+                    // Clear tables
+                    document.querySelector('#pendingTable tbody').innerHTML = '';
+                    document.querySelector('#approvedTable tbody').innerHTML = '';
+
+                    // Clear badges and summary
+                    document.getElementById('badge-pending').textContent = '0';
+                    document.getElementById('badge-approved').textContent = '0';
+                    document.getElementById('totalRecord').value = '';
+                    document.getElementById('totalNGWeight').value = '';
+                    document.getElementById('totalScrapWeight').value = '';
+                    document.getElementById('totalKheeWeight').value = '';
+                    document.getElementById('totalWeight').value = '';
+                },
+
+                restore: function() {
+                    const saved = sessionStorage.getItem('myScrapFilters');
+                    if (!saved) return;
+
+                    try {
+                        const f = JSON.parse(saved);
+                        if (f.fromDate) document.getElementById('filterFromDate').value = f.fromDate;
+                        if (f.toDate) document.getElementById('filterToDate').value = f.toDate;
+                        if (f.fromTime) document.getElementById('filterFromTime').value = f.fromTime;
+                        if (f.toTime) document.getElementById('filterToTime').value = f.toTime;
+                        if (f.category) document.getElementById('filterCategory').value = f.category;
+                        if (f.partName) document.getElementById('filterPartName').value = f.partName;
+
+                        if (f.dept) {
+                            document.getElementById('filterDept').value = f.dept;
+                            const machineSelect = document.getElementById('filterMachine');
+                            const reasonSelect = document.getElementById('filterReason');
+
+                            const machinePromise = fetch(MyScrap.data.urls.getMachines + '?dept=' + f.dept)
+                                .then(r => r.json()).then(result => {
+                                    machineSelect.innerHTML = '<option value="">-- เครื่องทั้งหมด --</option>';
+                                    if (result.success && result.data) {
+                                        result.data.forEach(m => {
+                                            const option = document.createElement('option');
+                                            option.value = m.id;
+                                            option.textContent = m.name;
+                                            machineSelect.appendChild(option);
+                                        });
+                                    }
+                                    machineSelect.disabled = false;
+                                    if (f.machineId) machineSelect.value = f.machineId;
+                                });
+
+                            let reasonPromise = Promise.resolve();
+                            if (f.category) {
+                                reasonPromise = fetch(MyScrap.data.urls.getReasons + '?dept=' + f.dept + '&category=' + f.category)
+                                    .then(r => r.json()).then(result => {
+                                        reasonSelect.innerHTML = '<option value="">-- เหตุผลทั้งหมด --</option>';
+                                        if (result.success && result.data) {
+                                            result.data.forEach(r => {
+                                                const option = document.createElement('option');
+                                                option.value = r.name;
+                                                option.textContent = r.name;
+                                                reasonSelect.appendChild(option);
+                                            });
+                                        }
+                                        reasonSelect.disabled = false;
+                                        if (f.reason) reasonSelect.value = f.reason;
+                                    });
+                            }
+
+                            Promise.all([machinePromise, reasonPromise]).then(() => this.apply());
+                        } else {
+                            this.apply();
+                        }
+                    } catch (e) {
+                        console.error('Error restoring filters:', e);
+                    }
+                }
+            },
+
+            tabs: {
+                init: function() {
+                    const activeTab = sessionStorage.getItem('myScrapActiveTab');
+                    if (activeTab) {
+                        const tabTrigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
+                        if (tabTrigger) new bootstrap.Tab(tabTrigger).show();
+                    }
+                    document.querySelectorAll('#scrapTabs button[data-bs-toggle="tab"]').forEach(btn => {
+                        btn.addEventListener('shown.bs.tab', e => {
+                            sessionStorage.setItem('myScrapActiveTab', e.target.getAttribute('data-bs-target'));
+                        });
+                    });
+                }
+            },
+
+            view: {
+                show: function(scrapId) {
+                    fetch(MyScrap.data.urls.getScrapById + '?id=' + scrapId)
+                        .then(r => r.json())
+                        .then(result => {
+                            if (!result.success) {
+                                Swal.fire({ icon: 'error', title: 'Error', text: result.message });
+                                return;
+                            }
+                            const d = result.data;
+                            document.getElementById('modal-scrap-id').textContent = '#' + d.scrap_id;
+                            document.getElementById('modal-id').textContent = d.scrap_id;
+                            document.getElementById('modal-status').innerHTML = d.scrap_status === 'pending'
+                                ? '<span class="badge bg-warning text-dark">Pending</span>'
+                                : '<span class="badge bg-success">Approved</span>';
+                            document.getElementById('modal-date').textContent = d.scrap_date ? new Date(d.scrap_date).toLocaleString('th-TH') : '-';
+                            document.getElementById('modal-category').innerHTML = categoryBadge(d.scrap_category);
+                            document.getElementById('modal-dept').textContent = d.dept || '-';
+                            document.getElementById('modal-machine').textContent = d.machine || '-';
+                            document.getElementById('modal-part').textContent = d.scrap_part || '-';
+                            document.getElementById('modal-lot').textContent = d.scrap_lot || '-';
+                            document.getElementById('modal-woc').textContent = d.scrap_woc || '-';
+                            document.getElementById('modal-total-weight').textContent = d.scrap_total_weight != null ? d.scrap_total_weight + ' kg' : '-';
+                            document.getElementById('modal-tare-weight').textContent = d.scrap_tare_weight != null ? d.scrap_tare_weight + ' kg' : '-';
+                            document.getElementById('modal-tray-weight').textContent = d.scrap_tray_weight != null ? d.scrap_tray_weight + ' kg' : '-';
+                            document.getElementById('modal-scrap-weight').textContent = d.scrap_weight != null ? d.scrap_weight + ' kg' : '-';
+                            document.getElementById('modal-ng-weight').textContent = d.scrap_ng_weight != null ? d.scrap_ng_weight + ' g' : '-';
+                            document.getElementById('modal-ng-qty').textContent = d.scrap_ng_quantity != null ? d.scrap_ng_quantity + ' pcs' : '-';
+                            document.getElementById('modal-reason').textContent = d.scrap_reason || '-';
+                            document.getElementById('modal-container').textContent = d.scrap_container_id || '-';
+                            document.getElementById('modal-remark').textContent = d.scrap_remark || '-';
+                            document.getElementById('modal-recorder').textContent = d.recorder_name || d.scrap_emp_id || '-';
+
+                            // Entry images
+                            const entryImgDiv = document.getElementById('modal-entry-images');
+                            entryImgDiv.innerHTML = '';
+                            if (d.scrap_image_entry) {
+                                try {
+                                    const imgs = JSON.parse(d.scrap_image_entry);
+                                    if (Array.isArray(imgs)) {
+                                        imgs.forEach(src => {
+                                            const img = document.createElement('img');
+                                            img.src = '/' + src; 
+                                            img.style.cssText = 'width:100%;max-height:300px;object-fit:contain;margin-bottom:5px;border:1px solid #ddd;border-radius:4px;';
+                                            entryImgDiv.appendChild(img);
+                                        });
+                                    }
+                                } catch {
+                                    const img = document.createElement('img');
+                                    img.src = '/' + d.scrap_image_entry;
+                                    img.style.cssText = 'width:100%;max-height:300px;object-fit:contain;border:1px solid #ddd;border-radius:4px;';
+                                    entryImgDiv.appendChild(img);
+                                }
+                            } else {
+                                entryImgDiv.innerHTML = '<span class="text-muted">No photo</span>';
+                            }
+
+                            // Checker section
+                            const checkerSection = document.getElementById('modal-checker-section');
+                            if (d.scrap_status === 'pending') {
+                                checkerSection.style.display = 'none';
+                            } else {
+                                checkerSection.style.display = '';
+                                document.getElementById('modal-checker').textContent = d.checker_name || d.scrap_emp_id_checker || '-';
+                                const checkerImgDiv = document.getElementById('modal-checker-images');
+                                checkerImgDiv.innerHTML = '';
+                                        if (d.scrap_image_checker) {
+                                            try {
+                                                const imgs = JSON.parse(d.scrap_image_checker);
+                                                if (Array.isArray(imgs)) {
+                                                    imgs.forEach(src => {
+                                                        const img = document.createElement('img');
+                                                        img.src = '/' + src; 
+                                                        img.style.cssText = 'width:100%;max-height:300px;object-fit:contain;margin-bottom:5px;border:1px solid #ddd;border-radius:4px;';
+                                                        checkerImgDiv.appendChild(img);
+                                                    });
+                                                }
+                                            } catch {
+                                                const img = document.createElement('img');
+                                                img.src = '/' + d.scrap_image_checker;
+                                                img.style.cssText = 'width:100%;max-height:300px;object-fit:contain;border:1px solid #ddd;border-radius:4px;';
+                                                checkerImgDiv.appendChild(img);
+                                            }
+                                        } else {
+                                            checkerImgDiv.innerHTML = '<span class="text-muted">No photo</span>';
+                                        }
+                            }
+
+                            new bootstrap.Modal(document.getElementById('scrapDetailModal')).show();
+                        })
+                        .catch(err => {
+                            console.error('Error fetching scrap detail:', err);
+                            Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to load scrap detail.' });
+                        });
+                }
+            },
+
+            init: function() {
+                this.tabs.init();
+                this.filters.init();
+                this.filters.restore();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => MyScrap.init());
+    </script>
+}

@@ -17,6 +17,15 @@ namespace SCS_Portal.Services.ScrapRecorder
             _tigercontext = tigercontext;
         }
 
+        private async Task<string> GetEmployeeNameAsync(string employee_id)
+        {
+            var person = await _tigercontext.PNT_Person
+                .Where(p => p.PersonCode == employee_id)
+                .Select(p => new { p.FnameE, p.LnameE })
+                .FirstOrDefaultAsync();
+            return person != null ? $"{person.FnameE} {person.LnameE}".Trim() : employee_id;
+        }
+
         private async Task<string> SavePhotoAsync(IFormFile photo)
         {
             var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "ScrapImages");

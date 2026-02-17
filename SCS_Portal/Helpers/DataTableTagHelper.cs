@@ -20,6 +20,9 @@ namespace SCS_Portal.Helpers
         [HtmlAttributeName("enable-card-view")]
         public bool EnableCardView { get; set; } = true;
 
+        [HtmlAttributeName("paginate")]
+        public bool Paginate { get; set; } = true;
+
         public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
         {
             context.Items["TableId"] = Id;
@@ -48,7 +51,9 @@ namespace SCS_Portal.Helpers
             }
 
             // Pagination controls
-            html.AppendLine($@"
+            if (Paginate)
+            {
+                html.AppendLine($@"
                 <div class=""d-flex justify-content-between align-items-center mt-3"">
                     <div class=""d-flex align-items-center gap-2"">
                         <div id=""{Id}-paginationInfo"" class=""text-muted small""></div>
@@ -65,8 +70,9 @@ namespace SCS_Portal.Helpers
                     </div>
                     <ul class=""pagination pagination-sm mb-0"" id=""{Id}-pagination""></ul>
                 </div>");
+            }
 
-            html.AppendLine(GenerateClientSideJS(Id, PageSize));
+            html.AppendLine(GenerateClientSideJS(Id, Paginate ? PageSize : -1));
             html.AppendLine(GenerateCSS(Id, context));
 
             output.Content.SetHtmlContent(html.ToString());
@@ -84,7 +90,7 @@ namespace SCS_Portal.Helpers
     var originalRows = null;
     var filteredRows = null;
     var currentPage = 1;
-    var pageSize = {pageSize};
+    var pageSize = {(pageSize == -1 ? "Number.MAX_SAFE_INTEGER" : pageSize.ToString())};
     var sortedColumn = -1;
     var sortAsc = true; // Client-side defaults to ASC
     var headerTexts = [];

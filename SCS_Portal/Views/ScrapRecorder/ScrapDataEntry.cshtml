@@ -87,7 +87,9 @@
                 box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
             }
 
-            .form-group input:disabled {
+            .form-group input:disabled,
+            .form-group select:disabled,
+            .form-group textarea:disabled {
                 background: #f5f5f5;
                 color: #888;
             }
@@ -229,12 +231,12 @@
         }
 
         .existing-image-box img {
-            max-width: 90px;
-            max-height: 90px;
-            border-radius: 4px;
+            width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
             border: 1px solid #ddd;
-            object-fit: cover;
-            margin-right: 6px;
+            object-fit: contain;
+            margin-top: 5px;
         }
 
     .button-group {
@@ -337,6 +339,18 @@
             </select>
         </div>
 
+        <div class="form-group">
+            <label>ประเภทการคำนวณ:</label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 5px;">
+                <label style="display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-weight: 500; padding: 10px; border: 2px solid #667eea; border-radius: 6px; background: #f5f7ff; transition: all 0.3s;" id="calcTypeWeightLabel">
+                    <input type="radio" name="calcType" value="weight" checked> น้ำหนัก (Weight)
+                </label>
+                <label style="display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-weight: 500; padding: 10px; border: 2px solid #ddd; border-radius: 6px; background: #fafafa; transition: all 0.3s;" id="calcTypePieceLabel">
+                    <input type="radio" name="calcType" value="piece"> ชิ้น (Piece)
+                </label>
+            </div>
+        </div>
+
         <!-- Basic Info Section -->
         <div class="section-header">
             <span class="icon">📋</span>
@@ -403,15 +417,15 @@
             <span>ข้อมูลน้ำหนัก</span>
         </div>
 
-        <div class="info-box">
+        <div class="info-box" id="weightInfoBox">
             💡 น้ำหนัก NG/Scrap = น้ำหนักรวม - น้ำหนักถัง - น้ำหนักถาด
         </div>
 
         <div class="weight-grid">
             <div class="form-group">
-                <label>น้ำหนักรวม (Kg) <span class="required">*</span></label>
+                <label>น้ำหนักรวม (Kg)</label>
                 <div class="input-with-unit">
-                    <input type="number" id="total_weight" step="0.01" placeholder="0.00" required>
+                    <input type="number" id="total_weight" step="0.01" placeholder="0.00">
                     <span class="unit">Kg</span>
                 </div>
             </div>
@@ -441,9 +455,9 @@
             </div>
 
             <div class="form-group">
-                <label>น้ำหนักชิ้นงาน NG (g) <span class="required">*</span></label>
+                <label>น้ำหนักชิ้นงาน NG (g) </label>
                 <div class="input-with-unit">
-                    <input type="number" id="ng_weight" step="0.01" placeholder="0.00" required>
+                    <input type="number" id="ng_weight" step="0.01" placeholder="0.00">
                     <span class="unit">g</span>
                 </div>
             </div>
@@ -591,16 +605,70 @@
                 init: function () {
                     ['total_weight', 'tare_weight', 'tray_weight', 'ng_weight'].forEach(id => {
                         const el = document.getElementById(id);
-                        el.addEventListener('input', () => id === 'ng_weight' ? this.calcNGQuantity() : this.calcScrapWeight());
+                        el.addEventListener('input', () => this.recalc());
                         el.addEventListener('blur', this.formatDecimal);
                     });
+                    document.getElementById('ng_quantity').addEventListener('input', () => this.recalc());
+
+                    // Calc type radio toggle
+                    document.querySelectorAll('input[name="calcType"]').forEach(radio => {
+                        radio.addEventListener('change', () => this.applyCalcType());
+                    });
+                },
+                getCalcType: function () {
+                    return document.querySelector('input[name="calcType"]:checked').value;
+                },
+                applyCalcType: function () {
+                    const isPiece = this.getCalcType() === 'piece';
+                    const ngQtyEl = document.getElementById('ng_quantity');
+                    const scrapWeightEl = document.getElementById('scrap_weight');
+                    const ngQtyLabel = ngQtyEl.closest('.form-group').querySelector('label');
+                    const scrapWeightLabel = scrapWeightEl.closest('.form-group').querySelector('label');
+                    const infoBox = document.getElementById('weightInfoBox');
+
+                    // Toggle radio button styles
+                    const weightLabel = document.getElementById('calcTypeWeightLabel');
+                    const pieceLabel = document.getElementById('calcTypePieceLabel');
+                    if (isPiece) {
+                        pieceLabel.style.borderColor = '#667eea';
+                        pieceLabel.style.background = '#f5f7ff';
+                        weightLabel.style.borderColor = '#ddd';
+                        weightLabel.style.background = '#fafafa';
+                    } else {
+                        weightLabel.style.borderColor = '#667eea';
+                        weightLabel.style.background = '#f5f7ff';
+                        pieceLabel.style.borderColor = '#ddd';
+                        pieceLabel.style.background = '#fafafa';
+                    }
+
+                    if (isPiece) {
+                        // Piece mode: ng_quantity is manual, scrap_weight = ng_quantity * ng_weight / 1000
+                        ngQtyEl.disabled = false;
+                        ngQtyLabel.innerHTML = 'จำนวน NG (pcs)';
+                        scrapWeightLabel.innerHTML = 'น้ำหนัก NG/Scrap <span class="auto-badge">AUTO</span>';
+                        infoBox.innerHTML = '💡 น้ำหนัก NG/Scrap = จำนวน NG (pcs) × น้ำหนักชิ้นงาน NG (g) ÷ 1000';
+                    } else {
+                        // Weight mode: ng_quantity is auto, scrap_weight = total - tare - tray
+                        ngQtyEl.disabled = true;
+                        ngQtyLabel.innerHTML = 'จำนวน NG (pcs) <span class="auto-badge">AUTO</span>';
+                        scrapWeightLabel.innerHTML = 'น้ำหนัก NG/Scrap <span class="auto-badge">AUTO</span>';
+                        infoBox.innerHTML = '💡 น้ำหนัก NG/Scrap = น้ำหนักรวม - น้ำหนักถัง - น้ำหนักถาด';
+                    }
+                    this.recalc();
+                },
+                recalc: function () {
+                    if (this.getCalcType() === 'piece') {
+                        this.calcScrapWeightByPiece();
+                    } else {
+                        this.calcScrapWeight();
+                        this.calcNGQuantity();
+                    }
                 },
                 calcScrapWeight: function () {
                     const total = parseFloat(document.getElementById('total_weight').value) || 0;
                     const tare  = parseFloat(document.getElementById('tare_weight').value)  || 0;
                     const tray  = parseFloat(document.getElementById('tray_weight').value)  || 0;
                     document.getElementById('scrap_weight').value = (total - tare - tray).toFixed(2);
-                    this.calcNGQuantity();
                 },
                 calcNGQuantity: function () {
                     const scrapWeight = parseFloat(document.getElementById('scrap_weight').value) || 0;
@@ -608,6 +676,11 @@
                     document.getElementById('ng_quantity').value = ngWeight > 0
                         ? Math.floor((scrapWeight * 1000) / ngWeight)
                         : 0;
+                },
+                calcScrapWeightByPiece: function () {
+                    const ngQty    = parseFloat(document.getElementById('ng_quantity').value) || 0;
+                    const ngWeight = parseFloat(document.getElementById('ng_weight').value)   || 0;
+                    document.getElementById('scrap_weight').value = ((ngQty * ngWeight) / 1000).toFixed(2);
                 },
                 formatDecimal: function (e) {
                     if (e.target.value !== '') {
@@ -976,6 +1049,8 @@
                     formData.append('tare_weight',  document.getElementById('tare_weight').value);
                     formData.append('tray_weight',  document.getElementById('tray_weight').value);
                     formData.append('ng_weight',    document.getElementById('ng_weight').value);
+                    formData.append('ng_quantity',  document.getElementById('ng_quantity').value);
+                    formData.append('calc_type',    document.querySelector('input[name="calcType"]:checked').value);
                     formData.append('reason',       document.getElementById('reason').value);
                     formData.append('container_id', document.getElementById('container_id').value);
                     formData.append('remark',       document.getElementById('remark').value);

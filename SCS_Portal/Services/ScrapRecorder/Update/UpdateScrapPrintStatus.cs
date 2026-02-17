@@ -10,8 +10,10 @@
                 if (scrap == null)
                     return (false, "ไม่พบข้อมูล");
 
+                var employeeName = await GetEmployeeNameAsync(employee_id);
+
                 scrap.scrap_print = true;
-                scrap.modified_by = employee_id;
+                scrap.modified_by = employeeName;
                 scrap.modified_date = DateTime.Now;
                 await _s1context.SaveChangesAsync();
 

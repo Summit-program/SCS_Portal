@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
@@ -130,6 +131,15 @@ namespace SCS_Portal.Controllers
             }
         }
 
+
+        protected async Task<string> GetEmployeeNameAsync(string employee_id)
+        {
+            var person = await _contextemp.PNT_Person
+                .Where(p => p.PersonCode == employee_id)
+                .Select(p => new { p.FnameE, p.LnameE })
+                .FirstOrDefaultAsync();
+            return person != null ? $"{person.FnameE} {person.LnameE}".Trim() : employee_id;
+        }
 
         protected void SetNotification()
         {

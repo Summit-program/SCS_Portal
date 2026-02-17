@@ -14,9 +14,11 @@ namespace SCS_Portal.Services.ScrapRecorder
             {
                 scrap.scrap_image_checker = await SavePhotoAsync(checker_photo);
             }
+            var employeeName = await GetEmployeeNameAsync(employee_id);
+
             scrap.scrap_status = scrap_status.approved;
             scrap.scrap_emp_id_checker = employee_id;
-            scrap.modified_by = employee_id;
+            scrap.modified_by = employeeName;
             scrap.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();

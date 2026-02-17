@@ -41,6 +41,16 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        public IActionResult MyScrap()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            ViewBag.IndexPersonnal = "active";
+            ViewBag.myScrap = "active";
+
+            return View();
+        }
+
         public IActionResult ManageMachineDept()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -110,6 +120,21 @@ namespace SCS_Portal.Controllers
             try
             {
                 var result = await _scrapService.DeleteMachineAsync(map_work_center_id);
+                return Json(new { success = result.success, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                var innerMessage = ex.InnerException?.Message ?? ex.Message;
+                return Json(new { success = false, message = $"{ex.Message} | Inner: {innerMessage}" });
+            }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteScrap(int scrap_id)
+        {
+            try
+            {
+                var result = await _scrapService.DeleteScrapAsync(scrap_id);
                 return Json(new { success = result.success, message = result.message });
             }
             catch (Exception ex)

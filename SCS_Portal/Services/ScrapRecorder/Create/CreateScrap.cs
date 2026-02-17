@@ -9,13 +9,15 @@ namespace SCS_Portal.Services.ScrapRecorder
         public DateTime scrap_date { get; set; }
         public string scenario { get; set; } = string.Empty;
         public int machine { get; set; }
-        public string part_name { get; set; } = string.Empty;
-        public string lot_number { get; set; } = string.Empty;
+        public string? part_name { get; set; }
+        public string? lot_number { get; set; }
         public string? woc { get; set; }
-        public decimal total_weight { get; set; }
+        public decimal? total_weight { get; set; }
         public decimal? tare_weight { get; set; }
         public decimal? tray_weight { get; set; }
-        public decimal ng_weight { get; set; }
+        public decimal? ng_weight { get; set; }
+        public decimal? ng_quantity { get; set; }
+        public string calc_type { get; set; } = "weight";
         public string reason { get; set; } = string.Empty;
         public string? container_id { get; set; }
         public string? remark { get; set; }
@@ -27,8 +29,21 @@ namespace SCS_Portal.Services.ScrapRecorder
         public async Task<(bool success, string message)> CreateScrapAsync(CreateScrapRequest request, string employee_id)
         {
             // Calculate weights
-            decimal scrapWeight = request.total_weight - (request.tare_weight ?? 0) - (request.tray_weight ?? 0);
-            decimal? ngQuantity = request.ng_weight > 0 ? Math.Floor((scrapWeight * 1000) / request.ng_weight) : 0;
+            decimal? scrapWeight = null;
+            decimal? ngQuantity = null;
+            if (request.calc_type == "piece")
+            {
+                ngQuantity = request.ng_quantity;
+                if (ngQuantity.HasValue && request.ng_weight.HasValue && request.ng_weight > 0)
+                    scrapWeight = (ngQuantity.Value * request.ng_weight.Value) / 1000m;
+            }
+            else
+            {
+                if (request.total_weight.HasValue)
+                    scrapWeight = request.total_weight.Value - (request.tare_weight ?? 0) - (request.tray_weight ?? 0);
+                if (scrapWeight.HasValue && request.ng_weight.HasValue && request.ng_weight > 0)
+                    ngQuantity = Math.Floor((scrapWeight.Value * 1000) / request.ng_weight.Value);
+            }
 
             // Save image
             string? imagePath = null;
@@ -36,6 +51,8 @@ namespace SCS_Portal.Services.ScrapRecorder
             {
                 imagePath = await SavePhotoAsync(request.photo);
             }
+
+            var employeeName = await GetEmployeeNameAsync(employee_id);
 
             var scrap = new TrnScrapModel
             {
@@ -58,7 +75,7 @@ namespace SCS_Portal.Services.ScrapRecorder
                 scrap_emp_id = employee_id,
                 scrap_image_entry = imagePath,
                 scrap_emp_id_checker = request.approver,
-                created_by = employee_id,
+                created_by = employeeName,
                 created_date = DateTimeHelper.NowUnspecified
             };
 

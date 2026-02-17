@@ -119,37 +119,45 @@
     <h6 class="mb-0"><i class="bi bi-clipboard2-data"></i> ตัวชี้วัดหลัก (Key Performance Indicators)</h6>
 </div>
 <div class="row g-3 justify-content-center align-items-stretch mb-3">
-    <div class="col">
+    <div class="col-md-2">
         <div class="kpi-card text-center h-100">
             <div class="bg-danger text-white py-1 fw-bold">NG</div>
             <div class="kpi-value" id="totalNGCount">-</div>
             <div class="kpi-label">รายการ</div>
         </div>
     </div>
-    <div class="col">
-        <div class="kpi-card text-center h-100">
-            <div class="bg-primary text-white py-1 fw-bold">น้ำหนัก NG</div>
-            <div class="kpi-value" id="totalNGWeight">-</div>
-            <div class="kpi-label">น้ำหนักรวม (kg)</div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="kpi-card text-center h-100">
-            <div class="bg-primary text-white py-1 fw-bold">จำนวน NG</div>
-            <div class="kpi-value" id="totalNGQty">-</div>
-            <div class="kpi-label">จำนวน (pcs)</div>
-        </div>
-    </div>
-    <div class="col">
+    <div class="col-md-2">
         <div class="kpi-card text-center h-100">
             <div class="bg-warning text-dark py-1 fw-bold">Scrap</div>
             <div class="kpi-value" id="totalScrapCount">-</div>
             <div class="kpi-label">รายการ</div>
         </div>
     </div>
-    <div class="col">
+    <div class="col-md-2">
         <div class="kpi-card text-center h-100">
-            <div class="bg-primary text-dark py-1 fw-bold">น้ำหนัก Scrap</div>
+            <div class="bg-warning text-dark py-1 fw-bold">ขี้กลึง</div>
+            <div class="kpi-value" id="totalKheeCount">-</div>
+            <div class="kpi-label">รายการ</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="kpi-card text-center h-100">
+            <div class="bg-primary text-white py-1 fw-bold">น้ำหนัก NG</div>
+            <div class="kpi-value" id="totalNGWeight">-</div>
+            <div class="kpi-label">น้ำหนักรวม (kg)</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="kpi-card text-center h-100">
+            <div class="bg-primary text-white py-1 fw-bold">จำนวน NG</div>
+            <div class="kpi-value" id="totalNGQty">-</div>
+            <div class="kpi-label">จำนวน (pcs)</div>
+        </div>
+    </div>
+    
+    <div class="col-md-2">
+        <div class="kpi-card text-center h-100">
+            <div class="bg-primary text-white py-1 fw-bold">น้ำหนัก Scrap</div>
             <div class="kpi-value" id="totalScrapWeight">-</div>
             <div class="kpi-label">น้ำหนักรวม (kg)</div>
         </div>
@@ -664,6 +672,7 @@
                     document.getElementById('totalNGQty').textContent = '-';
                     document.getElementById('totalScrapCount').textContent = '-';
                     document.getElementById('totalScrapWeight').textContent = '-';
+                    document.getElementById('totalKheeCount').textContent = '-';
                 }
             },
 
@@ -683,6 +692,7 @@
                         document.getElementById('totalNGQty').textContent = result.summary.totalNGQty;
                         document.getElementById('totalScrapCount').textContent = result.summary.totalScrapCount;
                         document.getElementById('totalScrapWeight').textContent = result.summary.totalScrapWeight;
+                        document.getElementById('totalKheeCount').textContent = result.summary.totalKheeCount;
 
                         document.getElementById('chartSection').style.display = 'block';
 
@@ -809,6 +819,7 @@
                 var totalNGQty = document.getElementById('totalNGQty').textContent || '-';
                 var totalScrapCount = document.getElementById('totalScrapCount').textContent || '-';
                 var totalScrapWeight = document.getElementById('totalScrapWeight').textContent || '-';
+                var totalKheeCount = document.getElementById('totalKheeCount').textContent || '-';
 
                 // Convert all chart canvases to images
                 var canvases = chartSection.querySelectorAll('canvas');
@@ -891,6 +902,18 @@
                 body += '<\/div>';
 
                 body += '<div class="kpi-card">';
+                body += '<div class="kpi-card-header scrap">Scrap<\/div>';
+                body += '<div class="kpi-card-value">' + totalScrapCount + '<\/div>';
+                body += '<div class="kpi-card-label">รายการ<\/div>';
+                body += '<\/div>';
+
+                body += '<div class="kpi-card">';
+                body += '<div class="kpi-card-header scrap">ขี้กลึง<\/div>';
+                body += '<div class="kpi-card-value">' + totalKheeCount + '<\/div>';
+                body += '<div class="kpi-card-label">รายการ<\/div>';
+                body += '<\/div>';
+
+                body += '<div class="kpi-card">';
                 body += '<div class="kpi-card-header blue">น้ำหนัก NG<\/div>';
                 body += '<div class="kpi-card-value">' + totalNGWeight + '<\/div>';
                 body += '<div class="kpi-card-label">น้ำหนักรวม (kg)<\/div>';
@@ -901,13 +924,7 @@
                 body += '<div class="kpi-card-value">' + totalNGQty + '<\/div>';
                 body += '<div class="kpi-card-label">จำนวน (pcs)<\/div>';
                 body += '<\/div>';
-
-                body += '<div class="kpi-card">';
-                body += '<div class="kpi-card-header scrap">Scrap<\/div>';
-                body += '<div class="kpi-card-value">' + totalScrapCount + '<\/div>';
-                body += '<div class="kpi-card-label">รายการ<\/div>';
-                body += '<\/div>';
-
+      
                 body += '<div class="kpi-card">';
                 body += '<div class="kpi-card-header blue">น้ำหนัก Scrap<\/div>';
                 body += '<div class="kpi-card-value">' + totalScrapWeight + '<\/div>';

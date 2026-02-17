@@ -5,6 +5,8 @@
         FM,
         TP,
         CT,
-        FI
+        FI,
+        QA,
+        EN
     }
 }

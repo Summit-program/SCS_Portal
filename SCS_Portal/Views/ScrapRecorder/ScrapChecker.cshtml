@@ -155,61 +155,119 @@
 <div class="tab-content" id="scrapTabsContent">
     <!-- Pending Tab -->
     <div class="tab-pane fade show active" id="pending" role="tabpanel">
-        <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle mb-0 small" id="pendingTable">
-                <thead class="table-light text-center align-middle">
-                    <tr>
-                        <th>ID</th>
-                        <th>Date</th>
-                        <th>Dept</th>
-                        <th>Machine</th>
-                        <th>Category</th>
-                        <th>Part</th>
-                        <th>LOT</th>
-                        <th>WOC</th>
-                        <th>Weight</th>
-                        <th>NG Weight</th>
-                        <th>NG Qty</th>
-                        <th>Reason</th>
-                        <th>Recorder</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="pendingTableBody"></tbody>
-            </table>
-        </div>
+        <datatable id="pendingTable" paginate="false" enable-card-view="false">
+            <dt-thead>
+                <tr>
+                    <dt-th sortable>ID</dt-th>
+                    <dt-th sortable>Date</dt-th>
+                    <dt-th sortable>Dept</dt-th>
+                    <dt-th sortable>Machine</dt-th>
+                    <dt-th sortable>Category</dt-th>
+                    <dt-th sortable>Part</dt-th>
+                    <dt-th>LOT</dt-th>
+                    <dt-th>WOC</dt-th>
+                    <dt-th sortable>Weight</dt-th>
+                    <dt-th sortable>NG Weight</dt-th>
+                    <dt-th sortable>NG Qty</dt-th>
+                    <dt-th sortable>Reason</dt-th>
+                    <dt-th sortable>Recorder</dt-th>
+                    <dt-th>Actions</dt-th>
+                </tr>
+            </dt-thead>
+            <dt-tbody></dt-tbody>
+        </datatable>
     </div>
 
     <!-- Approved Tab -->
     <div class="tab-pane fade" id="approved" role="tabpanel">
-        <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle mb-0 small" id="approvedTable">
-                <thead class="table-light text-center align-middle">
-                    <tr>
-                        <th>ID</th>
-                        <th>Date</th>
-                        <th>Dept</th>
-                        <th>Machine</th>
-                        <th>Category</th>
-                        <th>Part</th>
-                        <th>LOT</th>
-                        <th>WOC</th>
-                        <th>Weight</th>
-                        <th>NG Weight</th>
-                        <th>NG Qty</th>
-                        <th>Reason</th>
-                        <th>Recorder</th>
-                        <th>Checker</th>
-                        <th>Remark</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="approvedTableBody"></tbody>
-            </table>
-        </div>
+        <datatable id="approvedTable" paginate="false" enable-card-view="false">
+            <dt-thead>
+                <tr>
+                    <dt-th sortable>ID</dt-th>
+                    <dt-th sortable>Date</dt-th>
+                    <dt-th sortable>Dept</dt-th>
+                    <dt-th sortable>Machine</dt-th>
+                    <dt-th sortable>Category</dt-th>
+                    <dt-th sortable>Part</dt-th>
+                    <dt-th>LOT</dt-th>
+                    <dt-th>WOC</dt-th>
+                    <dt-th sortable>Weight</dt-th>
+                    <dt-th sortable>NG Weight</dt-th>
+                    <dt-th sortable>NG Qty</dt-th>
+                    <dt-th sortable>Reason</dt-th>
+                    <dt-th sortable>Recorder</dt-th>
+                    <dt-th>Checker</dt-th>
+                    <dt-th>Remark</dt-th>
+                    <dt-th>Actions</dt-th>
+                </tr>
+            </dt-thead>
+            <dt-tbody></dt-tbody>
+        </datatable>
     </div>
 </div>
 
+<!-- Scrap Detail Modal -->
+<div class="modal fade" id="scrapDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header" style="background: #032737; color: #fff;">
+                <h5 class="modal-title">รายละเอียด Scrap - <span id="modal-scrap-id"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-borderless table-sm">
+                            <tr><th width="40%">รหัส</th><td id="modal-id"></td></tr>
+                            <tr><th>สถานะ</th><td id="modal-status"></td></tr>
+                            <tr><th>วันที่</th><td id="modal-date"></td></tr>
+                            <tr><th>ประเภท</th><td id="modal-category"></td></tr>
+                            <tr><th>แผนก</th><td id="modal-dept"></td></tr>
+                            <tr><th>เครื่อง</th><td id="modal-machine"></td></tr>
+                            <tr><th>ชื่อ Part</th><td id="modal-part"></td></tr>
+                            <tr><th>LOT</th><td id="modal-lot"></td></tr>
+                            <tr><th>WOC</th><td id="modal-woc"></td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-borderless table-sm">
+                            <tr><th width="40%">น้ำหนักรวม (Kg)</th><td id="modal-total-weight"></td></tr>
+                            <tr><th>น้ำหนักภาชนะ (Kg)</th><td id="modal-tare-weight"></td></tr>
+                            <tr><th>น้ำหนักถาด (Kg)</th><td id="modal-tray-weight"></td></tr>
+                            <tr><th>น้ำหนัก NG/Scrap</th><td id="modal-scrap-weight"></td></tr>
+                            <tr><th>น้ำหนักชิ้นงาน NG (g)</th><td id="modal-ng-weight"></td></tr>
+                            <tr><th>จำนวน NG (pcs)</th><td id="modal-ng-qty"></td></tr>
+                            <tr><th>เหตุผล</th><td id="modal-reason"></td></tr>
+                            <tr><th>Container</th><td id="modal-container"></td></tr>
+                            <tr><th>หมายเหตุ</th><td id="modal-remark"></td></tr>
+                        </table>
+                    </div>
+                </div>
+                <hr>
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-borderless table-sm">
+                            <tr><th width="40%">ผู้บันทึก</th><td id="modal-recorder"></td></tr>
+                        </table>
+                        <div id="modal-entry-image-section">
+                            <label class="fw-bold">รูปภาพบันทึก</label>
+                            <div id="modal-entry-images" class="mt-1"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6" id="modal-checker-section" style="display:none;">
+                        <table class="table table-borderless table-sm">
+                            <tr><th width="40%">ผู้ตรวจสอบ</th><td id="modal-checker"></td></tr>
+                        </table>
+                        <div id="modal-checker-image-section">
+                            <label class="fw-bold">รูปภาพตรวจสอบ</label>
+                            <div id="modal-checker-images" class="mt-1"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
@@ -255,7 +313,9 @@
                     updateStatus: '@Url.Action("UpdateScrapStatus", "ScrapRecorder")',
                     getMachines: '@Html.Raw(Url.Action("GetMachinesByDept", "ScrapRecorder"))',
                     getReasons: '@Html.Raw(Url.Action("GetReasonsByDeptAndCategory", "ScrapRecorder"))',
-                    scrapDataEntry: '@Html.Raw(Url.Action("ScrapDataEntry", "ScrapRecorder"))'
+                    scrapDataEntry: '@Html.Raw(Url.Action("ScrapDataEntry", "ScrapRecorder"))',
+                    deleteScrap: '@Url.Action("DeleteScrap", "ScrapRecorder")',
+                    getScrapById: '@Html.Raw(Url.Action("GetScrapById", "ScrapRecorder"))'
                 },
                 currentFilters: {}
             },
@@ -394,6 +454,11 @@
                         ...(recorder && { recorderName: recorder })
                     };
 
+                    // Save filters to sessionStorage
+                    sessionStorage.setItem('scrapCheckerFilters', JSON.stringify({
+                        fromDate, toDate, fromTime, toTime, dept, machineId, category, partName, reason, recorder
+                    }));
+
                     this.loadTables();
                     fetchSummary(ScrapChecker.data.currentFilters);
                 },
@@ -409,10 +474,12 @@
                         if (result.success && result.data) {
                             document.getElementById('badge-pending').textContent = result.totalCount;
                             result.data.forEach(item => {
-                                const editBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=checker" class="btn btn-sm btn-warning" title="Check"><i class="bi bi-clipboard-check"></i> Check</a>`;
+                                const checkBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=checker" class="btn btn-sm btn-warning me-1" title="Check"><i class="bi bi-clipboard-check"></i></a>`;
+                                const deleteBtn = `<button class="btn btn-sm btn-danger" title="Delete" onclick="ScrapChecker.actions.confirmDelete(${item.scrap_id}, '${escapeHtml(item.scrap_part)}')"><i class="bi bi-trash"></i></button>`;
+                                const editBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=edit" class="btn btn-sm btn-primary me-1" title="Edit"><i class="bi bi-pencil-square"></i></a>`;
                                 const tr = document.createElement('tr');
                                 tr.innerHTML = `
-                                    <td>${item.scrap_id}</td>
+                                    <td><a href="#" class="text-primary fw-bold" onclick="ScrapChecker.view.show(${item.scrap_id}); return false;">${item.scrap_id}</a></td>
                                     <td>${item.scrap_date}</td>
                                     <td><span class="badge bg-primary">${item.dept}</span></td>
                                     <td>${item.machine}</td>
@@ -425,11 +492,12 @@
                                     <td>${item.scrap_ng_quantity} pcs</td>
                                     <td>${escapeHtml(item.scrap_reason)}</td>
                                     <td>${escapeHtml(item.recorder_name)}</td>
-                                    <td>${editBtn}</td>
+                                    <td>${checkBtn}${editBtn}${deleteBtn}</td>
                                 `;
                                 tbody.appendChild(tr);
                             });
                         }
+                        if (window.pendingTable_reinit) pendingTable_reinit();
                     });
 
                     // Load approved table
@@ -440,10 +508,11 @@
                             document.getElementById('badge-approved').textContent = result.totalCount;
                             result.data.forEach(item => {
                                 const printBtn = `<button class="btn btn-sm btn-secondary me-1" title="Print" onclick="ScrapChecker.print.execute(${item.scrap_id})"><i class="bi bi-printer"></i></button>`;
-                                const editBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=edit" class="btn btn-sm btn-primary" title="Edit"><i class="bi bi-pencil-square"></i></a>`;
+                                const editBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=edit" class="btn btn-sm btn-primary me-1" title="Edit"><i class="bi bi-pencil-square"></i></a>`;
+                                const delBtn = `<button class="btn btn-sm btn-danger" title="Delete" onclick="ScrapChecker.actions.confirmDelete(${item.scrap_id}, '${escapeHtml(item.scrap_part)}')"><i class="bi bi-trash"></i></button>`;
                                 const tr = document.createElement('tr');
                                 tr.innerHTML = `
-                                    <td>${item.scrap_id}</td>
+                                    <td><a href="#" class="text-primary fw-bold" onclick="ScrapChecker.view.show(${item.scrap_id}); return false;">${item.scrap_id}</a></td>
                                     <td>${item.scrap_date}</td>
                                     <td><span class="badge bg-primary">${item.dept}</span></td>
                                     <td>${item.machine}</td>
@@ -458,11 +527,12 @@
                                     <td>${escapeHtml(item.recorder_name)}</td>
                                     <td>${item.checker_name}</td>
                                     <td>${item.scrap_remark}</td>
-                                    <td>${printBtn}${editBtn}</td>
+                                    <td>${printBtn}${editBtn}${delBtn}</td>
                                 `;
                                 tbody.appendChild(tr);
                             });
                         }
+                        if (window.approvedTable_reinit) approvedTable_reinit();
                     });
                 },
 
@@ -485,6 +555,7 @@
                     document.getElementById('filterToTime').removeAttribute('min');
 
                     ScrapChecker.data.currentFilters = {};
+                    sessionStorage.removeItem('scrapCheckerFilters');
 
                     // Clear tables
                     document.getElementById('pendingTableBody').innerHTML = '';
@@ -498,6 +569,68 @@
                     document.getElementById('totalScrapWeight').value = '';
                     document.getElementById('totalKheeWeight').value = '';
                     document.getElementById('totalWeight').value = '';
+                },
+
+                restore: function() {
+                    const saved = sessionStorage.getItem('scrapCheckerFilters');
+                    if (!saved) return;
+
+                    try {
+                        const f = JSON.parse(saved);
+                        if (f.fromDate) document.getElementById('filterFromDate').value = f.fromDate;
+                        if (f.toDate) document.getElementById('filterToDate').value = f.toDate;
+                        if (f.fromTime) document.getElementById('filterFromTime').value = f.fromTime;
+                        if (f.toTime) document.getElementById('filterToTime').value = f.toTime;
+                        if (f.category) document.getElementById('filterCategory').value = f.category;
+                        if (f.partName) document.getElementById('filterPartName').value = f.partName;
+                        if (f.recorder) document.getElementById('filterRecorder').value = f.recorder;
+
+                        // Restore dept, then load machines + reasons, then apply
+                        if (f.dept) {
+                            document.getElementById('filterDept').value = f.dept;
+                            const machineSelect = document.getElementById('filterMachine');
+                            const reasonSelect = document.getElementById('filterReason');
+
+                            const machinePromise = fetch(ScrapChecker.data.urls.getMachines + '?dept=' + f.dept)
+                                .then(r => r.json()).then(result => {
+                                    machineSelect.innerHTML = '<option value="">-- เครื่องทั้งหมด --</option>';
+                                    if (result.success && result.data) {
+                                        result.data.forEach(m => {
+                                            const option = document.createElement('option');
+                                            option.value = m.id;
+                                            option.textContent = m.name;
+                                            machineSelect.appendChild(option);
+                                        });
+                                    }
+                                    machineSelect.disabled = false;
+                                    if (f.machineId) machineSelect.value = f.machineId;
+                                });
+
+                            let reasonPromise = Promise.resolve();
+                            if (f.category) {
+                                reasonPromise = fetch(ScrapChecker.data.urls.getReasons + '?dept=' + f.dept + '&category=' + f.category)
+                                    .then(r => r.json()).then(result => {
+                                        reasonSelect.innerHTML = '<option value="">-- เหตุผลทั้งหมด --</option>';
+                                        if (result.success && result.data) {
+                                            result.data.forEach(r => {
+                                                const option = document.createElement('option');
+                                                option.value = r.name;
+                                                option.textContent = r.name;
+                                                reasonSelect.appendChild(option);
+                                            });
+                                        }
+                                        reasonSelect.disabled = false;
+                                        if (f.reason) reasonSelect.value = f.reason;
+                                    });
+                            }
+
+                            Promise.all([machinePromise, reasonPromise]).then(() => this.apply());
+                        } else {
+                            this.apply();
+                        }
+                    } catch (e) {
+                        console.error('Error restoring filters:', e);
+                    }
                 }
             },
 
@@ -610,6 +743,36 @@
                         })
                     });
                 },
+
+                confirmDelete: function(scrapId, part) {
+                    Swal.fire({
+                        title: 'Delete Scrap Record?',
+                        text: `Do you want to delete scrap record "${part}" (ID: ${scrapId})?`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#dc3545',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: 'Yes, delete it!',
+                        cancelButtonText: 'Cancel'
+                    }).then(result => {
+                        if (result.isConfirmed) {
+                            $.ajax({
+                                url: ScrapChecker.data.urls.deleteScrap,
+                                type: 'POST',
+                                data: { scrap_id: scrapId },
+                                success: res => {
+                                    if (res.success) {
+                                        Swal.fire({ icon: 'success', title: 'Deleted!', timer: 1000, showConfirmButton: false })
+                                            .then(() => ScrapChecker.filters.loadTables());
+                                    } else {
+                                        Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                                    }
+                                },
+                                error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred' })
+                            });
+                        }
+                    });
+                }
             },
 
             print: {
@@ -857,10 +1020,83 @@
                 XLSX.writeFile(wb, `ScrapReport_${fromDate}_to_${toDate}.xlsx`);
             },
 
+            view: {
+                show: function(scrapId) {
+                    fetch(ScrapChecker.data.urls.getScrapById + '?id=' + scrapId)
+                        .then(r => r.json())
+                        .then(result => {
+                            if (!result.success) {
+                                Swal.fire({ icon: 'error', title: 'Error', text: result.message || 'ไม่พบข้อมูล' });
+                                return;
+                            }
+                            const d = result.data;
+                            const val = (v, suffix) => v != null ? v + (suffix || '') : '-';
+
+                            document.getElementById('modal-scrap-id').textContent = d.scrap_id;
+                            document.getElementById('modal-id').textContent = d.scrap_id;
+                            document.getElementById('modal-status').innerHTML = d.scrap_status === 'pending'
+                                ? '<span class="badge bg-warning text-dark">Pending</span>'
+                                : '<span class="badge bg-success">Approved</span>';
+                            document.getElementById('modal-date').textContent = d.scrap_date || '-';
+                            document.getElementById('modal-category').innerHTML = categoryBadge(d.scrap_category);
+                            document.getElementById('modal-dept').textContent = d.dept || '-';
+                            document.getElementById('modal-machine').textContent = d.machine || '-';
+                            document.getElementById('modal-part').textContent = d.scrap_part || '-';
+                            document.getElementById('modal-lot').textContent = d.scrap_lot || '-';
+                            document.getElementById('modal-woc').textContent = d.scrap_woc || '-';
+                            document.getElementById('modal-total-weight').textContent = val(d.scrap_total_weight, ' kg');
+                            document.getElementById('modal-tare-weight').textContent = val(d.scrap_tare_weight, ' kg');
+                            document.getElementById('modal-tray-weight').textContent = val(d.scrap_tray_weight, ' kg');
+                            document.getElementById('modal-scrap-weight').textContent = val(d.scrap_weight, ' kg');
+                            document.getElementById('modal-ng-weight').textContent = val(d.scrap_ng_weight, ' g');
+                            document.getElementById('modal-ng-qty').textContent = val(d.scrap_ng_quantity, ' pcs');
+                            document.getElementById('modal-reason').textContent = d.scrap_reason || '-';
+                            document.getElementById('modal-container').textContent = d.scrap_container_id || '-';
+                            document.getElementById('modal-remark').textContent = d.scrap_remark || '-';
+                            document.getElementById('modal-recorder').textContent = d.recorder_name || '-';
+
+                            // Entry images
+                            const entryContainer = document.getElementById('modal-entry-images');
+                            entryContainer.innerHTML = '';
+                            if (d.scrap_image_entry) {
+                                try {
+                                    const imgs = JSON.parse(d.scrap_image_entry);
+                                    if (Array.isArray(imgs)) {
+                                        imgs.forEach(img => { entryContainer.innerHTML += `<img src="/${img}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; });
+                                    } else { entryContainer.innerHTML = `<img src="/${d.scrap_image_entry}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; }
+                                } catch { entryContainer.innerHTML = `<img src="/${d.scrap_image_entry}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; }
+                            } else { entryContainer.innerHTML = '<span class="text-muted">No image</span>'; }
+
+                            // Checker section - hide if pending
+                            const checkerSection = document.getElementById('modal-checker-section');
+                            if (d.scrap_status === 'pending') {
+                                checkerSection.style.display = 'none';
+                            } else {
+                                checkerSection.style.display = '';
+                                document.getElementById('modal-checker').textContent = d.checker_name || '-';
+                                const checkerContainer = document.getElementById('modal-checker-images');
+                                checkerContainer.innerHTML = '';
+                                if (d.scrap_image_checker) {
+                                    try {
+                                        const imgs = JSON.parse(d.scrap_image_checker);
+                                        if (Array.isArray(imgs)) {
+                                            imgs.forEach(img => { checkerContainer.innerHTML += `<img src="/${img}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; });
+                                        } else { checkerContainer.innerHTML = `<img src="/${d.scrap_image_checker}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; }
+                                    } catch { checkerContainer.innerHTML = `<img src="/${d.scrap_image_checker}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; }
+                                } else { checkerContainer.innerHTML = '<span class="text-muted">No image</span>'; }
+                            }
+
+                            new bootstrap.Modal(document.getElementById('scrapDetailModal')).show();
+                        })
+                        .catch(() => Swal.fire({ icon: 'error', title: 'Error', text: 'เกิดข้อผิดพลาด' }));
+                }
+            },
+
             init: function() {
                 this.tabs.init();
                 this.filters.init();
                 this.actions.init();
+                this.filters.restore();
             }
         };
 

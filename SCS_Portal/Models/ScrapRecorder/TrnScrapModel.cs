@@ -11,17 +11,17 @@ namespace SCS_Portal.Models.ScrapRecorder
         public int map_work_center_id { get; set; }
         public DateTime scrap_date { get; set; }
         public scrap_status scrap_status { get; set; }
-        public string scrap_part { get; set; } = string.Empty;
-        public string scrap_lot { get; set; } = string.Empty;
+        public string? scrap_part { get; set; }
+        public string? scrap_lot { get; set; }
         public string? scrap_woc { get; set; }
         public scrap_category scrap_category { get; set; }
-        public decimal scrap_total_weight { get; set; }
+        public decimal? scrap_total_weight { get; set; }
         public decimal? scrap_tare_weight { get; set; }
         public decimal? scrap_tray_weight { get; set; }
         public decimal? scrap_weight { get; set; }
-        public decimal scrap_ng_weight { get; set; }
+        public decimal? scrap_ng_weight { get; set; }
         public decimal? scrap_ng_quantity { get; set; }
-        public string scrap_reason { get; set; } = string.Empty;
+        public string? scrap_reason { get; set; }
         public string? scrap_container_id { get; set; }
         public string? scrap_remark { get; set; }
         public string scrap_emp_id { get; set; } = string.Empty;

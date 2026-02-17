@@ -13,16 +13,20 @@
         public decimal? scrap_tare_weight { get; set; }
         public decimal? scrap_tray_weight { get; set; }
         public decimal? scrap_weight { get; set; }
-        public decimal scrap_ng_weight { get; set; }
+        public decimal? scrap_ng_weight { get; set; }
         public decimal? scrap_ng_quantity { get; set; }
         public string scrap_reason { get; set; } = "";
         public string? scrap_container_id { get; set; }
         public string? scrap_remark { get; set; }
         public string? scrap_image_entry { get; set; }
         public string? scrap_emp_id { get; set; }
+        public string? scrap_status { get; set; }
+        public string? scrap_image_checker { get; set; }
+        public string? scrap_emp_id_checker { get; set; }
         public string? dept { get; set; }
         public string? machine { get; set; }
         public string? recorder_name { get; set; }
+        public string? checker_name { get; set; }
 
     }
 
@@ -51,7 +55,10 @@
                     s.scrap_container_id,
                     s.scrap_remark,
                     s.scrap_image_entry,
+                    s.scrap_image_checker,
                     s.scrap_emp_id,
+                    s.scrap_emp_id_checker,
+                    s.scrap_status,
                     dept = _s1context.MasMapWorkCenter
                         .Where(m => m.map_work_center_id == s.map_work_center_id)
                         .Select(m => m.map_work_center_dept)
@@ -69,6 +76,13 @@
                 .Where(p => p.PersonCode == scrap.scrap_emp_id)
                 .Select(p => (p.FnameE + " " + p.LnameE).Trim())
                 .FirstOrDefault() ?? scrap.scrap_emp_id;
+
+            var checkerName = !string.IsNullOrEmpty(scrap.scrap_emp_id_checker)
+                ? _tigercontext.PNT_Person
+                    .Where(p => p.PersonCode == scrap.scrap_emp_id_checker)
+                    .Select(p => (p.FnameE + " " + p.LnameE).Trim())
+                    .FirstOrDefault() ?? scrap.scrap_emp_id_checker
+                : null;
 
             return new ScrapDetailResponse
             {
@@ -89,10 +103,14 @@
                 scrap_container_id = scrap.scrap_container_id,
                 scrap_remark = scrap.scrap_remark,
                 scrap_image_entry = scrap.scrap_image_entry,
+                scrap_image_checker = scrap.scrap_image_checker,
                 scrap_emp_id = scrap.scrap_emp_id,
+                scrap_emp_id_checker = scrap.scrap_emp_id_checker,
+                scrap_status = scrap.scrap_status.ToString(),
                 dept = scrap.dept.ToString(),
                 machine = scrap.machine,
-                recorder_name = recorderName
+                recorder_name = recorderName,
+                checker_name = checkerName
             };
         }
     }

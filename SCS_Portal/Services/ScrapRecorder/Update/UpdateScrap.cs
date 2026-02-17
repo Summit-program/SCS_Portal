@@ -9,13 +9,15 @@ namespace SCS_Portal.Services.ScrapRecorder
         public DateTime scrap_date { get; set; }
         public string scenario { get; set; } = string.Empty;
         public int machine { get; set; }
-        public string part_name { get; set; } = string.Empty;
-        public string lot_number { get; set; } = string.Empty;
+        public string? part_name { get; set; }
+        public string? lot_number { get; set; }
         public string? woc { get; set; }
-        public decimal total_weight { get; set; }
+        public decimal? total_weight { get; set; }
         public decimal? tare_weight { get; set; }
         public decimal? tray_weight { get; set; }
-        public decimal ng_weight { get; set; }
+        public decimal? ng_weight { get; set; }
+        public decimal? ng_quantity { get; set; }
+        public string calc_type { get; set; } = "weight";
         public string reason { get; set; } = string.Empty;
         public string? container_id { get; set; }
         public string? remark { get; set; }
@@ -31,8 +33,21 @@ namespace SCS_Portal.Services.ScrapRecorder
             if (scrap == null) return (false, "ไม่พบข้อมูล");
 
             // Calculate weights
-            decimal scrapWeight = request.total_weight - (request.tare_weight ?? 0) - (request.tray_weight ?? 0);
-            decimal? ngQuantity = request.ng_weight > 0 ? Math.Floor((scrapWeight * 1000) / request.ng_weight) : 0;
+            decimal? scrapWeight = null;
+            decimal? ngQuantity = null;
+            if (request.calc_type == "piece")
+            {
+                ngQuantity = request.ng_quantity;
+                if (ngQuantity.HasValue && request.ng_weight.HasValue && request.ng_weight > 0)
+                    scrapWeight = (ngQuantity.Value * request.ng_weight.Value) / 1000m;
+            }
+            else
+            {
+                if (request.total_weight.HasValue)
+                    scrapWeight = request.total_weight.Value - (request.tare_weight ?? 0) - (request.tray_weight ?? 0);
+                if (scrapWeight.HasValue && request.ng_weight.HasValue && request.ng_weight > 0)
+                    ngQuantity = Math.Floor((scrapWeight.Value * 1000) / request.ng_weight.Value);
+            }
 
             // Save new entry photo if provided
             if (request.photo != null && request.photo.Length > 0)
@@ -61,8 +76,10 @@ namespace SCS_Portal.Services.ScrapRecorder
             scrap.scrap_reason = request.reason;
             scrap.scrap_container_id = request.container_id;
             scrap.scrap_remark = request.remark;
+            var employeeName = await GetEmployeeNameAsync(employee_id);
+
             scrap.scrap_emp_id_checker = request.approver;
-            scrap.modified_by = employee_id;
+            scrap.modified_by = employeeName;
             scrap.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
