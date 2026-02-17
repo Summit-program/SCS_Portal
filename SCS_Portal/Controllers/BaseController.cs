@@ -108,10 +108,25 @@ namespace SCS_Portal.Controllers
                 }
 
                     // Check if user is an approver in TAM_ApproveGroup
-                    var personId = employee.Employee.PersonID;
+                var personId = employee.Employee.PersonID;
                 var isApprover = _contextemp.TAM_ApproveGroup
                     .Any(g => g.personid1 == personId);
                 ViewData["IsApprover"] = isApprover;
+
+                // Check if user has scrap access (scrap admin role or Leader/Manager/Supervisor position)
+                var isScrapRole = _s1context.MasAuthorize
+                    .Any(m => m.personID == personId
+                        && m.is_active == true
+                        && (m.role == AppConstants.Roles.TP_Admin
+                            || m.role == AppConstants.Roles.FI_Admin
+                            || m.role == AppConstants.Roles.FM_Admin
+                            || m.role == AppConstants.Roles.Admin));
+                var isScrapPosition = _contextemp.PNM_Position
+                    .Any(pos => pos.PositionID == employee.Employee.PositionID
+                        && (pos.PositionNameE == AppConstants.Positions.Leader
+                            || pos.PositionNameE == AppConstants.Positions.Manager
+                            || pos.PositionNameE == AppConstants.Positions.Supervisor));
+                ViewData["isScrap"] = isScrapRole || isScrapPosition;
 
 
                 if (employee.Employee.PersonPic != null && employee.Employee.PersonPic.Length > 0)

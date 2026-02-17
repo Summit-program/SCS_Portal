@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
+using SCS_Portal.Models.TigerEHR;
 
 namespace SCS_Portal.Filters
 {
@@ -170,6 +172,56 @@ namespace SCS_Portal.Filters
                        && (a.role == AppConstants.Roles.Admin || a.role == AppConstants.Roles.User));
 
             if (!isApprover && !isAdmin)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            base.OnActionExecuting(context);
+        }
+    }
+
+    //  Scrap Admin or admin or (Supervisor, Manager, Leader)
+    public class ScrapOnlyAttribute : ActionFilterAttribute
+    {
+        public override void OnActionExecuting(ActionExecutingContext context)
+        {
+            var httpContext = context.HttpContext;
+            var employee_id = httpContext.Session.GetString(SessionKeys.EmployeeId);
+            var dbContext = httpContext.RequestServices.GetRequiredService<ApplicationDBContext>();
+            var s1context = httpContext.RequestServices.GetRequiredService<S1DigitalizeDBContext>();
+
+            if (string.IsNullOrEmpty(employee_id))
+            {
+                context.Result = new RedirectToActionResult("Login", "Home", null);
+                return;
+            }
+
+            var person = dbContext.PNT_Person
+                .FirstOrDefault(p => p.PersonCode == employee_id && p.ResignStatus == true);
+
+            if (person == null)
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
+
+            var isPositionAuthorized = dbContext.PNM_Position
+                .Any(pos => pos.PositionID == person.PositionID
+                    && (pos.PositionNameE == AppConstants.Positions.Leader
+                        || pos.PositionNameE == AppConstants.Positions.Manager
+                        || pos.PositionNameE == AppConstants.Positions.Supervisor));
+
+            var isRoleAuthorized = s1context.MasAuthorize
+                .Any(m => m.personID == person.PersonID
+                    && m.is_active == true
+                    && (m.role == AppConstants.Roles.TP_Admin
+                        || m.role == AppConstants.Roles.FI_Admin
+                        || m.role == AppConstants.Roles.FM_Admin
+                        || m.role == AppConstants.Roles.Admin));
+
+
+            if (!isPositionAuthorized && !isRoleAuthorized)
             {
                 context.Result = new RedirectToActionResult("Index", "Home", null);
                 return;

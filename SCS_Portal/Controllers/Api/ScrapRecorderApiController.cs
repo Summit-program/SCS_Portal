@@ -320,6 +320,13 @@ namespace SCS_Portal.Controllers.Api
                     .Select(g => new { reason = g.Key, totalWeight = g.Sum(s => s.scrap_total_weight) })
                     .ToList();
 
+                // Total weight by reason (ขี้กลึง)
+                var kheeWeightByReason = scraps
+                    .Where(s => s.scrap_category == scrap_category.ขี้กลึง)
+                    .GroupBy(s => s.scrap_reason)
+                    .Select(g => new { reason = g.Key, totalWeight = g.Sum(s => s.scrap_total_weight) })
+                    .ToList();
+
                 // NG quantity by reason
                 var ngQtyByReason = scraps
                     .Where(s => s.scrap_category == scrap_category.NG)
@@ -349,6 +356,7 @@ namespace SCS_Portal.Controllers.Api
                     ngQtyByPart,
                     ngWeightByReason,
                     scrapWeightByReason,
+                    kheeWeightByReason,
                     ngQtyByReason
                 });
             }

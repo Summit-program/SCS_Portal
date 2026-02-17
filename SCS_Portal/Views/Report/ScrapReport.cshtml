@@ -352,8 +352,8 @@
             </div>
             <div class="col-md-4">
                 <div class="chart-card">
-                    <h6>NG - จำนวนตามเหตุผล (pcs)</h6>
-                    <canvas id="chartNGQtyReason"></canvas>
+                    <h6>ขี้กลึง - Total Weight ตามเหตุผล (kg)</h6>
+                    <canvas id="chartKheeWeightReason"></canvas>
                 </div>
             </div>
         </div>
@@ -363,7 +363,10 @@
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
     <script>
+        // Disable datalabels globally so it only applies to charts that explicitly use it
+        Chart.defaults.plugins.datalabels = { display: false };
         var chartInstances = {};
 
         var COLORS = {
@@ -426,6 +429,7 @@
 
         function createPieChart(canvasId, labels, data) {
             destroyChart(canvasId);
+            var total = data.reduce(function(a, b) { return a + b; }, 0);
             chartInstances[canvasId] = new Chart(document.getElementById(canvasId), {
                 type: 'pie',
                 data: {
@@ -436,10 +440,21 @@
                         borderWidth: 1
                     }]
                 },
+                plugins: [ChartDataLabels],
                 options: {
                     responsive: true,
                     plugins: {
-                        legend: { position: 'bottom', labels: { font: { size: 9 }, boxWidth: 12 } }
+                        legend: { position: 'bottom', labels: { font: { size: 9 }, boxWidth: 12 } },
+                        datalabels: {
+                            color: '#fff',
+                            font: { size: 10, weight: 'bold' },
+                            formatter: function(value) {
+                                var pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                return value.toFixed(2) + '\n(' + pct + '%)';
+                            },
+                            textAlign: 'center',
+                            display: function(ctx) { return ctx.dataset.data[ctx.dataIndex] > 0; }
+                        }
                     }
                 }
             });
@@ -492,6 +507,7 @@
                         borderWidth: 1
                     }]
                 },
+                plugins: [ChartDataLabels],
                 options: {
                     responsive: true,
                     plugins: {
@@ -505,7 +521,16 @@
                                 }
                             }
                         },
-                        datalabels: undefined
+                        datalabels: {
+                            color: '#fff',
+                            font: { size: 10, weight: 'bold' },
+                            formatter: function(value) {
+                                var pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                return value.toFixed(2) + ' kg\n(' + pct + '%)';
+                            },
+                            textAlign: 'center',
+                            display: function(ctx) { return ctx.dataset.data[ctx.dataIndex] > 0; }
+                        }
                     }
                 }
             });
@@ -790,13 +815,13 @@
                             swrEntries.map(function(e) { return e.totalWeight; }),
                             COLORS.Scrap);
 
-                        // Row 7 Right: NG qty by reason (top 5)
-                        var nqrEntries = (result.ngQtyByReason || [])
-                            .sort(function(a, b) { return b.qty - a.qty; }).slice(0, 5);
-                        createBarChartQty('chartNGQtyReason',
-                            nqrEntries.map(function(e) { return e.reason; }),
-                            nqrEntries.map(function(e) { return e.qty; }),
-                            COLORS.NG);
+                        // Row 7 Right: ขี้กลึง total weight by reason (top 5)
+                        var kwrEntries = (result.kheeWeightByReason || [])
+                            .sort(function(a, b) { return b.totalWeight - a.totalWeight; }).slice(0, 5);
+                        createBarChart('chartKheeWeightReason',
+                            kwrEntries.map(function(e) { return e.reason; }),
+                            kwrEntries.map(function(e) { return e.totalWeight; }),
+                            COLORS.Khee);
                     });
             },
 

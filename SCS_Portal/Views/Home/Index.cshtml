@@ -2,6 +2,7 @@
     var isGA = ViewData["dept"]?.ToString() == "General Administration";
     var isAdmin = ViewData["role"]?.ToString() == "Admin";
     var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
+    var isScrap = ViewData["isScrap"] != null && (bool)ViewData["isScrap"] == true;
 }
 
 <style>
@@ -92,6 +93,14 @@
         </div>
         <div class="module-name">My Car Bookings</div>
         <div class="module-desc">ดูการจองรถของฉัน</div>
+    </a>
+
+    <a class="module-card" asp-controller="ScrapRecorder" asp-action="MyScrap">
+        <div class="module-icon" style="background: #4CAF50;">
+            <i class="bi bi-trash3"></i>
+        </div>
+        <div class="module-name">My Scrap</div>
+        <div class="module-desc">ดูข้อมูล Scrap ของฉัน</div>
     </a>
 
 </div>
@@ -185,29 +194,32 @@
         <div class="module-desc">บันทึกข้อมูล NG/Scrap</div>
     </a>
 
-    <a class="module-card" asp-controller="ScrapRecorder" asp-action="ScrapChecker">
-        <div class="module-icon" style="background: #4CAF50;">
-            <i class="bi bi-clipboard-check"></i>
-        </div>
-        <div class="module-name">Scrap Checker</div>
-        <div class="module-desc">ตรวจสอบ NG/Scrap</div>
-    </a>
+    @if (isScrap)
+    {
+        <a class="module-card" asp-controller="ScrapRecorder" asp-action="ScrapChecker">
+            <div class="module-icon" style="background: #4CAF50;">
+                <i class="bi bi-clipboard-check"></i>
+            </div>
+            <div class="module-name">Scrap Checker</div>
+            <div class="module-desc">ตรวจสอบ NG/Scrap</div>
+        </a>
 
-    <a class="module-card" asp-controller="ScrapRecorder" asp-action="ManageMachineDept">
-        <div class="module-icon" style="background: #607D8B;">
-            <i class="bi bi-cpu"></i>
-        </div>
-        <div class="module-name">Manage Machine & Dept</div>
-        <div class="module-desc">จัดการเครื่องจักร/แผนก</div>
-    </a>
+        <a class="module-card" asp-controller="ScrapRecorder" asp-action="ManageMachineDept">
+            <div class="module-icon" style="background: #607D8B;">
+                <i class="bi bi-cpu"></i>
+            </div>
+            <div class="module-name">Manage Machine & Dept</div>
+            <div class="module-desc">จัดการเครื่องจักร/แผนก</div>
+        </a>
 
-    <a class="module-card" asp-controller="ScrapRecorder" asp-action="ManageScrapReason">
-        <div class="module-icon" style="background: #607D8B;">
-            <i class="bi bi-list-ul"></i>
-        </div>
-        <div class="module-name">Manage Scrap Reason</div>
-        <div class="module-desc">จัดการสาเหตุ Scrap</div>
-    </a>
+        <a class="module-card" asp-controller="ScrapRecorder" asp-action="ManageScrapReason">
+            <div class="module-icon" style="background: #607D8B;">
+                <i class="bi bi-list-ul"></i>
+            </div>
+            <div class="module-name">Manage Scrap Reason</div>
+            <div class="module-desc">จัดการสาเหตุ Scrap</div>
+        </a>
+    }
 
 </div>
 
@@ -219,7 +231,7 @@
         <div class="module-icon" style="background: #9C27B0;">
             <i class="bi bi-speedometer2"></i>
         </div>
-        <div class="module-name">Meeting Room & Car</div>
+        <div class="module-name">Bookings Dashboard</div>
         <div class="module-desc">Dashboard ห้องประชุม & รถ</div>
     </a>
 
@@ -227,7 +239,7 @@
         <div class="module-icon" style="background: #dc3545;">
             <i class="bi bi-graph-up"></i>
         </div>
-        <div class="module-name">Scrap Report</div>
+        <div class="module-name">Scrap Dashboard</div>
         <div class="module-desc">Dashboard สรุป NG/Scrap</div>
     </a>
 

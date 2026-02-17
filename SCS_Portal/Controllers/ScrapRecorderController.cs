@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
+using SCS_Portal.Filters;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Services.ScrapRecorder;
 
@@ -31,6 +32,7 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        [ScrapOnly]
         public IActionResult ScrapChecker()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -50,6 +52,7 @@ namespace SCS_Portal.Controllers
 
             return View();
         }
+        [ScrapOnly]
 
         public IActionResult ManageMachineDept()
         {
@@ -62,6 +65,7 @@ namespace SCS_Portal.Controllers
             return View(machines);
         }
 
+        [ScrapOnly]
         public IActionResult ManageScrapReason()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
