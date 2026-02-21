@@ -547,6 +547,12 @@
                 <span>รูปภาพผู้ตรวจข้อมูล</span>
             </div>
 
+            <!-- Existing checker image (shown in checker mode if previously uploaded) -->
+            <div class="existing-image-box" id="existingCheckerImageBox" style="display:none;">
+                <p>📎 รูปภาพผู้ตรวจที่บันทึกไว้</p>
+                <div id="existingCheckerImages"></div>
+            </div>
+
             <div class="form-group">
                 <label class="photo-upload" for="checker_photo_upload">
                     <div class="upload-icon" id="checkerPhotoIcon">📷</div>
@@ -897,6 +903,24 @@
                     document.getElementById('container_id').value = d.scrap_container_id || '';
                     document.getElementById('remark').value       = d.scrap_remark       || '';
 
+                    // ---------- existing checker image preview (checker mode) ----------
+                    if (ScrapDataEntry.data.isCheckerMode && d.scrap_image_checker) {
+                        const cbox = document.getElementById('existingCheckerImageBox');
+                        const ccontainer = document.getElementById('existingCheckerImages');
+                        if (cbox && ccontainer) {
+                            try {
+                                const imgs = JSON.parse(d.scrap_image_checker);
+                                if (Array.isArray(imgs) && imgs.length > 0) {
+                                    ccontainer.innerHTML = imgs.map(img => `<img src="/${img}" title="${img}" />`).join('');
+                                    cbox.style.display = 'block';
+                                }
+                            } catch {
+                                ccontainer.innerHTML = `<img src="/${d.scrap_image_checker}" />`;
+                                cbox.style.display = 'block';
+                            }
+                        }
+                    }
+
                     // ---------- existing entry image preview ----------
                     if (d.scrap_image_entry) {
                         const box = document.getElementById('existingEntryImageBox');
@@ -992,12 +1016,13 @@
                     if (ScrapDataEntry.data.isCheckerMode) {
                         // Checker mode — only send scrap_id + checker_photo
                         const checkerInput = document.getElementById('checker_photo_upload');
-                        if (!checkerInput || !checkerInput.files[0]) {
+                        const hasExistingCheckerImg = document.getElementById('existingCheckerImageBox').style.display !== 'none';
+                        if (!checkerInput || (!checkerInput.files[0] && !hasExistingCheckerImg)) {
                             Swal.fire({ icon: 'warning', title: 'กรุณาถ่ายรูป', text: 'กรุณาอัปโหลดรูปภาพผู้ตรวจ' });
                             return;
                         }
                         formData.append('scrap_id', ScrapDataEntry.data.scrapId);
-                        formData.append('checker_photo', checkerInput.files[0]);
+                        if (checkerInput && checkerInput.files[0]) formData.append('checker_photo', checkerInput.files[0]);
                         url = ScrapDataEntry.data.urls.checkScrap;
                         successMsg = 'บันทึกการตรวจสอบสำเร็จ';
 
@@ -1114,9 +1139,8 @@
                     document.getElementById('approverSection').style.display = '';
                     document.getElementById('checkerPhotoSection').style.display = '';
 
-                    // Checker photo required
+                    // Checker photo required star shown, but validation is handled manually in submit
                     document.getElementById('checkerRequiredStar').style.display = '';
-                    document.getElementById('checker_photo_upload').setAttribute('required', '');
                 }
             },
 
