@@ -49,11 +49,8 @@ namespace SCS_Portal.Controllers.Api
                     query = query.Where(b => b.emp_id == empId.Value);
                 }
 
-                var totalCount = query.Count();
-
-                query = ApplySorting(query, sortCol, sortDir);
-
-                var bookings = _dataTableService.ApplyPagination(query, page, pageSize);
+                var result = _dataTableService.Query(query, page, pageSize, sortCol, sortDir);
+                var bookings = result.Data;
 
                 var roomIds = bookings.Select(b => b.meeting_room_id).Distinct().ToList();
                 var rooms = _s1context.MasMeetingRoom
@@ -96,10 +93,10 @@ namespace SCS_Portal.Controllers.Api
                 {
                     success = true,
                     data,
-                    totalCount,
+                    totalCount = result.TotalCount,
                     page,
                     pageSize,
-                    totalPages = (int)Math.Ceiling((double)totalCount / pageSize),
+                    totalPages = result.TotalPages,
                     sortCol,
                     sortDir
                 });
@@ -110,20 +107,5 @@ namespace SCS_Portal.Controllers.Api
             }
         }
 
-        private IQueryable<TrnBookingModel> ApplySorting(IQueryable<TrnBookingModel> query, string sortCol, string sortDir)
-        {
-            bool isAsc = sortDir?.ToLower() == "asc";
-
-            return sortCol?.ToLower() switch
-            {
-                "booking_id" or "id" => isAsc ? query.OrderBy(b => b.booking_id) : query.OrderByDescending(b => b.booking_id),
-                "booking_title" or "title" => isAsc ? query.OrderBy(b => b.booking_title) : query.OrderByDescending(b => b.booking_title),
-                "booking_from" or "from" => isAsc ? query.OrderBy(b => b.booking_from) : query.OrderByDescending(b => b.booking_from),
-                "booking_to" or "to" => isAsc ? query.OrderBy(b => b.booking_to) : query.OrderByDescending(b => b.booking_to),
-                "booking_approved_on" or "approved_on" or "approved_date" => isAsc ? query.OrderBy(b => b.booking_approved_on) : query.OrderByDescending(b => b.booking_approved_on),
-                "emp_id" => isAsc ? query.OrderBy(b => b.emp_id) : query.OrderByDescending(b => b.emp_id),
-                _ => query.OrderByDescending(b => b.booking_id)
-            };
-        }
     }
 }

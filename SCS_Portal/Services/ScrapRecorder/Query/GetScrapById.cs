@@ -27,6 +27,7 @@
         public string? machine { get; set; }
         public string? recorder_name { get; set; }
         public string? checker_name { get; set; }
+        public bool? scrap_isdiscard { get; set; }
 
     }
 
@@ -59,6 +60,7 @@
                     s.scrap_emp_id,
                     s.scrap_emp_id_checker,
                     s.scrap_status,
+                    s.scrap_isdiscard,
                     dept = _s1context.MasMapWorkCenter
                         .Where(m => m.map_work_center_id == s.map_work_center_id)
                         .Select(m => m.map_work_center_dept)
@@ -107,6 +109,7 @@
                 scrap_emp_id = scrap.scrap_emp_id,
                 scrap_emp_id_checker = scrap.scrap_emp_id_checker,
                 scrap_status = scrap.scrap_status.ToString(),
+                scrap_isdiscard = scrap.scrap_isdiscard,
                 dept = scrap.dept.ToString(),
                 machine = scrap.machine,
                 recorder_name = recorderName,

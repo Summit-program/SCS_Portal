@@ -21,7 +21,7 @@ namespace SCS_Portal.Services.ScrapRecorder
         public string reason { get; set; } = string.Empty;
         public string? container_id { get; set; }
         public string? remark { get; set; }
-        public string? approver { get; set; }
+        public bool? scrap_isdiscard { get; set; }
         public IFormFile? photo { get; set; }
         public IFormFile? checker_photo { get; set; }
     }
@@ -64,21 +64,29 @@ namespace SCS_Portal.Services.ScrapRecorder
             scrap.scrap_date = DateTimeHelper.ToUnspecified(request.scrap_date);
             scrap.scrap_category = Enum.Parse<scrap_category>(request.scenario);
             scrap.map_work_center_id = request.machine;
-            scrap.scrap_part = request.part_name;
-            scrap.scrap_lot = request.lot_number;
-            scrap.scrap_woc = request.woc;
-            scrap.scrap_total_weight = request.total_weight;
-            scrap.scrap_tare_weight = request.tare_weight;
-            scrap.scrap_tray_weight = request.tray_weight;
-            scrap.scrap_weight = scrapWeight;
-            scrap.scrap_ng_weight = request.ng_weight;
-            scrap.scrap_ng_quantity = ngQuantity;
+            scrap.scrap_part = string.IsNullOrWhiteSpace(request.part_name) ? null : request.part_name;
+            scrap.scrap_lot = string.IsNullOrWhiteSpace(request.lot_number) ? null : request.lot_number;
+            scrap.scrap_woc = string.IsNullOrWhiteSpace(request.woc) ? null : request.woc;
+            scrap.scrap_total_weight = request.total_weight > 0 ? request.total_weight : null;
+            scrap.scrap_tare_weight = request.tare_weight > 0 ? request.tare_weight : null;
+            scrap.scrap_tray_weight = request.tray_weight > 0 ? request.tray_weight : null;
+            scrap.scrap_weight = scrapWeight > 0 ? scrapWeight : null;
+            scrap.scrap_ng_weight = request.ng_weight > 0 ? request.ng_weight : null;
+            scrap.scrap_ng_quantity = ngQuantity > 0 ? ngQuantity : null;
             scrap.scrap_reason = request.reason;
-            scrap.scrap_container_id = request.container_id;
-            scrap.scrap_remark = request.remark;
+            scrap.scrap_container_id = string.IsNullOrWhiteSpace(request.container_id) ? null : request.container_id;
+            scrap.scrap_remark = string.IsNullOrWhiteSpace(request.remark) ? null : request.remark;
             var employeeName = await GetEmployeeNameAsync(employee_id);
 
-            scrap.scrap_emp_id_checker = request.approver;
+            // Reset status to Pending so checker must re-approve after any edit
+            scrap.scrap_status = scrap_status.pending;
+            scrap.scrap_emp_id_checker = null;
+
+            if (request.scrap_isdiscard.HasValue)
+            {
+                scrap.scrap_isdiscard = request.scrap_isdiscard.Value;
+                scrap.scrap_ng_discard_date = request.scrap_isdiscard.Value ? DateTimeHelper.NowUnspecified : null;
+            }
             scrap.modified_by = employeeName;
             scrap.modified_date = DateTimeHelper.NowUnspecified;
 

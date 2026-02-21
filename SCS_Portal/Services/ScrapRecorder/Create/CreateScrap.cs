@@ -21,7 +21,6 @@ namespace SCS_Portal.Services.ScrapRecorder
         public string reason { get; set; } = string.Empty;
         public string? container_id { get; set; }
         public string? remark { get; set; }
-        public string? approver { get; set; }
         public IFormFile? photo { get; set; }
     }
     public partial class ScrapRecorderService
@@ -53,28 +52,30 @@ namespace SCS_Portal.Services.ScrapRecorder
             }
 
             var employeeName = await GetEmployeeNameAsync(employee_id);
+            var category = Enum.Parse<scrap_category>(request.scenario);
 
             var scrap = new TrnScrapModel
             {
                 map_work_center_id = request.machine,
                 scrap_date = DateTimeHelper.ToUnspecified(request.scrap_date),
                 scrap_status = scrap_status.pending,
-                scrap_part = request.part_name,
-                scrap_lot = request.lot_number,
-                scrap_woc = request.woc,
-                scrap_category = Enum.Parse<scrap_category>(request.scenario),
-                scrap_total_weight = request.total_weight,
-                scrap_tare_weight = request.tare_weight,
-                scrap_tray_weight = request.tray_weight,
-                scrap_weight = scrapWeight,
-                scrap_ng_weight = request.ng_weight,
-                scrap_ng_quantity = ngQuantity,
+                scrap_part = string.IsNullOrWhiteSpace(request.part_name) ? null : request.part_name,
+                scrap_lot = string.IsNullOrWhiteSpace(request.lot_number) ? null : request.lot_number,
+                scrap_woc = string.IsNullOrWhiteSpace(request.woc) ? null : request.woc,
+                scrap_category = category,
+                scrap_isdiscard = category != scrap_category.NG,
+                scrap_ng_discard_date = category != scrap_category.NG ? DateTimeHelper.NowUnspecified : null,
+                scrap_total_weight = request.total_weight > 0 ? request.total_weight : null,
+                scrap_tare_weight = request.tare_weight > 0 ? request.tare_weight : null,
+                scrap_tray_weight = request.tray_weight > 0 ? request.tray_weight : null,
+                scrap_weight = scrapWeight > 0 ? scrapWeight : null,
+                scrap_ng_weight = request.ng_weight > 0 ? request.ng_weight : null,
+                scrap_ng_quantity = ngQuantity > 0 ? ngQuantity : null,
                 scrap_reason = request.reason,
-                scrap_container_id = request.container_id,
-                scrap_remark = request.remark,
+                scrap_container_id = string.IsNullOrWhiteSpace(request.container_id) ? null : request.container_id,
+                scrap_remark = string.IsNullOrWhiteSpace(request.remark) ? null : request.remark,
                 scrap_emp_id = employee_id,
                 scrap_image_entry = imagePath,
-                scrap_emp_id_checker = request.approver,
                 created_by = employeeName,
                 created_date = DateTimeHelper.NowUnspecified
             };

@@ -103,6 +103,9 @@
         <button type="button" class="btn btn-secondary btn-sm" onclick="ScrapChecker.printReport()">
             <i class="bi bi-printer"></i> Print PDF
         </button>
+        <button type="button" class="btn btn-warning btn-sm" id="btnUpdateMemo" style="display:none;" onclick="ScrapChecker.memo.open()">
+            <i class="bi bi-pencil-square"></i> Update MEMO
+        </button>
     </div>
 </div>
 
@@ -183,6 +186,8 @@
         <datatable id="approvedTable" paginate="false" >
             <dt-thead>
                 <tr>
+                    <th><input type="checkbox" id="selectAllApproved" onclick="ScrapChecker.memo.toggleAll('approved', this.checked)" /></th>
+
                     <dt-th sortable>ID</dt-th>
                     <dt-th sortable>Date</dt-th>
                     <dt-th sortable>Dept</dt-th>
@@ -197,12 +202,35 @@
                     <dt-th sortable>Reason</dt-th>
                     <dt-th sortable>Recorder</dt-th>
                     <dt-th>Checker</dt-th>
-                    <dt-th>Remark</dt-th>
+                    <dt-th>Memo</dt-th>
                     <dt-th>Actions</dt-th>
                 </tr>
             </dt-thead>
             <dt-tbody></dt-tbody>
         </datatable>
+    </div>
+</div>
+
+<!-- Update MEMO Modal -->
+<div class="modal fade" id="memoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header" style="background: #032737; color: #fff;">
+                <h5 class="modal-title"><i class="bi bi-pencil-square"></i> Update MEMO</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-2">Selected: <strong id="memoSelectedCount">0</strong> row(s)</p>
+                <div class="mb-3">
+                    <label class="form-label">MEMO</label>
+                    <input type="text" class="form-control" id="memoInput" placeholder="Enter memo...">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-warning" onclick="ScrapChecker.memo.save()">Save</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -317,7 +345,9 @@
                     deleteScrap: '@Url.Action("DeleteScrap", "ScrapRecorder")',
                     getScrapById: '@Html.Raw(Url.Action("GetScrapById", "ScrapRecorder"))'
                 },
-                currentFilters: {}
+                currentFilters: {},
+                pendingRows: [],
+                approvedRows: []
             },
 
             filters: {
@@ -472,6 +502,7 @@
                         const tbody = document.getElementById('pendingTableBody');
                         tbody.innerHTML = '';
                         if (result.success && result.data) {
+                            ScrapChecker.data.pendingRows = result.data;
                             document.getElementById('badge-pending').textContent = result.totalCount;
                             result.data.forEach(item => {
                                 const checkBtn = `<a href="${baseUrl}?id=${item.scrap_id}&mode=checker" class="btn btn-sm btn-warning me-1" title="Check"><i class="bi bi-clipboard-check"></i></a>`;
@@ -486,10 +517,10 @@
                                     <td>${categoryBadge(item.scrap_category)}</td>
                                     <td>${escapeHtml(item.scrap_part)}</td>
                                     <td>${escapeHtml(item.scrap_lot)}</td>
-                                    <td>${item.scrap_woc}</td>
-                                    <td>${item.scrap_weight} kg</td>
-                                    <td>${item.scrap_ng_weight} g</td>
-                                    <td>${item.scrap_ng_quantity} pcs</td>
+                                    <td>${item.scrap_woc || ''}</td>
+                                    <td>${item.scrap_weight ? item.scrap_weight + ' kg' : ''}</td>
+                                    <td>${item.scrap_ng_weight ? item.scrap_ng_weight + ' g' : ''}</td>
+                                    <td>${item.scrap_ng_quantity ? item.scrap_ng_quantity + ' pcs' : ''}</td>
                                     <td>${escapeHtml(item.scrap_reason)}</td>
                                     <td>${escapeHtml(item.recorder_name)}</td>
                                     <td>${checkBtn}${editBtn}${deleteBtn}</td>
@@ -505,6 +536,7 @@
                         const tbody = document.getElementById('approvedTableBody');
                         tbody.innerHTML = '';
                         if (result.success && result.data) {
+                            ScrapChecker.data.approvedRows = result.data;
                             document.getElementById('badge-approved').textContent = result.totalCount;
                             result.data.forEach(item => {
                                 const printBtn = `<button class="btn btn-sm btn-secondary me-1" title="Print" onclick="ScrapChecker.print.execute(${item.scrap_id})"><i class="bi bi-printer"></i></button>`;
@@ -512,6 +544,7 @@
                                 const delBtn = `<button class="btn btn-sm btn-danger" title="Delete" onclick="ScrapChecker.actions.confirmDelete(${item.scrap_id}, '${escapeHtml(item.scrap_part)}')"><i class="bi bi-trash"></i></button>`;
                                 const tr = document.createElement('tr');
                                 tr.innerHTML = `
+                                    <td><input type="checkbox" class="memo-select" data-id="${item.scrap_id}" data-table="approved"></td>
                                     <td><a href="#" class="text-primary fw-bold" onclick="ScrapChecker.view.show(${item.scrap_id}); return false;">${item.scrap_id}</a></td>
                                     <td>${item.scrap_date}</td>
                                     <td><span class="badge bg-primary">${item.dept}</span></td>
@@ -519,14 +552,14 @@
                                     <td>${categoryBadge(item.scrap_category)}</td>
                                     <td>${escapeHtml(item.scrap_part)}</td>
                                     <td>${escapeHtml(item.scrap_lot)}</td>
-                                    <td>${item.scrap_woc}</td>
-                                    <td>${item.scrap_weight} kg</td>
-                                    <td>${item.scrap_ng_weight} g</td>
-                                    <td>${item.scrap_ng_quantity} pcs</td>
+                                    <td>${item.scrap_woc || ''}</td>
+                                    <td>${item.scrap_weight ? item.scrap_weight + ' kg' : ''}</td>
+                                    <td>${item.scrap_ng_weight ? item.scrap_ng_weight + ' g' : ''}</td>
+                                    <td>${item.scrap_ng_quantity ? item.scrap_ng_quantity + ' pcs' : ''}</td>
                                     <td>${escapeHtml(item.scrap_reason)}</td>
                                     <td>${escapeHtml(item.recorder_name)}</td>
                                     <td>${item.checker_name}</td>
-                                    <td>${item.scrap_remark}</td>
+                                    <td>${item.scrap_memo || ''}</td>
                                     <td>${printBtn}${editBtn}${delBtn}</td>
                                 `;
                                 tbody.appendChild(tr);
@@ -641,9 +674,13 @@
                         const tabTrigger = document.querySelector(`button[data-bs-target="${activeTab}"]`);
                         if (tabTrigger) new bootstrap.Tab(tabTrigger).show();
                     }
+                    const memoBtn = document.getElementById('btnUpdateMemo');
+                    if (activeTab === '#approved') memoBtn.style.display = '';
                     document.querySelectorAll('#scrapTabs button[data-bs-toggle="tab"]').forEach(btn => {
                         btn.addEventListener('shown.bs.tab', e => {
-                            sessionStorage.setItem('scrapCheckerActiveTab', e.target.getAttribute('data-bs-target'));
+                            const target = e.target.getAttribute('data-bs-target');
+                            sessionStorage.setItem('scrapCheckerActiveTab', target);
+                            memoBtn.style.display = target === '#approved' ? '' : 'none';
                         });
                     });
                 }
@@ -805,8 +842,8 @@
             },
 
             printReport: function() {
-                const pendingRows = document.querySelectorAll('#pendingTableBody tr');
-                const approvedRows = document.querySelectorAll('#approvedTableBody tr');
+                const pendingRows = ScrapChecker.data.pendingRows;
+                const approvedRows = ScrapChecker.data.approvedRows;
 
                 if (pendingRows.length === 0 && approvedRows.length === 0) {
                     Swal.fire({
@@ -835,28 +872,43 @@
                 const totalKheeWeight = document.getElementById('totalKheeWeight').value || '-';
                 const totalWeight = document.getElementById('totalWeight').value || '-';
 
-                // Build pending table HTML
-                function buildTableHtml(tbodyId, headers) {
-                    const rows = document.querySelectorAll('#' + tbodyId + ' tr');
+                const allHeaders = ['ID', 'Date', 'Status', 'Dept', 'Machine', 'Category', 'Part', 'LOT', 'WOC',
+                    'Total Weight', 'Tare Weight', 'Tray Weight', 'Net Weight', 'NG Weight/pcs', 'NG Qty',
+                    'Reason', 'Container ID', 'Remark', 'Recorder', 'Checker',
+                    'Is Discard', 'Discard Date', 'Memo', 'Created Date', 'Modified Date'];
+
+                function rowToArray(item) {
+                    return [
+                        item.scrap_id, item.scrap_date, item.scrap_status,
+                        item.dept, item.machine, item.scrap_category,
+                        item.scrap_part || '', item.scrap_lot || '', item.scrap_woc || '',
+                        item.scrap_total_weight || '', item.scrap_tare_weight || '', item.scrap_tray_weight || '',
+                        item.scrap_weight || '', item.scrap_ng_weight || '', item.scrap_ng_quantity || '',
+                        item.scrap_reason || '', item.scrap_container_id || '', item.scrap_remark || '',
+                        item.recorder_name || '', item.checker_name || '',
+                        item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'Yes' : 'No') : '',
+                        item.scrap_ng_discard_date || '', item.scrap_memo || '',
+                        item.created_date || '', item.modified_date || ''
+                    ];
+                }
+
+                // Build table HTML from data
+                function buildTableHtml(rows, headers) {
                     if (rows.length === 0) return '<p style="color:#888; text-align:center;">ไม่มีข้อมูล</p>';
                     let html = '<table><thead><tr>';
                     headers.forEach(h => { html += '<th>' + h + '</th>'; });
                     html += '</tr></thead><tbody>';
-                    rows.forEach(row => {
-                        const cells = row.querySelectorAll('td');
+                    rows.forEach(item => {
                         html += '<tr>';
-                        // Exclude last column (Actions)
-                        for (let i = 0; i < cells.length - 1; i++) {
-                            html += '<td>' + cells[i].textContent.trim() + '</td>';
-                        }
+                        rowToArray(item).forEach(v => { html += '<td>' + (v ?? '') + '</td>'; });
                         html += '</tr>';
                     });
                     html += '</tbody></table>';
                     return html;
                 }
 
-                const pendingHeaders = ['ID', 'Date', 'Dept', 'Machine', 'Category', 'Part', 'LOT', 'WOC', 'Weight', 'NG Weight', 'NG Qty', 'Reason', 'Recorder'];
-                const approvedHeaders = ['ID', 'Date', 'Dept', 'Machine', 'Category', 'Part', 'LOT', 'WOC', 'Weight', 'NG Weight', 'NG Qty', 'Reason', 'Recorder', 'Checker', 'Remark'];
+                const pendingHeaders = allHeaders;
+                const approvedHeaders = allHeaders;
 
                 var css = '';
                 css += '* { margin: 0; padding: 0; box-sizing: border-box; }';
@@ -908,9 +960,9 @@
 
                 body += '<div class="section-header">รายงานรายละเอียดธุรกรรม (Transaction Details)<\/div>';
                 body += '<div class="tab-title">Pending (' + document.getElementById('badge-pending').textContent + ')<\/div>';
-                body += buildTableHtml('pendingTableBody', pendingHeaders);
+                body += buildTableHtml(pendingRows, pendingHeaders);
                 body += '<div class="tab-title">Approved (' + document.getElementById('badge-approved').textContent + ')<\/div>';
-                body += buildTableHtml('approvedTableBody', approvedHeaders);
+                body += buildTableHtml(approvedRows, approvedHeaders);
 
                 body += '<div class="signature-footer">';
                 body += '<div class="signature-box">';
@@ -940,8 +992,8 @@
             },
 
             exportExcel: function() {
-                const pendingRows = document.querySelectorAll('#pendingTableBody tr');
-                const approvedRows = document.querySelectorAll('#approvedTableBody tr');
+                const pendingRows = ScrapChecker.data.pendingRows;
+                const approvedRows = ScrapChecker.data.approvedRows;
 
                 if (pendingRows.length === 0 && approvedRows.length === 0) {
                     Swal.fire({
@@ -978,7 +1030,6 @@
                             ws[addr].s = r === 0 ? headerStyle : cellStyle;
                         }
                     }
-                    // Auto column width
                     ws['!cols'] = [];
                     for (var c = 0; c < colCount; c++) {
                         var maxLen = 0;
@@ -991,28 +1042,36 @@
                     }
                 }
 
+                const allHeaders = ['ID', 'Date', 'Status', 'Dept', 'Machine', 'Category', 'Part', 'LOT', 'WOC',
+                    'Total Weight', 'Tare Weight', 'Tray Weight', 'Net Weight', 'NG Weight/pcs', 'NG Qty',
+                    'Reason', 'Container ID', 'Remark', 'Recorder', 'Checker',
+                    'Is Discard', 'Discard Date', 'Memo', 'Created Date', 'Modified Date'];
+
+                function rowToArray(item) {
+                    return [
+                        item.scrap_id, item.scrap_date, item.scrap_status,
+                        item.dept, item.machine, item.scrap_category,
+                        item.scrap_part || '', item.scrap_lot || '', item.scrap_woc || '',
+                        item.scrap_total_weight || '', item.scrap_tare_weight || '', item.scrap_tray_weight || '',
+                        item.scrap_weight || '', item.scrap_ng_weight || '', item.scrap_ng_quantity || '',
+                        item.scrap_reason || '', item.scrap_container_id || '', item.scrap_remark || '',
+                        item.recorder_name || '', item.checker_name || '',
+                        item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'Yes' : 'No') : '',
+                        item.scrap_ng_discard_date || '', item.scrap_memo || '',
+                        item.created_date || '', item.modified_date || ''
+                    ];
+                }
+
                 const wb = XLSX.utils.book_new();
 
-                // Pending sheet
-                const pendingHeaders = ['ID', 'Date', 'Dept', 'Machine', 'Category', 'Part', 'LOT', 'WOC', 'Weight', 'NG Weight', 'NG Qty', 'Reason', 'Recorder'];
-                const pendingData = [pendingHeaders];
-                pendingRows.forEach(row => {
-                    const cells = row.querySelectorAll('td');
-                    pendingData.push(Array.from(cells).slice(0, 13).map(td => td.textContent.trim()));
-                });
+                const pendingData = [allHeaders, ...pendingRows.map(rowToArray)];
                 const wsPending = XLSX.utils.aoa_to_sheet(pendingData);
-                styleSheet(wsPending, pendingHeaders.length, pendingData.length);
+                styleSheet(wsPending, allHeaders.length, pendingData.length);
                 XLSX.utils.book_append_sheet(wb, wsPending, 'Pending');
 
-                // Approved sheet
-                const approvedHeaders = ['ID', 'Date', 'Dept', 'Machine', 'Category', 'Part', 'LOT', 'WOC', 'Weight', 'NG Weight', 'NG Qty', 'Reason', 'Recorder', 'Checker', 'Remark'];
-                const approvedData = [approvedHeaders];
-                approvedRows.forEach(row => {
-                    const cells = row.querySelectorAll('td');
-                    approvedData.push(Array.from(cells).slice(0, 15).map(td => td.textContent.trim()));
-                });
+                const approvedData = [allHeaders, ...approvedRows.map(rowToArray)];
                 const wsApproved = XLSX.utils.aoa_to_sheet(approvedData);
-                styleSheet(wsApproved, approvedHeaders.length, approvedData.length);
+                styleSheet(wsApproved, allHeaders.length, approvedData.length);
                 XLSX.utils.book_append_sheet(wb, wsApproved, 'Approved');
 
                 const fromDate = document.getElementById('filterFromDate').value || 'all';
@@ -1030,26 +1089,26 @@
                                 return;
                             }
                             const d = result.data;
-                            const val = (v, suffix) => v != null ? v + (suffix || '') : '-';
+                            const val = (v, suffix) => (v !== null && v !== undefined && v !== 0 && v !== '' && Number(v) > 0) ? v + (suffix || '') : '';
 
                             document.getElementById('modal-scrap-id').textContent = d.scrap_id;
                             document.getElementById('modal-id').textContent = d.scrap_id;
                             document.getElementById('modal-status').innerHTML = d.scrap_status === 'pending'
                                 ? '<span class="badge bg-warning text-dark">Pending</span>'
                                 : '<span class="badge bg-success">Approved</span>';
-                            document.getElementById('modal-date').textContent = d.scrap_date || '-';
+                            document.getElementById('modal-date').textContent = d.scrap_date ? new Date(d.scrap_date).toLocaleString('th-TH') : '-';
                             document.getElementById('modal-category').innerHTML = categoryBadge(d.scrap_category);
                             document.getElementById('modal-dept').textContent = d.dept || '-';
                             document.getElementById('modal-machine').textContent = d.machine || '-';
                             document.getElementById('modal-part').textContent = d.scrap_part || '-';
                             document.getElementById('modal-lot').textContent = d.scrap_lot || '-';
                             document.getElementById('modal-woc').textContent = d.scrap_woc || '-';
-                            document.getElementById('modal-total-weight').textContent = val(d.scrap_total_weight, ' kg');
-                            document.getElementById('modal-tare-weight').textContent = val(d.scrap_tare_weight, ' kg');
-                            document.getElementById('modal-tray-weight').textContent = val(d.scrap_tray_weight, ' kg');
-                            document.getElementById('modal-scrap-weight').textContent = val(d.scrap_weight, ' kg');
-                            document.getElementById('modal-ng-weight').textContent = val(d.scrap_ng_weight, ' g');
-                            document.getElementById('modal-ng-qty').textContent = val(d.scrap_ng_quantity, ' pcs');
+                            document.getElementById('modal-total-weight').textContent = val(d.scrap_total_weight, ' kg') || '-';
+                            document.getElementById('modal-tare-weight').textContent = val(d.scrap_tare_weight, ' kg') || '-';
+                            document.getElementById('modal-tray-weight').textContent = val(d.scrap_tray_weight, ' kg') || '-';
+                            document.getElementById('modal-scrap-weight').textContent = val(d.scrap_weight, ' kg') || '-';
+                            document.getElementById('modal-ng-weight').textContent = val(d.scrap_ng_weight, ' g') || '-';
+                            document.getElementById('modal-ng-qty').textContent = val(d.scrap_ng_quantity, ' pcs') || '-';
                             document.getElementById('modal-reason').textContent = d.scrap_reason || '-';
                             document.getElementById('modal-container').textContent = d.scrap_container_id || '-';
                             document.getElementById('modal-remark').textContent = d.scrap_remark || '-';
@@ -1062,9 +1121,9 @@
                                 try {
                                     const imgs = JSON.parse(d.scrap_image_entry);
                                     if (Array.isArray(imgs)) {
-                                        imgs.forEach(img => { entryContainer.innerHTML += `<img src="/${img}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; });
-                                    } else { entryContainer.innerHTML = `<img src="/${d.scrap_image_entry}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; }
-                                } catch { entryContainer.innerHTML = `<img src="/${d.scrap_image_entry}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; }
+                                        imgs.forEach(img => { entryContainer.innerHTML += `<img src="/${img}" class="img-thumbnail" style="max-width:100%;max-height:500px;object-fit:contain;">`; });
+                                    } else { entryContainer.innerHTML = `<img src="/${d.scrap_image_entry}" class="img-thumbnail" style="max-width:100%;max-height:500px;object-fit:contain;">`; }
+                                } catch { entryContainer.innerHTML = `<img src="/${d.scrap_image_entry}" class="img-thumbnail" style="max-width:100%;max-height:500px;object-fit:contain;">`; }
                             } else { entryContainer.innerHTML = '<span class="text-muted">No image</span>'; }
 
                             // Checker section - hide if pending
@@ -1080,15 +1139,51 @@
                                     try {
                                         const imgs = JSON.parse(d.scrap_image_checker);
                                         if (Array.isArray(imgs)) {
-                                            imgs.forEach(img => { checkerContainer.innerHTML += `<img src="/${img}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; });
-                                        } else { checkerContainer.innerHTML = `<img src="/${d.scrap_image_checker}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; }
-                                    } catch { checkerContainer.innerHTML = `<img src="/${d.scrap_image_checker}" class="img-thumbnail" style="max-width:100%;max-height:250px;object-fit:contain;">`; }
+                                            imgs.forEach(img => { checkerContainer.innerHTML += `<img src="/${img}" class="img-thumbnail" style="max-width:100%;max-height:500px;object-fit:contain;">`; });
+                                        } else { checkerContainer.innerHTML = `<img src="/${d.scrap_image_checker}" class="img-thumbnail" style="max-width:100%;max-height:500px;object-fit:contain;">`; }
+                                    } catch { checkerContainer.innerHTML = `<img src="/${d.scrap_image_checker}" class="img-thumbnail" style="max-width:100%;max-height:500px;object-fit:contain;">`; }
                                 } else { checkerContainer.innerHTML = '<span class="text-muted">No image</span>'; }
                             }
 
                             new bootstrap.Modal(document.getElementById('scrapDetailModal')).show();
                         })
                         .catch(() => Swal.fire({ icon: 'error', title: 'Error', text: 'เกิดข้อผิดพลาด' }));
+                }
+            },
+
+            memo: {
+                open: function() {
+                    const checked = document.querySelectorAll('.memo-select:checked');
+                    if (checked.length === 0) {
+                        Swal.fire({ icon: 'warning', title: 'No rows selected', text: 'Please select at least one row.' });
+                        return;
+                    }
+                    document.getElementById('memoSelectedCount').textContent = checked.length;
+                    document.getElementById('memoInput').value = '';
+                    new bootstrap.Modal(document.getElementById('memoModal')).show();
+                },
+                toggleAll: function(table, checked) {
+                    document.querySelectorAll(`.memo-select[data-table="${table}"]`).forEach(cb => cb.checked = checked);
+                },
+                save: function() {
+                    const ids = Array.from(document.querySelectorAll('.memo-select:checked')).map(cb => parseInt(cb.dataset.id));
+                    const memo = document.getElementById('memoInput').value.trim();
+                    fetch('/api/scrap/update-memo', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ids, memo })
+                    })
+                    .then(r => r.json())
+                    .then(result => {
+                        bootstrap.Modal.getInstance(document.getElementById('memoModal')).hide();
+                        if (result.success) {
+                            Swal.fire({ icon: 'success', title: 'Updated', text: `Updated ${result.updated} row(s).`, timer: 1500, showConfirmButton: false });
+                            ScrapChecker.filters.apply();
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: result.message });
+                        }
+                    })
+                    .catch(() => Swal.fire({ icon: 'error', title: 'Error', text: 'เกิดข้อผิดพลาด' }));
                 }
             },
 

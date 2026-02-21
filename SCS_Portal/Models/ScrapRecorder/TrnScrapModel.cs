@@ -29,6 +29,9 @@ namespace SCS_Portal.Models.ScrapRecorder
         public string? scrap_emp_id_checker { get; set; }
         public string? scrap_image_checker { get; set; }
         public bool scrap_print { get; set; }
+        public string? scrap_memo { get; set; }
+        public bool? scrap_isdiscard { get; set; }
+        public DateTime? scrap_ng_discard_date { get; set; }
     }
     public class ScrapPrintModel
     {

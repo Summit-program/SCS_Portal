@@ -113,11 +113,8 @@ namespace SCS_Portal.Controllers.Api
                     }
                 }
 
-                var totalCount = query.Count();
-
-                query = ApplyDataTableSorting(query, sortCol, sortDir);
-
-                var bookings = _dataTableService.ApplyPagination(query, page, pageSize);
+                var result = _dataTableService.Query(query, page, pageSize, sortCol, sortDir);
+                var bookings = result.Data;
 
                 var carIds = bookings.Select(b => b.car_id).Distinct().ToList();
                 var cars = _s1context.MasCar
@@ -244,10 +241,10 @@ namespace SCS_Portal.Controllers.Api
                 {
                     success = true,
                     data,
-                    totalCount,
+                    totalCount = result.TotalCount,
                     page,
                     pageSize,
-                    totalPages = (int)Math.Ceiling((double)totalCount / pageSize),
+                    totalPages = result.TotalPages,
                     sortCol,
                     sortDir
                 });
@@ -256,22 +253,6 @@ namespace SCS_Portal.Controllers.Api
             {
                 return StatusCode(500, new { success = false, message = "An error occurred while processing your request." });
             }
-        }
-
-        private IQueryable<TrnCarBookingModel> ApplyDataTableSorting(IQueryable<TrnCarBookingModel> query, string sortCol, string sortDir)
-        {
-            bool isAsc = sortDir?.ToLower() == "asc";
-
-            return sortCol?.ToLower() switch
-            {
-                "car_booking_id" or "id" => isAsc ? query.OrderBy(b => b.car_booking_id) : query.OrderByDescending(b => b.car_booking_id),
-                "car_booking_title" or "title" => isAsc ? query.OrderBy(b => b.car_booking_title) : query.OrderByDescending(b => b.car_booking_title),
-                "car_booking_from" or "from" => isAsc ? query.OrderBy(b => b.car_booking_from) : query.OrderByDescending(b => b.car_booking_from),
-                "car_booking_to" or "to" => isAsc ? query.OrderBy(b => b.car_booking_to) : query.OrderByDescending(b => b.car_booking_to),
-                "car_booking_approved_on" or "approved_on" or "approved_date" => isAsc ? query.OrderBy(b => b.car_booking_approved_on) : query.OrderByDescending(b => b.car_booking_approved_on),
-                "emp_id" => isAsc ? query.OrderBy(b => b.emp_id) : query.OrderByDescending(b => b.emp_id),
-                _ => query.OrderByDescending(b => b.car_booking_id)
-            };
         }
 
         #endregion

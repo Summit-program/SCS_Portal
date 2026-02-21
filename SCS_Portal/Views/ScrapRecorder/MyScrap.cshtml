@@ -464,10 +464,10 @@
                                     <td>${categoryBadge(item.scrap_category)}</td>
                                     <td>${escapeHtml(item.scrap_part)}</td>
                                     <td>${escapeHtml(item.scrap_lot)}</td>
-                                    <td>${item.scrap_woc}</td>
-                                    <td>${item.scrap_weight} kg</td>
-                                    <td>${item.scrap_ng_weight} g</td>
-                                    <td>${item.scrap_ng_quantity} pcs</td>
+                                    <td>${item.scrap_woc || ''}</td>
+                                    <td>${item.scrap_weight ? item.scrap_weight + ' kg' : ''}</td>
+                                    <td>${item.scrap_ng_weight ? item.scrap_ng_weight + ' g' : ''}</td>
+                                    <td>${item.scrap_ng_quantity ? item.scrap_ng_quantity + ' pcs' : ''}</td>
                                     <td>${escapeHtml(item.scrap_reason)}</td>
                                     <td>${editBtn}</td>
                                 `;
@@ -493,13 +493,13 @@
                                     <td>${categoryBadge(item.scrap_category)}</td>
                                     <td>${escapeHtml(item.scrap_part)}</td>
                                     <td>${escapeHtml(item.scrap_lot)}</td>
-                                    <td>${item.scrap_woc}</td>
-                                    <td>${item.scrap_weight} kg</td>
-                                    <td>${item.scrap_ng_weight} g</td>
-                                    <td>${item.scrap_ng_quantity} pcs</td>
+                                    <td>${item.scrap_woc || ''}</td>
+                                    <td>${item.scrap_weight ? item.scrap_weight + ' kg' : ''}</td>
+                                    <td>${item.scrap_ng_weight ? item.scrap_ng_weight + ' g' : ''}</td>
+                                    <td>${item.scrap_ng_quantity ? item.scrap_ng_quantity + ' pcs' : ''}</td>
                                     <td>${escapeHtml(item.scrap_reason)}</td>
                                     <td>${item.checker_name}</td>
-                                    <td>${item.scrap_remark}</td>
+                                    <td>${item.scrap_remark || ''}</td>
                                 `;
                                 tbody.appendChild(tr);
                             });
@@ -640,12 +640,13 @@
                             document.getElementById('modal-part').textContent = d.scrap_part || '-';
                             document.getElementById('modal-lot').textContent = d.scrap_lot || '-';
                             document.getElementById('modal-woc').textContent = d.scrap_woc || '-';
-                            document.getElementById('modal-total-weight').textContent = d.scrap_total_weight != null ? d.scrap_total_weight + ' kg' : '-';
-                            document.getElementById('modal-tare-weight').textContent = d.scrap_tare_weight != null ? d.scrap_tare_weight + ' kg' : '-';
-                            document.getElementById('modal-tray-weight').textContent = d.scrap_tray_weight != null ? d.scrap_tray_weight + ' kg' : '-';
-                            document.getElementById('modal-scrap-weight').textContent = d.scrap_weight != null ? d.scrap_weight + ' kg' : '-';
-                            document.getElementById('modal-ng-weight').textContent = d.scrap_ng_weight != null ? d.scrap_ng_weight + ' g' : '-';
-                            document.getElementById('modal-ng-qty').textContent = d.scrap_ng_quantity != null ? d.scrap_ng_quantity + ' pcs' : '-';
+                            const val = (v, suffix) => (v !== null && v !== undefined && v !== 0 && v !== '' && Number(v) > 0) ? v + (suffix || '') : '';
+                            document.getElementById('modal-total-weight').textContent = val(d.scrap_total_weight, ' kg') || '-';
+                            document.getElementById('modal-tare-weight').textContent = val(d.scrap_tare_weight, ' kg') || '-';
+                            document.getElementById('modal-tray-weight').textContent = val(d.scrap_tray_weight, ' kg') || '-';
+                            document.getElementById('modal-scrap-weight').textContent = val(d.scrap_weight, ' kg') || '-';
+                            document.getElementById('modal-ng-weight').textContent = val(d.scrap_ng_weight, ' g') || '-';
+                            document.getElementById('modal-ng-qty').textContent = val(d.scrap_ng_quantity, ' pcs') || '-';
                             document.getElementById('modal-reason').textContent = d.scrap_reason || '-';
                             document.getElementById('modal-container').textContent = d.scrap_container_id || '-';
                             document.getElementById('modal-remark').textContent = d.scrap_remark || '-';
@@ -661,14 +662,14 @@
                                         imgs.forEach(src => {
                                             const img = document.createElement('img');
                                             img.src = '/' + src; 
-                                            img.style.cssText = 'width:100%;max-height:300px;object-fit:contain;margin-bottom:5px;border:1px solid #ddd;border-radius:4px;';
+                                            img.style.cssText = 'width:100%;max-height:500px;object-fit:contain;margin-bottom:5px;border:1px solid #ddd;border-radius:4px;';
                                             entryImgDiv.appendChild(img);
                                         });
                                     }
                                 } catch {
                                     const img = document.createElement('img');
                                     img.src = '/' + d.scrap_image_entry;
-                                    img.style.cssText = 'width:100%;max-height:300px;object-fit:contain;border:1px solid #ddd;border-radius:4px;';
+                                    img.style.cssText = 'width:100%;max-height:500px;object-fit:contain;border:1px solid #ddd;border-radius:4px;';
                                     entryImgDiv.appendChild(img);
                                 }
                             } else {
@@ -691,14 +692,14 @@
                                                     imgs.forEach(src => {
                                                         const img = document.createElement('img');
                                                         img.src = '/' + src; 
-                                                        img.style.cssText = 'width:100%;max-height:300px;object-fit:contain;margin-bottom:5px;border:1px solid #ddd;border-radius:4px;';
+                                                        img.style.cssText = 'width:100%;max-height:500px;object-fit:contain;margin-bottom:5px;border:1px solid #ddd;border-radius:4px;';
                                                         checkerImgDiv.appendChild(img);
                                                     });
                                                 }
                                             } catch {
                                                 const img = document.createElement('img');
                                                 img.src = '/' + d.scrap_image_checker;
-                                                img.style.cssText = 'width:100%;max-height:300px;object-fit:contain;border:1px solid #ddd;border-radius:4px;';
+                                                img.style.cssText = 'width:100%;max-height:500px;object-fit:contain;border:1px solid #ddd;border-radius:4px;';
                                                 checkerImgDiv.appendChild(img);
                                             }
                                         } else {

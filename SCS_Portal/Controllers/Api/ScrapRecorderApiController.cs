@@ -55,11 +55,8 @@ namespace SCS_Portal.Controllers.Api
                     _s1context.TrnScrap.AsNoTracking().Where(s => s.scrap_status == statusType),
                     fromDate, toDate, fromTime, toTime, dept, machineId, empId, category, partName, reason, recorderName);
 
-                var totalCount = query.Count();
-
-                query = ApplySorting(query, sortCol, sortDir);
-
-                var scraps = _dataTableService.ApplyPagination(query, page, pageSize);
+                var result = _dataTableService.Query(query, page, pageSize, sortCol, sortDir);
+                var scraps = result.Data;
 
                 // Get machine names
                 var wcIds = scraps.Select(s => s.map_work_center_id).Distinct().ToList();
@@ -81,30 +78,40 @@ namespace SCS_Portal.Controllers.Api
                 {
                     scrap_id = s.scrap_id,
                     scrap_date = s.scrap_date.ToString("dd MMM yy HH:mm", culture),
-                    dept = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_dept.ToString() : "-",
-                    machine = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_machine : "-",
+                    scrap_status = s.scrap_status.ToString(),
+                    dept = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_dept.ToString() : "",
+                    machine = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_machine : "",
                     scrap_category = s.scrap_category.ToString(),
                     scrap_part = s.scrap_part,
                     scrap_lot = s.scrap_lot,
-                    scrap_woc = s.scrap_woc ?? "-",
-                    scrap_weight = s.scrap_weight?.ToString("F2") ?? "0.00",
-                    scrap_ng_weight = s.scrap_ng_weight?.ToString("F2") ?? "0.00",
-                    scrap_ng_quantity = s.scrap_ng_quantity?.ToString("F0") ?? "0",
+                    scrap_woc = s.scrap_woc,
+                    scrap_total_weight = s.scrap_total_weight?.ToString("F2") ?? "",
+                    scrap_tare_weight = s.scrap_tare_weight?.ToString("F2") ?? "",
+                    scrap_tray_weight = s.scrap_tray_weight?.ToString("F2") ?? "",
+                    scrap_weight = s.scrap_weight?.ToString("F2") ?? "",
+                    scrap_ng_weight = s.scrap_ng_weight?.ToString("F2") ?? "",
+                    scrap_ng_quantity = s.scrap_ng_quantity?.ToString("F0") ?? "",
                     scrap_reason = s.scrap_reason,
+                    scrap_container_id = s.scrap_container_id,
+                    scrap_remark = s.scrap_remark,
                     recorder_name = employees.GetValueOrDefault(s.scrap_emp_id) ?? s.created_by ?? "Unknown",
-                    checker_name = !string.IsNullOrEmpty(s.scrap_emp_id_checker) ? employees.GetValueOrDefault(s.scrap_emp_id_checker) ?? "-" : "-",
+                    checker_name = !string.IsNullOrEmpty(s.scrap_emp_id_checker) ? employees.GetValueOrDefault(s.scrap_emp_id_checker) ?? "" : "",
                     scrap_image_entry = s.scrap_image_entry,
-                    scrap_remark = s.scrap_remark ?? "-"
+                    scrap_isdiscard = s.scrap_isdiscard,
+                    scrap_ng_discard_date = s.scrap_ng_discard_date?.ToString("dd MMM yy HH:mm", culture),
+                    scrap_memo = s.scrap_memo,
+                    created_date = s.created_date.ToString("dd MMM yy HH:mm", culture),
+                    modified_date = s.modified_date?.ToString("dd MMM yy HH:mm", culture)
                 }).ToList();
 
                 return Ok(new
                 {
                     success = true,
                     data,
-                    totalCount,
+                    totalCount = result.TotalCount,
                     page,
                     pageSize,
-                    totalPages = (int)Math.Ceiling((double)totalCount / pageSize),
+                    totalPages = result.TotalPages,
                     sortCol,
                     sortDir
                 });
@@ -113,6 +120,27 @@ namespace SCS_Portal.Controllers.Api
             {
                 return StatusCode(500, new { success = false, message = "An error occurred while processing your request." });
             }
+        }
+
+        [HttpPost("update-memo")]
+        public IActionResult UpdateMemo([FromBody] UpdateMemoRequest request)
+        {
+            if (request.Ids == null || request.Ids.Count == 0)
+                return BadRequest(new { success = false, message = "No IDs provided." });
+
+            var scraps = _s1context.TrnScrap.Where(s => request.Ids.Contains(s.scrap_id)).ToList();
+            foreach (var scrap in scraps)
+            {
+                scrap.scrap_memo = string.IsNullOrWhiteSpace(request.Memo) ? null : request.Memo;
+            }
+            _s1context.SaveChanges();
+            return Ok(new { success = true, updated = scraps.Count });
+        }
+
+        public class UpdateMemoRequest
+        {
+            public List<int> Ids { get; set; } = new();
+            public string? Memo { get; set; }
         }
 
         [HttpGet("summary")]
@@ -366,19 +394,5 @@ namespace SCS_Portal.Controllers.Api
             }
         }
 
-        private IQueryable<TrnScrapModel> ApplySorting(IQueryable<TrnScrapModel> query, string sortCol, string sortDir)
-        {
-            bool isAsc = sortDir?.ToLower() == "asc";
-
-            return sortCol?.ToLower() switch
-            {
-                "scrap_id" or "id" => isAsc ? query.OrderBy(s => s.scrap_id) : query.OrderByDescending(s => s.scrap_id),
-                "scrap_date" => isAsc ? query.OrderBy(s => s.scrap_date) : query.OrderByDescending(s => s.scrap_date),
-                "scrap_part" => isAsc ? query.OrderBy(s => s.scrap_part) : query.OrderByDescending(s => s.scrap_part),
-                "scrap_weight" => isAsc ? query.OrderBy(s => s.scrap_weight) : query.OrderByDescending(s => s.scrap_weight),
-                "scrap_ng_weight" => isAsc ? query.OrderBy(s => s.scrap_ng_weight) : query.OrderByDescending(s => s.scrap_ng_weight),
-                _ => query.OrderByDescending(s => s.scrap_id)
-            };
-        }
     }
 }

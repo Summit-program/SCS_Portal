@@ -1,9 +1,22 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
 using SCS_Portal.Services.ServiceInterfaces;
 
 namespace SCS_Portal.Services.SharedServices
 {
+    public class DataTableResult<T>
+    {
+        public bool Success { get; set; } = true;
+        public List<T> Data { get; set; } = new();
+        public int TotalCount { get; set; }
+        public int Page { get; set; }
+        public int PageSize { get; set; }
+        public int TotalPages { get; set; }
+        public string? SortCol { get; set; }
+        public string? SortDir { get; set; }
+    }
+
     public class DataTableService : IDataTableService
     {
         private readonly S1DigitalizeDBContext _s1context;
@@ -12,6 +25,46 @@ namespace SCS_Portal.Services.SharedServices
         public DataTableService(S1DigitalizeDBContext s1context)
         {
             _s1context = s1context;
+        }
+
+        public DataTableResult<T> Query<T>(IQueryable<T> query, int page, int pageSize, string? sortCol = null, string? sortDir = "desc") where T : class
+        {
+            var totalCount = query.Count();
+
+            if (!string.IsNullOrWhiteSpace(sortCol))
+            {
+                query = ApplyDynamicSorting(query, sortCol, sortDir ?? "desc");
+            }
+
+            var data = ApplyPagination(query, page, pageSize);
+
+            return new DataTableResult<T>
+            {
+                Success = true,
+                Data = data,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize,
+                TotalPages = (int)Math.Ceiling((double)totalCount / pageSize),
+                SortCol = sortCol,
+                SortDir = sortDir
+            };
+        }
+
+        private IQueryable<T> ApplyDynamicSorting<T>(IQueryable<T> query, string sortCol, string sortDir)
+        {
+            var property = typeof(T).GetProperties()
+                .FirstOrDefault(p => p.Name.Equals(sortCol, StringComparison.OrdinalIgnoreCase));
+            if (property == null) return query;
+
+            var param = Expression.Parameter(typeof(T), "x");
+            var access = Expression.Property(param, property);
+            var lambda = Expression.Lambda(access, param);
+
+            string method = sortDir?.ToLower() == "asc" ? "OrderBy" : "OrderByDescending";
+            var result = Expression.Call(typeof(Queryable), method,
+                new[] { typeof(T), property.PropertyType }, query.Expression, Expression.Quote(lambda));
+            return query.Provider.CreateQuery<T>(result);
         }
 
         public List<T> ApplyPagination<T>(IQueryable<T> query, int page, int pageSize) where T : class

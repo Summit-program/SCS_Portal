@@ -384,7 +384,7 @@
         <div class="form-group">
             <label>Part Name </label>
             <div class="input-with-scan">
-                <input type="text" id="part_name" placeholder="สแกนบาร์โค้ด Part">
+                <input type="text" id="part_name" placeholder="สแกนบาร์โค้ด Part" style="text-transform: uppercase;" oninput="this.value=this.value.toUpperCase()">
                 <button type="button" class="btn-scan" onclick="ScrapDataEntry.scanner.start('part_name')">📷</button>
             </div>
         </div>
@@ -397,7 +397,7 @@
         <div class="form-group">
             <label>WOC (Optional)</label>
             <div class="input-with-scan">
-                <input type="text" id="woc" placeholder="สแกนบาร์โค้ด WOC">
+                <input type="text" id="woc" placeholder="สแกนบาร์โค้ด WOC" style="text-transform: uppercase;" oninput="this.value=this.value.toUpperCase()">
                 <button type="button" class="btn-scan" onclick="ScrapDataEntry.scanner.start('woc')">📷</button>
             </div>
         </div>
@@ -506,6 +506,14 @@
             <div id="existingEntryImages"></div>
         </div>
 
+        <!-- Discard checkbox (edit mode + NG only) -->
+        <div class="form-group" id="discardSection" style="display:none;">
+            <label style="display:flex; align-items:center; gap:10px; font-weight:normal;">
+                <input type="checkbox" id="scrap_isdiscard" style="width:20px; height:20px;">
+                <span>ทิ้งแล้ว (Discarded)</span>
+            </label>
+        </div>
+
         <!-- Entry photo upload (hidden by JS in checker mode) -->
         <div class="form-group" id="entryPhotoSection">
             <label class="photo-upload" for="photo_upload">
@@ -514,7 +522,7 @@
                 <div class="subtext" id="photoSubtext">(JPG, PNG 1 รูป) <span class="required" id="photoRequiredStar">*</span></div>
                 <div class="subtext" style="color: #e74c3c; margin-top: 8px;" id="photoRequired">*ต้องถ่ายรูป*</div>
                 <img id="photoPreview" style="display:none; max-width:100%; max-height:300px; border-radius:8px; margin-top:10px;" />
-                <input type="file" id="photo_upload" accept="image/jpeg,image/png" required>
+                <input type="file" id="photo_upload" accept="image/*" required>
             </label>
         </div>
 
@@ -527,7 +535,8 @@
 
             <div class="form-group">
                 <label>ผู้อนุมัติ</label>
-                <input type="text" id="approver" value="@ViewData["name_en"]" disabled>
+                <input type="text" value="@ViewData["name_en"]" disabled>
+                <input type="hidden" id="approver" value="@ViewData["employee_id"]">
             </div>
         </div>
 
@@ -544,7 +553,7 @@
                     <div class="text" id="checkerPhotoText">แตะเพื่อถ่ายรูป</div>
                     <div class="subtext">(JPG, PNG 1 รูป) <span class="required" id="checkerRequiredStar" style="display:none;">*</span></div>
                     <img id="checkerPhotoPreview" style="display:none; max-width:100%; max-height:300px; border-radius:8px; margin-top:10px;" />
-                    <input type="file" id="checker_photo_upload" accept="image/jpeg,image/png">
+                    <input type="file" id="checker_photo_upload" accept="image/*">
                 </label>
             </div>
         </div>
@@ -695,6 +704,10 @@
                     document.getElementById('scenario').addEventListener('change', () => {
                         const dept = document.getElementById('dept').value;
                         const category = document.getElementById('scenario').value;
+                        const discardSection = document.getElementById('discardSection');
+                        if (ScrapDataEntry.data.isEditMode) {
+                            discardSection.style.display = category === 'NG' ? '' : 'none';
+                        }
                         this.loadByDeptAndCategory(dept, category);
                     });
                 },
@@ -850,6 +863,10 @@
                     // ---------- scenario & dept ----------
                     const scenarioVal = d.scrap_category || '';
                     document.getElementById('scenario').value = scenarioVal;
+                    if (ScrapDataEntry.data.isEditMode && scenarioVal === 'NG') {
+                        document.getElementById('discardSection').style.display = '';
+                        document.getElementById('scrap_isdiscard').checked = !!d.scrap_isdiscard;
+                    }
                     document.getElementById('dept').value = d.dept || '';
 
                     ScrapDataEntry.dropdown.loadByDept(d.dept, function () {
@@ -1055,6 +1072,9 @@
                     formData.append('container_id', document.getElementById('container_id').value);
                     formData.append('remark',       document.getElementById('remark').value);
                     formData.append('approver',     document.getElementById('approver').value);
+                    if (ScrapDataEntry.data.isEditMode) {
+                        formData.append('scrap_isdiscard', document.getElementById('scrap_isdiscard').checked ? 'true' : 'false');
+                    }
 
                     const photoFile = document.getElementById('photo_upload');
                     if (photoFile && photoFile.files[0]) formData.append('photo', photoFile.files[0]);
