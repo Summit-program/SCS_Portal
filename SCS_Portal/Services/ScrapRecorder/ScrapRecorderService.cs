@@ -3,6 +3,9 @@ using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Models.ScrapRecorder;
 using Microsoft.EntityFrameworkCore;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
+using SixLabors.ImageSharp.Formats.Webp;
 
 namespace SCS_Portal.Services.ScrapRecorder
 {
@@ -29,18 +32,25 @@ namespace SCS_Portal.Services.ScrapRecorder
         private async Task<string> SavePhotoAsync(IFormFile photo)
         {
             var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "ScrapImages");
-            if (!Directory.Exists(uploadPath))
-            {
-                Directory.CreateDirectory(uploadPath);
-            }
+            if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
 
-            var fileName = Guid.NewGuid().ToString() + Path.GetExtension(photo.FileName);
+            var fileName = Guid.NewGuid().ToString() + ".webp";
             var filePath = Path.Combine(uploadPath, fileName);
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await photo.CopyToAsync(stream);
-            }
+
+            using var image = await Image.LoadAsync(photo.OpenReadStream());
+
+            if (image.Width > 1280 || image.Height > 1280)
+                image.Mutate(x => x.Resize(new ResizeOptions
+                {
+                    Size = new Size(1280, 1280),
+                    Mode = ResizeMode.Max
+                }));
+
+            image.Mutate(x => x.AutoOrient());
+
+            await image.SaveAsWebpAsync(filePath, new WebpEncoder { Quality = 75 });
+
             return $"Images/ScrapImages/{fileName}";
-        }   
+        }    
     }
 }
