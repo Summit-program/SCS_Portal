@@ -20,7 +20,7 @@ namespace SCS_Portal.Services.SharedServices
             _employeeLookup = employeeLookup;
         }
 
-        public NotificationCounts GetNotificationCounts(string? employeeId, bool isAdmin, bool isApprover, bool isGA)
+        public NotificationCounts GetNotificationCounts(string? employeeId, bool isAdmin, bool isApprover, bool isGA, bool isScrapChecker = false)
         {
             var counts = new NotificationCounts();
             var now = DateTime.Now;
@@ -111,6 +111,12 @@ namespace SCS_Portal.Services.SharedServices
                         && now > b.car_booking_to
                         && b.car_booking_request_status == booking_request_status_type.approved
                         && b.emp_id == currentEmpId);
+            }
+
+            if (isScrapChecker)
+            {
+                counts.ScrapPendingNoti = _s1context.TrnScrap
+                    .Count(s => s.scrap_status == Models.Enums.scrap_status.pending);
             }
 
             return counts;

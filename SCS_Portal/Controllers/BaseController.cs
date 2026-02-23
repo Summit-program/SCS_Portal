@@ -161,9 +161,10 @@ namespace SCS_Portal.Controllers
             var isApprover = ViewData["IsApprover"] is bool val && val;
             var isAdmin = ViewData["role"]?.ToString() == AppConstants.Roles.Admin;
             var isGA = ViewData["dept"]?.ToString() == AppConstants.Departments.GA;
+            var isScrapChecker = ViewData["isScrap"] is bool scrapVal && scrapVal;
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
-            var counts = NotificationService.GetNotificationCounts(employeeId, isAdmin, isApprover, isGA);
+            var counts = NotificationService.GetNotificationCounts(employeeId, isAdmin, isApprover, isGA, isScrapChecker);
 
             ViewBag.pendingBookingNoti = counts.PendingBookingNoti;
             ViewBag.carPendingBookingNoti = counts.CarPendingBookingNoti;
@@ -171,6 +172,7 @@ namespace SCS_Portal.Controllers
             ViewBag.carNotReturnedNoti = counts.CarNotReturnedNoti;
             ViewBag.pendingCarAdmin = counts.PendingCarAdmin;
             ViewBag.countUserCarNotReturned = counts.CountUserCarNotReturned;
+            ViewBag.scrapPendingNoti = counts.ScrapPendingNoti;
         }
 
         protected void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
