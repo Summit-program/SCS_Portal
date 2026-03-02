@@ -84,6 +84,25 @@
                 <option value="">-- เลือกแผนกและประเภทก่อน --</option>
             </select>
         </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ผู้ตรวจ (ภาษาอังกฤษ)</label>
+            <input type="text" class="form-control form-control-sm" id="filterChecker" placeholder="Search checker...">
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ทิ้งแล้ว</label>
+            <select class="form-select form-select-sm" id="filterIsDiscard">
+                <option value="">-- ทั้งหมด --</option>
+                <option value="true">Yes - ทิ้งแล้ว</option>
+                <option value="false">No - ยังไม่ทิ้ง</option>
+            </select>
+        </div>
+        <div class="form-group col-md-3 d-flex flex-column justify-content-end">
+            <label class="form-label">ค้นหาในตาราง (Search records)</label>
+            <div class="input-group input-group-sm">
+                <input type="text" class="form-control" placeholder="Search records..." id="myScrapSearch">
+                <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+            </div>
+        </div>
     </div>
     <div class="d-flex gap-2 mt-3 justify-content-center">
         <button type="button" class="btn btn-primary btn-sm" onclick="MyScrap.filters.apply()">
@@ -421,6 +440,9 @@
                     const category = document.getElementById('filterCategory').value;
                     const partName = document.getElementById('filterPartName').value;
                     const reason = document.getElementById('filterReason').value;
+                    const checkerName = document.getElementById('filterChecker').value;
+                    const isDiscard = document.getElementById('filterIsDiscard').value;
+                    const searchText = document.getElementById('myScrapSearch').value;
 
                     MyScrap.data.currentFilters = {
                         ...(fromDate && { fromDate }),
@@ -431,12 +453,16 @@
                         ...(machineId && { machineId }),
                         ...(category && { category }),
                         ...(partName && { partName }),
-                        ...(reason && { reason })
+                        ...(reason && { reason }),
+                        ...(checkerName && { checkerName }),
+                        ...(isDiscard && { isDiscard }),
+                        ...(searchText && { searchText })
                     };
 
                     // Save filters to sessionStorage
                     sessionStorage.setItem('myScrapFilters', JSON.stringify({
-                        fromDate, toDate, fromTime, toTime, dept, machineId, category, partName, reason
+                        fromDate, toDate, fromTime, toTime, dept, machineId, category, partName, reason,
+                        checkerName, isDiscard, searchText
                     }));
 
                     this.loadTables();
@@ -520,6 +546,9 @@
                     document.getElementById('filterPartName').value = '';
                     document.getElementById('filterReason').innerHTML = '<option value="">-- เลือกแผนกและประเภทก่อน --</option>';
                     document.getElementById('filterReason').disabled = true;
+                    document.getElementById('filterChecker').value = '';
+                    document.getElementById('filterIsDiscard').value = '';
+                    document.getElementById('myScrapSearch').value = '';
                     document.getElementById('filterFromDate').removeAttribute('max');
                     document.getElementById('filterToDate').removeAttribute('min');
                     document.getElementById('filterFromTime').removeAttribute('max');
@@ -554,6 +583,9 @@
                         if (f.toTime) document.getElementById('filterToTime').value = f.toTime;
                         if (f.category) document.getElementById('filterCategory').value = f.category;
                         if (f.partName) document.getElementById('filterPartName').value = f.partName;
+                        if (f.checkerName) document.getElementById('filterChecker').value = f.checkerName;
+                        if (f.isDiscard) document.getElementById('filterIsDiscard').value = f.isDiscard;
+                        if (f.searchText) document.getElementById('myScrapSearch').value = f.searchText;
 
                         if (f.dept) {
                             document.getElementById('filterDept').value = f.dept;

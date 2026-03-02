@@ -92,6 +92,21 @@
             <label class="form-label">ชื่อผู้บันทึก (ภาษาอังกฤษ)</label>
             <input type="text" class="form-control form-control-sm" id="filterRecorder" placeholder="Search recorder...">
         </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ทิ้งแล้ว</label>
+            <select class="form-select form-select-sm" id="filterIsDiscard">
+                <option value="">-- ทั้งหมด --</option>
+                <option value="true">Yes - ทิ้งแล้ว</option>
+                <option value="false">No - ยังไม่ทิ้ง</option>
+            </select>
+        </div>
+        <div class="form-group col-md-3 d-flex flex-column justify-content-end">
+            <label class="form-label">ค้นหาในตาราง (Search records)</label>
+            <div class="input-group input-group-sm">
+                <input type="text" class="form-control" placeholder="Search records..." id="scrapCheckerSearch">
+                <div class="btn btn-dark"><i class="bi bi-search"></i></div>
+            </div>
+        </div>
     </div>
     <div class="d-flex gap-2 mt-3 justify-content-center">
         <button type="button" class="btn btn-primary btn-sm" onclick="ScrapChecker.filters.apply()">
@@ -105,6 +120,9 @@
         </button>
         <button type="button" class="btn btn-warning btn-sm" id="btnUpdateMemo" style="display:none;" onclick="ScrapChecker.memo.open()">
             <i class="bi bi-pencil-square"></i> Update MEMO
+        </button>
+        <button type="button" class="btn btn-info btn-sm text-white" id="btnUpdateDiscard" style="display:none;" onclick="ScrapChecker.discard.open()">
+            <i class="bi bi-check2-square"></i> แก้ไข การทิ้ง
         </button>
     </div>
 </div>
@@ -202,6 +220,7 @@
                     <dt-th sortable>Reason</dt-th>
                     <dt-th sortable>Recorder</dt-th>
                     <dt-th>Checker</dt-th>
+                    <dt-th>ทิ้งแล้ว</dt-th>
                     <dt-th>Memo</dt-th>
                     <dt-th>Actions</dt-th>
                 </tr>
@@ -229,6 +248,32 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-warning" onclick="ScrapChecker.memo.save()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Update Discard Modal -->
+<div class="modal fade" id="discardModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header" style="background: #032737; color: #fff;">
+                <h5 class="modal-title"><i class="bi bi-check2-square"></i> แก้ไข การทิ้ง</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-2">Selected: <strong id="discardSelectedCount">0</strong> row(s)</p>
+                <div class="mb-3">
+                    <label class="form-label">ทิ้งแล้ว (Is Discard)</label>
+                    <select class="form-select" id="discardInput">
+                        <option value="true">Yes - ทิ้งแล้ว</option>
+                        <option value="false">No - ยังไม่ทิ้ง</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-info text-white" onclick="ScrapChecker.discard.save()">Save</button>
             </div>
         </div>
     </div>
@@ -470,6 +515,8 @@
                     const partName = document.getElementById('filterPartName').value;
                     const reason = document.getElementById('filterReason').value;
                     const recorder = document.getElementById('filterRecorder').value;
+                    const isDiscard = document.getElementById('filterIsDiscard').value;
+                    const searchText = document.getElementById('scrapCheckerSearch').value;
 
                     ScrapChecker.data.currentFilters = {
                         ...(fromDate && { fromDate }),
@@ -481,12 +528,14 @@
                         ...(category && { category }),
                         ...(partName && { partName }),
                         ...(reason && { reason }),
-                        ...(recorder && { recorderName: recorder })
+                        ...(recorder && { recorderName: recorder }),
+                        ...(isDiscard !== '' && { isDiscard }),
+                        ...(searchText && { searchText })
                     };
 
                     // Save filters to sessionStorage
                     sessionStorage.setItem('scrapCheckerFilters', JSON.stringify({
-                        fromDate, toDate, fromTime, toTime, dept, machineId, category, partName, reason, recorder
+                        fromDate, toDate, fromTime, toTime, dept, machineId, category, partName, reason, recorder, isDiscard, searchText
                     }));
 
                     this.loadTables();
@@ -559,6 +608,7 @@
                                     <td>${escapeHtml(item.scrap_reason)}</td>
                                     <td>${escapeHtml(item.recorder_name)}</td>
                                     <td>${item.checker_name}</td>
+                                    <td>${item.scrap_isdiscard != null ? (item.scrap_isdiscard ? '<span class="badge bg-success">Yes</span>' : '<span class="badge bg-secondary">No</span>') : ''}</td>
                                     <td>${item.scrap_memo || ''}</td>
                                     <td>${printBtn}${editBtn}${delBtn}</td>
                                 `;
@@ -582,6 +632,8 @@
                     document.getElementById('filterReason').innerHTML = '<option value="">-- เลือกแผนกและประเภทก่อน --</option>';
                     document.getElementById('filterReason').disabled = true;
                     document.getElementById('filterRecorder').value = '';
+                    document.getElementById('filterIsDiscard').value = '';
+                    document.getElementById('scrapCheckerSearch').value = '';
                     document.getElementById('filterFromDate').removeAttribute('max');
                     document.getElementById('filterToDate').removeAttribute('min');
                     document.getElementById('filterFromTime').removeAttribute('max');
@@ -617,6 +669,8 @@
                         if (f.category) document.getElementById('filterCategory').value = f.category;
                         if (f.partName) document.getElementById('filterPartName').value = f.partName;
                         if (f.recorder) document.getElementById('filterRecorder').value = f.recorder;
+                        if (f.isDiscard !== undefined && f.isDiscard !== '') document.getElementById('filterIsDiscard').value = f.isDiscard;
+                        if (f.searchText) document.getElementById('scrapCheckerSearch').value = f.searchText;
 
                         // Restore dept, then load machines + reasons, then apply
                         if (f.dept) {
@@ -675,12 +729,14 @@
                         if (tabTrigger) new bootstrap.Tab(tabTrigger).show();
                     }
                     const memoBtn = document.getElementById('btnUpdateMemo');
-                    if (activeTab === '#approved') memoBtn.style.display = '';
+                    const discardBtn = document.getElementById('btnUpdateDiscard');
+                    if (activeTab === '#approved') { memoBtn.style.display = ''; discardBtn.style.display = ''; }
                     document.querySelectorAll('#scrapTabs button[data-bs-toggle="tab"]').forEach(btn => {
                         btn.addEventListener('shown.bs.tab', e => {
                             const target = e.target.getAttribute('data-bs-target');
                             sessionStorage.setItem('scrapCheckerActiveTab', target);
                             memoBtn.style.display = target === '#approved' ? '' : 'none';
+                            discardBtn.style.display = target === '#approved' ? '' : 'none';
                         });
                     });
                 }
@@ -872,10 +928,10 @@
                 const totalKheeWeight = document.getElementById('totalKheeWeight').value || '-';
                 const totalWeight = document.getElementById('totalWeight').value || '-';
 
-                const allHeaders = ['ID', 'Date', 'Status', 'Dept', 'Machine', 'Category', 'Part', 'LOT', 'WOC',
-                    'Total Weight', 'Tare Weight', 'Tray Weight', 'Net Weight', 'NG Weight/pcs', 'NG Qty',
-                    'Reason', 'Container ID', 'Remark', 'Recorder', 'Checker',
-                    'Is Discard', 'Discard Date', 'Memo', 'Created Date', 'Modified Date'];
+                const allHeaders = ['รหัส', 'วันที่', 'สถานะ', 'แผนก', 'เครื่องจักร', 'ประเภท', 'ชื่อ Part', 'LOT', 'WOC',
+                    'น้ำหนักรวม (kg)', 'น้ำหนักภาชนะ (kg)', 'น้ำหนักถาด (kg)', 'น้ำหนัก NG/Scrap (kg)', 'น้ำหนักชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
+                    'เหตุผล', 'Container ID', 'หมายเหตุ', 'ผู้บันทึก', 'ผู้ตรวจสอบ',
+                    'ทิ้งแล้ว', 'วันที่ทิ้ง', 'บันทึกเพิ่มเติม', 'วันที่สร้าง', 'วันที่แก้ไข'];
 
                 function rowToArray(item) {
                     return [
@@ -886,7 +942,7 @@
                         item.scrap_weight || '', item.scrap_ng_weight || '', item.scrap_ng_quantity || '',
                         item.scrap_reason || '', item.scrap_container_id || '', item.scrap_remark || '',
                         item.recorder_name || '', item.checker_name || '',
-                        item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'Yes' : 'No') : '',
+                        item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'ทิ้งแล้ว' : 'ยังไม่ทิ้ง') : '',
                         item.scrap_ng_discard_date || '', item.scrap_memo || '',
                         item.created_date || '', item.modified_date || ''
                     ];
@@ -1042,10 +1098,10 @@
                     }
                 }
 
-                const allHeaders = ['ID', 'Date', 'Status', 'Dept', 'Machine', 'Category', 'Part', 'LOT', 'WOC',
-                    'Total Weight', 'Tare Weight', 'Tray Weight', 'Net Weight', 'NG Weight/pcs', 'NG Qty',
-                    'Reason', 'Container ID', 'Remark', 'Recorder', 'Checker',
-                    'Is Discard', 'Discard Date', 'Memo', 'Created Date', 'Modified Date'];
+                const allHeaders = ['รหัส', 'วันที่', 'สถานะ', 'แผนก', 'เครื่องจักร', 'ประเภท', 'ชื่อ Part', 'LOT', 'WOC',
+                    'น้ำหนักรวม (kg)', 'น้ำหนักภาชนะ (kg)', 'น้ำหนักถาด (kg)', 'น้ำหนัก NG/Scrap (kg)', 'น้ำหนักชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
+                    'เหตุผล', 'Container ID', 'หมายเหตุ', 'ผู้บันทึก', 'ผู้ตรวจสอบ',
+                    'ทิ้งแล้ว', 'วันที่ทิ้ง', 'บันทึกเพิ่มเติม', 'วันที่สร้าง', 'วันที่แก้ไข'];
 
                 function rowToArray(item) {
                     return [
@@ -1056,7 +1112,7 @@
                         item.scrap_weight || '', item.scrap_ng_weight || '', item.scrap_ng_quantity || '',
                         item.scrap_reason || '', item.scrap_container_id || '', item.scrap_remark || '',
                         item.recorder_name || '', item.checker_name || '',
-                        item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'Yes' : 'No') : '',
+                        item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'ทิ้งแล้ว' : 'ยังไม่ทิ้ง') : '',
                         item.scrap_ng_discard_date || '', item.scrap_memo || '',
                         item.created_date || '', item.modified_date || ''
                     ];
@@ -1187,10 +1243,48 @@
                 }
             },
 
+            discard: {
+                open: function() {
+                    const checked = document.querySelectorAll('.memo-select:checked');
+                    if (checked.length === 0) {
+                        Swal.fire({ icon: 'warning', title: 'No rows selected', text: 'Please select at least one row.' });
+                        return;
+                    }
+                    document.getElementById('discardSelectedCount').textContent = checked.length;
+                    document.getElementById('discardInput').value = 'true';
+                    new bootstrap.Modal(document.getElementById('discardModal')).show();
+                },
+                save: function() {
+                    const ids = Array.from(document.querySelectorAll('.memo-select:checked')).map(cb => parseInt(cb.dataset.id));
+                    const isDiscard = document.getElementById('discardInput').value === 'true';
+                    fetch('/api/scrap/update-discard', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ids, isDiscard })
+                    })
+                    .then(r => r.json())
+                    .then(result => {
+                        bootstrap.Modal.getInstance(document.getElementById('discardModal')).hide();
+                        if (result.success) {
+                            Swal.fire({ icon: 'success', title: 'Updated', text: `Updated ${result.updated} row(s).`, timer: 1500, showConfirmButton: false });
+                            ScrapChecker.filters.apply();
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: result.message });
+                        }
+                    })
+                    .catch(() => Swal.fire({ icon: 'error', title: 'Error', text: 'เกิดข้อผิดพลาด' }));
+                }
+            },
+
+            search: {
+                init: function() {}
+            },
+
             init: function() {
                 this.tabs.init();
                 this.filters.init();
                 this.actions.init();
+                this.search.init();
                 this.filters.restore();
             }
         };

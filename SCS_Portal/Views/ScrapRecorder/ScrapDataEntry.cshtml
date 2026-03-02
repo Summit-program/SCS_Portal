@@ -710,10 +710,7 @@
                     document.getElementById('scenario').addEventListener('change', () => {
                         const dept = document.getElementById('dept').value;
                         const category = document.getElementById('scenario').value;
-                        const discardSection = document.getElementById('discardSection');
-                        if (ScrapDataEntry.data.isEditMode) {
-                            discardSection.style.display = category === 'NG' ? '' : 'none';
-                        }
+                        document.getElementById('discardSection').style.display = category === 'NG' ? '' : 'none';
                         this.loadByDeptAndCategory(dept, category);
                     });
                 },
@@ -1046,6 +1043,9 @@
                         successMsg = 'บันทึกข้อมูลสำเร็จ';
                     }
 
+                    const submitBtn = document.querySelector('button[type="submit"]');
+                    if (submitBtn) { submitBtn.disabled = true; submitBtn.style.opacity = '0.6'; }
+
                     $.ajax({
                         url, type: 'POST', data: formData, processData: false, contentType: false,
                                 success: res => {
@@ -1071,13 +1071,18 @@
                                                 if (text) text.textContent = 'แตะเพื่อถ่ายรูป';
                                                 const req = document.getElementById('photoRequired');
                                                 if (req) req.style.display = '';
+                                                if (submitBtn) { submitBtn.disabled = false; submitBtn.style.opacity = ''; }
                                             });
                                     }
                                 } else {
                                     Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
+                                    if (submitBtn) { submitBtn.disabled = false; submitBtn.style.opacity = ''; }
                                 }
                             },
-                        error: () => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'An error occurred. Contact IT Admin' })
+                        error: () => {
+                            Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'An error occurred. Contact IT Admin' });
+                            if (submitBtn) { submitBtn.disabled = false; submitBtn.style.opacity = ''; }
+                        }
                     });
                 },
                 appendAllFields: function (formData) {
@@ -1097,9 +1102,7 @@
                     formData.append('container_id', document.getElementById('container_id').value);
                     formData.append('remark',       document.getElementById('remark').value);
                     formData.append('approver',     document.getElementById('approver').value);
-                    if (ScrapDataEntry.data.isEditMode) {
-                        formData.append('scrap_isdiscard', document.getElementById('scrap_isdiscard').checked ? 'true' : 'false');
-                    }
+                    formData.append('scrap_isdiscard', document.getElementById('scrap_isdiscard').checked ? 'true' : 'false');
 
                     const photoFile = document.getElementById('photo_upload');
                     if (photoFile && photoFile.files[0]) formData.append('photo', photoFile.files[0]);

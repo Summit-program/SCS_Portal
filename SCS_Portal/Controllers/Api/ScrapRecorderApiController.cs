@@ -42,7 +42,10 @@ namespace SCS_Portal.Controllers.Api
             string? category = null,
             string? partName = null,
             string? reason = null,
-            string? recorderName = null)
+            string? recorderName = null,
+            string? checkerName = null,
+            string? searchText = null,
+            string? isDiscard = null)
         {
             try
             {
@@ -53,7 +56,7 @@ namespace SCS_Portal.Controllers.Api
 
                 var query = ApplyFilters(
                     _s1context.TrnScrap.AsNoTracking().Where(s => s.scrap_status == statusType),
-                    fromDate, toDate, fromTime, toTime, dept, machineId, empId, category, partName, reason, recorderName);
+                    fromDate, toDate, fromTime, toTime, dept, machineId, empId, category, partName, reason, recorderName, checkerName, searchText, isDiscard);
 
                 var result = _dataTableService.Query(query, page, pageSize, sortCol, sortDir);
                 var scraps = result.Data;
@@ -155,11 +158,14 @@ namespace SCS_Portal.Controllers.Api
             string? category = null,
             string? partName = null,
             string? reason = null,
-            string? recorderName = null)
+            string? recorderName = null,
+            string? checkerName = null,
+            string? searchText = null,
+            string? isDiscard = null)
         {
             try
             {
-                var query = ApplyFilters(_s1context.TrnScrap.AsNoTracking(), fromDate, toDate, fromTime, toTime, dept, machineId, empId, category, partName, reason, recorderName);
+                var query = ApplyFilters(_s1context.TrnScrap.AsNoTracking(), fromDate, toDate, fromTime, toTime, dept, machineId, empId, category, partName, reason, recorderName, checkerName, searchText, isDiscard);
 
                 var totalRecord = query.Count();
                 var totalNGWeight = query.Where(s => s.scrap_category == scrap_category.NG).Sum(s => s.scrap_weight ?? 0);
@@ -188,7 +194,7 @@ namespace SCS_Portal.Controllers.Api
             string? fromDate, string? toDate, string? fromTime, string? toTime,
             string? dept, int? machineId,
             string? empId, string? category, string? partName, string? reason,
-            string? recorderName = null)
+            string? recorderName = null, string? checkerName = null, string? searchText = null, string? isDiscard = null)
         {
             if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, out var from))
                 query = query.Where(s => s.scrap_date >= from);
@@ -240,6 +246,47 @@ namespace SCS_Portal.Controllers.Api
                 query = query.Where(s => matchingEmpIds.Contains(s.scrap_emp_id));
             }
 
+            if (!string.IsNullOrEmpty(checkerName))
+            {
+                var matchingCheckerIds = _tigercontext.PNT_Person
+                    .Where(p => p.PersonCode != null && (p.FnameE + " " + p.LnameE).Contains(checkerName))
+                    .Select(p => p.PersonCode!)
+                    .ToList();
+                query = query.Where(s => s.scrap_emp_id_checker != null && matchingCheckerIds.Contains(s.scrap_emp_id_checker));
+            }
+
+            if (!string.IsNullOrWhiteSpace(isDiscard) && bool.TryParse(isDiscard, out var isDiscardBool))
+                query = query.Where(s => s.scrap_isdiscard == isDiscardBool);
+
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                var matchingMachineIds = _s1context.MasMapWorkCenter
+                    .Where(m => m.map_work_center_machine.Contains(searchText))
+                    .Select(m => m.map_work_center_id)
+                    .ToList();
+
+                var matchingEmpIds = _tigercontext.PNT_Person
+                    .Where(p => p.PersonCode != null && (p.FnameE + " " + p.LnameE).Contains(searchText))
+                    .Select(p => p.PersonCode!)
+                    .ToList();
+
+                bool hasCatMatch = Enum.TryParse<scrap_category>(searchText, true, out var searchCat);
+                bool hasIdMatch = int.TryParse(searchText, out var searchId);
+
+                query = query.Where(s =>
+                    (s.scrap_part != null && s.scrap_part.Contains(searchText)) ||
+                    (s.scrap_lot != null && s.scrap_lot.Contains(searchText)) ||
+                    (s.scrap_woc != null && s.scrap_woc.Contains(searchText)) ||
+                    (s.scrap_reason != null && s.scrap_reason.Contains(searchText)) ||
+                    (s.scrap_container_id != null && s.scrap_container_id.Contains(searchText)) ||
+                    (s.scrap_remark != null && s.scrap_remark.Contains(searchText)) ||
+                    (s.scrap_memo != null && s.scrap_memo.Contains(searchText)) ||
+                    (hasCatMatch && s.scrap_category == searchCat) ||
+                    (hasIdMatch && s.scrap_id == searchId) ||
+                    matchingMachineIds.Contains(s.map_work_center_id) ||
+                    matchingEmpIds.Contains(s.scrap_emp_id));
+            }
+
             return query;
         }
 
@@ -263,6 +310,8 @@ namespace SCS_Portal.Controllers.Api
                     fromDate, toDate, fromTime, toTime, dept, machineId, null, category, partName, reason, recorderName);
 
                 var scraps = query.ToList();
+
+                bool IsValid(string? s) => !string.IsNullOrEmpty(s) && s != "-";
 
                 // Machine lookup
                 var wcIds = scraps.Select(s => s.map_work_center_id).Distinct().ToList();
@@ -302,13 +351,14 @@ namespace SCS_Portal.Controllers.Api
 
                 // Top 10 weight by part per category
                 var weightByPart = scraps
+                    .Where(s => IsValid(s.scrap_part))
                     .GroupBy(s => new { s.scrap_part, s.scrap_category })
                     .Select(g => new { part = g.Key.scrap_part, category = g.Key.scrap_category.ToString(), weight = g.Sum(s => s.scrap_weight ?? 0) })
                     .ToList();
 
                 // NG weight by part and date (for line chart)
                 var ngPartByDate = scraps
-                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .Where(s => s.scrap_category == scrap_category.NG && IsValid(s.scrap_part))
                     .GroupBy(s => new { Date = s.scrap_date.Date, s.scrap_part })
                     .Select(g => new { date = g.Key.Date.ToString("yyyy-MM-dd"), part = g.Key.scrap_part, weight = g.Sum(s => s.scrap_weight ?? 0) })
                     .OrderBy(x => x.date)
@@ -329,35 +379,35 @@ namespace SCS_Portal.Controllers.Api
 
                 // NG quantity by part
                 var ngQtyByPart = scraps
-                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .Where(s => s.scrap_category == scrap_category.NG && IsValid(s.scrap_part))
                     .GroupBy(s => s.scrap_part)
                     .Select(g => new { part = g.Key, qty = g.Sum(s => s.scrap_ng_quantity ?? 0) })
                     .ToList();
 
                 // Total weight by reason (NG)
                 var ngWeightByReason = scraps
-                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .Where(s => s.scrap_category == scrap_category.NG && IsValid(s.scrap_reason))
                     .GroupBy(s => s.scrap_reason)
                     .Select(g => new { reason = g.Key, totalWeight = g.Sum(s => s.scrap_total_weight) })
                     .ToList();
 
                 // Total weight by reason (Scrap)
                 var scrapWeightByReason = scraps
-                    .Where(s => s.scrap_category == scrap_category.Scrap)
+                    .Where(s => s.scrap_category == scrap_category.Scrap && IsValid(s.scrap_reason))
                     .GroupBy(s => s.scrap_reason)
                     .Select(g => new { reason = g.Key, totalWeight = g.Sum(s => s.scrap_total_weight) })
                     .ToList();
 
                 // Total weight by reason (ขี้กลึง)
                 var kheeWeightByReason = scraps
-                    .Where(s => s.scrap_category == scrap_category.ขี้กลึง)
+                    .Where(s => s.scrap_category == scrap_category.ขี้กลึง && IsValid(s.scrap_reason))
                     .GroupBy(s => s.scrap_reason)
                     .Select(g => new { reason = g.Key, totalWeight = g.Sum(s => s.scrap_total_weight) })
                     .ToList();
 
                 // NG quantity by reason
                 var ngQtyByReason = scraps
-                    .Where(s => s.scrap_category == scrap_category.NG)
+                    .Where(s => s.scrap_category == scrap_category.NG && IsValid(s.scrap_reason))
                     .GroupBy(s => s.scrap_reason)
                     .Select(g => new { reason = g.Key, qty = g.Sum(s => s.scrap_ng_quantity ?? 0) })
                     .ToList();

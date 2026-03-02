@@ -1,4 +1,5 @@
-﻿using SCS_Portal.Constants;
+﻿using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Models.ScrapRecorder;
 
@@ -22,6 +23,7 @@ namespace SCS_Portal.Services.ScrapRecorder
         public string? container_id { get; set; }
         public string? remark { get; set; }
         public IFormFile? photo { get; set; }
+        public bool? scrap_isdiscard { get; set; }
     }
     public partial class ScrapRecorderService
     {
@@ -54,6 +56,42 @@ namespace SCS_Portal.Services.ScrapRecorder
             var employeeName = await GetEmployeeNameAsync(employee_id);
             var category = Enum.Parse<scrap_category>(request.scenario);
 
+            // Prevent duplicate submissions: reject if an identical record was created within the last 30 seconds
+            var cutoff    = DateTimeHelper.NowUnspecified.AddSeconds(-60);
+            var scrapDate = DateTimeHelper.ToUnspecified(request.scrap_date);
+            var scrapPart = string.IsNullOrWhiteSpace(request.part_name)    ? null : request.part_name;
+            var scrapLot  = string.IsNullOrWhiteSpace(request.lot_number)   ? null : request.lot_number;
+            var scrapWoc  = string.IsNullOrWhiteSpace(request.woc)          ? null : request.woc;
+            var containerId = string.IsNullOrWhiteSpace(request.container_id) ? null : request.container_id;
+            var scrapRemark = string.IsNullOrWhiteSpace(request.remark)     ? null : request.remark;
+            var totalWeight = request.total_weight > 0 ? request.total_weight : null;
+            var tareWeight  = request.tare_weight  > 0 ? request.tare_weight  : null;
+            var trayWeight  = request.tray_weight  > 0 ? request.tray_weight  : null;
+            var ngWeight    = request.ng_weight    > 0 ? request.ng_weight    : null;
+            var storedScrapWeight = scrapWeight > 0 ? scrapWeight : null;
+            var storedNgQuantity  = ngQuantity  > 0 ? ngQuantity  : null;
+
+            var duplicate = await _s1context.TrnScrap.AnyAsync(s =>
+                s.scrap_emp_id        == employee_id       &&
+                s.map_work_center_id  == request.machine   &&
+                s.scrap_category      == category          &&
+                s.scrap_date          == scrapDate         &&
+                s.scrap_reason        == request.reason    &&
+                s.scrap_part          == scrapPart         &&
+                s.scrap_lot           == scrapLot          &&
+                s.scrap_woc           == scrapWoc          &&
+                s.scrap_total_weight  == totalWeight       &&
+                s.scrap_tare_weight   == tareWeight        &&
+                s.scrap_tray_weight   == trayWeight        &&
+                s.scrap_ng_weight     == ngWeight          &&
+                s.scrap_weight        == storedScrapWeight &&
+                s.scrap_ng_quantity   == storedNgQuantity  &&
+                s.scrap_container_id  == containerId       &&
+                s.scrap_remark        == scrapRemark       &&
+                s.created_date        >= cutoff);
+            if (duplicate)
+                return (false, "ข้อมูลซ้ำ กรุณารอสักครู่แล้วลองใหม่");
+
             var scrap = new TrnScrapModel
             {
                 map_work_center_id = request.machine,
@@ -63,8 +101,8 @@ namespace SCS_Portal.Services.ScrapRecorder
                 scrap_lot = string.IsNullOrWhiteSpace(request.lot_number) ? null : request.lot_number,
                 scrap_woc = string.IsNullOrWhiteSpace(request.woc) ? null : request.woc,
                 scrap_category = category,
-                scrap_isdiscard = category != scrap_category.NG,
-                scrap_ng_discard_date = category != scrap_category.NG ? DateTimeHelper.NowUnspecified : null,
+                scrap_isdiscard = category != scrap_category.NG ? true : (request.scrap_isdiscard ?? false),
+                scrap_ng_discard_date = (category != scrap_category.NG || (request.scrap_isdiscard ?? false)) ? DateTimeHelper.NowUnspecified : null,
                 scrap_total_weight = request.total_weight > 0 ? request.total_weight : null,
                 scrap_tare_weight = request.tare_weight > 0 ? request.tare_weight : null,
                 scrap_tray_weight = request.tray_weight > 0 ? request.tray_weight : null,
