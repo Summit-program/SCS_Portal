@@ -1,9 +1,9 @@
+using SCS_Portal.Models.Base;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace SCS_Portal.Models.Shared
 {
-    public class MasMenuItemModel
+    public class MasMenuItemModel : BaseModel
     {
         [Key]
         public int menu_item_id { get; set; }

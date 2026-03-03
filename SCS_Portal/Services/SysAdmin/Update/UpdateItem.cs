@@ -2,11 +2,12 @@ namespace SCS_Portal.Services.SysAdmin
 {
     public partial class SysAdminService
     {
-        public async Task<(bool success, string message)> UpdateItemAsync(int id, int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder)
+        public async Task<(bool success, string message)> UpdateItemAsync(int id, int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string empId)
         {
             var item = await _s1context.MasMenuItem.FindAsync(id);
             if (item == null) return (false, "Item not found.");
 
+            var name = await GetEmployeeNameAsync(empId);
             item.menu_module_id = moduleId;
             item.menu_item_label = label;
             item.menu_item_controller = controller;
@@ -14,6 +15,8 @@ namespace SCS_Portal.Services.SysAdmin
             item.menu_item_permission_code = string.IsNullOrWhiteSpace(permCode) ? null : permCode;
             item.menu_item_notification = string.IsNullOrWhiteSpace(notification) ? null : notification;
             item.menu_item_sort_order = sortOrder;
+            item.modified_by = name;
+            item.modified_date = DateTime.Now;
 
             await _s1context.SaveChangesAsync();
             return (true, "Item updated.");

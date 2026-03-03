@@ -35,7 +35,8 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var (success, message) = await _sysAdminService.SavePermissionAsync(permission_code, permission_name, menu_module_label, permission_description, permission_isactive);
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
+                var (success, message) = await _sysAdminService.SavePermissionAsync(permission_code, permission_name, menu_module_label, permission_description, permission_isactive, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -59,7 +60,8 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var (success, message) = await _sysAdminService.SavePermissionsAsync(items);
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
+                var (success, message) = await _sysAdminService.SavePermissionsAsync(items, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -128,7 +130,8 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var (success, message) = await _sysAdminService.CreateItemAsync(menu_module_id, menu_item_label, menu_item_controller, menu_item_view, menu_item_permission_code, menu_item_notification, menu_item_sort_order);
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
+                var (success, message) = await _sysAdminService.CreateItemAsync(menu_module_id, menu_item_label, menu_item_controller, menu_item_view, menu_item_permission_code, menu_item_notification, menu_item_sort_order, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -140,7 +143,8 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var (success, message) = await _sysAdminService.UpdateItemAsync(menu_item_id, menu_module_id, menu_item_label, menu_item_controller, menu_item_view, menu_item_permission_code, menu_item_notification, menu_item_sort_order);
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
+                var (success, message) = await _sysAdminService.UpdateItemAsync(menu_item_id, menu_module_id, menu_item_label, menu_item_controller, menu_item_view, menu_item_permission_code, menu_item_notification, menu_item_sort_order, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }

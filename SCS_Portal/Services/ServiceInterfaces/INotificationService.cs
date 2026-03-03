@@ -2,17 +2,24 @@ namespace SCS_Portal.Services.ServiceInterfaces
 {
     public class NotificationCounts
     {
-        public int PendingBookingNoti { get; set; }
-        public int CarPendingBookingNoti { get; set; }
-        public int CarNeedMaintenanceNoti { get; set; }
-        public int CarNotReturnedNoti { get; set; }
-        public int PendingCarAdmin { get; set; }
-        public int CountUserCarNotReturned { get; set; }
-        public int ScrapPendingNoti { get; set; }
+        // System Admin
+        public int AdminNoti { get; set; }
+        public int CarAdminNoti { get; set; }            // carAdminNoti            — all pending + all not returned (admin, no team filter)
+        
+        // Meeting Rooms
+        public int PendingBookingNoti { get; set; }      // pendingBookingNoti      — pending room bookings
+        // Cars
+        public int CarNoti { get; set; }                 // carNoti                 — pending + not returned + maintenance
+        public int CountUserCarNotReturned { get; set; } // countUserCarNotReturned — user's own overdue cars
+        public int CarMaintenance { get; set; }
+        // Scrap
+        public int ScrapPendingNoti { get; set; }        // scrapPendingNoti        — pending scrap checks
+       
+        
     }
 
     public interface INotificationService
     {
-        NotificationCounts GetNotificationCounts(string? employeeId, bool isAdmin, bool isApprover, bool isGA, bool isScrapChecker = false);
+        NotificationCounts GetNotificationCounts(string? employeeId, HashSet<string> perms);
     }
 }

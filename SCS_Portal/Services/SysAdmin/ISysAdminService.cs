@@ -18,14 +18,14 @@ namespace SCS_Portal.Services.SysAdmin
         Task<(bool success, string message)> SaveModuleOrderAsync(List<ModuleOrderItem> items);
 
         // ── Item ─────────────────────────────────────────────────
-        Task<(bool success, string message)> CreateItemAsync(int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder);
-        Task<(bool success, string message)> UpdateItemAsync(int id, int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder);
+        Task<(bool success, string message)> CreateItemAsync(int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string empId);
+        Task<(bool success, string message)> UpdateItemAsync(int id, int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string empId);
         Task<(bool success, string message)> DeleteItemAsync(int id);
         Task<(bool success, string message)> SaveItemOrderAsync(List<ItemOrderItem> items);
 
         // ── Permissions ──────────────────────────────────────────
-        Task<(bool success, string message)> SavePermissionsAsync(List<RolePermissionSaveItem> items);
-        Task<(bool success, string message)> SavePermissionAsync(string permCode, string permName, string menuModuleLabel, string? description, bool isActive);
+        Task<(bool success, string message)> SavePermissionsAsync(List<RolePermissionSaveItem> items, string empId);
+        Task<(bool success, string message)> SavePermissionAsync(string permCode, string permName, string menuModuleLabel, string? description, bool isActive, string empId);
         Task<(bool success, string message)> DeletePermissionAsync(string permCode);
 
         // ── Role ─────────────────────────────────────────────────

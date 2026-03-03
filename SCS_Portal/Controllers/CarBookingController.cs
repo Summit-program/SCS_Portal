@@ -56,39 +56,35 @@ namespace SCS_Portal.Controllers
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             var cars = _s1context.MasCar.ToList();
+            var today = DateOnly.FromDateTime(DateTime.Today);
 
-            // Cars needing maintenance by DATE
-            var carsNeedingMaintenanceDateIds = _s1context.TrnCarBooking
-                .Join(_s1context.MasCar,
-                    booking => booking.car_id,
-                    car => car.car_id,
-                    (booking, car) => new { booking, car })
-                .Where(x => x.booking.car_mileage_after > 0
-                    && x.car.car_next_maintenance.HasValue
-                    && x.car.car_next_maintenance <= DateOnly.FromDateTime(DateTime.Today)
-                    && x.car.car_isactive == true)
-                .Select(x => x.car.car_id)
-                .Distinct()
+            // Cars needing maintenance by DATE — no booking required, just check the date
+            var carsNeedingMaintenanceDateIds = cars
+                .Where(c => c.car_isactive == true
+                    && c.car_next_maintenance.HasValue
+                    && c.car_next_maintenance <= today)
+                .Select(c => c.car_id)
                 .ToList();
 
-            // Cars needing maintenance by MILEAGE
-            var carsNeedingMaintenanceMileageIds = _s1context.TrnCarBooking
-                .Join(_s1context.MasCar,
-                    booking => booking.car_id,
-                    car => car.car_id,
-                    (booking, car) => new { booking, car })
-                .Where(x => x.booking.car_mileage_after > 0
-                    && x.car.car_next_maintenance_mileage.HasValue
-                    && x.booking.car_mileage_after >= x.car.car_next_maintenance_mileage
-                    && x.car.car_isactive == true)
-                .Select(x => x.car.car_id)
-                .Distinct()
+            // Cars needing maintenance by MILEAGE — latest booking mileage OR first_mileage
+            var latestMileages = _s1context.TrnCarBooking
+                .Where(b => b.car_mileage_after > 0)
+                .GroupBy(b => b.car_id)
+                .Select(g => new { CarId = g.Key, MaxMileage = g.Max(b => b.car_mileage_after) })
+                .ToDictionary(x => x.CarId, x => x.MaxMileage);
+
+            var carsNeedingMaintenanceMileageIds = cars
+                .Where(c => c.car_isactive == true && c.car_next_maintenance_mileage.HasValue)
+                .Where(c =>
+                {
+                    var mileage = latestMileages.TryGetValue(c.car_id, out var m) ? m : c.car_first_mileage;
+                    return mileage >= c.car_next_maintenance_mileage;
+                })
+                .Select(c => c.car_id)
                 .ToList();
 
-            // COMBINE both lists (cars needing maintenance by either date OR mileage)
             var carsNeedingMaintenanceIds = carsNeedingMaintenanceDateIds
                 .Union(carsNeedingMaintenanceMileageIds)
-                .Distinct()
                 .ToList();
 
             ViewBag.CarsNeedingMaintenanceIds = carsNeedingMaintenanceIds; // Combined (for table warning icon)
@@ -124,10 +120,10 @@ namespace SCS_Portal.Controllers
                 .FirstOrDefault(p => p.PersonCode == approverEmpId);
 
             if (approverPerson == null)
-            {
                 return RedirectToAction("Login", "Home");
-            }
 
+            ViewData["isCarAdmin"]    = HasPermission("SysAdmin.CarApproval");
+            ViewData["isCarApprover"] = HasPermission("Car.Approve");
             return View();
         }
 

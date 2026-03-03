@@ -1,8 +1,9 @@
+using SCS_Portal.Models.Base;
 using System.ComponentModel.DataAnnotations;
 
 namespace SCS_Portal.Models.Shared
 {
-    public class MasRolePermissionModel
+    public class MasRolePermissionModel : BaseModel
     {
         public int role_id { get; set; }
         public string permission_code { get; set; } = string.Empty;

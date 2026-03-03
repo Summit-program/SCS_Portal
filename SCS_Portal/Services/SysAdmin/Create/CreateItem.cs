@@ -4,8 +4,9 @@ namespace SCS_Portal.Services.SysAdmin
 {
     public partial class SysAdminService
     {
-        public async Task<(bool success, string message)> CreateItemAsync(int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder)
+        public async Task<(bool success, string message)> CreateItemAsync(int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string empId)
         {
+            var name = await GetEmployeeNameAsync(empId);
             _s1context.MasMenuItem.Add(new MasMenuItemModel
             {
                 menu_module_id = moduleId,
@@ -14,7 +15,9 @@ namespace SCS_Portal.Services.SysAdmin
                 menu_item_view = view,
                 menu_item_permission_code = string.IsNullOrWhiteSpace(permCode) ? null : permCode,
                 menu_item_notification = string.IsNullOrWhiteSpace(notification) ? null : notification,
-                menu_item_sort_order = sortOrder
+                menu_item_sort_order = sortOrder,
+                created_by = name,
+                created_date = DateTime.Now
             });
             await _s1context.SaveChangesAsync();
             return (true, "Item created.");

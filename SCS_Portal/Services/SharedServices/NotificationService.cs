@@ -20,105 +20,90 @@ namespace SCS_Portal.Services.SharedServices
             _employeeLookup = employeeLookup;
         }
 
-        public NotificationCounts GetNotificationCounts(string? employeeId, bool isAdmin, bool isApprover, bool isGA, bool isScrapChecker = false)
+        public NotificationCounts GetNotificationCounts(string? employeeId, HashSet<string> perms)
         {
             var counts = new NotificationCounts();
             var now = DateTime.Now;
 
+            bool has(string code) => perms.Contains(code);
+
             int.TryParse(employeeId, out int currentEmpId);
 
-            // Get employee IDs under approver (used by both admin+approver and approver-only)
-            List<int> managedEmpIds = new();
-            if (isApprover && !string.IsNullOrEmpty(employeeId))
-            {
-                var employee = _employeeLookup.GetEmployeeByCode(employeeId);
-                if (employee != null)
-                {
-                    managedEmpIds = _employeeLookup.GetEmployeeIdsUnderApprover(employee.PersonId);
-                }
-            }
-
-            // Get active cars and rooms for filtering
-            var activeCars = _s1context.MasCar.Where(c => c.car_isactive == true).ToList();
+            // Get active cars and rooms
+            var activeCars   = _s1context.MasCar.Where(c => c.car_isactive == true).ToList();
             var activeCarIds = activeCars.Select(c => c.car_id).ToHashSet();
+            var activeRoomIds = _s1context.MasMeetingRoom
+                .Where(r => r.meeting_room_isactive == true)
+                .Select(r => r.meeting_room_id).ToHashSet();
 
-            var activeRooms = _s1context.MasMeetingRoom.Where(r => r.meeting_room_isactive == true).ToList();
-            var activeRoomIds = activeRooms.Select(r => r.meeting_room_id).ToHashSet();
-
-            if (isAdmin)
+            // Pending room bookings
+            if (has("Room.Approve") || has("Room.Manage") || has("SysAdmin.CarApproval"))
             {
-                // Pending room bookings (all)
                 counts.PendingBookingNoti = _s1context.TrnBooking
                     .Count(b => b.booking_request_status == booking_request_status_type.pending
                         && activeRoomIds.Contains(b.meeting_room_id));
+            }
 
-                // Pending car bookings (only those approver manages)
-                if (managedEmpIds.Any())
+            if (has("Car.Approve"))
+            {
+                int pending = 0;
+
+
+                List<int> managedEmpIds = new();
+                if (!string.IsNullOrEmpty(employeeId))
                 {
-                    counts.CarPendingBookingNoti = _s1context.TrnCarBooking
-                        .Count(b => b.car_booking_request_status == booking_request_status_type.pending
-                            && activeCarIds.Contains(b.car_id)
-                            && managedEmpIds.Contains(b.emp_id));
+                    var employee = _employeeLookup.GetEmployeeByCode(employeeId);
+                    if (employee != null)
+                        managedEmpIds = _employeeLookup.GetEmployeeIdsUnderApprover(employee.PersonId);
                 }
 
-                // All pending car bookings for admin panel
-                counts.PendingCarAdmin = _s1context.TrnCarBooking
-                    .Count(b => b.car_booking_request_status == booking_request_status_type.pending);
-
-                // Cars needing maintenance
-                counts.CarNeedMaintenanceNoti = GetMaintenanceCount(activeCars);
-
-                // All overdue car bookings
-                counts.CarNotReturnedNoti = _s1context.TrnCarBooking
-                    .Count(b => b.car_returned_date == null
-                        && now > b.car_booking_to
-                        && b.car_booking_request_status == booking_request_status_type.approved);
-            }
-            else if (isApprover)
-            {
                 if (managedEmpIds.Any())
                 {
-                    // Pending car bookings from managed employees
-                    counts.CarPendingBookingNoti = _s1context.TrnCarBooking
-                        .Count(b => b.car_booking_request_status == booking_request_status_type.pending
-                            && activeCarIds.Contains(b.car_id)
-                            && managedEmpIds.Contains(b.emp_id));
+                    pending = _s1context.TrnCarBooking.Count(b => b.car_booking_request_status == booking_request_status_type.pending
+                        && activeCarIds.Contains(b.car_id)
+                        && managedEmpIds.Contains(b.emp_id));
 
-                    // Overdue from managed employees
-                    counts.CarNotReturnedNoti = _s1context.TrnCarBooking
+                    counts.CarNoti = pending;
+                }
+
+                if (has("Car.Manage"))
+                {
+                    int maintenance = has("Car.Manage")
+                        ? GetMaintenanceCount(activeCars) : 0;
+
+                    counts.CarMaintenance = maintenance;
+                }
+
+                // carAdminNoti — all pending + all not returned (admin-wide, no team filter)
+                if (has("SysAdmin.CarApproval"))
+                {
+                    counts.CarAdminNoti =
+                        _s1context.TrnCarBooking.Count(b => b.car_booking_request_status == booking_request_status_type.pending) +
+                        _s1context.TrnCarBooking.Count(b => b.car_returned_date == null
+                            && now > b.car_booking_to
+                            && b.car_booking_request_status == booking_request_status_type.approved);
+                }
+
+                // adminNoti — module badge = sum of all System Admin item notis
+                counts.AdminNoti = counts.CarAdminNoti;
+
+                // Scrap checker
+                if (has("Scrap.Check"))
+                {
+                    counts.ScrapPendingNoti = _s1context.TrnScrap
+                        .Count(s => s.scrap_status == Models.Enums.scrap_status.pending);
+                }
+
+                // User's own overdue car bookings (everyone)
+                if (currentEmpId > 0)
+                {
+                    counts.CountUserCarNotReturned = _s1context.TrnCarBooking
                         .Count(b => b.car_returned_date == null
                             && now > b.car_booking_to
                             && b.car_booking_request_status == booking_request_status_type.approved
-                            && managedEmpIds.Contains(b.emp_id));
-                }
+                            && b.emp_id == currentEmpId);
+                }     
             }
-            else if (isGA)
-            {
-                // Pending room bookings
-                counts.PendingBookingNoti = _s1context.TrnBooking
-                    .Count(b => b.booking_request_status == booking_request_status_type.pending
-                        && activeRoomIds.Contains(b.meeting_room_id));
-
-                // Cars needing maintenance
-                counts.CarNeedMaintenanceNoti = GetMaintenanceCount(activeCars);
-            }
-
-            // User's own overdue bookings (for all users)
-            if (currentEmpId > 0)
-            {
-                counts.CountUserCarNotReturned = _s1context.TrnCarBooking
-                    .Count(b => b.car_returned_date == null
-                        && now > b.car_booking_to
-                        && b.car_booking_request_status == booking_request_status_type.approved
-                        && b.emp_id == currentEmpId);
-            }
-
-            if (isScrapChecker)
-            {
-                counts.ScrapPendingNoti = _s1context.TrnScrap
-                    .Count(s => s.scrap_status == Models.Enums.scrap_status.pending);
-            }
-
             return counts;
         }
 

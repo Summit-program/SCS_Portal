@@ -78,7 +78,14 @@
 
                 @* LIST VIEW *@
                 <div id="permListView">
-                    <div class="d-flex justify-content-end mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div style="min-width:220px">
+                            <search-picker id="permGroupFilter"
+                                           name="_permGroupFilter"
+                                           none-text="— All Groups —"
+                                           placeholder="Search group..."
+                                           items="@(Model.MenuModuleLabels.Select(l => new SelectListItem(l, l)))"></search-picker>
+                        </div>
                         <button class="btn btn-primary btn-sm" id="addPermBtn">
                             <i class="bi bi-plus-circle me-1"></i> Add Permission
                         </button>
@@ -98,7 +105,7 @@
                                 <tbody>
                                     @foreach (var p in Model.AllPermissions)
                                     {
-                                        <tr>
+                                        <tr data-group="@p.menu_module_label">
                                             <td><code>@p.permission_code</code></td>
                                             <td>@p.permission_name</td>
                                             <td><small class="text-muted">@p.menu_module_label</small></td>
@@ -251,7 +258,19 @@
 
             init: function () {
                 // Reset to list when modal closes
-                document.getElementById('managePermCodesModal').addEventListener('hidden.bs.modal', () => PermCodes.showList());
+                document.getElementById('managePermCodesModal').addEventListener('hidden.bs.modal', () => {
+                    PermCodes.showList();
+                    SearchPicker.clear('permGroupFilter');
+                    document.querySelectorAll('#permListView tbody tr').forEach(r => r.style.display = '');
+                });
+
+                // Group filter
+                document.getElementById('permGroupFilter').addEventListener('change', function () {
+                    const val = this.querySelector('input[type="hidden"]').value;
+                    document.querySelectorAll('#permListView tbody tr').forEach(r => {
+                        r.style.display = (!val || r.dataset.group === val) ? '' : 'none';
+                    });
+                });
 
                 // Add button
                 document.getElementById('addPermBtn').addEventListener('click', () => {
@@ -274,7 +293,6 @@
                     document.getElementById('perm-code').readOnly = true;
                     document.getElementById('perm-code-hint').textContent = 'Code cannot be changed after creation.';
                     document.getElementById('perm-name').value    = btn.dataset.name;
-                    document.getElementById('perm-group').value   = btn.dataset.group;
                     document.getElementById('perm-desc').value     = btn.dataset.desc || '';
                     document.getElementById('perm-active').checked  = btn.dataset.active === 'true';
                     SearchPicker.setValue('perm-group-picker', btn.dataset.group);

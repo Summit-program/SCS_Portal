@@ -4,8 +4,9 @@ namespace SCS_Portal.Services.SysAdmin
     {
         public async Task<(bool success, string message)> SavePermissionAsync(
             string permCode, string permName, string menuModuleLabel,
-            string? description, bool isActive)
+            string? description, bool isActive, string empId)
         {
+            var name = await GetEmployeeNameAsync(empId);
             var existing = await _s1context.MasPermission.FindAsync(permCode);
             if (existing != null)
             {
@@ -13,6 +14,8 @@ namespace SCS_Portal.Services.SysAdmin
                 existing.menu_module_label = menuModuleLabel;
                 existing.permission_description = description;
                 existing.permission_isactive = isActive;
+                existing.modified_by = name;
+                existing.modified_date = DateTime.Now;
             }
             else
             {
@@ -22,7 +25,9 @@ namespace SCS_Portal.Services.SysAdmin
                     permission_name = permName,
                     menu_module_label = menuModuleLabel,
                     permission_description = description,
-                    permission_isactive = isActive
+                    permission_isactive = isActive,
+                    created_by = name,
+                    created_date = DateTime.Now
                 });
             }
 

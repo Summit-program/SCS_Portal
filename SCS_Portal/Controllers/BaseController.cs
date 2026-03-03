@@ -192,22 +192,17 @@ namespace SCS_Portal.Controllers
 
         protected void SetNotification()
         {
-            // Read roles from claims — zero DB hit
-            var isAdmin        = HasPermission("Admin.CarApproval");
-            var isGA           = HasPermission("Room.Manage");
-            var isApprover     = HasPermission("Car.Approve");
-            var isScrapChecker = HasPermission("Scrap.Check");
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            var counts = NotificationService.GetNotificationCounts(employeeId, AllowedPerms);
 
-            var counts = NotificationService.GetNotificationCounts(employeeId, isAdmin, isApprover, isGA, isScrapChecker);
-
-            ViewBag.pendingBookingNoti       = counts.PendingBookingNoti;
-            ViewBag.carPendingBookingNoti    = counts.CarPendingBookingNoti;
-            ViewBag.carNeedMaintenanceNoti   = counts.CarNeedMaintenanceNoti;
-            ViewBag.carNotReturnedNoti       = counts.CarNotReturnedNoti;
-            ViewBag.pendingCarAdmin          = counts.PendingCarAdmin;
-            ViewBag.countUserCarNotReturned  = counts.CountUserCarNotReturned;
-            ViewBag.scrapPendingNoti         = counts.ScrapPendingNoti;
+            ViewBag.adminNoti               = counts.AdminNoti;
+            ViewBag.pendingBookingNoti      = counts.PendingBookingNoti;
+            ViewBag.carNoti                 = counts.CarNoti;
+            ViewBag.carAdminNoti            = counts.CarAdminNoti;
+            ViewBag.carMaintenance          = counts.CarMaintenance;
+            ViewBag.countUserCarNotReturned = counts.CountUserCarNotReturned;
+            ViewBag.scrapPendingNoti        = counts.ScrapPendingNoti;
+            ViewBag.carMaintenance = counts.CarMaintenance;
         }
 
         private void BuildSidebar()
