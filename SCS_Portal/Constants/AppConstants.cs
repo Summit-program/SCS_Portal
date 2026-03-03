@@ -5,14 +5,6 @@ namespace SCS_Portal.Constants
         public const string CarBookingSystem = "Car Booking System";
         public const string MeetingRoomBookingSystem = "Meeting Room Booking System";
 
-        public static class Roles
-        {
-            public const string Admin = "Admin";
-            public const string User = "User";
-            public const string TP_Admin = "TP_Admin";
-            public const string FM_Admin = "FM_Admin";
-            public const string FI_Admin = "FI_Admin";
-        }
         public static class Positions
         {
             public const string Leader = "Leader";
@@ -23,6 +15,15 @@ namespace SCS_Portal.Constants
         public static class Departments
         {
             public const string GA = "General Administration";
+        }
+
+        // Matches seeded role_id values in MasRole table
+        public static class RoleIds
+        {
+            public const int Admin = 1;
+            public const int GA = 2;
+            public const int Approver = 3;
+            public const int ScrapChecker = 4;
         }
     }
 }

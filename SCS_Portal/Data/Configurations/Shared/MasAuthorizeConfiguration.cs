@@ -8,7 +8,11 @@ namespace SCS_Portal.Data.Configurations.Shared
     {
         public void Configure(EntityTypeBuilder<MasAuthorizeModel> builder)
         {
-            // No enum conversions needed
+            builder.ToTable("MasAuthorize");
+            builder.HasOne(a => a.Role)
+                   .WithMany()
+                   .HasForeignKey(a => a.role_id)
+                   .IsRequired(false);
         }
     }
 }

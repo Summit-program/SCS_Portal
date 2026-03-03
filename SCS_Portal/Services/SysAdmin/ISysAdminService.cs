@@ -1,0 +1,39 @@
+using SCS_Portal.Models.Shared;
+
+namespace SCS_Portal.Services.SysAdmin
+{
+    public interface ISysAdminService
+    {
+        // ── Query ────────────────────────────────────────────────
+        ManageMenuVM GetManageMenuVM();
+        ManageAuthorizeVM GetManageAuthorizeVM();
+        PermissionMatrixVM GetPermissionMatrixVM();
+        List<MasRoleModel> GetRoles();
+        List<EmployeeSearchResultVM> SearchEmployee(string q);
+
+        // ── Module ───────────────────────────────────────────────
+        Task<(bool success, string message)> CreateModuleAsync(string label, string icon, string? notification, string empId);
+        Task<(bool success, string message)> UpdateModuleAsync(int id, string label, string icon, int sortOrder, string? notification, bool isActive, string empId);
+        Task<(bool success, string message)> DeleteModuleAsync(int id);
+        Task<(bool success, string message)> SaveModuleOrderAsync(List<ModuleOrderItem> items);
+
+        // ── Item ─────────────────────────────────────────────────
+        Task<(bool success, string message)> CreateItemAsync(int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder);
+        Task<(bool success, string message)> UpdateItemAsync(int id, int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder);
+        Task<(bool success, string message)> DeleteItemAsync(int id);
+        Task<(bool success, string message)> SaveItemOrderAsync(List<ItemOrderItem> items);
+
+        // ── Permissions ──────────────────────────────────────────
+        Task<(bool success, string message)> SavePermissionsAsync(List<RolePermissionSaveItem> items);
+        Task<(bool success, string message)> SavePermissionAsync(string permCode, string permName, string menuModuleLabel, string? description, bool isActive);
+        Task<(bool success, string message)> DeletePermissionAsync(string permCode);
+
+        // ── Role ─────────────────────────────────────────────────
+        Task<(bool success, string message)> SaveRoleAsync(int? roleId, string roleName, bool isActive, string empId);
+        Task<(bool success, string message)> DeleteRoleAsync(int roleId);
+
+        // ── Authorize ────────────────────────────────────────────
+        Task<(bool success, string message)> SaveAuthorizeAsync(string personCode, int roleId, string? email, string? emailGroup, bool isActive);
+        Task<(bool success, string message)> DeleteAuthorizeAsync(decimal personId);
+    }
+}

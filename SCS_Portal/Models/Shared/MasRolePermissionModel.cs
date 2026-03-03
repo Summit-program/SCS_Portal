@@ -1,0 +1,14 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace SCS_Portal.Models.Shared
+{
+    public class MasRolePermissionModel
+    {
+        public int role_id { get; set; }
+        public string permission_code { get; set; } = string.Empty;
+        public bool is_allowed { get; set; } = true;
+
+        public MasRoleModel? Role { get; set; }
+        public MasPermissionModel? Permission { get; set; }
+    }
+}

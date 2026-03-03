@@ -1,0 +1,16 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace SCS_Portal.Models.Shared
+{
+    public class MasPermissionModel
+    {
+        [Key]
+        public string permission_code { get; set; } = string.Empty;
+        public string permission_name { get; set; } = string.Empty;
+        public string menu_module_label { get; set; } = string.Empty;
+        public string? permission_description { get; set; }
+        public bool permission_isactive { get; set; } = true;
+
+        public ICollection<MasRolePermissionModel> RolePermissions { get; set; } = new List<MasRolePermissionModel>();
+    }
+}

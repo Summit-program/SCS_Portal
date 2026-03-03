@@ -5,6 +5,7 @@ using SCS_Portal.Services.MeetingRoomBooking;
 using SCS_Portal.Services.ScrapRecorder;
 using SCS_Portal.Services.ServiceInterfaces;
 using SCS_Portal.Services.SharedServices;
+using SCS_Portal.Services.SysAdmin;
 
 namespace SCS_Portal.Extensions
 {
@@ -20,6 +21,7 @@ namespace SCS_Portal.Extensions
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IScrapRecorderService, ScrapRecorderService>();
-        }                                                                                               
+            services.AddScoped<ISysAdminService, SysAdminService>();
+        }
     }
 }

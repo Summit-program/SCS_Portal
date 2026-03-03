@@ -2,7 +2,6 @@
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
-using SCS_Portal.Filters;
 using SCS_Portal.Models.CarBooking;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Services.CarBooking;
@@ -52,13 +51,9 @@ namespace SCS_Portal.Controllers
             return View(bookings);
         }
 
-        [GAOnly]
         public IActionResult ManageCars()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.CarBookingManagement = "active";
-            ViewBag.manageCars = "active";
 
             var cars = _s1context.MasCar.ToList();
 
@@ -107,9 +102,6 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            ViewBag.CarBookingManagement = "active";
-            ViewBag.carBooking = "active";
-
             var bookings = _s1context.TrnCarBooking.ToList();
             ViewBag.Cars = _s1context.MasCar
                 .Where(c => c.car_isactive == true)
@@ -118,13 +110,9 @@ namespace SCS_Portal.Controllers
             return View(bookings);
         }
 
-        [AdminOrApproverOnly]
         public IActionResult ManageCarApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.CarBookingManagement = "active";
-            ViewBag.manageCarApproval = "active";
 
             var approverEmpId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(approverEmpId))
@@ -146,8 +134,6 @@ namespace SCS_Portal.Controllers
         public IActionResult MyCarBooking()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-            ViewBag.IndexPersonnal = "active";
-            ViewBag.myCarBooking = "active";
 
             var employee_id_str = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employee_id_str) || !int.TryParse(employee_id_str, out int employee_id))

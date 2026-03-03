@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
@@ -7,6 +8,7 @@ using SCS_Portal.Models.Shared;
 using SCS_Portal.Models.Enums;
 using System;
 using System.Diagnostics;
+using System.Security.Claims;
 using SCS_Portal.Helpers;
 using SCS_Portal.Services.Dashboard;
 
@@ -121,29 +123,34 @@ namespace SCS_Portal.Controllers
         }
         public IActionResult Login()
         {
-            // Check if user already has a session
+            // Check session
             var sessionEmployeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (!string.IsNullOrEmpty(sessionEmployeeId))
-            {
-                // User is already logged in via session
                 return RedirectToAction("Index", "Home");
+
+            // Check claims cookie (valid when session expired but auth cookie is still alive)
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var claimsEmpId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!string.IsNullOrEmpty(claimsEmpId))
+                {
+                    HttpContext.Session.SetString(SessionKeys.EmployeeId, claimsEmpId);
+                    return RedirectToAction("Index", "Home");
+                }
             }
 
-            // Check for Remember Me cookie
+            // Check Remember Me cookie
             if (HttpContext.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieEmployeeId)
                 && !string.IsNullOrEmpty(cookieEmployeeId))
             {
-                // Verify the employee still exists in database
                 var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId && e.ResignStatus == true);
                 if (employee != null)
                 {
-                    // Restore session from cookie
                     HttpContext.Session.SetString(SessionKeys.EmployeeId, cookieEmployeeId);
                     return RedirectToAction("Index", "Home");
                 }
                 else
                 {
-                    // Employee not found, delete invalid cookie
                     Response.Cookies.Delete(SessionKeys.EmployeeId);
                 }
             }
@@ -152,50 +159,45 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
-        public IActionResult Logout()
+        public async Task<IActionResult> Logout()
         {
             HttpContext.Session.Clear();
             Response.Cookies.Delete(SessionKeys.EmployeeId);
-
-            // Clear Remember Me cookie
-            if (HttpContext.Request.Cookies.ContainsKey(SessionKeys.EmployeeId))
-            {
-                Response.Cookies.Delete(SessionKeys.EmployeeId);
-            }
-
+            await HttpContext.SignOutAsync("SCSPortalAuth");
             return RedirectToAction("Login", "Home");
         }
 
         [HttpPost]
-        public IActionResult LoginSubmit(string empID, string password, bool rememberMe = false)
+        public async Task<IActionResult> LoginSubmit(string empID, string password, bool rememberMe = false)
         {
             if (string.IsNullOrEmpty(empID) || string.IsNullOrEmpty(password))
-            {
                 return Json(new { success = false, message = "Username or password cannot be empty" });
-            }
 
             var user = _context.PNT_Person.FirstOrDefault(u => u.PersonCode == empID);
 
             if (user == null || user.PersonCode == null || user.ResignStatus == false)
-            {
                 return Json(new { success = false, message = "User not found or inactive" });
-            }
 
             var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
-
             if (userPassword == null)
-            {
                 return Json(new { success = false, message = "Password not found" });
-            }
-
             if (userPassword.Pws != password)
-            {
                 return Json(new { success = false, message = "Invalid password" });
-            }
 
             HttpContext.Session.SetString(SessionKeys.EmployeeId, user.PersonCode);
 
-            // If Remember Me is checked, set a persistent cookie; otherwise clear any old one
+            // Permissions are now loaded from DB/cache per-request in BaseController.
+            // Only bake identity into cookie — no permission claims needed.
+            var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, user.PersonCode) };
+
+            await HttpContext.SignInAsync("SCSPortalAuth",
+                new ClaimsPrincipal(new ClaimsIdentity(claims, "SCSPortalAuth")),
+                new AuthenticationProperties
+                {
+                    IsPersistent = rememberMe,
+                    ExpiresUtc = rememberMe ? DateTimeOffset.UtcNow.AddDays(30) : null
+                });
+
             if (rememberMe)
             {
                 Response.Cookies.Append(SessionKeys.EmployeeId, user.PersonCode, new CookieOptions
@@ -205,7 +207,6 @@ namespace SCS_Portal.Controllers
                     Secure = true,
                     SameSite = SameSiteMode.Lax
                 });
-
             }
 
             return Json(new { success = true, employee_id = user.PersonCode });

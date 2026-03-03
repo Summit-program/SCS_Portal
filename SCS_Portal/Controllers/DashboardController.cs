@@ -25,8 +25,6 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            ViewBag.Reports = "active";
-            ViewBag.meetingRoomAndCarDashboard = "active";
 
             var model = await _dashboardService.GetDashboardAsync(period);
             return View(model);

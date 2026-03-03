@@ -1,8 +1,8 @@
 @{
-    var isGA = ViewData["dept"]?.ToString() == "General Administration";
-    var isAdmin = ViewData["role"]?.ToString() == "Admin";
-    var isApprover = ViewData["IsApprover"] != null && (bool)ViewData["IsApprover"] == true;
-    var isScrap = ViewData["isScrap"] != null && (bool)ViewData["isScrap"] == true;
+    var sidebarMenu = ViewData["SidebarMenu"] as List<SCS_Portal.Models.Shared.SidebarModuleVM>
+                      ?? new List<SCS_Portal.Models.Shared.SidebarModuleVM>();
+
+    string[] palette = { "#017e84", "#714B67", "#4CAF50", "#9C27B0", "#FF9800", "#607D8B", "#E91E63", "#2196F3", "#333" };
 }
 
 <style>
@@ -48,11 +48,6 @@
         font-weight: 600;
         line-height: 1.2;
     }
-    .module-card .module-desc {
-        font-size: 0.7rem;
-        color: #888;
-        line-height: 1.3;
-    }
     .section-title {
         font-size: 0.85rem;
         font-weight: 600;
@@ -75,201 +70,23 @@
     </div>
 </div>
 
-<!-- Personal -->
-<div class="section-title">Personal</div>
-<div class="module-grid" id="moduleGrid">
-
-    <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="Mybooking">
-        <div class="module-icon" style="background: #017e84;">
-            <i class="bi bi-calendar-check"></i>
-        </div>
-        <div class="module-name">My Room Bookings</div>
-        <div class="module-desc">ดูการจองห้องประชุมของฉัน</div>
-    </a>
-
-    <a class="module-card" asp-controller="CarBooking" asp-action="MyCarBooking">
-        <div class="module-icon" style="background: #714B67;">
-            <i class="bi bi-car-front"></i>
-        </div>
-        <div class="module-name">My Car Bookings</div>
-        <div class="module-desc">ดูการจองรถของฉัน</div>
-    </a>
-
-    <a class="module-card" asp-controller="ScrapRecorder" asp-action="MyScrap">
-        <div class="module-icon" style="background: #4CAF50;">
-            <i class="bi bi-trash3"></i>
-        </div>
-        <div class="module-name">My Scrap</div>
-        <div class="module-desc">ดูข้อมูล Scrap ของฉัน</div>
-    </a>
-
-</div>
-
-<!-- Meeting Rooms -->
-<div class="section-title">Meeting Rooms</div>
-<div class="module-grid">
-
-    <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="RoomBooking">
-        <div class="module-icon" style="background: #017e84;">
-            <i class="bi bi-door-open"></i>
-        </div>
-        <div class="module-name">Room Booking</div>
-        <div class="module-desc">จองห้องประชุม</div>
-    </a>
-
-    @if (isGA || isAdmin)
-    {
-        <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="ManageRooms">
-            <div class="module-icon" style="background: #2196F3;">
-                <i class="bi bi-building-gear"></i>
-            </div>
-            <div class="module-name">Manage Rooms</div>
-            <div class="module-desc">จัดการห้องประชุม</div>
-        </a>
-
-        <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="ManageEquipments">
-            <div class="module-icon" style="background: #2196F3;">
-                <i class="bi bi-tools"></i>
-            </div>
-            <div class="module-name">Manage Equipments</div>
-            <div class="module-desc">จัดการอุปกรณ์</div>
-        </a>
-
-        <a class="module-card" asp-controller="MeetingRoomBooking" asp-action="ManageApproval">
-            <div class="module-icon" style="background: #E91E63;">
-                <i class="bi bi-check2-square"></i>
-            </div>
-            <div class="module-name">Room Approval</div>
-            <div class="module-desc">อนุมัติการจองห้อง</div>
-        </a>
-    }
-
-</div>
-
-<!-- Cars -->
-<div class="section-title">Cars</div>
-<div class="module-grid">
-
-    <a class="module-card" asp-controller="CarBooking" asp-action="CarBooking">
-        <div class="module-icon" style="background: #714B67;">
-            <i class="bi bi-car-front-fill"></i>
-        </div>
-        <div class="module-name">Car Booking</div>
-        <div class="module-desc">จองรถ</div>
-    </a>
-
-    @if (isGA || isAdmin)
-    {
-        <a class="module-card" asp-controller="CarBooking" asp-action="ManageCars">
-            <div class="module-icon" style="background: #FF9800;">
-                <i class="bi bi-gear-wide-connected"></i>
-            </div>
-            <div class="module-name">Manage Cars</div>
-            <div class="module-desc">จัดการรถ</div>
-        </a>
-    }
-
-    @if (isGA || isApprover || isAdmin)
-    {
-        <a class="module-card" asp-controller="CarBooking" asp-action="ManageCarApproval">
-            <div class="module-icon" style="background: #E91E63;">
-                <i class="bi bi-clipboard-check"></i>
-            </div>
-            <div class="module-name">Car Approval</div>
-            <div class="module-desc">อนุมัติการจองรถ</div>
-        </a>
-    }
-
-</div>
-
-<!-- Scrap Recorder -->
-<div class="section-title">Scrap Recorder</div>
-<div class="module-grid">
-
-    <a class="module-card" asp-controller="ScrapRecorder" asp-action="ScrapDataEntry">
-        <div class="module-icon" style="background: #4CAF50;">
-            <i class="bi bi-pencil-square"></i>
-        </div>
-        <div class="module-name">Scrap Data Entry</div>
-        <div class="module-desc">บันทึกข้อมูล NG/Scrap</div>
-    </a>
-
-    @if (isScrap)
-    {
-        <a class="module-card" asp-controller="ScrapRecorder" asp-action="ScrapChecker">
-            <div class="module-icon" style="background: #4CAF50;">
-                <i class="bi bi-clipboard-check"></i>
-            </div>
-            <div class="module-name">Scrap Checker</div>
-            <div class="module-desc">ตรวจสอบ NG/Scrap</div>
-        </a>
-
-        <a class="module-card" asp-controller="ScrapRecorder" asp-action="ManageMachineDept">
-            <div class="module-icon" style="background: #607D8B;">
-                <i class="bi bi-cpu"></i>
-            </div>
-            <div class="module-name">Manage Machine & Dept</div>
-            <div class="module-desc">จัดการเครื่องจักร/แผนก</div>
-        </a>
-
-        <a class="module-card" asp-controller="ScrapRecorder" asp-action="ManageScrapReason">
-            <div class="module-icon" style="background: #607D8B;">
-                <i class="bi bi-list-ul"></i>
-            </div>
-            <div class="module-name">Manage Scrap Reason</div>
-            <div class="module-desc">จัดการสาเหตุ Scrap</div>
-        </a>
-    }
-
-</div>
-
-<!-- Reports -->
-<div class="section-title">Reports & Dashboard</div>
-<div class="module-grid">
-
-    <a class="module-card" asp-controller="Dashboard" asp-action="MeetingRoomAndCarDashboard">
-        <div class="module-icon" style="background: #9C27B0;">
-            <i class="bi bi-speedometer2"></i>
-        </div>
-        <div class="module-name">Bookings Dashboard</div>
-        <div class="module-desc">Dashboard ห้องประชุม & รถ</div>
-    </a>
-
-    <a class="module-card" asp-controller="Report" asp-action="ScrapReport">
-        <div class="module-icon" style="background: #dc3545;">
-            <i class="bi bi-graph-up"></i>
-        </div>
-        <div class="module-name">Scrap Dashboard</div>
-        <div class="module-desc">Dashboard สรุป NG/Scrap</div>
-    </a>
-
-    @if (isGA || isAdmin)
-    {
-        <a class="module-card" asp-controller="Report" asp-action="CarReport">
-            <div class="module-icon" style="background: #9C27B0;">
-                <i class="bi bi-file-earmark-bar-graph"></i>
-            </div>
-            <div class="module-name">Car Report</div>
-            <div class="module-desc">รายงานการใช้รถ</div>
-        </a>
-    }
-
-</div>
-
-@if (isAdmin)
+@{ int colorIdx = 0; }
+@foreach (var module in sidebarMenu)
 {
-    <!-- Admin -->
-    <div class="section-title">Administration</div>
+    var color = palette[colorIdx % palette.Length];
+    colorIdx++;
+
+    <div class="section-title">@module.Label</div>
     <div class="module-grid">
-
-        <a class="module-card" asp-controller="Admin" asp-action="AdminManageCarApproval">
-            <div class="module-icon" style="background: #333;">
-                <i class="bi bi-shield-lock"></i>
-            </div>
-            <div class="module-name">Admin Car Approval</div>
-            <div class="module-desc">จัดการอนุมัติรถ (Admin)</div>
-        </a>
-
+        @foreach (var item in module.Items)
+        {
+            <a class="module-card" asp-controller="@item.Controller" asp-action="@item.Action">
+                <div class="module-icon" style="background: @color;">
+                    <i class="@module.Icon"></i>
+                </div>
+                <div class="module-name">@item.Label</div>
+            </a>
+        }
     </div>
 }
 
@@ -279,8 +96,7 @@
             var query = this.value.toLowerCase();
             document.querySelectorAll('.module-card').forEach(function (card) {
                 var name = card.querySelector('.module-name').textContent.toLowerCase();
-                var desc = card.querySelector('.module-desc').textContent.toLowerCase();
-                card.style.display = (name.includes(query) || desc.includes(query)) ? '' : 'none';
+                card.style.display = name.includes(query) ? '' : 'none';
             });
         });
     </script>

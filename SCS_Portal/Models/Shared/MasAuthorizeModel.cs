@@ -7,10 +7,12 @@ namespace SCS_Portal.Models.Shared
     {
         [Key]
         public decimal personID { get; set; }
-        public string? role { get; set; }
+        public int? role_id { get; set; }       // FK → MasRole
         public string? email { get; set; }
         public string? email_group { get; set; }
         public string? token { get; set; }
         public bool? is_active { get; set; }
+
+        public MasRoleModel? Role { get; set; }
     }
 }

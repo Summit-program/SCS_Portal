@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Data;
-using SCS_Portal.Filters;
 using SCS_Portal.Helpers;
 using SCS_Portal.Services.CarReport;
 
@@ -21,13 +20,10 @@ namespace SCS_Portal.Controllers
             _carReportService = carReportService;
         }
 
-        [GAOnly]
         public IActionResult CarReport()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            ViewBag.Reports = "active";
-            ViewBag.carReport = "active";
             ViewBag.Cars = _s1context.MasCar.ToList();
             ViewBag.Depts = _tigercontext.PNM_Dept.ToList();
 
@@ -38,13 +34,9 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            ViewBag.Reports = "active";
-            ViewBag.scrapReport = "active";
-
             return View();
         }
 
-        [GAOnly]
         [HttpGet]
         public IActionResult GetCarReportData(DateTime from, DateTime to, int? carId, string? groupCode)
         {
@@ -59,7 +51,6 @@ namespace SCS_Portal.Controllers
             }
         }
 
-        [GAOnly]
         [HttpGet]
         public IActionResult ExportCarReport(DateTime from, DateTime to, int? carId, string? groupCode)
         {

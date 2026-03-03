@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddMemoryCache();
 
 builder.Services.AddSession(options =>
 {
@@ -25,6 +26,17 @@ builder.Services.AddDbContext<S1DigitalizeDBContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("S1Digitalize")));
 
 builder.Services.AddProjectServices();
+
+builder.Services.AddAuthentication("SCSPortalAuth")
+    .AddCookie("SCSPortalAuth", options =>
+    {
+        options.LoginPath = "/Home/Login";
+        options.ExpireTimeSpan = TimeSpan.FromDays(30);
+        options.SlidingExpiration = true;
+        options.Cookie.Name = "SCSPortalAuth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+    });
 
 var app = builder.Build();
 
@@ -54,6 +66,7 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();

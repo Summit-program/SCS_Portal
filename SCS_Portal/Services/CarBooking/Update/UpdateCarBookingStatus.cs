@@ -41,7 +41,7 @@ namespace SCS_Portal.Services.CarBooking
             var isAdmin = await _s1context.MasAuthorize
                 .AnyAsync(a => a.personID == currentUser.PersonID
                        && a.is_active == true
-                       && (a.role == AppConstants.Roles.Admin || a.role == AppConstants.Roles.User));
+                       && a.role_id == AppConstants.RoleIds.Admin);
 
             // Authorization check for approve/reject: must be approver for requester's group (or admin)
             if (requestedStatus == booking_request_status_type.approved || requestedStatus == booking_request_status_type.rejected)

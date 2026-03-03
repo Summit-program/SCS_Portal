@@ -1,8 +1,11 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
+using SCS_Portal.Models.Shared;
 using SCS_Portal.Services.ServiceInterfaces;
 using System.ComponentModel;
 using System.Data;
@@ -11,6 +14,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Mail;
 using System.Net.Mime;
+using System.Security.Claims;
 using System.Text;
 
 namespace SCS_Portal.Controllers
@@ -25,6 +29,72 @@ namespace SCS_Portal.Controllers
         private INotificationService? _notificationService;
         protected INotificationService NotificationService => _notificationService ??=
             HttpContext.RequestServices.GetRequiredService<INotificationService>();
+
+        // Permission helpers — MemoryCache keyed by version, invalidated when admin saves permissions
+        internal const string PermVersionKey = "perm_version";
+        private IMemoryCache PermCache =>
+            HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
+
+        private HashSet<string>? _allowedPerms;
+        protected HashSet<string> AllowedPerms => _allowedPerms ??= LoadAllowedPerms();
+        protected bool HasPermission(string? code) => code == null || AllowedPerms.Contains(code);
+
+        private HashSet<string> LoadAllowedPerms()
+        {
+            var personCode = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(personCode)) return new();
+
+            var version = PermCache.GetOrCreate(PermVersionKey, e =>
+            {
+                e.Priority = CacheItemPriority.NeverRemove;
+                return 0;
+            });
+
+            var cacheKey = $"perms_{personCode}_v{version}";
+            if (PermCache.TryGetValue(cacheKey, out HashSet<string>? cached)) return cached!;
+
+            var perms = ComputePerms(personCode);
+            PermCache.Set(cacheKey, perms, TimeSpan.FromHours(1));
+            return perms;
+        }
+
+        private HashSet<string> ComputePerms(string personCode)
+        {
+            var perms = new HashSet<string>();
+            var user = _contextemp.PNT_Person.FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+            if (user == null) return perms;
+
+            // 1. Explicit role from MasAuthorize
+            var masAuth = _s1context.MasAuthorize.FirstOrDefault(a => a.personID == user.PersonID && a.is_active == true);
+            if (masAuth?.role_id != null)
+                perms.UnionWith(_s1context.MasRolePermission
+                    .Where(rp => rp.role_id == masAuth.role_id && rp.is_allowed)
+                    .Select(rp => rp.permission_code));
+
+            // 2. Tiger-derived: GA (PNM_Dept)
+            var dept = _contextemp.PNM_Dept.FirstOrDefault(d => d.deptID == user.deptID);
+            if (dept?.deptName == AppConstants.Departments.GA)
+                perms.UnionWith(_s1context.MasRolePermission
+                    .Where(rp => rp.role_id == AppConstants.RoleIds.GA && rp.is_allowed)
+                    .Select(rp => rp.permission_code));
+
+            // 3. Tiger-derived: Approver (TAM_ApproveGroup)
+            if (_contextemp.TAM_ApproveGroup.Any(g => g.personid1 == user.PersonID))
+                perms.UnionWith(_s1context.MasRolePermission
+                    .Where(rp => rp.role_id == AppConstants.RoleIds.Approver && rp.is_allowed)
+                    .Select(rp => rp.permission_code));
+
+            // 4. Tiger-derived: ScrapChecker (PNM_Position)
+            if (_contextemp.PNM_Position.Any(pos => pos.PositionID == user.PositionID
+                && (pos.PositionNameE == AppConstants.Positions.Leader
+                    || pos.PositionNameE == AppConstants.Positions.Manager
+                    || pos.PositionNameE == AppConstants.Positions.Supervisor)))
+                perms.UnionWith(_s1context.MasRolePermission
+                    .Where(rp => rp.role_id == AppConstants.RoleIds.ScrapChecker && rp.is_allowed)
+                    .Select(rp => rp.permission_code));
+
+            return perms;
+        }
 
         public BaseController(IConfiguration config, ApplicationDBContext contextemp, S1DigitalizeDBContext s1context)
         {
@@ -86,58 +156,22 @@ namespace SCS_Portal.Controllers
 
             if (employee != null)
             {
-                // Query admin AFTER checking employee is not null
-                var admin = _s1context.MasAuthorize
-                    .Where(s => s.personID == employee.Employee.PersonID
-                            && s.is_active == true
-                            && (s.role == AppConstants.Roles.Admin || s.role == AppConstants.Roles.User))
-                    .FirstOrDefault();
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
                 ViewData["dept"] = employee.Department.deptName;
                 ViewData["position"] = employee.Employee.PositionID;
                 ViewData["group"] = employee.Employee.GroupCode;
 
-                if (admin != null)
-                {
-                    ViewData["role"] = AppConstants.Roles.Admin;
-                }
-                else
-                {
-                    ViewData["role"] = AppConstants.Roles.User;
-                }
-
-                    // Check if user is an approver in TAM_ApproveGroup
-                var personId = employee.Employee.PersonID;
-                var isApprover = _contextemp.TAM_ApproveGroup
-                    .Any(g => g.personid1 == personId);
-                ViewData["IsApprover"] = isApprover;
-
-                // Check if user has scrap access (scrap admin role or Leader/Manager/Supervisor position)
-                var isScrapRole = _s1context.MasAuthorize
-                    .Any(m => m.personID == personId
-                        && m.is_active == true
-                        && (m.role == AppConstants.Roles.TP_Admin
-                            || m.role == AppConstants.Roles.FI_Admin
-                            || m.role == AppConstants.Roles.FM_Admin
-                            || m.role == AppConstants.Roles.Admin));
-                var isScrapPosition = _contextemp.PNM_Position
-                    .Any(pos => pos.PositionID == employee.Employee.PositionID
-                        && (pos.PositionNameE == AppConstants.Positions.Leader
-                            || pos.PositionNameE == AppConstants.Positions.Manager
-                            || pos.PositionNameE == AppConstants.Positions.Supervisor));
-                ViewData["isScrap"] = isScrapRole || isScrapPosition;
-
-
                 if (employee.Employee.PersonPic != null && employee.Employee.PersonPic.Length > 0)
                 {
                     string base64String = Convert.ToBase64String(employee.Employee.PersonPic);
                     ViewData["profile_pic"] = $"data:image/jpeg;base64,{base64String}";
                 }
-                    
+
                 ViewBag.employee_id = employee.Employee.PersonCode;
 
                 SetNotification();
+                BuildSidebar();
                 return false;
             }
             else
@@ -158,21 +192,74 @@ namespace SCS_Portal.Controllers
 
         protected void SetNotification()
         {
-            var isApprover = ViewData["IsApprover"] is bool val && val;
-            var isAdmin = ViewData["role"]?.ToString() == AppConstants.Roles.Admin;
-            var isGA = ViewData["dept"]?.ToString() == AppConstants.Departments.GA;
-            var isScrapChecker = ViewData["isScrap"] is bool scrapVal && scrapVal;
+            // Read roles from claims — zero DB hit
+            var isAdmin        = HasPermission("Admin.CarApproval");
+            var isGA           = HasPermission("Room.Manage");
+            var isApprover     = HasPermission("Car.Approve");
+            var isScrapChecker = HasPermission("Scrap.Check");
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
             var counts = NotificationService.GetNotificationCounts(employeeId, isAdmin, isApprover, isGA, isScrapChecker);
 
-            ViewBag.pendingBookingNoti = counts.PendingBookingNoti;
-            ViewBag.carPendingBookingNoti = counts.CarPendingBookingNoti;
-            ViewBag.carNeedMaintenanceNoti = counts.CarNeedMaintenanceNoti;
-            ViewBag.carNotReturnedNoti = counts.CarNotReturnedNoti;
-            ViewBag.pendingCarAdmin = counts.PendingCarAdmin;
-            ViewBag.countUserCarNotReturned = counts.CountUserCarNotReturned;
-            ViewBag.scrapPendingNoti = counts.ScrapPendingNoti;
+            ViewBag.pendingBookingNoti       = counts.PendingBookingNoti;
+            ViewBag.carPendingBookingNoti    = counts.CarPendingBookingNoti;
+            ViewBag.carNeedMaintenanceNoti   = counts.CarNeedMaintenanceNoti;
+            ViewBag.carNotReturnedNoti       = counts.CarNotReturnedNoti;
+            ViewBag.pendingCarAdmin          = counts.PendingCarAdmin;
+            ViewBag.countUserCarNotReturned  = counts.CountUserCarNotReturned;
+            ViewBag.scrapPendingNoti         = counts.ScrapPendingNoti;
+        }
+
+        private void BuildSidebar()
+        {
+            // ViewBag values are the same dictionary as ViewData — read notification counts set above
+            int GetNoti(string? key) => key != null && ViewData[key] is int v ? v : 0;
+
+            var modules = _s1context.MasMenuModule
+                .Where(m => m.menu_module_isactive)
+                .OrderBy(m => m.menu_module_sort_order)
+                .Include(m => m.MenuItems)
+                .AsEnumerable()
+                .Select(m => new SidebarModuleVM
+                {
+                    Label     = m.menu_module_label,
+                    Icon      = m.menu_module_icon,
+                    NotiCount = GetNoti(m.menu_module_notification),
+                    Items = m.MenuItems
+                        .Where(i => HasPermission(i.menu_item_permission_code))
+                        .OrderBy(i => i.menu_item_sort_order)
+                        .Select(i => new SidebarItemVM
+                        {
+                            Label      = i.menu_item_label,
+                            Controller = i.menu_item_controller,
+                            Action     = i.menu_item_view,
+                            NotiCount  = GetNoti(i.menu_item_notification)
+                        }).ToList()
+                })
+                .Where(m => m.Items.Any())
+                .ToList();
+
+            ViewData["SidebarMenu"] = modules;
+        }
+
+        public override void OnActionExecuting(ActionExecutingContext context)
+        {
+            base.OnActionExecuting(context);
+
+            var ctrl   = context.RouteData.Values["controller"]?.ToString();
+            var action = context.RouteData.Values["action"]?.ToString();
+
+            // Home controller manages its own auth (Login/Logout/etc.)
+            if (ctrl == "Home") return;
+
+            var item = _s1context.MasMenuItem.AsNoTracking().FirstOrDefault(
+                i => i.menu_item_controller == ctrl && i.menu_item_view == action);
+
+            // Not in menu or no permission required = public
+            if (item?.menu_item_permission_code == null) return;
+
+            if (!HasPermission(item.menu_item_permission_code))
+                context.Result = new RedirectToActionResult("Index", "Home", null);
         }
 
         protected void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)

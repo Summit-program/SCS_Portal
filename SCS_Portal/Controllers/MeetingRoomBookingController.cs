@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
-using SCS_Portal.Filters;
 using System.Data;
 using SCS_Portal.Services.MeetingRoomBooking;
 
@@ -27,38 +26,26 @@ namespace SCS_Portal.Controllers
             _meetingRoomBookingService = meetingRoomBookingService;
         }
 
-        [GAOnly]
         public IActionResult ManageRooms()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.MeetingRoomManagement = "active";
-            ViewBag.manageRooms = "active";
 
             var rooms = _s1context.MasMeetingRoom.ToList();
             return View(rooms);
         }
 
-        [GAOnly]
         public IActionResult ManageEquipments()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.MeetingRoomManagement = "active";
-            ViewBag.manageEquipments = "active";
 
             var equipments = _s1context.MasEquipment.ToList();
             ViewBag.Rooms = _s1context.MasMeetingRoom.ToList();
             return View(equipments);
         }
 
-        [GAOnly]
         public IActionResult ManageApproval()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.MeetingRoomManagement = "active";
-            ViewBag.manageApproval = "active";
 
             return View();
         }
@@ -66,9 +53,6 @@ namespace SCS_Portal.Controllers
         public IActionResult RoomBooking()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.MeetingRoomManagement = "active";
-            ViewBag.roomBooking = "active";
 
             var bookings = _s1context.TrnBooking.ToList();
             ViewBag.Booking = _s1context.MasMeetingRoom
@@ -94,8 +78,6 @@ namespace SCS_Portal.Controllers
         public IActionResult MyBooking()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-            ViewBag.IndexPersonnal = "active";
-            ViewBag.myBooking = "active";
 
             var employee_id_str = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employee_id_str) || !int.TryParse(employee_id_str, out int employee_id))

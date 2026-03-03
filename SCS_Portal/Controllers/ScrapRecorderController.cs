@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
-using SCS_Portal.Filters;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Services.ScrapRecorder;
 
@@ -26,19 +25,12 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            ViewBag.ScrapRecorder = "active";
-            ViewBag.scrapDataEntry = "active";
-
             return View();
         }
 
-        [ScrapOnly]
         public IActionResult ScrapChecker()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.ScrapRecorder = "active";
-            ViewBag.scrapChecker = "active";
 
             return View();
         }
@@ -47,31 +39,19 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            ViewBag.IndexPersonnal = "active";
-            ViewBag.myScrap = "active";
-
             return View();
         }
-        [ScrapOnly]
-
         public IActionResult ManageMachineDept()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.ScrapRecorder = "active";
-            ViewBag.manageMachineDept = "active";
 
             var machines = _s1context.MasMapWorkCenter.OrderBy(m => m.map_work_center_dept).ThenBy(m => m.map_work_center_machine).ToList();
             return View(machines);
         }
 
-        [ScrapOnly]
         public IActionResult ManageScrapReason()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            ViewBag.ScrapRecorder = "active";
-            ViewBag.manageScrapReason = "active";
 
             var reasons = _s1context.MasScrapReason.OrderBy(r => r.scrap_reason_dept).ThenBy(r => r.scrap_reason_category).ThenBy(r => r.scrap_reason_name).ToList();
             return View(reasons);

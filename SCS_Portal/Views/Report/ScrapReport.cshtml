@@ -369,6 +369,12 @@
         Chart.defaults.plugins.datalabels = { display: false };
         var chartInstances = {};
 
+        function fmt(v, decimals = 2) {
+            const n = parseFloat(v);
+            if (isNaN(n)) return '';
+            return n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        }
+
         var COLORS = {
             NG:      { bg: 'rgba(220, 53, 69, 0.7)', border: '#dc3545' },
             Scrap:   { bg: 'rgba(255, 193, 7, 0.7)',  border: '#ffc107' },
@@ -450,7 +456,7 @@
                             font: { size: 10, weight: 'bold' },
                             formatter: function(value) {
                                 var pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                                return value.toFixed(2) + '\n(' + pct + '%)';
+                                return fmt(value) + '\n(' + fmt(pct, 1) + '%)';
                             },
                             textAlign: 'center',
                             display: function(ctx) { return ctx.dataset.data[ctx.dataIndex] > 0; }
@@ -517,7 +523,7 @@
                                 label: function(ctx) {
                                     var val = ctx.parsed;
                                     var pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
-                                    return ctx.label + ': ' + val.toFixed(2) + ' kg (' + pct + '%)';
+                                    return ctx.label + ': ' + fmt(val) + ' kg (' + fmt(pct, 1) + '%)';
                                 }
                             }
                         },
@@ -526,7 +532,7 @@
                             font: { size: 10, weight: 'bold' },
                             formatter: function(value) {
                                 var pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                                return value.toFixed(2) + ' kg\n(' + pct + '%)';
+                                return fmt(value) + ' kg\n(' + fmt(pct, 1) + '%)';
                             },
                             textAlign: 'center',
                             display: function(ctx) { return ctx.dataset.data[ctx.dataIndex] > 0; }
@@ -712,12 +718,12 @@
                         }
 
                         // Summary
-                        document.getElementById('totalNGCount').textContent = result.summary.totalNGCount;
-                        document.getElementById('totalNGWeight').textContent = result.summary.totalNGWeight;
-                        document.getElementById('totalNGQty').textContent = result.summary.totalNGQty;
-                        document.getElementById('totalScrapCount').textContent = result.summary.totalScrapCount;
-                        document.getElementById('totalScrapWeight').textContent = result.summary.totalScrapWeight;
-                        document.getElementById('totalKheeCount').textContent = result.summary.totalKheeCount;
+                        document.getElementById('totalNGCount').textContent = fmt(result.summary.totalNGCount, 0);
+                        document.getElementById('totalNGWeight').textContent = fmt(result.summary.totalNGWeight);
+                        document.getElementById('totalNGQty').textContent = fmt(result.summary.totalNGQty, 0);
+                        document.getElementById('totalScrapCount').textContent = fmt(result.summary.totalScrapCount, 0);
+                        document.getElementById('totalScrapWeight').textContent = fmt(result.summary.totalScrapWeight);
+                        document.getElementById('totalKheeCount').textContent = fmt(result.summary.totalKheeCount, 0);
 
                         document.getElementById('chartSection').style.display = 'block';
 

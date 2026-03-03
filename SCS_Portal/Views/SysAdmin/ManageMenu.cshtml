@@ -1,0 +1,531 @@
+@addTagHelper *, SCS_Portal
+@model SCS_Portal.Models.Shared.ManageMenuVM
+
+@Html.AntiForgeryToken()
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Menu</h4>
+</div>
+
+<ul class="nav nav-tabs mb-3" id="menuTabs" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#modulesTab" type="button">
+            <i class="bi bi-grid me-1"></i> Modules
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#itemsTab" type="button">
+            <i class="bi bi-list-ul me-1"></i> Module Items
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+
+    @* ── MODULES TAB ─────────────────────────────────────── *@
+    <div class="tab-pane fade show active" id="modulesTab">
+        <div class="d-flex justify-content-end mb-3">
+            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModuleModal">
+                <i class="bi bi-plus-circle me-1"></i> Add Module
+            </button>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:32px"></th>
+                            <th>Label</th>
+                            <th>Icon</th>
+                            <th>Notification Key</th>
+                            <th>Active</th>
+                            <th style="width:72px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="sortable-modules">
+                        @foreach (var m in Model.Modules)
+                        {
+                            <tr data-module-id="@m.menu_module_id">
+                                <td class="drag-handle text-muted ps-2" style="cursor:grab">
+                                    <i class="bi bi-grip-vertical"></i>
+                                </td>
+                                <td>@m.menu_module_label</td>
+                                <td><i class="@m.menu_module_icon"></i> <small class="text-muted ms-1">@m.menu_module_icon</small></td>
+                                <td><small class="text-muted">@m.menu_module_notification</small></td>
+                                <td>
+                                    @if (m.menu_module_isactive)
+                                    {
+                                        <span class="badge text-bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-secondary">Inactive</span>
+                                    }
+                                </td>
+                                <td>
+                                    <button class="border-0 bg-transparent p-0 me-2 edit-module-btn"
+                                            data-id="@m.menu_module_id"
+                                            data-label="@m.menu_module_label"
+                                            data-icon="@m.menu_module_icon"
+                                            data-sort="@m.menu_module_sort_order"
+                                            data-noti="@m.menu_module_notification"
+                                            data-active="@m.menu_module_isactive.ToString().ToLower()">
+                                        <i class="bi bi-pencil-square text-primary"></i>
+                                    </button>
+                                    <button class="border-0 bg-transparent p-0 delete-module-btn"
+                                            data-id="@m.menu_module_id"
+                                            data-label="@m.menu_module_label">
+                                        <i class="bi bi-trash text-danger"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @* ── MODULE ITEMS TAB ────────────────────────────────────── *@
+    <div class="tab-pane fade" id="itemsTab">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <search-picker id="module-filter"
+                           name="_module_filter"
+                           none-text="— Select Module —"
+                           placeholder="Search module..."
+                           items="@(Model.Modules.Select(m => new SelectListItem(m.menu_module_label, m.menu_module_id.ToString())))"></search-picker>
+            <button class="btn btn-primary btn-sm" id="add-item-btn" disabled>
+                <i class="bi bi-plus-circle me-1"></i> Add Item
+            </button>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:32px"></th>
+                            <th>Label</th>
+                            <th>Controller / Action</th>
+                            <th>Permission</th>
+                            <th>Noti Key</th>
+                            <th style="width:72px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="sortable-items">
+                        @foreach (var item in Model.Items.OrderBy(i => i.menu_module_id).ThenBy(i => i.menu_item_sort_order))
+                        {
+                            <tr data-item-id="@item.menu_item_id" data-module-id="@item.menu_module_id" style="display:none">
+                                <td class="drag-handle text-muted ps-2" style="cursor:grab">
+                                    <i class="bi bi-grip-vertical"></i>
+                                </td>
+                                <td>@item.menu_item_label</td>
+                                <td><small class="text-muted">@item.menu_item_controller / @item.menu_item_view</small></td>
+                                <td><small class="text-muted">@(item.menu_item_permission_code ?? "— public —")</small></td>
+                                <td><small class="text-muted">@item.menu_item_notification</small></td>
+                                <td>
+                                    <button class="border-0 bg-transparent p-0 me-2 edit-item-btn"
+                                            data-id="@item.menu_item_id"
+                                            data-module="@item.menu_module_id"
+                                            data-label="@item.menu_item_label"
+                                            data-controller="@item.menu_item_controller"
+                                            data-view="@item.menu_item_view"
+                                            data-perm="@item.menu_item_permission_code"
+                                            data-noti="@item.menu_item_notification"
+                                            data-sort="@item.menu_item_sort_order">
+                                        <i class="bi bi-pencil-square text-primary"></i>
+                                    </button>
+                                    <button class="border-0 bg-transparent p-0 delete-item-btn"
+                                            data-id="@item.menu_item_id"
+                                            data-label="@item.menu_item_label">
+                                        <i class="bi bi-trash text-danger"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── MODULE MODALS ──────────────────────────────────────── *@
+<data-modal id="createModuleModal" title="Add Module" size="modal-md" mode="create">
+    <form id="createModuleForm">
+        @Html.AntiForgeryToken()
+        <div class="mb-3">
+            <label class="form-label">Label <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="menu_module_label" required placeholder="e.g. Meeting Rooms">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Icon Class <span class="text-danger">*</span></label>
+            <div class="input-group">
+                <span class="input-group-text"><i id="create-module-icon-preview"></i></span>
+                <input type="text" class="form-control" name="menu_module_icon" id="create-module-icon" required placeholder="e.g. bi bi-door-open-fill">
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Notification Key</label>
+            <input type="text" class="form-control" name="menu_module_notification" placeholder="e.g. pendingNoti">
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editModuleModal" title="Edit Module" size="modal-md" mode="update">
+    <form id="editModuleForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="menu_module_id" id="edit-module-id">
+        <div class="mb-3">
+            <label class="form-label">Label <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="menu_module_label" id="edit-module-label" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Icon Class <span class="text-danger">*</span></label>
+            <div class="input-group">
+                <span class="input-group-text"><i id="edit-module-icon-preview"></i></span>
+                <input type="text" class="form-control" name="menu_module_icon" id="edit-module-icon" required>
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col">
+                <label class="form-label">Sort Order <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" name="menu_module_sort_order" id="edit-module-sort" required>
+            </div>
+            <div class="col">
+                <label class="form-label">Notification Key</label>
+                <input type="text" class="form-control" name="menu_module_notification" id="edit-module-noti">
+            </div>
+        </div>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="menu_module_isactive" id="edit-module-active" value="true">
+            <label class="form-check-label" for="edit-module-active">Active</label>
+        </div>
+    </form>
+</data-modal>
+
+@* ── ITEM MODALS ─────────────────────────────────────────── *@
+<data-modal id="createItemModal" title="Add Menu Item" size="modal-lg" mode="create">
+    <form id="createItemForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="menu_item_sort_order" value="99">
+        <div class="row mb-3">
+            <div class="col">
+                <label class="form-label">Module <span class="text-danger">*</span></label>
+                <select class="form-select" name="menu_module_id" id="create-item-module" required>
+                    <option value="">-- Select --</option>
+                    @foreach (var m in Model.Modules)
+                    {
+                        <option value="@m.menu_module_id">@m.menu_module_label</option>
+                    }
+                </select>
+            </div>
+            <div class="col">
+                <label class="form-label">Label <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="menu_item_label" required placeholder="e.g. Manage Rooms">
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col">
+                <label class="form-label">Controller <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="menu_item_controller" required placeholder="e.g. MeetingRoomBooking">
+            </div>
+            <div class="col">
+                <label class="form-label">Action <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="menu_item_view" required placeholder="e.g. ManageRooms">
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col">
+                <label class="form-label">Permission <small class="text-muted">(leave blank = public)</small></label>
+                <search-picker id="create-perm-picker"
+                               name="menu_item_permission_code"
+                               placeholder="Search permission..."
+                               none-text="— public (no permission required) —"
+                               items="@(Model.Permissions.Select(p => new SelectListItem($"{p.permission_code} — {p.permission_name}", p.permission_code)))"></search-picker>
+            </div>
+            <div class="col">
+                <label class="form-label">Notification Key</label>
+                <input type="text" class="form-control" name="menu_item_notification" placeholder="e.g. pendingBookingNoti">
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editItemModal" title="Edit Menu Item" size="modal-lg" mode="update">
+    <form id="editItemForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="menu_item_id" id="edit-item-id">
+        <input type="hidden" name="menu_item_sort_order" id="edit-item-sort">
+        <div class="row mb-3">
+            <div class="col">
+                <label class="form-label">Module <span class="text-danger">*</span></label>
+                <select class="form-select" name="menu_module_id" id="edit-item-module" required>
+                    <option value="">-- Select --</option>
+                    @foreach (var m in Model.Modules)
+                    {
+                        <option value="@m.menu_module_id">@m.menu_module_label</option>
+                    }
+                </select>
+            </div>
+            <div class="col">
+                <label class="form-label">Label <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="menu_item_label" id="edit-item-label" required>
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col">
+                <label class="form-label">Controller <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="menu_item_controller" id="edit-item-controller" required>
+            </div>
+            <div class="col">
+                <label class="form-label">Action <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="menu_item_view" id="edit-item-view" required>
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col">
+                <label class="form-label">Permission <small class="text-muted">(leave blank = public)</small></label>
+                <search-picker id="edit-perm-picker"
+                               name="menu_item_permission_code"
+                               placeholder="Search permission..."
+                               none-text="— public (no permission required) —"
+                               items="@(Model.Permissions.Select(p => new SelectListItem($"{p.permission_code} — {p.permission_name}", p.permission_code)))"></search-picker>
+            </div>
+            <div class="col">
+                <label class="form-label">Notification Key</label>
+                <input type="text" class="form-control" name="menu_item_notification" id="edit-item-noti">
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <style>
+        .sortable-placeholder { height: 44px; background: #e9ecef; border: 2px dashed #adb5bd; }
+        .drag-handle:active { cursor: grabbing; }
+    </style>
+    <script>
+        const ManageMenu = {
+            data: {
+                urls: {
+                    createModule:  '@Url.Action("CreateModule",  "SysAdmin")',
+                    updateModule:  '@Url.Action("UpdateModule",  "SysAdmin")',
+                    deleteModule:  '@Url.Action("DeleteModule",  "SysAdmin")',
+                    createItem:    '@Url.Action("CreateItem",    "SysAdmin")',
+                    updateItem:    '@Url.Action("UpdateItem",    "SysAdmin")',
+                    deleteItem:    '@Url.Action("DeleteItem",    "SysAdmin")',
+                    saveItemOrder:   '@Url.Action("SaveItemOrder",   "SysAdmin")',
+                    saveModuleOrder: '@Url.Action("SaveModuleOrder", "SysAdmin")'
+                }
+            },
+
+            ajax: function (url, form, onSuccess) {
+                $.ajax({
+                    url, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: 'Success!', text: res.message, timer: 1200, showConfirmButton: false })
+                                .then(() => (onSuccess || (() => location.reload()))());
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
+                    },
+                    error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' })
+                });
+            },
+
+            postDelete: function (url, data, label, onSuccess) {
+                Swal.fire({
+                    title: 'Delete?', text: `Delete "${label}"?`, icon: 'warning',
+                    showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Yes, delete'
+                }).then(r => {
+                    if (!r.isConfirmed) return;
+                    const fd = new FormData();
+                    for (const [k, v] of Object.entries(data)) fd.append(k, v);
+                    fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+                    $.ajax({
+                        url, type: 'POST', data: fd, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'Deleted!', text: res.message, timer: 1200, showConfirmButton: false })
+                                    .then(() => (onSuccess || (() => location.reload()))());
+                            } else {
+                                Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                            }
+                        },
+                        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' })
+                    });
+                });
+            },
+
+            reloadToItemsTab: function (moduleId) {
+                location.href = location.pathname + '?tab=items&module=' + (moduleId || '');
+            },
+
+            module: {
+                init: function () {
+                    document.getElementById('create-module-icon').addEventListener('input', e => {
+                        document.getElementById('create-module-icon-preview').className = e.target.value;
+                    });
+                    document.getElementById('edit-module-icon').addEventListener('input', e => {
+                        document.getElementById('edit-module-icon-preview').className = e.target.value;
+                    });
+
+                    document.getElementById('createModuleModalSaveBtn').addEventListener('click', () => {
+                        const form = document.getElementById('createModuleForm');
+                        if (!form.checkValidity()) { form.reportValidity(); return; }
+                        ManageMenu.ajax(ManageMenu.data.urls.createModule, form);
+                    });
+
+                    document.getElementById('editModuleModalSaveBtn').addEventListener('click', () => {
+                        const form = document.getElementById('editModuleForm');
+                        if (!form.checkValidity()) { form.reportValidity(); return; }
+                        ManageMenu.ajax(ManageMenu.data.urls.updateModule, form);
+                    });
+
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-module-btn');
+                        if (!btn) return;
+                        document.getElementById('edit-module-id').value    = btn.dataset.id;
+                        document.getElementById('edit-module-label').value = btn.dataset.label;
+                        document.getElementById('edit-module-icon').value  = btn.dataset.icon;
+                        document.getElementById('edit-module-icon-preview').className = btn.dataset.icon;
+                        document.getElementById('edit-module-sort').value  = btn.dataset.sort;
+                        document.getElementById('edit-module-noti').value  = btn.dataset.noti || '';
+                        document.getElementById('edit-module-active').checked = btn.dataset.active === 'true';
+                        new bootstrap.Modal(document.getElementById('editModuleModal')).show();
+                    });
+
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-module-btn');
+                        if (!btn) return;
+                        ManageMenu.postDelete(ManageMenu.data.urls.deleteModule, { menu_module_id: btn.dataset.id }, btn.dataset.label);
+                    });
+                }
+            },
+
+            item: {
+                init: function () {
+                    // Module dropdown filter
+                    document.getElementById('module-filter').addEventListener('change', function () {
+                        const val = this.querySelector('input[type="hidden"]').value;
+                        document.querySelectorAll('#sortable-items tr[data-item-id]').forEach(row => {
+                            row.style.display = (val && row.dataset.moduleId === val) ? '' : 'none';
+                        });
+                        document.getElementById('add-item-btn').disabled = !val;
+                    });
+
+                    // Add Item button (uses selected module from dropdown)
+                    document.getElementById('add-item-btn').addEventListener('click', () => {
+                        const moduleId = document.getElementById('module-filter').querySelector('input[type="hidden"]').value;
+                        document.getElementById('create-item-module').value = moduleId;
+                        SearchPicker.clear('create-perm-picker');
+                        new bootstrap.Modal(document.getElementById('createItemModal')).show();
+                    });
+
+                    document.getElementById('createItemModalSaveBtn').addEventListener('click', () => {
+                        const form = document.getElementById('createItemForm');
+                        if (!form.checkValidity()) { form.reportValidity(); return; }
+                        const moduleId = document.getElementById('create-item-module').value;
+                        ManageMenu.ajax(ManageMenu.data.urls.createItem, form, () => ManageMenu.reloadToItemsTab(moduleId));
+                    });
+
+                    document.getElementById('editItemModalSaveBtn').addEventListener('click', () => {
+                        const form = document.getElementById('editItemForm');
+                        if (!form.checkValidity()) { form.reportValidity(); return; }
+                        const moduleId = document.getElementById('edit-item-module').value;
+                        ManageMenu.ajax(ManageMenu.data.urls.updateItem, form, () => ManageMenu.reloadToItemsTab(moduleId));
+                    });
+
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-item-btn');
+                        if (!btn) return;
+                        document.getElementById('edit-item-id').value         = btn.dataset.id;
+                        document.getElementById('edit-item-module').value     = btn.dataset.module;
+                        document.getElementById('edit-item-label').value      = btn.dataset.label;
+                        document.getElementById('edit-item-controller').value = btn.dataset.controller;
+                        document.getElementById('edit-item-view').value       = btn.dataset.view;
+                        document.getElementById('edit-item-noti').value       = btn.dataset.noti || '';
+                        document.getElementById('edit-item-sort').value       = btn.dataset.sort;
+                        SearchPicker.setValue('edit-perm-picker', btn.dataset.perm || '');
+                        new bootstrap.Modal(document.getElementById('editItemModal')).show();
+                    });
+
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-item-btn');
+                        if (!btn) return;
+                        const moduleId = btn.closest('tr')?.dataset.moduleId;
+                        ManageMenu.postDelete(ManageMenu.data.urls.deleteItem, { menu_item_id: btn.dataset.id }, btn.dataset.label, () => ManageMenu.reloadToItemsTab(moduleId));
+                    });
+                }
+            },
+
+            sort: {
+                init: function () {
+                    $('#sortable-modules').sortable({
+                        handle: '.drag-handle',
+                        placeholder: 'sortable-placeholder',
+                        update: function () {
+                            const items = [...this.querySelectorAll('tr[data-module-id]')].map((row, idx) => ({
+                                menu_module_id: parseInt(row.dataset.moduleId),
+                                sort_order: idx + 1
+                            }));
+                            $.ajax({
+                                url: ManageMenu.data.urls.saveModuleOrder,
+                                type: 'POST',
+                                contentType: 'application/json',
+                                data: JSON.stringify(items),
+                                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                                error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to save order' })
+                            });
+                        }
+                    });
+
+                    $('#sortable-items').sortable({
+                        handle: '.drag-handle',
+                        placeholder: 'sortable-placeholder',
+                        items: 'tr:visible',
+                        update: function () {
+                            const items = [...this.querySelectorAll('tr[data-item-id]')]
+                                .filter(r => r.style.display !== 'none')
+                                .map((row, idx) => ({
+                                menu_item_id: parseInt(row.dataset.itemId),
+                                sort_order: idx + 1
+                            }));
+                            $.ajax({
+                                url: ManageMenu.data.urls.saveItemOrder,
+                                type: 'POST',
+                                contentType: 'application/json',
+                                data: JSON.stringify(items),
+                                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                                error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to save order' })
+                            });
+                        }
+                    });
+                }
+            },
+
+            init: function () {
+                this.module.init();
+                this.item.init();
+                this.sort.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            ManageMenu.init();
+
+            const params = new URLSearchParams(location.search);
+            if (params.get('tab') === 'items') {
+                bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#itemsTab"]')).show();
+                const moduleId = params.get('module');
+                if (moduleId) {
+                    SearchPicker.setValue('module-filter', moduleId);
+                    document.getElementById('module-filter')
+                        .querySelector('input[type="hidden"]')
+                        .dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+        });
+    </script>
+}
