@@ -184,8 +184,8 @@
                     <dt-th sortable>Machine</dt-th>
                     <dt-th sortable>Category</dt-th>
                     <dt-th sortable>Part</dt-th>
-                    <dt-th>LOT</dt-th>
-                    <dt-th>WOC</dt-th>
+                    <dt-th sortable>LOT</dt-th>
+                    <dt-th sortable>WOC</dt-th>
                     <dt-th sortable>Weight</dt-th>
                     <dt-th sortable>NG Weight</dt-th>
                     <dt-th sortable>NG Qty</dt-th>
@@ -211,16 +211,16 @@
                     <dt-th sortable>Machine</dt-th>
                     <dt-th sortable>Category</dt-th>
                     <dt-th sortable>Part</dt-th>
-                    <dt-th>LOT</dt-th>
-                    <dt-th>WOC</dt-th>
+                    <dt-th sortable>LOT</dt-th>
+                    <dt-th sortable>WOC</dt-th>
                     <dt-th sortable>Weight</dt-th>
                     <dt-th sortable>NG Weight</dt-th>
                     <dt-th sortable>NG Qty</dt-th>
                     <dt-th sortable>Reason</dt-th>
                     <dt-th sortable>Recorder</dt-th>
-                    <dt-th>Checker</dt-th>
-                    <dt-th>ทิ้งแล้ว</dt-th>
-                    <dt-th>Memo</dt-th>
+                    <dt-th sortable>Checker</dt-th>
+                    <dt-th sortable>ทิ้งแล้ว</dt-th>
+                    <dt-th sortable>Memo</dt-th>
                     <dt-th>Actions</dt-th>
                 </tr>
             </dt-thead>
@@ -364,17 +364,23 @@
                 .then(r => r.json());
         }
 
+        function fmt(v, decimals = 2) {
+            const n = parseFloat(v);
+            if (isNaN(n)) return '';
+            return n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        }
+
         function fetchSummary(params = {}) {
             const queryParams = new URLSearchParams(params);
             fetch('/api/scrap/summary?' + queryParams.toString())
                 .then(r => r.json())
                 .then(result => {
                     if (result.success) {
-                        document.getElementById('totalRecord').value = result.totalRecord;
-                        document.getElementById('totalNGWeight').value = result.totalNGWeight + ' kg';
-                        document.getElementById('totalScrapWeight').value = result.totalScrapWeight + ' kg';
-                        document.getElementById('totalKheeWeight').value = result.totalKheeWeight + ' kg';
-                        document.getElementById('totalWeight').value = result.totalWeight + ' kg';
+                        document.getElementById('totalRecord').value = fmt(result.totalRecord, 0);
+                        document.getElementById('totalNGWeight').value = fmt(result.totalNGWeight) + ' kg';
+                        document.getElementById('totalScrapWeight').value = fmt(result.totalScrapWeight) + ' kg';
+                        document.getElementById('totalKheeWeight').value = fmt(result.totalKheeWeight) + ' kg';
+                        document.getElementById('totalWeight').value = fmt(result.totalWeight) + ' kg';
                     }
                 });
         }
@@ -566,9 +572,9 @@
                                     <td>${escapeHtml(item.scrap_part)}</td>
                                     <td>${escapeHtml(item.scrap_lot)}</td>
                                     <td>${item.scrap_woc || ''}</td>
-                                    <td>${item.scrap_weight ? item.scrap_weight + ' kg' : ''}</td>
-                                    <td>${item.scrap_ng_weight ? item.scrap_ng_weight + ' g' : ''}</td>
-                                    <td>${item.scrap_ng_quantity ? item.scrap_ng_quantity + ' pcs' : ''}</td>
+                                    <td>${item.scrap_weight ? fmt(item.scrap_weight) + ' kg' : ''}</td>
+                                    <td>${item.scrap_ng_weight ? fmt(item.scrap_ng_weight) + ' g' : ''}</td>
+                                    <td>${item.scrap_ng_quantity ? fmt(item.scrap_ng_quantity, 0) + ' pcs' : ''}</td>
                                     <td>${escapeHtml(item.scrap_reason)}</td>
                                     <td>${escapeHtml(item.recorder_name)}</td>
                                     <td>${checkBtn}${editBtn}${deleteBtn}</td>
@@ -601,9 +607,9 @@
                                     <td>${escapeHtml(item.scrap_part)}</td>
                                     <td>${escapeHtml(item.scrap_lot)}</td>
                                     <td>${item.scrap_woc || ''}</td>
-                                    <td>${item.scrap_weight ? item.scrap_weight + ' kg' : ''}</td>
-                                    <td>${item.scrap_ng_weight ? item.scrap_ng_weight + ' g' : ''}</td>
-                                    <td>${item.scrap_ng_quantity ? item.scrap_ng_quantity + ' pcs' : ''}</td>
+                                    <td>${item.scrap_weight ? fmt(item.scrap_weight) + ' kg' : ''}</td>
+                                    <td>${item.scrap_ng_weight ? fmt(item.scrap_ng_weight) + ' g' : ''}</td>
+                                    <td>${item.scrap_ng_quantity ? fmt(item.scrap_ng_quantity, 0) + ' pcs' : ''}</td>
                                     <td>${escapeHtml(item.scrap_reason)}</td>
                                     <td>${escapeHtml(item.recorder_name)}</td>
                                     <td>${item.checker_name}</td>
@@ -928,7 +934,7 @@
                 const totalWeight = document.getElementById('totalWeight').value || '-';
 
                 const allHeaders = ['รหัส', 'วันที่', 'สถานะ', 'แผนก', 'เครื่องจักร', 'ประเภท', 'ชื่อ Part', 'LOT', 'WOC',
-                    'น.น.รวม (kg)', 'น.น.ภาชนะ (kg)', 'น.น.ถาด (kg)', 'น.น. NG/Scrap (kg)', 'น.น.ชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
+                    'น.น.รวม (kg)', 'น.น.ภาชนะ (kg)', 'น.น.ถาด (kg)', 'น.น. สุทธิ (kg)', 'น.น.ชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
                     'เหตุผล', 'Container ID', 'หมายเหตุ', 'ผู้บันทึก', 'ผู้ตรวจสอบ',
                     'ทิ้งแล้ว', 'วันที่ทิ้ง', 'บันทึกเพิ่มเติม'];
 
@@ -937,11 +943,15 @@
                         item.scrap_id, item.scrap_date, item.scrap_status,
                         item.dept, item.machine, item.scrap_category,
                         item.scrap_part || '', item.scrap_lot || '', item.scrap_woc || '',
-                        item.scrap_total_weight || '', item.scrap_tare_weight || '', item.scrap_tray_weight || '',
-                        item.scrap_weight || '', item.scrap_ng_weight || '', item.scrap_ng_quantity || '',
+                        item.scrap_total_weight ? fmt(item.scrap_total_weight) : '',
+                        item.scrap_tare_weight  ? fmt(item.scrap_tare_weight)  : '',
+                        item.scrap_tray_weight  ? fmt(item.scrap_tray_weight)  : '',
+                        item.scrap_weight       ? fmt(item.scrap_weight)       : '',
+                        item.scrap_ng_weight    ? fmt(item.scrap_ng_weight)    : '',
+                        item.scrap_ng_quantity  ? fmt(item.scrap_ng_quantity, 0) : '',
                         item.scrap_reason || '', item.scrap_container_id || '', item.scrap_remark || '',
                         item.recorder_name || '', item.checker_name || '',
-                        item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'ทิ้งแล้ว' : 'ยังไม่ทิ้ง') : '',
+                        item.scrap_isdiscard ? '✔️' : '',
                         item.scrap_ng_discard_date || '', item.scrap_memo || ''
                     ];
                 }
@@ -980,6 +990,7 @@
                 css += 'th, td { border: 1px solid #333; padding: 3px 5px; text-align: center; word-break: break-word; }';
                 css += 'th { background: #032737; color: #fff; font-weight: bold; }';
                 css += '.tab-title { font-weight: bold; font-size: 12px; margin: 10px 0 5px 0; padding: 4px 8px; background: #f0f0f0; border-left: 4px solid #032737; }';
+                css += '.page-break { page-break-before: always; }';
                 css += '.signature-footer { display: flex; justify-content: space-between; margin-top: 60px; padding: 0 40px; page-break-inside: avoid; }';
                 css += '.signature-box { width: 250px; }';
                 css += '.signature-row { display: flex; align-items: baseline; margin-bottom: 15px; }';
@@ -1015,6 +1026,7 @@
                 body += '<div class="section-header">รายงานรายละเอียดธุรกรรม (Transaction Details)<\/div>';
                 body += '<div class="tab-title">Pending (' + document.getElementById('badge-pending').textContent + ')<\/div>';
                 body += buildTableHtml(pendingRows, pendingHeaders);
+                body += '<div class="page-break"><\/div>';
                 body += '<div class="tab-title">Approved (' + document.getElementById('badge-approved').textContent + ')<\/div>';
                 body += buildTableHtml(approvedRows, approvedHeaders);
 
@@ -1097,7 +1109,7 @@
                 }
 
                 const allHeaders = ['รหัส', 'วันที่', 'สถานะ', 'แผนก', 'เครื่องจักร', 'ประเภท', 'ชื่อ Part', 'LOT', 'WOC',
-                    'น.น.รวม (kg)', 'น.น.ภาชนะ (kg)', 'น.น.ถาด (kg)', 'น.น. NG/Scrap (kg)', 'น.น.ชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
+                    'น.น.รวม (kg)', 'น.น.ภาชนะ (kg)', 'น.น.ถาด (kg)', 'น.น. สุทธิ (kg)', 'น.น.ชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
                     'เหตุผล', 'Container ID', 'หมายเหตุ', 'ผู้บันทึก', 'ผู้ตรวจสอบ',
                     'ทิ้งแล้ว', 'วันที่ทิ้ง', 'บันทึกเพิ่มเติม'];
 
@@ -1142,7 +1154,7 @@
                                 return;
                             }
                             const d = result.data;
-                            const val = (v, suffix) => (v !== null && v !== undefined && v !== 0 && v !== '' && Number(v) > 0) ? v + (suffix || '') : '';
+                            const val = (v, suffix, dec = 2) => (v !== null && v !== undefined && v !== 0 && v !== '' && Number(v) > 0) ? fmt(v, dec) + (suffix || '') : '';
 
                             document.getElementById('modal-scrap-id').textContent = d.scrap_id;
                             document.getElementById('modal-id').textContent = d.scrap_id;
@@ -1161,7 +1173,7 @@
                             document.getElementById('modal-tray-weight').textContent = val(d.scrap_tray_weight, ' kg') || '-';
                             document.getElementById('modal-scrap-weight').textContent = val(d.scrap_weight, ' kg') || '-';
                             document.getElementById('modal-ng-weight').textContent = val(d.scrap_ng_weight, ' g') || '-';
-                            document.getElementById('modal-ng-qty').textContent = val(d.scrap_ng_quantity, ' pcs') || '-';
+                            document.getElementById('modal-ng-qty').textContent = val(d.scrap_ng_quantity, ' pcs', 0) || '-';
                             document.getElementById('modal-reason').textContent = d.scrap_reason || '-';
                             document.getElementById('modal-container').textContent = d.scrap_container_id || '-';
                             document.getElementById('modal-remark').textContent = d.scrap_remark || '-';
