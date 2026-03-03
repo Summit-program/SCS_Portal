@@ -196,21 +196,23 @@ namespace SCS_Portal.Controllers.Api
             string? empId, string? category, string? partName, string? reason,
             string? recorderName = null, string? checkerName = null, string? searchText = null, string? isDiscard = null)
         {
-            if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, out var from))
-                query = query.Where(s => s.scrap_date >= from);
-
-            if (!string.IsNullOrEmpty(toDate) && DateTime.TryParse(toDate, out var to))
+            if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, out var fromD))
             {
-                var toEnd = to.TimeOfDay == TimeSpan.Zero ? to.Date.AddDays(1) : to;
-                query = query.Where(s => s.scrap_date <= toEnd);
+                var fromDt = fromD.Date;
+                if (!string.IsNullOrEmpty(fromTime) && TimeSpan.TryParse(fromTime, out var fromTs))
+                    fromDt = fromDt + fromTs;
+                query = query.Where(s => s.scrap_date >= fromDt);
             }
 
-            // Time-of-day filter: filters the hour/minute across all dates
-            if (!string.IsNullOrEmpty(fromTime) && TimeSpan.TryParse(fromTime, out var fromTs))
-                query = query.Where(s => s.scrap_date.TimeOfDay >= fromTs);
-
-            if (!string.IsNullOrEmpty(toTime) && TimeSpan.TryParse(toTime, out var toTs))
-                query = query.Where(s => s.scrap_date.TimeOfDay <= toTs);
+            if (!string.IsNullOrEmpty(toDate) && DateTime.TryParse(toDate, out var toD))
+            {
+                var toDt = toD.Date;
+                if (!string.IsNullOrEmpty(toTime) && TimeSpan.TryParse(toTime, out var toTs))
+                    toDt = toDt + toTs;
+                else
+                    toDt = toDt.AddDays(1).AddTicks(-1); // end of day if no time specified
+                query = query.Where(s => s.scrap_date <= toDt);
+            }
 
             if (!string.IsNullOrEmpty(dept))
             {

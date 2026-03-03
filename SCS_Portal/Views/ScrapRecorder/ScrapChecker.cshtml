@@ -41,12 +41,12 @@
             <input type="date" class="form-control form-control-sm" id="filterFromDate" required>
         </div>
         <div class="form-group col-md-3">
-            <label class="form-label">ถึงวันที่ <span class="text-danger">*</span></label>
-            <input type="date" class="form-control form-control-sm" id="filterToDate" required>
-        </div>
-        <div class="form-group col-md-3">
             <label class="form-label">ตั้งแต่เวลา</label>
             <input type="time" class="form-control form-control-sm" id="filterFromTime">
+        </div>
+        <div class="form-group col-md-3">
+            <label class="form-label">ถึงวันที่ <span class="text-danger">*</span></label>
+            <input type="date" class="form-control form-control-sm" id="filterToDate" required>
         </div>
         <div class="form-group col-md-3">
             <label class="form-label">ถึงเวลา</label>
@@ -104,7 +104,6 @@
             <label class="form-label">ค้นหาในตาราง (Search records)</label>
             <div class="input-group input-group-sm">
                 <input type="text" class="form-control" placeholder="Search records..." id="scrapCheckerSearch">
-                <div class="btn btn-dark"><i class="bi bi-search"></i></div>
             </div>
         </div>
     </div>
@@ -929,9 +928,9 @@
                 const totalWeight = document.getElementById('totalWeight').value || '-';
 
                 const allHeaders = ['รหัส', 'วันที่', 'สถานะ', 'แผนก', 'เครื่องจักร', 'ประเภท', 'ชื่อ Part', 'LOT', 'WOC',
-                    'น้ำหนักรวม (kg)', 'น้ำหนักภาชนะ (kg)', 'น้ำหนักถาด (kg)', 'น้ำหนัก NG/Scrap (kg)', 'น้ำหนักชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
+                    'น.น.รวม (kg)', 'น.น.ภาชนะ (kg)', 'น.น.ถาด (kg)', 'น.น. NG/Scrap (kg)', 'น.น.ชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
                     'เหตุผล', 'Container ID', 'หมายเหตุ', 'ผู้บันทึก', 'ผู้ตรวจสอบ',
-                    'ทิ้งแล้ว', 'วันที่ทิ้ง', 'บันทึกเพิ่มเติม', 'วันที่สร้าง', 'วันที่แก้ไข'];
+                    'ทิ้งแล้ว', 'วันที่ทิ้ง', 'บันทึกเพิ่มเติม'];
 
                 function rowToArray(item) {
                     return [
@@ -943,8 +942,7 @@
                         item.scrap_reason || '', item.scrap_container_id || '', item.scrap_remark || '',
                         item.recorder_name || '', item.checker_name || '',
                         item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'ทิ้งแล้ว' : 'ยังไม่ทิ้ง') : '',
-                        item.scrap_ng_discard_date || '', item.scrap_memo || '',
-                        item.created_date || '', item.modified_date || ''
+                        item.scrap_ng_discard_date || '', item.scrap_memo || ''
                     ];
                 }
 
@@ -1008,10 +1006,10 @@
                 body += '<div class="section-header">สรุปผลรายงาน (Summary Statistics)<\/div>';
                 body += '<div class="summary-row">';
                 body += '<div><strong>จำนวนรายการ:<\/strong> ' + totalRecord + '<\/div>';
-                body += '<div><strong>น้ำหนัก NG รวม:<\/strong> ' + totalNGWeight + '<\/div>';
-                body += '<div><strong>น้ำหนัก Scrap รวม:<\/strong> ' + totalScrapWeight + '<\/div>';
-                body += '<div><strong>น้ำหนัก ขี้กลึง รวม:<\/strong> ' + totalKheeWeight + '<\/div>';
-                body += '<div><strong>น้ำหนักรวมทั้งหมด:<\/strong> ' + totalWeight + '<\/div>';
+                body += '<div><strong>น.น. NG รวม:<\/strong> ' + totalNGWeight + '<\/div>';
+                body += '<div><strong>น.น. Scrap รวม:<\/strong> ' + totalScrapWeight + '<\/div>';
+                body += '<div><strong>น.น. ขี้กลึง รวม:<\/strong> ' + totalKheeWeight + '<\/div>';
+                body += '<div><strong>น.น.รวมทั้งหมด:<\/strong> ' + totalWeight + '<\/div>';
                 body += '<\/div>';
 
                 body += '<div class="section-header">รายงานรายละเอียดธุรกรรม (Transaction Details)<\/div>';
@@ -1099,9 +1097,9 @@
                 }
 
                 const allHeaders = ['รหัส', 'วันที่', 'สถานะ', 'แผนก', 'เครื่องจักร', 'ประเภท', 'ชื่อ Part', 'LOT', 'WOC',
-                    'น้ำหนักรวม (kg)', 'น้ำหนักภาชนะ (kg)', 'น้ำหนักถาด (kg)', 'น้ำหนัก NG/Scrap (kg)', 'น้ำหนักชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
+                    'น.น.รวม (kg)', 'น.น.ภาชนะ (kg)', 'น.น.ถาด (kg)', 'น.น. NG/Scrap (kg)', 'น.น.ชิ้นงาน NG (g)', 'จำนวน NG (pcs)',
                     'เหตุผล', 'Container ID', 'หมายเหตุ', 'ผู้บันทึก', 'ผู้ตรวจสอบ',
-                    'ทิ้งแล้ว', 'วันที่ทิ้ง', 'บันทึกเพิ่มเติม', 'วันที่สร้าง', 'วันที่แก้ไข'];
+                    'ทิ้งแล้ว', 'วันที่ทิ้ง', 'บันทึกเพิ่มเติม'];
 
                 function rowToArray(item) {
                     return [
@@ -1113,8 +1111,7 @@
                         item.scrap_reason || '', item.scrap_container_id || '', item.scrap_remark || '',
                         item.recorder_name || '', item.checker_name || '',
                         item.scrap_isdiscard != null ? (item.scrap_isdiscard ? 'ทิ้งแล้ว' : 'ยังไม่ทิ้ง') : '',
-                        item.scrap_ng_discard_date || '', item.scrap_memo || '',
-                        item.created_date || '', item.modified_date || ''
+                        item.scrap_ng_discard_date || '', item.scrap_memo || ''
                     ];
                 }
 
