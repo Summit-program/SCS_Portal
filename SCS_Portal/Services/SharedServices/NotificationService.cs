@@ -46,9 +46,6 @@ namespace SCS_Portal.Services.SharedServices
 
             if (has("Car.Approve"))
             {
-                int pending = 0;
-
-
                 List<int> managedEmpIds = new();
                 if (!string.IsNullOrEmpty(employeeId))
                 {
@@ -59,50 +56,45 @@ namespace SCS_Portal.Services.SharedServices
 
                 if (managedEmpIds.Any())
                 {
-                    pending = _s1context.TrnCarBooking.Count(b => b.car_booking_request_status == booking_request_status_type.pending
+                    counts.CarApprovalNoti = _s1context.TrnCarBooking.Count(b =>
+                        b.car_booking_request_status == booking_request_status_type.pending
                         && activeCarIds.Contains(b.car_id)
                         && managedEmpIds.Contains(b.emp_id));
-
-                    counts.CarNoti = pending;
                 }
+            }
 
-                if (has("Car.Manage"))
-                {
-                    int maintenance = has("Car.Manage")
-                        ? GetMaintenanceCount(activeCars) : 0;
+            if (has("Car.Manage"))
+            {
+                counts.CarMaintenance = GetMaintenanceCount(activeCars);
+            }
 
-                    counts.CarMaintenance = maintenance;
-                }
+            if (has("SysAdmin.CarApproval"))
+            {
+                counts.CarAdminNoti =
+                    _s1context.TrnCarBooking.Count(b => b.car_booking_request_status == booking_request_status_type.pending) +
+                    _s1context.TrnCarBooking.Count(b => b.car_returned_date == null
+                        && now > b.car_booking_to
+                        && b.car_booking_request_status == booking_request_status_type.approved);
+            }
 
-                // carAdminNoti — all pending + all not returned (admin-wide, no team filter)
-                if (has("SysAdmin.CarApproval"))
-                {
-                    counts.CarAdminNoti =
-                        _s1context.TrnCarBooking.Count(b => b.car_booking_request_status == booking_request_status_type.pending) +
-                        _s1context.TrnCarBooking.Count(b => b.car_returned_date == null
-                            && now > b.car_booking_to
-                            && b.car_booking_request_status == booking_request_status_type.approved);
-                }
+            counts.CarNoti = counts.CarApprovalNoti + counts.CarAdminNoti;
+            counts.AdminNoti = counts.CarAdminNoti;
 
-                // adminNoti — module badge = sum of all System Admin item notis
-                counts.AdminNoti = counts.CarAdminNoti;
+            // Scrap checker
+            if (has("Scrap.Check"))
+            {
+                counts.ScrapPendingNoti = _s1context.TrnScrap
+                    .Count(s => s.scrap_status == Models.Enums.scrap_status.pending);
+            }
 
-                // Scrap checker
-                if (has("Scrap.Check"))
-                {
-                    counts.ScrapPendingNoti = _s1context.TrnScrap
-                        .Count(s => s.scrap_status == Models.Enums.scrap_status.pending);
-                }
-
-                // User's own overdue car bookings (everyone)
-                if (currentEmpId > 0)
-                {
-                    counts.CountUserCarNotReturned = _s1context.TrnCarBooking
-                        .Count(b => b.car_returned_date == null
-                            && now > b.car_booking_to
-                            && b.car_booking_request_status == booking_request_status_type.approved
-                            && b.emp_id == currentEmpId);
-                }     
+            // User's own overdue car bookings (everyone)
+            if (currentEmpId > 0)
+            {
+                counts.CountUserCarNotReturned = _s1context.TrnCarBooking
+                    .Count(b => b.car_returned_date == null
+                        && now > b.car_booking_to
+                        && b.car_booking_request_status == booking_request_status_type.approved
+                        && b.emp_id == currentEmpId);
             }
             return counts;
         }

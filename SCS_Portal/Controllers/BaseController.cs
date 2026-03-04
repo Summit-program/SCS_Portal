@@ -181,11 +181,11 @@ namespace SCS_Portal.Controllers
             ViewBag.adminNoti               = counts.AdminNoti;
             ViewBag.pendingBookingNoti      = counts.PendingBookingNoti;
             ViewBag.carNoti                 = counts.CarNoti;
+            ViewBag.carApprovalNoti         = counts.CarApprovalNoti;
             ViewBag.carAdminNoti            = counts.CarAdminNoti;
             ViewBag.carMaintenance          = counts.CarMaintenance;
             ViewBag.countUserCarNotReturned = counts.CountUserCarNotReturned;
             ViewBag.scrapPendingNoti        = counts.ScrapPendingNoti;
-            ViewBag.carMaintenance = counts.CarMaintenance;
         }
 
         private void BuildSidebar()

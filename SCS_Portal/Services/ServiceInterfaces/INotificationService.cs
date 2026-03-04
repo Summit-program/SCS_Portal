@@ -4,12 +4,14 @@ namespace SCS_Portal.Services.ServiceInterfaces
     {
         // System Admin
         public int AdminNoti { get; set; }
-        public int CarAdminNoti { get; set; }            // carAdminNoti            — all pending + all not returned (admin, no team filter)
-        
+
         // Meeting Rooms
         public int PendingBookingNoti { get; set; }      // pendingBookingNoti      — pending room bookings
+
         // Cars
-        public int CarNoti { get; set; }                 // carNoti                 — pending + not returned + maintenance
+        public int CarNoti { get; set; }                 // carNoti         — module badge = carApprovalNoti + carAdminNoti
+        public int CarApprovalNoti { get; set; }         // carApprovalNoti — team-filtered pending (Car.Approve)
+        public int CarAdminNoti { get; set; }            // carAdminNoti    — all pending + overdue (SysAdmin.CarApproval)
         public int CountUserCarNotReturned { get; set; } // countUserCarNotReturned — user's own overdue cars
         public int CarMaintenance { get; set; }
         // Scrap
