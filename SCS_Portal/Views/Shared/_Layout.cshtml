@@ -225,8 +225,8 @@
             $('.dd-btn').on('click', function (e) {
                 e.stopPropagation();
 
-                // Only remove active from OTHER dd-btn elements, not the sidebar itself
-                if ($(window).width() > 768) {
+                var isMobile = $(window).width() <= 768;
+                if (!isMobile) {
                     $('.dd-btn').not(this).removeClass('active');
                 }
 
@@ -235,15 +235,14 @@
                 var icon = $(this).find('i.icons');
 
                 if (ddbtn.is(':visible')) {
-                    ddbtn.slideUp(200);
+                    isMobile ? ddbtn.hide() : ddbtn.slideUp(200);
                     icon.removeClass('bi-chevron-up').addClass('bi-chevron-down');
                 } else {
-                    // Close other dropdowns on desktop only
-                    if ($(window).width() > 768) {
+                    if (!isMobile) {
                         $('.dd-list').slideUp(200);
                         $('.dd-btn i.icons').removeClass('bi-chevron-up').addClass('bi-chevron-down');
                     }
-                    ddbtn.slideDown(200);
+                    isMobile ? ddbtn.show() : ddbtn.slideDown(200);
                     icon.removeClass('bi-chevron-down').addClass('bi-chevron-up');
                 }
             });

@@ -105,6 +105,7 @@
                         <tr>
                             <th style="width:32px"></th>
                             <th>Label</th>
+                            <th>Icon</th>
                             <th>Controller / Action</th>
                             <th>Permission</th>
                             <th>Noti Key</th>
@@ -119,6 +120,7 @@
                                     <i class="bi bi-grip-vertical"></i>
                                 </td>
                                 <td>@item.menu_item_label</td>
+                                <td><i class="@item.menu_item_icon"></i> <small class="text-muted ms-1">@item.menu_item_icon</small></td>
                                 <td><small class="text-muted">@item.menu_item_controller / @item.menu_item_view</small></td>
                                 <td><small class="text-muted">@(item.menu_item_permission_code ?? "— public —")</small></td>
                                 <td><small class="text-muted">@item.menu_item_notification</small></td>
@@ -131,6 +133,7 @@
                                             data-view="@item.menu_item_view"
                                             data-perm="@item.menu_item_permission_code"
                                             data-noti="@item.menu_item_notification"
+                                            data-icon="@item.menu_item_icon"
                                             data-sort="@item.menu_item_sort_order">
                                         <i class="bi bi-pencil-square text-primary"></i>
                                     </button>
@@ -234,6 +237,13 @@
                 <input type="text" class="form-control" name="menu_item_view" required placeholder="e.g. ManageRooms">
             </div>
         </div>
+        <div class="mb-3">
+            <label class="form-label">Icon Class</label>
+            <div class="input-group">
+                <span class="input-group-text"><i id="create-item-icon-preview"></i></span>
+                <input type="text" class="form-control" name="menu_item_icon" id="create-item-icon" placeholder="e.g. bi bi-calendar">
+            </div>
+        </div>
         <div class="row mb-3">
             <div class="col">
                 <label class="form-label">Permission <small class="text-muted">(leave blank = public)</small></label>
@@ -280,6 +290,13 @@
             <div class="col">
                 <label class="form-label">Action <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" name="menu_item_view" id="edit-item-view" required>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Icon Class</label>
+            <div class="input-group">
+                <span class="input-group-text"><i id="edit-item-icon-preview"></i></span>
+                <input type="text" class="form-control" name="menu_item_icon" id="edit-item-icon" placeholder="e.g. bi bi-calendar">
             </div>
         </div>
         <div class="row mb-3">
@@ -406,6 +423,13 @@
 
             item: {
                 init: function () {
+                    document.getElementById('create-item-icon').addEventListener('input', e => {
+                        document.getElementById('create-item-icon-preview').className = e.target.value;
+                    });
+                    document.getElementById('edit-item-icon').addEventListener('input', e => {
+                        document.getElementById('edit-item-icon-preview').className = e.target.value;
+                    });
+
                     // Module dropdown filter
                     document.getElementById('module-filter').addEventListener('change', function () {
                         const val = this.querySelector('input[type="hidden"]').value;
@@ -419,6 +443,8 @@
                     document.getElementById('add-item-btn').addEventListener('click', () => {
                         const moduleId = document.getElementById('module-filter').querySelector('input[type="hidden"]').value;
                         document.getElementById('create-item-module').value = moduleId;
+                        document.getElementById('create-item-icon').value = '';
+                        document.getElementById('create-item-icon-preview').className = '';
                         SearchPicker.clear('create-perm-picker');
                         new bootstrap.Modal(document.getElementById('createItemModal')).show();
                     });
@@ -447,6 +473,8 @@
                         document.getElementById('edit-item-view').value       = btn.dataset.view;
                         document.getElementById('edit-item-noti').value       = btn.dataset.noti || '';
                         document.getElementById('edit-item-sort').value       = btn.dataset.sort;
+                        document.getElementById('edit-item-icon').value       = btn.dataset.icon || '';
+                        document.getElementById('edit-item-icon-preview').className = btn.dataset.icon || '';
                         SearchPicker.setValue('edit-perm-picker', btn.dataset.perm || '');
                         new bootstrap.Modal(document.getElementById('editItemModal')).show();
                     });

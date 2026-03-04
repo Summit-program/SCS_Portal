@@ -14,6 +14,7 @@ namespace SCS_Portal.Models.Shared
         public string menu_item_view { get; set; } = string.Empty;
         public string? menu_item_notification { get; set; }
         public int menu_item_sort_order { get; set; }
+        public string? menu_item_icon { get; set; }
 
         public MasMenuModuleModel? Module { get; set; }
         public MasPermissionModel? Permission { get; set; }

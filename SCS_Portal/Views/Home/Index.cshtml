@@ -82,7 +82,7 @@
         {
             <a class="module-card" asp-controller="@item.Controller" asp-action="@item.Action">
                 <div class="module-icon" style="background: @color;">
-                    <i class="@module.Icon"></i>
+                    <i class="@(item.Icon ?? module.Icon)"></i>
                 </div>
                 <div class="module-name">@item.Label</div>
             </a>

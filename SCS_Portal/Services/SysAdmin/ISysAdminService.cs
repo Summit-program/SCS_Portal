@@ -18,8 +18,8 @@ namespace SCS_Portal.Services.SysAdmin
         Task<(bool success, string message)> SaveModuleOrderAsync(List<ModuleOrderItem> items);
 
         // ── Item ─────────────────────────────────────────────────
-        Task<(bool success, string message)> CreateItemAsync(int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string empId);
-        Task<(bool success, string message)> UpdateItemAsync(int id, int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string empId);
+        Task<(bool success, string message)> CreateItemAsync(int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string? icon, string empId);
+        Task<(bool success, string message)> UpdateItemAsync(int id, int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string? icon, string empId);
         Task<(bool success, string message)> DeleteItemAsync(int id);
         Task<(bool success, string message)> SaveItemOrderAsync(List<ItemOrderItem> items);
 

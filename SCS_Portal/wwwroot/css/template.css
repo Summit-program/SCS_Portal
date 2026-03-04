@@ -324,11 +324,6 @@ img {
         min-width: 50px;
     }
 
-        #sidebar.active:hover {
-            min-width: 250px;
-            max-width: 250px;
-        }
-
         #sidebar.active span.nav-link {
             display: flex !important;
             justify-content: center;
@@ -388,6 +383,17 @@ img {
             position: relative;
         }
 
+        #sidebar.active .logo {
+            height: 20px;
+        }
+
+    /* Desktop hover-expand: only for true-hover devices (mouse/trackpad), not touch */
+    @media (hover: hover) and (pointer: fine) {
+        #sidebar.active:hover {
+            min-width: 250px;
+            max-width: 250px;
+        }
+
         #sidebar.active:hover span.nav-link {
             justify-content: flex-start;
         }
@@ -403,7 +409,6 @@ img {
             white-space: nowrap;
             flex-wrap: nowrap;
         }
-
 
         #sidebar.active:hover i:not(.icons) {
             font-size: 1rem;
@@ -435,17 +440,14 @@ img {
             padding-right: 0.5rem !important;
         }
 
-        #sidebar.active .logo {
-            height: 20px;
-        }
-
         #sidebar.active:hover .logo {
             height: 90px;
         }
 
-    #sidebar:hover a {
-        min-width: 250px;
-        text-align: left;
+        #sidebar:hover a {
+            min-width: 250px;
+            text-align: left;
+        }
     }
 
     /*#sidebar:hover i {
@@ -467,6 +469,10 @@ img {
         display: block;
     }
 
+    #sidebar .dd-btn {
+        font-weight: bold;
+    }
+
     #sidebar a ul li a:hover, #sidebar li:hover, .dd-btn.active, li.active {
         color: var(--co-blue-two);
         font-weight: bold;
@@ -474,6 +480,15 @@ img {
         width: 90%;
         border-radius: 0px 30px 30px 0px;
         cursor: pointer;
+    }
+
+    @media (hover: none) {
+        #sidebar a ul li a:hover, #sidebar li:hover {
+            font-weight: inherit;
+            width: 100%;
+            background: none;
+            color: inherit;
+        }
     }
 
 
@@ -557,6 +572,12 @@ a.profile {
 
 .dd-list {
     display: none;
+}
+
+@media (max-width: 768px) {
+    .dd-btn, .listli, .listli a {
+        touch-action: manipulation;
+    }
 }
 
 .listli:hover {
@@ -651,7 +672,7 @@ a.profile {
         transition: left 0.3s;
         min-width: 250px !important;
         max-width: 250px !important;
-        overflow-y: auto;
+        overflow-y: scroll;
         overflow-x: hidden;
     }
 

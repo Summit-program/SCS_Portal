@@ -228,6 +228,7 @@ namespace SCS_Portal.Controllers
                             Label      = i.menu_item_label,
                             Controller = i.menu_item_controller,
                             Action     = i.menu_item_view,
+                            Icon       = i.menu_item_icon,
                             NotiCount  = GetNoti(i.menu_item_notification)
                         }).ToList()
                 })
