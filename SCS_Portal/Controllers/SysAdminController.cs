@@ -118,7 +118,8 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var (success, message) = await _sysAdminService.SaveModuleOrderAsync(items);
+                var empId = HttpContext.Session.GetString("employee_id") ?? string.Empty;
+                var (success, message) = await _sysAdminService.SaveModuleOrderAsync(items, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -168,7 +169,8 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var (success, message) = await _sysAdminService.SaveItemOrderAsync(items);
+                var empId = HttpContext.Session.GetString("employee_id") ?? string.Empty;
+                var (success, message) = await _sysAdminService.SaveItemOrderAsync(items, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -226,7 +228,8 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var (success, message) = await _sysAdminService.SaveAuthorizeAsync(person_code, role_id, email, email_group, is_active);
+                var empId = HttpContext.Session.GetString("employee_id") ?? string.Empty;
+                var (success, message) = await _sysAdminService.SaveAuthorizeAsync(person_code, role_id, email, email_group, is_active, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }

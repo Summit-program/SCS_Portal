@@ -15,13 +15,13 @@ namespace SCS_Portal.Services.SysAdmin
         Task<(bool success, string message)> CreateModuleAsync(string label, string icon, string? notification, string empId);
         Task<(bool success, string message)> UpdateModuleAsync(int id, string label, string icon, int sortOrder, string? notification, bool isActive, string empId);
         Task<(bool success, string message)> DeleteModuleAsync(int id);
-        Task<(bool success, string message)> SaveModuleOrderAsync(List<ModuleOrderItem> items);
+        Task<(bool success, string message)> SaveModuleOrderAsync(List<ModuleOrderItem> items, string empId);
 
         // ── Item ─────────────────────────────────────────────────
         Task<(bool success, string message)> CreateItemAsync(int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string? icon, string empId);
         Task<(bool success, string message)> UpdateItemAsync(int id, int moduleId, string label, string controller, string view, string? permCode, string? notification, int sortOrder, string? icon, string empId);
         Task<(bool success, string message)> DeleteItemAsync(int id);
-        Task<(bool success, string message)> SaveItemOrderAsync(List<ItemOrderItem> items);
+        Task<(bool success, string message)> SaveItemOrderAsync(List<ItemOrderItem> items, string empId);
 
         // ── Permissions ──────────────────────────────────────────
         Task<(bool success, string message)> SavePermissionsAsync(List<RolePermissionSaveItem> items, string empId);
@@ -33,7 +33,7 @@ namespace SCS_Portal.Services.SysAdmin
         Task<(bool success, string message)> DeleteRoleAsync(int roleId);
 
         // ── Authorize ────────────────────────────────────────────
-        Task<(bool success, string message)> SaveAuthorizeAsync(string personCode, int roleId, string? email, string? emailGroup, bool isActive);
+        Task<(bool success, string message)> SaveAuthorizeAsync(string personCode, int roleId, string? email, string? emailGroup, bool isActive, string empId);
         Task<(bool success, string message)> DeleteAuthorizeAsync(decimal personId);
     }
 }
