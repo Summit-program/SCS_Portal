@@ -30,11 +30,6 @@ namespace SCS_Portal.Controllers
         protected INotificationService NotificationService => _notificationService ??=
             HttpContext.RequestServices.GetRequiredService<INotificationService>();
 
-        // Permission helpers — MemoryCache keyed by version, invalidated when admin saves permissions
-        internal const string PermVersionKey = "perm_version";
-        private IMemoryCache PermCache =>
-            HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
-
         private HashSet<string>? _allowedPerms;
         protected HashSet<string> AllowedPerms => _allowedPerms ??= LoadAllowedPerms();
         protected bool HasPermission(string? code) => code == null || AllowedPerms.Contains(code);
@@ -43,19 +38,7 @@ namespace SCS_Portal.Controllers
         {
             var personCode = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(personCode)) return new();
-
-            var version = PermCache.GetOrCreate(PermVersionKey, e =>
-            {
-                e.Priority = CacheItemPriority.NeverRemove;
-                return 0;
-            });
-
-            var cacheKey = $"perms_{personCode}_v{version}";
-            if (PermCache.TryGetValue(cacheKey, out HashSet<string>? cached)) return cached!;
-
-            var perms = ComputePerms(personCode);
-            PermCache.Set(cacheKey, perms, TimeSpan.FromHours(1));
-            return perms;
+            return ComputePerms(personCode);
         }
 
         private HashSet<string> ComputePerms(string personCode)

@@ -16,12 +16,6 @@ namespace SCS_Portal.Controllers
             _sysAdminService = sysAdminService;
         }
 
-        public IActionResult AdminManageCarApproval()
-        {
-            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-            return View();
-        }
-
         // ── Manage Permissions ──────────────────────────────────
         public IActionResult ManagePermissions()
         {

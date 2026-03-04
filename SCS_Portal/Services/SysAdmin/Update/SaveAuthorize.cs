@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Caching.Memory;
-using SCS_Portal.Controllers;
 using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -38,16 +36,6 @@ namespace SCS_Portal.Services.SysAdmin
             }
 
             await _s1context.SaveChangesAsync();
-
-            // Invalidate permission cache — role change must take effect on next request
-            var current = _cache.GetOrCreate(BaseController.PermVersionKey, e =>
-            {
-                e.Priority = CacheItemPriority.NeverRemove;
-                return 0;
-            });
-            _cache.Set(BaseController.PermVersionKey, current + 1,
-                new MemoryCacheEntryOptions { Priority = CacheItemPriority.NeverRemove });
-
             return (true, "Authorization saved.");
         }
     }

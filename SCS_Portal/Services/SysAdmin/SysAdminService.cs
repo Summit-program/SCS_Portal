@@ -1,6 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
-using SCS_Portal.Controllers;
 using SCS_Portal.Data;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -9,13 +7,11 @@ namespace SCS_Portal.Services.SysAdmin
     {
         private readonly S1DigitalizeDBContext _s1context;
         private readonly ApplicationDBContext _tigercontext;
-        private readonly IMemoryCache _cache;
 
-        public SysAdminService(S1DigitalizeDBContext s1context, ApplicationDBContext tigercontext, IMemoryCache cache)
+        public SysAdminService(S1DigitalizeDBContext s1context, ApplicationDBContext tigercontext)
         {
             _s1context = s1context;
             _tigercontext = tigercontext;
-            _cache = cache;
         }
 
         private async Task<string> GetEmployeeNameAsync(string employee_id)

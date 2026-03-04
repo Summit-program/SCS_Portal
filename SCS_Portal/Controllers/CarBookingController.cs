@@ -127,6 +127,12 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        public IActionResult AdminManageCarApproval()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            return View();
+        }
+
         public IActionResult MyCarBooking()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
