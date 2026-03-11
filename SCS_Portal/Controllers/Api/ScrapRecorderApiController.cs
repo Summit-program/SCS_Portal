@@ -348,6 +348,7 @@ namespace SCS_Portal.Controllers.Api
                 // Top 10 weight by machine per category
                 var weightByMachine = scraps
                     .GroupBy(s => new { Machine = machines.ContainsKey(s.map_work_center_id) ? machines[s.map_work_center_id].map_work_center_machine : "Unknown", s.scrap_category })
+                    .Where(g => g.Key.Machine != "ไม่มี")
                     .Select(g => new { machine = g.Key.Machine, category = g.Key.scrap_category.ToString(), weight = g.Sum(s => s.scrap_weight ?? 0) })
                     .ToList();
 

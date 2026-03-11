@@ -136,7 +136,7 @@
         }
 
         function renderApprovedRow(item) {
-            const cancelBtn = item.can_cancel
+            const cancelBtn = !item.car_returned_date
                 ? `<button class="btn btn-sm btn-danger cancel-btn" data-bookingid="${item.car_booking_id}" data-title="${escapeHtml(item.car_booking_title)}"><i class="bi bi-x-circle"></i> Cancel</button>`
                 : `<button class="btn btn-sm btn-secondary" disabled><i class="bi bi-x-circle"></i> Cancel</button>`;
 
