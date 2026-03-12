@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Models.ScrapRecorder;
@@ -126,17 +127,26 @@ namespace SCS_Portal.Controllers.Api
         }
 
         [HttpPost("update-memo")]
-        public IActionResult UpdateMemo([FromBody] UpdateMemoRequest request)
+        public async Task<IActionResult> UpdateMemo([FromBody] UpdateMemoRequest request)
         {
             if (request.Ids == null || request.Ids.Count == 0)
                 return BadRequest(new { success = false, message = "No IDs provided." });
+
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty;
+            var person = await _tigercontext.PNT_Person
+                .Where(p => p.PersonCode == employeeId)
+                .Select(p => new { p.FnameE, p.LnameE })
+                .FirstOrDefaultAsync();
+            var empName = person != null ? $"{person.FnameE} {person.LnameE}".Trim() : employeeId;
 
             var scraps = _s1context.TrnScrap.Where(s => request.Ids.Contains(s.scrap_id)).ToList();
             foreach (var scrap in scraps)
             {
                 scrap.scrap_memo = string.IsNullOrWhiteSpace(request.Memo) ? null : request.Memo;
+                scrap.modified_date = DateTimeHelper.NowUnspecified;
+                scrap.modified_by = empName;
             }
-            _s1context.SaveChanges();
+            await _s1context.SaveChangesAsync();
             return Ok(new { success = true, updated = scraps.Count });
         }
 
@@ -447,5 +457,43 @@ namespace SCS_Portal.Controllers.Api
             }
         }
 
+        [HttpPost("update-discard")]
+        public async Task<IActionResult> UpdateDiscard([FromBody] UpdateDiscardRequest request)
+        {
+            try
+            {
+                var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty;
+                var person = await _tigercontext.PNT_Person
+                    .Where(p => p.PersonCode == employeeId)
+                    .Select(p => new { p.FnameE, p.LnameE })
+                    .FirstOrDefaultAsync();
+                var empName = person != null ? $"{person.FnameE} {person.LnameE}".Trim() : employeeId;
+
+                var scraps = await _s1context.TrnScrap
+                    .Where(s => request.ids.Contains(s.scrap_id))
+                    .ToListAsync();
+
+                foreach (var scrap in scraps)
+                {
+                    scrap.scrap_isdiscard = request.isDiscard;
+                    scrap.scrap_ng_discard_date = request.isDiscard ? DateTimeHelper.NowUnspecified : null;
+                    scrap.modified_by = empName;
+                    scrap.modified_date = DateTimeHelper.NowUnspecified;
+                }
+
+                await _s1context.SaveChangesAsync();
+                return Ok(new { success = true, updated = scraps.Count });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = ex.Message });
+            }
+        }
+    }
+
+    public class UpdateDiscardRequest
+    {
+        public List<int> ids { get; set; } = new();
+        public bool isDiscard { get; set; }
     }
 }
