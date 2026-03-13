@@ -1,3 +1,4 @@
+using SCS_Portal.Constants;
 using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -19,7 +20,7 @@ namespace SCS_Portal.Services.SysAdmin
                 existing.email_group = string.IsNullOrWhiteSpace(emailGroup) ? null : emailGroup;
                 existing.is_active = isActive;
                 existing.modified_by = name;
-                existing.modified_date = DateTime.Now;
+                existing.modified_date = DateTimeHelper.NowUnspecified;
             }
             else
             {
@@ -31,7 +32,7 @@ namespace SCS_Portal.Services.SysAdmin
                     email_group = string.IsNullOrWhiteSpace(emailGroup) ? null : emailGroup,
                     is_active = isActive,
                     created_by = name,
-                    created_date = DateTime.Now
+                    created_date = DateTimeHelper.NowUnspecified
                 });
             }
 

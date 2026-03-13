@@ -1,3 +1,4 @@
+using SCS_Portal.Constants;
 using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -15,7 +16,7 @@ namespace SCS_Portal.Services.SysAdmin
                 role.role_name = roleName;
                 role.role_isactive = isActive;
                 role.modified_by = emp_name;
-                role.modified_date = DateTime.Now;
+                role.modified_date = DateTimeHelper.NowUnspecified;
             }
             else
             {
@@ -24,7 +25,7 @@ namespace SCS_Portal.Services.SysAdmin
                     role_name = roleName,
                     role_isactive = isActive,
                     created_by = emp_name,
-                    created_date = DateTime.Now
+                    created_date = DateTimeHelper.NowUnspecified
                 });
             }
 

@@ -4,6 +4,7 @@
 @{
     // Mode detection handled by JS via URLSearchParams
 }
+<form id="antiForgeryForm">@Html.AntiForgeryToken()</form>
 <style>
     * {
         margin: 0;
@@ -970,7 +971,7 @@
                             $.ajax({
                                 url: '/ScrapRecorder/UpdatePrintStatus',
                                 type: 'POST',
-                                data: { scrapId: scrapId },
+                                data: { scrapId: scrapId, __RequestVerificationToken: document.querySelector('input[name="__RequestVerificationToken"]').value },
                                 success: function (response) {
                                     if (response.success && typeof loadScrapList === 'function') {
                                         loadScrapList();
@@ -1042,6 +1043,8 @@
                         url = ScrapDataEntry.data.urls.createScrap;
                         successMsg = 'บันทึกข้อมูลสำเร็จ';
                     }
+
+                    formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
 
                     const submitBtn = document.querySelector('button[type="submit"]');
                     if (submitBtn) { submitBtn.disabled = true; submitBtn.style.opacity = '0.6'; }

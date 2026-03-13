@@ -1,3 +1,5 @@
+using SCS_Portal.Constants;
+
 namespace SCS_Portal.Services.SysAdmin
 {
     public partial class SysAdminService
@@ -17,7 +19,7 @@ namespace SCS_Portal.Services.SysAdmin
             item.menu_item_sort_order = sortOrder;
             item.menu_item_icon = string.IsNullOrWhiteSpace(icon) ? null : icon;
             item.modified_by = name;
-            item.modified_date = DateTime.Now;
+            item.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
             return (true, "Item updated.");

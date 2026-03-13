@@ -1,3 +1,5 @@
+using SCS_Portal.Constants;
+
 namespace SCS_Portal.Services.SysAdmin
 {
     public partial class SysAdminService
@@ -15,7 +17,7 @@ namespace SCS_Portal.Services.SysAdmin
                 existing.permission_description = description;
                 existing.permission_isactive = isActive;
                 existing.modified_by = name;
-                existing.modified_date = DateTime.Now;
+                existing.modified_date = DateTimeHelper.NowUnspecified;
             }
             else
             {
@@ -27,7 +29,7 @@ namespace SCS_Portal.Services.SysAdmin
                     permission_description = description,
                     permission_isactive = isActive,
                     created_by = name,
-                    created_date = DateTime.Now
+                    created_date = DateTimeHelper.NowUnspecified
                 });
             }
 

@@ -1,4 +1,5 @@
 @addTagHelper *, SCS_Portal
+<form id="antiForgeryForm">@Html.AntiForgeryToken()</form>
 
 <style>
     .filter-card {
@@ -809,6 +810,7 @@
                     formData.append('scrap_id', scrapId);
                     formData.append('status', status);
                     if (remark) formData.append('remark', remark);
+                    formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
 
                     $.ajax({
                         url: ScrapChecker.data.urls.updateStatus,
@@ -857,7 +859,7 @@
                             $.ajax({
                                 url: ScrapChecker.data.urls.deleteScrap,
                                 type: 'POST',
-                                data: { scrap_id: scrapId },
+                                data: { scrap_id: scrapId, __RequestVerificationToken: document.querySelector('input[name="__RequestVerificationToken"]').value },
                                 success: res => {
                                     if (res.success) {
                                         Swal.fire({ icon: 'success', title: 'Deleted!', timer: 1000, showConfirmButton: false })
@@ -890,7 +892,7 @@
                             $.ajax({
                                 url: '/ScrapRecorder/UpdatePrintStatus',
                                 type: 'POST',
-                                data: { scrapId: scrapId },
+                                data: { scrapId: scrapId, __RequestVerificationToken: document.querySelector('input[name="__RequestVerificationToken"]').value },
                                 success: function (response) {
                                     if (response.success) {
                                         ScrapChecker.filters.loadTables();

@@ -1,3 +1,5 @@
+using SCS_Portal.Constants;
+
 namespace SCS_Portal.Services.SysAdmin
 {
     public partial class SysAdminService
@@ -15,7 +17,7 @@ namespace SCS_Portal.Services.SysAdmin
             module.menu_module_notification = string.IsNullOrWhiteSpace(notification) ? null : notification;
             module.menu_module_isactive = isActive;
             module.modified_by = emp_name;
-            module.modified_date = DateTime.Now;
+            module.modified_date = DateTimeHelper.NowUnspecified;
 
             await _s1context.SaveChangesAsync();
             return (true, "Module updated.");

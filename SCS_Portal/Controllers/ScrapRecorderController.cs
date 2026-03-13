@@ -114,6 +114,7 @@ namespace SCS_Portal.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteScrap(int scrap_id)
         {
             try
@@ -208,6 +209,7 @@ namespace SCS_Portal.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateScrap(CreateScrapRequest request)
         {
             try
@@ -261,6 +263,7 @@ namespace SCS_Portal.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateScrap(UpdateScrapRequest request)
         {
             try
@@ -280,6 +283,7 @@ namespace SCS_Portal.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> CheckScrap(int scrap_id, IFormFile? checker_photo)
         {
             try
@@ -315,6 +319,7 @@ namespace SCS_Portal.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdatePrintStatus(int scrapId)
         {
             try

@@ -1,3 +1,4 @@
+using SCS_Portal.Constants;
 using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -18,7 +19,7 @@ namespace SCS_Portal.Services.SysAdmin
                 menu_item_sort_order = sortOrder,
                 menu_item_icon = string.IsNullOrWhiteSpace(icon) ? null : icon,
                 created_by = name,
-                created_date = DateTime.Now
+                created_date = DateTimeHelper.NowUnspecified
             });
             await _s1context.SaveChangesAsync();
             return (true, "Item created.");

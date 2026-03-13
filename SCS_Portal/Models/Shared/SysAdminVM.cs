@@ -16,10 +16,11 @@ namespace SCS_Portal.Models.Shared
         public List<MasPermissionModel> Permissions { get; set; } = new();
     }
 
-    public class RolePermissionSaveItem
+    public class TogglePermissionRequest
     {
         public int role_id { get; set; }
         public string permission_code { get; set; } = string.Empty;
+        public bool is_allowed { get; set; }
     }
 
     public class ItemOrderItem

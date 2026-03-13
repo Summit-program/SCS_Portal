@@ -48,14 +48,14 @@ namespace SCS_Portal.Controllers
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
         }
 
-        [HttpPost]
+[HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SavePermissions([FromBody] List<RolePermissionSaveItem> items)
+        public async Task<IActionResult> TogglePermission([FromBody] TogglePermissionRequest req)
         {
             try
             {
                 var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
-                var (success, message) = await _sysAdminService.SavePermissionsAsync(items, empId);
+                var (success, message) = await _sysAdminService.TogglePermissionAsync(req.role_id, req.permission_code, req.is_allowed, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -112,7 +112,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var empId = HttpContext.Session.GetString("employee_id") ?? string.Empty;
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty;
                 var (success, message) = await _sysAdminService.SaveModuleOrderAsync(items, empId);
                 return Json(new { success, message });
             }
@@ -163,7 +163,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var empId = HttpContext.Session.GetString("employee_id") ?? string.Empty;
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty;
                 var (success, message) = await _sysAdminService.SaveItemOrderAsync(items, empId);
                 return Json(new { success, message });
             }
@@ -222,7 +222,7 @@ namespace SCS_Portal.Controllers
         {
             try
             {
-                var empId = HttpContext.Session.GetString("employee_id") ?? string.Empty;
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty;
                 var (success, message) = await _sysAdminService.SaveAuthorizeAsync(person_code, role_id, email, email_group, is_active, empId);
                 return Json(new { success, message });
             }

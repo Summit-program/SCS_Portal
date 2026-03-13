@@ -24,7 +24,7 @@ namespace SCS_Portal.Services.SysAdmin
         Task<(bool success, string message)> SaveItemOrderAsync(List<ItemOrderItem> items, string empId);
 
         // ── Permissions ──────────────────────────────────────────
-        Task<(bool success, string message)> SavePermissionsAsync(List<RolePermissionSaveItem> items, string empId);
+        Task<(bool success, string message)> TogglePermissionAsync(int roleId, string permissionCode, bool isAllowed, string empId);
         Task<(bool success, string message)> SavePermissionAsync(string permCode, string permName, string menuModuleLabel, string? description, bool isActive, string empId);
         Task<(bool success, string message)> DeletePermissionAsync(string permCode);
 

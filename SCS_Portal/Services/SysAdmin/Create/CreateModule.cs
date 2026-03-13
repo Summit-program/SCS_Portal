@@ -1,3 +1,4 @@
+using SCS_Portal.Constants;
 using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -17,7 +18,7 @@ namespace SCS_Portal.Services.SysAdmin
                 menu_module_notification = string.IsNullOrWhiteSpace(notification) ? null : notification,
                 menu_module_isactive = true,
                 created_by = emp_name,
-                created_date = DateTime.Now
+                created_date = DateTimeHelper.NowUnspecified
             });
             await _s1context.SaveChangesAsync();
             return (true, "Module created.");

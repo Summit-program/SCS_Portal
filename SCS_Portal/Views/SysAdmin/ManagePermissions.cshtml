@@ -9,9 +9,7 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#managePermCodesModal">
             <i class="bi bi-key me-1"></i> Permission Codes
         </button>
-        <button type="button" class="btn btn-primary btn-sm" id="saveBtn">
-            <i class="bi bi-floppy me-1"></i> Save Changes
-        </button>
+        <span id="permSaveStatus" class="text-muted small align-self-center" style="display:none"></span>
     </div>
 </div>
 
@@ -200,37 +198,50 @@
             });
         });
 
-        // ── Save matrix ───────────────────────────────────────────
-        document.getElementById('saveBtn').addEventListener('click', function () {
-            const btn = this;
-            const checked = [...document.querySelectorAll('.perm-cb:checked')].map(cb => ({
-                role_id: parseInt(cb.dataset.role),
-                permission_code: cb.dataset.perm
-            }));
+        // ── Auto-save on checkbox toggle ──────────────────────────
+        const permSaveStatus = document.getElementById('permSaveStatus');
+        let permSaveTimer = null;
 
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+        document.querySelectorAll('.perm-cb').forEach(cb => {
+            cb.addEventListener('change', function () {
+                const payload = {
+                    role_id: parseInt(this.dataset.role),
+                    permission_code: this.dataset.perm,
+                    is_allowed: this.checked
+                };
+                this.disabled = true;
+                permSaveStatus.style.display = '';
+                permSaveStatus.textContent = 'Saving...';
+                const cbRef = this;
 
-            $.ajax({
-                url: '@Url.Action("SavePermissions", "SysAdmin")',
-                type: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify(checked),
-                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
-                success: function (res) {
-                    if (res.success) {
-                        Swal.fire({ icon: 'success', title: 'Saved!', text: res.message, timer: 1500, showConfirmButton: false });
-                    } else {
-                        Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                $.ajax({
+                    url: '@Url.Action("TogglePermission", "SysAdmin")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(payload),
+                    headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                    success: function (res) {
+                        if (res.success) {
+                            permSaveStatus.textContent = 'Saved ✓';
+                            clearTimeout(permSaveTimer);
+                            permSaveTimer = setTimeout(() => { permSaveStatus.style.display = 'none'; }, 2000);
+                        } else {
+                            cbRef.checked = !cbRef.checked; // revert
+                            permSaveStatus.textContent = '';
+                            permSaveStatus.style.display = 'none';
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
+                    },
+                    error: function () {
+                        cbRef.checked = !cbRef.checked; // revert
+                        permSaveStatus.textContent = '';
+                        permSaveStatus.style.display = 'none';
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' });
+                    },
+                    complete: function () {
+                        cbRef.disabled = false;
                     }
-                },
-                error: function () {
-                    Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' });
-                },
-                complete: function () {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-floppy me-1"></i> Save Changes';
-                }
+                });
             });
         });
 

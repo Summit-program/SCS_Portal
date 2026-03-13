@@ -1,3 +1,4 @@
+using SCS_Portal.Constants;
 using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -14,7 +15,7 @@ namespace SCS_Portal.Services.SysAdmin
                 {
                     row.menu_module_sort_order = item.sort_order;
                     row.modified_by = name;
-                    row.modified_date = DateTime.Now;
+                    row.modified_date = DateTimeHelper.NowUnspecified;
                 }
             }
             await _s1context.SaveChangesAsync();
