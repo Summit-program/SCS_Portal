@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Extensions;
+using SCS_Portal.Filters;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +27,7 @@ builder.Services.AddDbContext<S1DigitalizeDBContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("S1Digitalize")));
 
 builder.Services.AddProjectServices();
+builder.Services.AddScoped<ApiKeyAuthFilter>();
 
 builder.Services.AddAuthentication("SCSPortalAuth")
     .AddCookie("SCSPortalAuth", options =>

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
 
@@ -7,13 +7,13 @@ namespace SCS_Portal.Controllers
     public class PersonnelController : BaseController
     {
 
-        private readonly ApplicationDBContext _contextemp;
+        private readonly ApplicationDBContext _tigercontext;
         private readonly IConfiguration _config;
         private readonly S1DigitalizeDBContext _pgcontext;
 
         public PersonnelController(ApplicationDBContext contextemp, IConfiguration config, S1DigitalizeDBContext pgcontext) : base(config, contextemp, pgcontext)
         {
-            _contextemp = contextemp;
+            _tigercontext = contextemp;
             _config = config;
             _pgcontext = pgcontext;
 
@@ -25,7 +25,7 @@ namespace SCS_Portal.Controllers
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
-            var employee = _contextemp.PNT_Person.FirstOrDefault(e => e.PersonCode == employee_id);
+            var employee = _tigercontext.PNT_Person.FirstOrDefault(e => e.PersonCode == employee_id);
 
             if (employee == null)
             {
@@ -44,10 +44,10 @@ namespace SCS_Portal.Controllers
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
-            var per_emp = (from person in _contextemp.PNT_Person
-                           join initial in _contextemp.PNM_Initial
+            var per_emp = (from person in _tigercontext.PNT_Person
+                           join initial in _tigercontext.PNM_Initial
                                on person.InitialID equals initial.InitialID
-                           join personDetail in _contextemp.PNT_PersonDetail
+                           join personDetail in _tigercontext.PNT_PersonDetail
                                on person.PersonID equals personDetail.PersonID
                            where person.PersonCode == employee_id
                            select new

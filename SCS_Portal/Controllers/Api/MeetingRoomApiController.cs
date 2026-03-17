@@ -9,19 +9,17 @@ namespace SCS_Portal.Controllers.Api
 {
     [Route("api/room-booking")]
     [ApiController]
-    public class MeetingRoomApiController : ControllerBase
+    public class MeetingRoomApiController : BaseController
     {
-        private readonly S1DigitalizeDBContext _s1context;
-        private readonly ApplicationDBContext _tigercontext;
         private readonly IDataTableService _dataTableService;
 
         public MeetingRoomApiController(
             S1DigitalizeDBContext s1context,
             ApplicationDBContext tigercontext,
+            IConfiguration config,
             IDataTableService dataTableService)
+            : base(config, tigercontext, s1context)
         {
-            _s1context = s1context;
-            _tigercontext = tigercontext;
             _dataTableService = dataTableService;
         }
 

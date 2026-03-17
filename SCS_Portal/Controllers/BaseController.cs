@@ -21,9 +21,9 @@ namespace SCS_Portal.Controllers
 {
     public class BaseController : Controller
     {
-        private readonly ApplicationDBContext _contextemp;
-        private readonly IConfiguration _config;
-        private readonly S1DigitalizeDBContext _s1context;
+        protected readonly ApplicationDBContext _tigercontext;
+        protected readonly IConfiguration _config;
+        protected readonly S1DigitalizeDBContext _s1context;
 
         // Lazy-resolved notification service
         private INotificationService? _notificationService;
@@ -44,7 +44,7 @@ namespace SCS_Portal.Controllers
         private HashSet<string> ComputePerms(string personCode)
         {
             var perms = new HashSet<string>();
-            var user = _contextemp.PNT_Person.FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+            var user = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
             if (user == null) return perms;
 
             // 1. Explicit role from MasAuthorize
@@ -55,20 +55,20 @@ namespace SCS_Portal.Controllers
                     .Select(rp => rp.permission_code));
 
             // 2. Tiger-derived: GA (PNM_Dept)
-            var dept = _contextemp.PNM_Dept.FirstOrDefault(d => d.deptID == user.deptID);
+            var dept = _tigercontext.PNM_Dept.FirstOrDefault(d => d.deptID == user.deptID);
             if (dept?.deptName == AppConstants.Departments.GA)
                 perms.UnionWith(_s1context.MasRolePermission
                     .Where(rp => rp.role_id == AppConstants.RoleIds.GA && rp.is_allowed)
                     .Select(rp => rp.permission_code));
 
             // 3. Tiger-derived: Approver (TAM_ApproveGroup)
-            if (_contextemp.TAM_ApproveGroup.Any(g => g.personid1 == user.PersonID))
+            if (_tigercontext.TAM_ApproveGroup.Any(g => g.personid1 == user.PersonID))
                 perms.UnionWith(_s1context.MasRolePermission
                     .Where(rp => rp.role_id == AppConstants.RoleIds.Approver && rp.is_allowed)
                     .Select(rp => rp.permission_code));
 
             // 4. Tiger-derived: ScrapChecker (PNM_Position)
-            if (_contextemp.PNM_Position.Any(pos => pos.PositionID == user.PositionID
+            if (_tigercontext.PNM_Position.Any(pos => pos.PositionID == user.PositionID
                 && (pos.PositionNameE == AppConstants.Positions.Leader
                     || pos.PositionNameE == AppConstants.Positions.Manager
                     || pos.PositionNameE == AppConstants.Positions.Supervisor)))
@@ -81,7 +81,7 @@ namespace SCS_Portal.Controllers
 
         public BaseController(IConfiguration config, ApplicationDBContext contextemp, S1DigitalizeDBContext s1context)
         {
-            _contextemp = contextemp;
+            _tigercontext = contextemp;
             _config = config;
             _s1context = s1context;
         }
@@ -125,9 +125,9 @@ namespace SCS_Portal.Controllers
                 }
             }
 
-            var employee = _contextemp.PNT_Person
+            var employee = _tigercontext.PNT_Person
                 .Where(emp => emp.ResignStatus == true)  // Only active employees
-                .Join(_contextemp.PNM_Dept,
+                .Join(_tigercontext.PNM_Dept,
                     emp => emp.deptID,
                     dept => dept.deptID,
                     (emp, dept) => new
@@ -166,7 +166,7 @@ namespace SCS_Portal.Controllers
 
         protected async Task<string> GetEmployeeNameAsync(string employee_id)
         {
-            var person = await _contextemp.PNT_Person
+            var person = await _tigercontext.PNT_Person
                 .Where(p => p.PersonCode == employee_id)
                 .Select(p => new { p.FnameE, p.LnameE })
                 .FirstOrDefaultAsync();

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
@@ -10,19 +10,17 @@ namespace SCS_Portal.Controllers.Api
 {
     [Route("api/scrap")]
     [ApiController]
-    public class ScrapRecorderApiController : ControllerBase
+    public class ScrapRecorderApiController : BaseController
     {
-        private readonly S1DigitalizeDBContext _s1context;
-        private readonly ApplicationDBContext _tigercontext;
         private readonly IDataTableService _dataTableService;
 
         public ScrapRecorderApiController(
             S1DigitalizeDBContext s1context,
             ApplicationDBContext tigercontext,
+            IConfiguration config,
             IDataTableService dataTableService)
+            : base(config, tigercontext, s1context)
         {
-            _s1context = s1context;
-            _tigercontext = tigercontext;
             _dataTableService = dataTableService;
         }
 
@@ -132,13 +130,7 @@ namespace SCS_Portal.Controllers.Api
             if (request.Ids == null || request.Ids.Count == 0)
                 return BadRequest(new { success = false, message = "No IDs provided." });
 
-            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty;
-            var person = await _tigercontext.PNT_Person
-                .Where(p => p.PersonCode == employeeId)
-                .Select(p => new { p.FnameE, p.LnameE })
-                .FirstOrDefaultAsync();
-            var empName = person != null ? $"{person.FnameE} {person.LnameE}".Trim() : employeeId;
-
+            var empName = await GetEmployeeNameAsync(HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty);
             var scraps = _s1context.TrnScrap.Where(s => request.Ids.Contains(s.scrap_id)).ToList();
             foreach (var scrap in scraps)
             {
@@ -181,7 +173,7 @@ namespace SCS_Portal.Controllers.Api
                 var totalNGWeight = query.Where(s => s.scrap_category == scrap_category.NG).Sum(s => s.scrap_weight ?? 0);
                 var totalScrapWeight = query.Where(s => s.scrap_category == scrap_category.Scrap).Sum(s => s.scrap_weight ?? 0);
                 var totalKheeWeight = query.Where(s => s.scrap_category == scrap_category.ขี้กลึง).Sum(s => s.scrap_weight ?? 0);
-                var totalWeight = query.Sum(s => s.scrap_weight ?? 0);
+                var totalWeight = query.Sum(s => s.scrap_weight ?? 0);         
 
                 return Ok(new
                 {
@@ -462,13 +454,7 @@ namespace SCS_Portal.Controllers.Api
         {
             try
             {
-                var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty;
-                var person = await _tigercontext.PNT_Person
-                    .Where(p => p.PersonCode == employeeId)
-                    .Select(p => new { p.FnameE, p.LnameE })
-                    .FirstOrDefaultAsync();
-                var empName = person != null ? $"{person.FnameE} {person.LnameE}".Trim() : employeeId;
-
+                var empName = await GetEmployeeNameAsync(HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty);
                 var scraps = await _s1context.TrnScrap
                     .Where(s => request.ids.Contains(s.scrap_id))
                     .ToListAsync();
