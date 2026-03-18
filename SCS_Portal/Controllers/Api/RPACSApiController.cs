@@ -26,6 +26,7 @@ namespace SCS_Portal.Controllers.Api
 
     public class UpdateSaleOrderLineRequest
     {
+        public int odoo_line_id { get; set; }
         public int product_id { get; set; }
         public int? product_template_id { get; set; }
         public string? product_template_name { get; set; }
@@ -126,7 +127,7 @@ namespace SCS_Portal.Controllers.Api
         }
 
         // PUT api/rpa-cs/sale-order
-        [HttpPut("sale-order")]
+        [HttpPost("sale-order/update")]
         public async Task<IActionResult> UpdateSaleOrder([FromBody] List<UpdateSaleOrderRequest> reqs)
         {
             var req = reqs[0];
@@ -150,6 +151,7 @@ namespace SCS_Portal.Controllers.Api
                 var line = lines.FirstOrDefault(l => l.sale_order_line_product_id == lineUpdate.product_id);
                 if (line == null) continue;
 
+                line.sale_order_line_odoo_id               = lineUpdate.odoo_line_id;
                 line.sale_order_line_product_template_id   = lineUpdate.product_template_id;
                 line.sale_order_line_product_template_name = lineUpdate.product_template_name;
                 line.sale_order_line_uom                   = lineUpdate.uom;

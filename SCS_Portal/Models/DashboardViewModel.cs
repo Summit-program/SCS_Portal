@@ -6,6 +6,8 @@ namespace SCS_Portal.Models
         public int SelectedPeriod { get; set; }
         public string CurrentDate { get; set; } = "";
         public string CurrentTime { get; set; } = "";
+        public string? FilterDateFrom { get; set; }
+        public string? FilterDateTo { get; set; }
 
         // Top 4 stat cards
         public int TodayRoomBookings { get; set; }
@@ -16,6 +18,10 @@ namespace SCS_Portal.Models
         public string CarBookingTrendDirection { get; set; } = "neutral";
         public int ActiveBookings { get; set; }
         public int PendingApprovals { get; set; }
+
+        // Period totals
+        public int TotalPeriodRoomBookings { get; set; }
+        public int TotalPeriodCarBookings { get; set; }
 
         // KPI Row 1
         public double OccupancyRatePeriod { get; set; }

@@ -21,12 +21,14 @@ namespace SCS_Portal.Controllers
             _dashboardService = dashboardService;
         }
 
-        public async Task<IActionResult> MeetingRoomAndCarDashboard(string? id, int period = 30)
+        public async Task<IActionResult> MeetingRoomAndCarDashboard(string? id, int period = 30, string? from = null, string? to = null)
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
+            DateTime? fromDate = DateTime.TryParse(from, out var f) ? f : null;
+            DateTime? toDate = DateTime.TryParse(to, out var t) ? t : null;
 
-            var model = await _dashboardService.GetDashboardAsync(period);
+            var model = await _dashboardService.GetDashboardAsync(period, fromDate, toDate);
             return View(model);
         }
     }

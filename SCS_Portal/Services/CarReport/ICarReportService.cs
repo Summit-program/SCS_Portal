@@ -10,6 +10,7 @@ namespace SCS_Portal.Services.CarReport
         public UsageStatsDto UsageStats { get; set; } = new();
         public List<DepartmentStatDto> DepartmentStats { get; set; } = new();
         public List<MileageStatDto> MileageStats { get; set; } = new();
+        public List<MaintenanceStatDto> MaintenanceStats { get; set; } = new();
         public List<RecentBookingDto> RecentBookings { get; set; } = new();
         public List<CarStatusDto> CarStatuses { get; set; } = new();
     }
@@ -21,6 +22,13 @@ namespace SCS_Portal.Services.CarReport
         public int Rejected { get; set; }
         public int Canceled { get; set; }
         public int Pending { get; set; }
+        public List<DailyTrendDto> DailyTrend { get; set; } = new();
+    }
+
+    public class DailyTrendDto
+    {
+        public string Date { get; set; } = string.Empty;
+        public int Count { get; set; }
     }
 
     public class DepartmentStatDto
@@ -35,6 +43,8 @@ namespace SCS_Portal.Services.CarReport
         public string CarName { get; set; } = string.Empty;
         public int CurrentMileage { get; set; }
         public int TotalMileageUsedByCar { get; set; }
+        public int? NextMaintenanceMileage { get; set; }
+        public int? KmUntilService { get; set; }
         public List<DailyUsageDto> TotalMileageUsage { get; set; } = new();
     }
 
@@ -42,6 +52,18 @@ namespace SCS_Portal.Services.CarReport
     {
         public string Date { get; set; } = string.Empty;
         public int Distance { get; set; }
+    }
+
+    public class MaintenanceStatDto
+    {
+        public string CarPlate { get; set; } = string.Empty;
+        public string CarName { get; set; } = string.Empty;
+        public string? LastMaintenance { get; set; }
+        public string? NextMaintenanceDate { get; set; }
+        public int? NextMaintenanceMileage { get; set; }
+        public int CurrentMileage { get; set; }
+        public int? KmUntilService { get; set; }
+        public string MaintenanceStatus { get; set; } = string.Empty;
     }
 
     public class RecentBookingDto
@@ -54,6 +76,7 @@ namespace SCS_Portal.Services.CarReport
         public string To { get; set; } = string.Empty;
         public string? Reason { get; set; }
         public string Status { get; set; } = string.Empty;
+        public int Duration { get; set; }
     }
 
     public class CarStatusDto
@@ -62,5 +85,8 @@ namespace SCS_Portal.Services.CarReport
         public string Name { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
         public string Image { get; set; } = string.Empty;
+        public string? NextMaintenanceDate { get; set; }
+        public int? KmUntilService { get; set; }
+        public string MaintenanceStatus { get; set; } = string.Empty;
     }
 }

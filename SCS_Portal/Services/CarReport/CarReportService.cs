@@ -1,6 +1,7 @@
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Services.CarReport;
+using System.Globalization;
 
 namespace SCS_Portal.Services.CarReport
 {
@@ -20,24 +21,16 @@ namespace SCS_Portal.Services.CarReport
             var allBookings = _s1context.TrnCarBooking.ToList();
             var allCars = _s1context.MasCar.ToList();
 
-            // Make date range inclusive (to date from picker is midnight, so add 1 day)
             var fromDate = from.Date;
             var toDate = to.Date.AddDays(1);
 
-            // Filter bookings by date range (overlapping)
             var filteredBookings = allBookings
                 .Where(b => b.car_booking_from < toDate && b.car_booking_to >= fromDate)
                 .ToList();
 
-            // Filter by car
             if (carId.HasValue)
-            {
-                filteredBookings = filteredBookings
-                    .Where(b => b.car_id == carId.Value)
-                    .ToList();
-            }
+                filteredBookings = filteredBookings.Where(b => b.car_id == carId.Value).ToList();
 
-            // Filter by department (deptCode)
             if (!string.IsNullOrEmpty(groupCode))
             {
                 var deptId = _tigercontext.PNM_Dept
@@ -55,7 +48,6 @@ namespace SCS_Portal.Services.CarReport
                     .ToList();
             }
 
-            // Shared lookups
             var allEmpIds = filteredBookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
             var empPersons = _tigercontext.PNT_Person
                 .Where(p => p.PersonCode != null && allEmpIds.Contains(p.PersonCode))
@@ -67,27 +59,63 @@ namespace SCS_Portal.Services.CarReport
             var empNameMap = empPersons.ToDictionary(p => p.PersonCode ?? "", p => $"{p.FnameE} {p.LnameE}");
             var carMap = allCars.ToDictionary(c => c.car_id, c => c.car_license_plate);
 
-            var result = new CarReportResult
+            return new CarReportResult
             {
                 UsageStats = BuildUsageStats(filteredBookings),
                 DepartmentStats = BuildDepartmentStats(filteredBookings, empDeptMap, deptNameMap),
                 MileageStats = BuildMileageStats(allCars, allBookings, carId, fromDate, toDate),
+                MaintenanceStats = BuildMaintenanceStats(allCars, allBookings, carId),
                 RecentBookings = BuildRecentBookings(filteredBookings, carMap, empNameMap),
                 CarStatuses = BuildCarStatuses(allCars, allBookings)
             };
+        }
 
-            return result;
+        private static string CalcMaintenanceStatus(DateOnly? nextDate, int? kmUntilService)
+        {
+            if (!nextDate.HasValue && !kmUntilService.HasValue) return "unknown";
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            bool dateOverdue = nextDate.HasValue && nextDate.Value < today;
+            bool mileageOverdue = kmUntilService.HasValue && kmUntilService.Value <= 0;
+            if (dateOverdue || mileageOverdue) return "overdue";
+
+            bool dateDueSoon = nextDate.HasValue && nextDate.Value <= today.AddDays(30);
+            bool mileageDueSoon = kmUntilService.HasValue && kmUntilService.Value <= 500;
+            if (dateDueSoon || mileageDueSoon) return "due-soon";
+
+            return "ok";
+        }
+
+        private static int GetCurrentMileage(Models.CarBooking.MasCarModel car, List<Models.CarBooking.TrnCarBookingModel> allBookings)
+        {
+            var mileage = allBookings
+                .Where(b => b.car_id == car.car_id && b.car_mileage_after > 0 && b.car_mileage_after > b.car_mileage_before)
+                .OrderByDescending(b => b.car_booking_to)
+                .Select(b => b.car_mileage_after)
+                .FirstOrDefault();
+            return mileage == 0 ? car.car_first_mileage : mileage;
         }
 
         private UsageStatsDto BuildUsageStats(List<Models.CarBooking.TrnCarBookingModel> bookings)
         {
+            var dailyTrend = bookings
+                .GroupBy(b => b.car_booking_from.Date)
+                .OrderBy(g => g.Key)
+                .Select(g => new DailyTrendDto
+                {
+                    Date = g.Key.ToString("dd MMM", CultureInfo.InvariantCulture),
+                    Count = g.Count()
+                })
+                .ToList();
+
             return new UsageStatsDto
             {
                 Total = bookings.Count,
                 Approved = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.approved),
                 Rejected = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.rejected),
                 Canceled = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.canceled),
-                Pending = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.pending)
+                Pending = bookings.Count(b => b.car_booking_request_status == booking_request_status_type.pending),
+                DailyTrend = dailyTrend
             };
         }
 
@@ -119,33 +147,28 @@ namespace SCS_Portal.Services.CarReport
                 .Where(c => !carId.HasValue || c.car_id == carId.Value)
                 .Select(car =>
                 {
+                    var currentMileage = GetCurrentMileage(car, allBookings);
+
                     var carBookings = allBookings
-                        .Where(b => b.car_id == car.car_id
-                            && b.car_mileage_after > 0
-                            && b.car_mileage_after > b.car_mileage_before)
+                        .Where(b => b.car_id == car.car_id && b.car_mileage_after > 0 && b.car_mileage_after > b.car_mileage_before)
                         .ToList();
 
-                    var currentMileage = carBookings
-                        .OrderByDescending(b => b.car_booking_to)
-                        .Select(b => b.car_mileage_after)
-                        .FirstOrDefault();
-
-                    if (currentMileage == 0) currentMileage = car.car_first_mileage;
-
-                    // Total mileage used by this car (all time)
                     var totalMileageUsed = carBookings.Sum(b => b.car_mileage_after - b.car_mileage_before);
 
-                    // Daily usage within the date range
                     var totalMileageUsage = carBookings
                         .Where(b => b.car_booking_from < to && b.car_booking_to >= from)
                         .GroupBy(b => b.car_booking_from.Date)
                         .Select(g => new DailyUsageDto
                         {
-                            Date = g.Key.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                            Date = g.Key.ToString("dd MMM yyyy", CultureInfo.InvariantCulture),
                             Distance = g.Sum(b => b.car_mileage_after - b.car_mileage_before)
                         })
                         .OrderBy(d => d.Date)
                         .ToList();
+
+                    int? kmUntilService = car.car_next_maintenance_mileage.HasValue
+                        ? car.car_next_maintenance_mileage.Value - currentMileage
+                        : null;
 
                     return new MileageStatDto
                     {
@@ -153,7 +176,38 @@ namespace SCS_Portal.Services.CarReport
                         CarName = $"{car.car_make} {car.car_model}",
                         CurrentMileage = currentMileage,
                         TotalMileageUsedByCar = totalMileageUsed,
+                        NextMaintenanceMileage = car.car_next_maintenance_mileage,
+                        KmUntilService = kmUntilService,
                         TotalMileageUsage = totalMileageUsage
+                    };
+                })
+                .ToList();
+        }
+
+        private List<MaintenanceStatDto> BuildMaintenanceStats(
+            List<Models.CarBooking.MasCarModel> allCars,
+            List<Models.CarBooking.TrnCarBookingModel> allBookings,
+            int? carId)
+        {
+            return allCars
+                .Where(c => !carId.HasValue || c.car_id == carId.Value)
+                .Select(car =>
+                {
+                    var currentMileage = GetCurrentMileage(car, allBookings);
+                    int? kmUntilService = car.car_next_maintenance_mileage.HasValue
+                        ? car.car_next_maintenance_mileage.Value - currentMileage
+                        : null;
+
+                    return new MaintenanceStatDto
+                    {
+                        CarPlate = car.car_license_plate,
+                        CarName = $"{car.car_make} {car.car_model}",
+                        LastMaintenance = car.car_latest_maintenance?.ToString("dd MMM yyyy"),
+                        NextMaintenanceDate = car.car_next_maintenance?.ToString("dd MMM yyyy"),
+                        NextMaintenanceMileage = car.car_next_maintenance_mileage,
+                        CurrentMileage = currentMileage,
+                        KmUntilService = kmUntilService,
+                        MaintenanceStatus = CalcMaintenanceStatus(car.car_next_maintenance, kmUntilService)
                     };
                 })
                 .ToList();
@@ -172,10 +226,11 @@ namespace SCS_Portal.Services.CarReport
                     Car = carMap.GetValueOrDefault(b.car_id, "Unknown"),
                     Title = b.car_booking_title,
                     Employee = empNameMap.GetValueOrDefault(b.emp_id.ToString(), b.emp_id.ToString()),
-                    From = b.car_booking_from.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                    To = b.car_returned_date?.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-",
+                    From = b.car_booking_from.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture),
+                    To = b.car_returned_date?.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture) ?? "-",
                     Reason = b.car_booking_reason,
-                    Status = b.car_booking_request_status.ToString()
+                    Status = b.car_booking_request_status.ToString(),
+                    Duration = (int)Math.Max(1, Math.Ceiling((b.car_booking_to - b.car_booking_from).TotalDays))
                 })
                 .ToList();
         }
@@ -217,12 +272,20 @@ namespace SCS_Portal.Services.CarReport
                     }
                 }
 
+                var currentMileage = GetCurrentMileage(car, allBookings);
+                int? kmUntilService = car.car_next_maintenance_mileage.HasValue
+                    ? car.car_next_maintenance_mileage.Value - currentMileage
+                    : null;
+
                 return new CarStatusDto
                 {
                     Plate = car.car_license_plate,
                     Name = $"{car.car_make} {car.car_model}",
                     Status = status,
-                    Image = car.car_image
+                    Image = car.car_image,
+                    NextMaintenanceDate = car.car_next_maintenance?.ToString("dd MMM yyyy"),
+                    KmUntilService = kmUntilService,
+                    MaintenanceStatus = CalcMaintenanceStatus(car.car_next_maintenance, kmUntilService)
                 };
             }).ToList();
         }

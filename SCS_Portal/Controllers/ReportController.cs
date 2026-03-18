@@ -81,6 +81,11 @@ namespace SCS_Portal.Controllers
                 {
                     SheetName = "Car Status",
                     Data = data.CarStatuses
+                },
+                new ExcelSheetConfig<MaintenanceStatDto>
+                {
+                    SheetName = "Maintenance",
+                    Data = data.MaintenanceStats
                 }
             );
 

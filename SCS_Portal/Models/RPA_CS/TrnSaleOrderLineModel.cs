@@ -8,6 +8,7 @@ namespace SCS_Portal.Models.RPA_CS
         [Key]
         public int sale_order_line_id { get; set; }
         public int sale_order_id { get; set; }
+        public int? sale_order_line_odoo_id { get; set; }
         public int? sale_order_line_product_id { get; set; }
         public string? sale_order_line_product_name { get; set; }
         public string? sale_order_line_part_number { get; set; }

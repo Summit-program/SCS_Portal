@@ -13,7 +13,6 @@
         border-radius: 12px;
         border: none;
         box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-        transition: transform 0.15s;
     }
     .stat-card {
         border-radius: 10px;
@@ -33,6 +32,10 @@
     .badge-rejected { background-color: #dc3545; }
     .badge-canceled { background-color: #ffc107; color: #000; }
     .badge-pending { background-color: #0dcaf0; color: #000; }
+    .badge-maint-overdue { background-color: #dc3545; }
+    .badge-maint-due-soon { background-color: #fd7e14; }
+    .badge-maint-ok { background-color: #198754; }
+    .badge-maint-unknown { background-color: #6c757d; }
     .car-status-card {
         border-radius: 10px;
         overflow: hidden;
@@ -70,39 +73,22 @@
         justify-content: space-between;
         align-items: center;
     }
+    .car-maint-info { font-size: 0.7rem; color: #6c757d; line-height: 1.4; }
 
     @@media print {
-        /* Hide non-report elements */
         .filter-bar, #report-loading, #sidebar, .navbar,
         #btn-generate, #btn-export, #btn-print, footer { display: none !important; }
-
-        /* Full width */
         .container-fluid, .card-body { padding: 0 !important; }
         .main-content, .content-wrapper, body { margin: 0 !important; padding: 0 !important; }
-
-        /* Remove shadows and borders for cleaner print */
         .report-card { box-shadow: none !important; border: 1px solid #dee2e6 !important; }
-
-        /* Keep each section together, break between sections */
         .report-card { break-inside: avoid; page-break-inside: avoid; margin-bottom: 12px !important; }
-        .report-card + .report-card { break-before: auto; }
-
-        /* Charts: fixed height so they render properly */
         .chart-container { height: 250px !important; }
         canvas { max-width: 100% !important; }
-
-        /* Tables: avoid row splitting */
         table { break-inside: auto; }
         tr { break-inside: avoid; page-break-inside: avoid; }
         thead { display: table-header-group; }
-
-        /* Stat cards: keep on one line */
         #stat-cards { break-inside: avoid; }
-
-        /* Car status grid: avoid splitting cards */
         .car-status-card { break-inside: avoid; page-break-inside: avoid; }
-
-        /* Print background colors */
         * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     }
 </style>
@@ -194,7 +180,7 @@
                                         <th>#</th>
                                         <th>Department</th>
                                         <th>Bookings</th>
-                                        <th>Share</th>                        
+                                        <th>Share</th>
                                     </tr>
                                 </thead>
                                 <tbody></tbody>
@@ -216,7 +202,8 @@
                                 <th>Car</th>
                                 <th>Plate</th>
                                 <th>Current Mileage</th>
-                                <th>Total mileage used</th>
+                                <th>Next Service (km)</th>
+                                <th>Km Until Service</th>
                             </tr>
                         </thead>
                         <tbody></tbody>
@@ -228,7 +215,31 @@
             </div>
         </div>
 
-        <!-- Section 4: Bookings -->
+        <!-- Section 4: Maintenance -->
+        <div class="card report-card mb-4">
+            <div class="card-body">
+                <div class="section-title"><i class="bi bi-wrench-adjustable me-2"></i>Maintenance Schedule</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover" id="maintenance-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Car</th>
+                                <th>Plate</th>
+                                <th>Last Maintenance</th>
+                                <th>Next Maintenance Date</th>
+                                <th>Next Service (km)</th>
+                                <th>Current Mileage</th>
+                                <th>Km Until Service</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 5: Bookings -->
         <div class="card report-card mb-4">
             <div class="card-body">
                 <div class="section-title"><i class="bi bi-clock-history me-2"></i>Bookings</div>
@@ -242,6 +253,7 @@
                                 <th>Employee</th>
                                 <th>From</th>
                                 <th>Returned</th>
+                                <th>Duration</th>
                                 <th>Reason</th>
                                 <th>Status</th>
                             </tr>
@@ -252,7 +264,7 @@
             </div>
         </div>
 
-        <!-- Section 5: Current Car Status -->
+        <!-- Section 6: Current Car Status -->
         <div class="card report-card mb-4">
             <div class="card-body">
                 <div class="section-title"><i class="bi bi-car-front me-2"></i>Current Car Status (Real-time)</div>
@@ -290,34 +302,27 @@
     function exportReport() {
         const from = document.getElementById('filter-from').value;
         const to = document.getElementById('filter-to').value;
-
         if (!from || !to) {
             Swal.fire('Warning', 'Please select both From and To dates.', 'warning');
             return;
         }
-
         const carId = document.getElementById('filter-car').value;
         const dept = document.getElementById('filter-dept').value;
-
         let url = `/Report/ExportCarReport?from=${from}&to=${to}`;
         if (carId) url += `&carId=${carId}`;
         if (dept) url += `&groupCode=${encodeURIComponent(dept)}`;
-
         window.location.href = url;
     }
 
     function generateReport() {
         const from = document.getElementById('filter-from').value;
         const to = document.getElementById('filter-to').value;
-
         if (!from || !to) {
             Swal.fire('Warning', 'Please select both From and To dates.', 'warning');
             return;
         }
-
         const carId = document.getElementById('filter-car').value;
         const dept = document.getElementById('filter-dept').value;
-
         let url = `/Report/GetCarReportData?from=${from}&to=${to}`;
         if (carId) url += `&carId=${carId}`;
         if (dept) url += `&groupCode=${encodeURIComponent(dept)}`;
@@ -337,7 +342,7 @@
                 document.getElementById('report-loading').style.display = 'none';
                 document.getElementById('report-content').style.display = 'block';
             })
-            .catch(err => {
+            .catch(() => {
                 Swal.fire('Error', 'Failed to load report data.', 'error');
                 document.getElementById('report-loading').style.display = 'none';
             });
@@ -347,14 +352,14 @@
         renderUsageStats(data.usageStats);
         renderDepartmentStats(data.departmentStats, data.departmentStats.reduce((sum, s) => sum + s.count, 0));
         renderMileageStats(data.mileageStats);
+        renderMaintenanceStats(data.maintenanceStats);
         renderRecentBookings(data.recentBookings);
         renderCarStatuses(data.carStatuses);
     }
 
-    // Section 1
+    // Section 1 — stat cards + daily trend line chart
     function renderUsageStats(stats) {
-        const cards = document.getElementById('stat-cards');
-        cards.innerHTML = `
+        document.getElementById('stat-cards').innerHTML = `
             <div class="stat-card stat-total"><h3>${stats.total}</h3><small>Total</small></div>
             <div class="stat-card stat-approved"><h3>${stats.approved}</h3><small>Approved</small></div>
             <div class="stat-card stat-rejected"><h3>${stats.rejected}</h3><small>Rejected</small></div>
@@ -365,14 +370,18 @@
         if (usageChartInstance) usageChartInstance.destroy();
         const ctx = document.getElementById('usageChart').getContext('2d');
         usageChartInstance = new Chart(ctx, {
-            type: 'bar',
+            type: 'line',
             data: {
-                labels: ['Approved', 'Rejected', 'Canceled', 'Pending'],
+                labels: stats.dailyTrend.map(d => d.date),
                 datasets: [{
-                    label: 'Bookings',
-                    data: [stats.approved, stats.rejected, stats.canceled, stats.pending],
-                    backgroundColor: ['#38ef7d', '#f45c43', '#ffd200', '#4facfe'],
-                    borderRadius: 6
+                    label: 'Bookings per Day',
+                    data: stats.dailyTrend.map(d => d.count),
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102,126,234,0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 4,
+                    pointHoverRadius: 6
                 }]
             },
             options: {
@@ -411,16 +420,9 @@
             type: 'doughnut',
             data: {
                 labels: stats.map(s => s.department),
-                datasets: [{
-                    data: stats.map(s => s.count),
-                    backgroundColor: stats.map((_, i) => colors[i % colors.length])
-                }]
+                datasets: [{ data: stats.map(s => s.count), backgroundColor: stats.map((_, i) => colors[i % colors.length]) }]
             },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom' } }
-            }
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
         });
     }
 
@@ -429,15 +431,16 @@
         const tbody = document.querySelector('#mileage-table tbody');
         tbody.innerHTML = '';
         stats.forEach(s => {
+            const kmClass = s.kmUntilService != null && s.kmUntilService <= 500 ? 'text-danger fw-bold' : '';
             tbody.innerHTML += `<tr>
                 <td>${s.carName}</td>
                 <td>${s.carPlate}</td>
                 <td>${s.currentMileage.toLocaleString()}</td>
-                <td>${s.totalMileageUsedByCar.toLocaleString()}</td>
+                <td>${s.nextMaintenanceMileage != null ? s.nextMaintenanceMileage.toLocaleString() : '-'}</td>
+                <td class="${kmClass}">${s.kmUntilService != null ? s.kmUntilService.toLocaleString() : '-'}</td>
             </tr>`;
         });
 
-        // Build daily chart - aggregate all cars' daily usage
         const dateMap = {};
         stats.forEach(s => {
             (s.totalMileageUsage || []).forEach(d => {
@@ -452,32 +455,46 @@
             type: 'bar',
             data: {
                 labels: dates,
-                datasets: [{
-                    label: 'Total Distance (km)',
-                    data: dates.map(d => dateMap[d]),
-                    backgroundColor: '#667eea',
-                    borderRadius: 6
-                }]
+                datasets: [{ label: 'Total Distance (km)', data: dates.map(d => dateMap[d]), backgroundColor: '#667eea', borderRadius: 6 }]
             },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: true } },
-                scales: { y: { beginAtZero: true } }
-            }
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
         });
     }
 
-    // Section 4
+    // Section 4 — Maintenance
+    function renderMaintenanceStats(stats) {
+        const tbody = document.querySelector('#maintenance-table tbody');
+        tbody.innerHTML = '';
+        if (!stats || stats.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No maintenance data available.</td></tr>';
+            return;
+        }
+        stats.forEach(s => {
+            const statusLabel = { overdue: 'Overdue', 'due-soon': 'Due Soon', ok: 'OK', unknown: 'No Data' }[s.maintenanceStatus] || s.maintenanceStatus;
+            const badgeClass = `badge-maint-${s.maintenanceStatus}`;
+            const kmClass = s.kmUntilService != null && s.kmUntilService <= 500 ? 'text-danger fw-bold' : '';
+            tbody.innerHTML += `<tr>
+                <td>${s.carName}</td>
+                <td>${s.carPlate}</td>
+                <td>${s.lastMaintenance || '-'}</td>
+                <td>${s.nextMaintenanceDate || '-'}</td>
+                <td>${s.nextMaintenanceMileage != null ? s.nextMaintenanceMileage.toLocaleString() : '-'}</td>
+                <td>${s.currentMileage.toLocaleString()}</td>
+                <td class="${kmClass}">${s.kmUntilService != null ? s.kmUntilService.toLocaleString() : '-'}</td>
+                <td><span class="badge ${badgeClass}">${statusLabel}</span></td>
+            </tr>`;
+        });
+    }
+
+    // Section 5 — Bookings
     function renderRecentBookings(bookings) {
         const tbody = document.querySelector('#bookings-table tbody');
         tbody.innerHTML = '';
         if (bookings.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No bookings found in this period.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">No bookings found in this period.</td></tr>';
             return;
         }
         bookings.forEach((b, i) => {
-            const badgeClass = `badge-${b.status}`;
             tbody.innerHTML += `<tr>
                 <td>${i + 1}</td>
                 <td>${b.car}</td>
@@ -485,13 +502,14 @@
                 <td>${b.employee}</td>
                 <td>${b.from}</td>
                 <td>${b.to}</td>
-                <td>${b.reason ? b.reason : "-"}</td>
-                <td><span class="badge ${badgeClass}">${b.status}</span></td>
+                <td>${b.duration} day${b.duration !== 1 ? 's' : ''}</td>
+                <td>${b.reason || '-'}</td>
+                <td><span class="badge badge-${b.status}">${b.status}</span></td>
             </tr>`;
         });
     }
 
-    // Section 5
+    // Section 6 — Car Status
     function renderCarStatuses(cars) {
         const grid = document.getElementById('car-status-grid');
         grid.innerHTML = '';
@@ -501,7 +519,10 @@
             else if (c.status === 'Not Returned') badgeClass = 'status-badge-notreturned';
             else if (c.status === 'Inactive') badgeClass = 'status-badge-inactive';
 
+            const maintBadgeClass = `badge-maint-${c.maintenanceStatus}`;
+            const maintLabel = { overdue: 'Overdue', 'due-soon': 'Due Soon', ok: 'OK', unknown: '' }[c.maintenanceStatus] || '';
             const imgSrc = c.image ? `/${c.image}` : '/Images/CarImages/default.png';
+
             grid.innerHTML += `
                 <div class="col-xl-2 col-lg-3 col-md-4 col-sm-6">
                     <div class="car-status-card bg-white">
@@ -509,7 +530,14 @@
                         <div class="p-2">
                             <div class="fw-bold small">${c.plate}</div>
                             <div class="text-muted small">${c.name}</div>
-                            <span class="badge ${badgeClass} mt-1">${c.status}</span>
+                            <div class="d-flex gap-1 mt-1 flex-wrap">
+                                <span class="badge ${badgeClass}">${c.status}</span>
+                                ${maintLabel ? `<span class="badge ${maintBadgeClass}">${maintLabel}</span>` : ''}
+                            </div>
+                            <div class="car-maint-info mt-1">
+                                ${c.nextMaintenanceDate ? `Next service: ${c.nextMaintenanceDate}<br>` : ''}
+                                ${c.kmUntilService != null ? `${c.kmUntilService.toLocaleString()} km left` : ''}
+                            </div>
                         </div>
                     </div>
                 </div>`;

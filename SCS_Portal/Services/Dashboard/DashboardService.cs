@@ -17,7 +17,7 @@ namespace SCS_Portal.Services.Dashboard
             _s1context = s1context;
         }
 
-        public async Task<DashboardViewModel> GetDashboardAsync(int period)
+        public async Task<DashboardViewModel> GetDashboardAsync(int period, DateTime? from = null, DateTime? to = null)
         {
             var vm = new DashboardViewModel();
 
@@ -25,14 +25,31 @@ namespace SCS_Portal.Services.Dashboard
             var yesterday = today.AddDays(-1);
             var now = DateTime.Now;
 
-            period = period switch { 7 => 7, 90 => 90, _ => 30 };
-            var periodStart = today.AddDays(-(period - 1));
+            DateTime periodStart;
+            DateTime periodEnd;
+
+            if (from.HasValue && to.HasValue && from.Value <= to.Value)
+            {
+                periodStart = from.Value.Date;
+                periodEnd = to.Value.Date;
+                period = (int)(periodEnd - periodStart).TotalDays + 1;
+                vm.FilterDateFrom = periodStart.ToString("yyyy-MM-dd");
+                vm.FilterDateTo = periodEnd.ToString("yyyy-MM-dd");
+            }
+            else
+            {
+                period = period switch { 7 => 7, 90 => 90, _ => 30 };
+                periodStart = today.AddDays(-(period - 1));
+                periodEnd = today;
+            }
+
             vm.SelectedPeriod = period;
 
             var todayStart = today;
             var todayEnd = today.AddDays(1);
             var yesterdayStart = yesterday;
             var yesterdayEnd = today;
+            var periodEndExclusive = periodEnd.AddDays(1);
 
             var roomBookingsQuery = _s1context.TrnBooking.AsNoTracking();
             var carBookingsQuery = _s1context.TrnCarBooking.AsNoTracking();
@@ -167,14 +184,14 @@ namespace SCS_Portal.Services.Dashboard
             // BOOKING TRENDS (period)
             // =========================================================
             var periodTrendsRoom = await roomBookingsQuery
-                .Where(b => b.booking_from >= periodStart && b.booking_from < todayEnd &&
+                .Where(b => b.booking_from >= periodStart && b.booking_from < periodEndExclusive &&
                            b.booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.booking_from.Date)
                 .Select(g => new { Date = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.Date, x => x.Count);
 
             var periodTrendsCar = await carBookingsQuery
-                .Where(b => b.car_booking_from >= periodStart && b.car_booking_from < todayEnd &&
+                .Where(b => b.car_booking_from >= periodStart && b.car_booking_from < periodEndExclusive &&
                            b.car_booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.car_booking_from.Date)
                 .Select(g => new { Date = g.Key, Count = g.Count() })
@@ -224,7 +241,7 @@ namespace SCS_Portal.Services.Dashboard
             // OCCUPANCY RATE & AVG MEETING DURATION (room period data)
             // =========================================================
             var periodApprovedBookings = await roomBookingsQuery
-                .Where(b => b.booking_from >= periodStart && b.booking_request_status == booking_request_status_type.approved)
+                .Where(b => b.booking_from >= periodStart && b.booking_from < periodEndExclusive && b.booking_request_status == booking_request_status_type.approved)
                 .Select(b => new { b.booking_from, b.booking_to })
                 .ToListAsync();
 
@@ -245,19 +262,20 @@ namespace SCS_Portal.Services.Dashboard
             // CAR UTILIZATION RATE & AVG CAR DURATION
             // =========================================================
             var carPeriodApprovedBookings = await carBookingsQuery
-                .Where(b => b.car_booking_from >= periodStart && b.car_booking_request_status == booking_request_status_type.approved)
+                .Where(b => b.car_booking_from >= periodStart && b.car_booking_from < periodEndExclusive && b.car_booking_request_status == booking_request_status_type.approved)
                 .Select(b => new { b.car_booking_from, b.car_booking_to })
                 .ToListAsync();
 
-            var totalCarBookingHoursPeriod = carPeriodApprovedBookings.Sum(b => (b.car_booking_to - b.car_booking_from).TotalHours);
+            var validCarBookings = carPeriodApprovedBookings.Where(b => b.car_booking_to > b.car_booking_from).ToList();
+            var totalCarBookingHoursPeriod = validCarBookings.Sum(b => (b.car_booking_to - b.car_booking_from).TotalHours);
             var totalCarAvailableHoursPeriod = totalCars * period * workingHoursPerDay;
             var carUtilizationRatePeriod = totalCarAvailableHoursPeriod > 0
                 ? Math.Round(totalCarBookingHoursPeriod / totalCarAvailableHoursPeriod * 100, 1)
                 : 0;
             vm.CarUtilizationRatePeriod = Math.Min(carUtilizationRatePeriod, 100);
 
-            var avgCarDuration = carPeriodApprovedBookings.Any()
-                ? carPeriodApprovedBookings.Average(b => (b.car_booking_to - b.car_booking_from).TotalHours)
+            var avgCarDuration = validCarBookings.Any()
+                ? validCarBookings.Average(b => (b.car_booking_to - b.car_booking_from).TotalHours)
                 : 0;
             vm.AvgCarBookingDuration = Math.Round(avgCarDuration, 1);
 
@@ -265,7 +283,7 @@ namespace SCS_Portal.Services.Dashboard
             // LEAD TIME — Room
             // =========================================================
             var roomLeadTimeData = await roomBookingsQuery
-                .Where(b => b.booking_request_status == booking_request_status_type.approved && b.booking_from >= periodStart)
+                .Where(b => b.booking_request_status == booking_request_status_type.approved && b.booking_from >= periodStart && b.booking_from < periodEndExclusive)
                 .Select(b => new { b.booking_from, b.created_date })
                 .ToListAsync();
 
@@ -285,6 +303,7 @@ namespace SCS_Portal.Services.Dashboard
                            (b.booking_from - b.created_date).TotalHours >= 0);
 
             var totalPeriodRoomBookings = roomLeadTimeData.Count;
+            vm.TotalPeriodRoomBookings = totalPeriodRoomBookings;
             vm.LastMinuteRoomRate = totalPeriodRoomBookings > 0
                 ? Math.Round((double)lastMinuteRoomBookings / totalPeriodRoomBookings * 100, 1)
                 : 0;
@@ -298,7 +317,7 @@ namespace SCS_Portal.Services.Dashboard
             // LEAD TIME — Car
             // =========================================================
             var carLeadTimeData = await carBookingsQuery
-                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart)
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart && b.car_booking_from < periodEndExclusive)
                 .Select(b => new { b.car_booking_from, b.created_date })
                 .ToListAsync();
 
@@ -318,6 +337,7 @@ namespace SCS_Portal.Services.Dashboard
                            (b.car_booking_from - b.created_date).TotalHours >= 0);
 
             var totalPeriodCarBookings = carLeadTimeData.Count;
+            vm.TotalPeriodCarBookings = totalPeriodCarBookings;
             vm.LastMinuteCarRate = totalPeriodCarBookings > 0
                 ? Math.Round((double)lastMinuteCarBookings / totalPeriodCarBookings * 100, 1)
                 : 0;
@@ -331,7 +351,7 @@ namespace SCS_Portal.Services.Dashboard
             // PEAK HOURS HEATMAP
             // =========================================================
             var heatmapRawData = await roomBookingsQuery
-                .Where(b => b.booking_from >= periodStart && b.booking_request_status == booking_request_status_type.approved)
+                .Where(b => b.booking_from >= periodStart && b.booking_from < periodEndExclusive && b.booking_request_status == booking_request_status_type.approved)
                 .Select(b => new { DayOfWeek = (int)b.booking_from.DayOfWeek, Hour = b.booking_from.Hour })
                 .ToListAsync();
 
@@ -359,7 +379,7 @@ namespace SCS_Portal.Services.Dashboard
             // POPULAR ROOMS (Top 5)
             // =========================================================
             vm.PopularRooms = await roomBookingsQuery
-                .Where(b => b.booking_from >= periodStart &&
+                .Where(b => b.booking_from >= periodStart && b.booking_from < periodEndExclusive &&
                            b.booking_request_status == booking_request_status_type.approved)
                 .GroupBy(b => b.meeting_room_id)
                 .Select(g => new { RoomId = g.Key, BookingCount = g.Count() })
@@ -382,7 +402,7 @@ namespace SCS_Portal.Services.Dashboard
             // POPULAR CARS (Top 5)
             // =========================================================
             vm.PopularCars = await carBookingsQuery
-                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart)
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart && b.car_booking_from < periodEndExclusive)
                 .GroupBy(b => b.car_id)
                 .Select(g => new { CarId = g.Key, BookingCount = g.Count() })
                 .OrderByDescending(c => c.BookingCount)
@@ -522,7 +542,7 @@ namespace SCS_Portal.Services.Dashboard
             // DEPARTMENT ROOM USAGE
             // =========================================================
             var departmentUsage = await roomBookingsQuery
-                .Where(b => b.booking_request_status == booking_request_status_type.approved && b.booking_from >= periodStart)
+                .Where(b => b.booking_request_status == booking_request_status_type.approved && b.booking_from >= periodStart && b.booking_from < periodEndExclusive)
                 .GroupBy(b => b.emp_id)
                 .Select(g => new { EmpId = g.Key, BookingCount = g.Count() })
                 .OrderByDescending(d => d.BookingCount)
@@ -547,7 +567,7 @@ namespace SCS_Portal.Services.Dashboard
             // DEPARTMENT CAR USAGE
             // =========================================================
             var carDeptUsage = await carBookingsQuery
-                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart)
+                .Where(b => b.car_booking_request_status == booking_request_status_type.approved && b.car_booking_from >= periodStart && b.car_booking_from < periodEndExclusive)
                 .GroupBy(b => b.emp_id)
                 .Select(g => new { EmpId = g.Key, BookingCount = g.Count() })
                 .OrderByDescending(d => d.BookingCount)
