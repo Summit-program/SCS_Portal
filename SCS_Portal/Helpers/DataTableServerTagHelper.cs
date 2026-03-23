@@ -212,7 +212,8 @@ namespace SCS_Portal.Helpers
             page: currentPage,
             pageSize: pageSize,
             sortCol: sortCol,
-            sortDir: sortDir
+            sortDir: sortDir,
+            ...(searchTerm ? {{ search: searchTerm }} : {{}})
         }});
 
         const tbody = document.getElementById(id + '-body');
@@ -245,24 +246,8 @@ function renderTable(data) {{
         return;
     }}
 
-    // Filter by search term (client-side for current page)
-    let filtered = data;
-    if (searchTerm) {{
-        const term = searchTerm.toLowerCase();
-        filtered = data.filter(item =>
-            Object.values(item).some(v =>
-                v && v.toString().toLowerCase().includes(term)
-            )
-        );
-    }}
-
-    if (filtered.length === 0) {{
-        tbody.innerHTML = '<tr><td colspan=""100"" class=""text-center py-4 text-muted"">No matching records</td></tr>';
-        return;
-    }}
-
     tbody.innerHTML = '';
-    filtered.forEach((item, index) => {{
+    data.forEach((item, index) => {{
         const tr = document.createElement('tr');
         const templateFn = rowTemplateName && typeof window[rowTemplateName] === 'function'
             ? window[rowTemplateName]
@@ -276,7 +261,7 @@ function renderTable(data) {{
     }});
 
     // Render card view
-    renderCards(filtered);
+    renderCards(data);
 }}
 
     // Render cards for mobile view

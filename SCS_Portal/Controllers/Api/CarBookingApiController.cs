@@ -39,7 +39,8 @@ namespace SCS_Portal.Controllers.Api
             string sortDir = "desc",
             int? empId = null,
             bool filterByApprover = false,
-            bool notReturned = false)
+            bool notReturned = false,
+            string? search = null)
         {
             try
             {
@@ -70,6 +71,37 @@ namespace SCS_Portal.Controllers.Api
                 if (empId.HasValue)
                 {
                     query = query.Where(b => b.emp_id == empId.Value);
+                }
+
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    var matchingCarIds = _s1context.MasCar
+                        .Where(c => c.car_make.Contains(search) ||
+                                    c.car_model.Contains(search) ||
+                                    c.car_license_plate.Contains(search) ||
+                                    (c.car_color != null && c.car_color.Contains(search)) ||
+                                    (c.car_vin != null && c.car_vin.Contains(search)))
+                        .Select(c => c.car_id)
+                        .ToList();
+
+                    var matchingPersonCodes = _tigercontext.PNT_Person
+                        .Where(p => p.PersonCode != null &&
+                            ((p.FnameE + " " + p.LnameE).Contains(search) ||
+                             (p.FnameT + " " + p.LnameT).Contains(search)))
+                        .Select(p => p.PersonCode)
+                        .ToList();
+
+                    var matchingEmpIds = matchingPersonCodes
+                        .Select(code => int.TryParse(code, out var id) ? id : 0)
+                        .Where(id => id > 0)
+                        .ToList();
+
+                    query = query.Where(b =>
+                        b.car_booking_title.Contains(search) ||
+                        (b.car_booking_reason != null && b.car_booking_reason.Contains(search)) ||
+                        matchingCarIds.Contains(b.car_id) ||
+                        matchingEmpIds.Contains(b.emp_id) ||
+                        (b.car_booking_approved_by.HasValue && matchingEmpIds.Contains(b.car_booking_approved_by.Value)));
                 }
 
                 if (filterByApprover)

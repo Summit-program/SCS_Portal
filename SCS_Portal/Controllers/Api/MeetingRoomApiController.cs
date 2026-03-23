@@ -30,7 +30,8 @@ namespace SCS_Portal.Controllers.Api
             int pageSize = 10,
             string sortCol = "booking_id",
             string sortDir = "desc",
-            int? empId = null)
+            int? empId = null,
+            string? search = null)
         {
             try
             {
@@ -43,8 +44,29 @@ namespace SCS_Portal.Controllers.Api
                     .Where(b => b.booking_request_status == statusType);
 
                 if (empId.HasValue)
-                {
                     query = query.Where(b => b.emp_id == empId.Value);
+
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    var matchingRoomIds = _s1context.MasMeetingRoom
+                        .Where(r => r.meeting_room_name.Contains(search) || (r.meeting_room_shortname != null && r.meeting_room_shortname.Contains(search)))
+                        .Select(r => r.meeting_room_id)
+                        .ToList();
+
+                    var matchingEmpIds = _tigercontext.PNT_Person
+                        .Where(p => p.PersonCode != null &&
+                            ((p.FnameE + " " + p.LnameE).Contains(search) ||
+                             (p.FnameT + " " + p.LnameT).Contains(search)))
+                        .Select(p => p.PersonCode)
+                        .ToList()
+                        .Select(code => int.TryParse(code, out var id) ? id : 0)
+                        .Where(id => id > 0)
+                        .ToList();
+
+                    query = query.Where(b =>
+                        b.booking_title.Contains(search) ||
+                        matchingRoomIds.Contains(b.meeting_room_id) ||
+                        matchingEmpIds.Contains(b.emp_id));
                 }
 
                 var result = _dataTableService.Query(query, page, pageSize, sortCol, sortDir);
