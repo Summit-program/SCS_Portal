@@ -23,6 +23,9 @@ namespace SCS_Portal.Helpers
         [HtmlAttributeName("paginate")]
         public bool Paginate { get; set; } = true;
 
+        [HtmlAttributeName("sorting-direction")]
+        public string SortingDirection { get; set; } = "asc";
+
         public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
         {
             context.Items["TableId"] = Id;
@@ -72,15 +75,16 @@ namespace SCS_Portal.Helpers
                 </div>");
             }
 
-            html.AppendLine(GenerateClientSideJS(Id, Paginate ? PageSize : -1));
+            html.AppendLine(GenerateClientSideJS(Id, Paginate ? PageSize : -1, SortingDirection));
             html.AppendLine(GenerateCSS(Id, context));
 
             output.Content.SetHtmlContent(html.ToString());
         }
 
-        private string GenerateClientSideJS(string tableId, int pageSize)
+        private string GenerateClientSideJS(string tableId, int pageSize, string sortingDirection = "asc")
         {
             var bodyId = $"{tableId}Body";
+            var defaultSortAsc = sortingDirection.Equals("desc", StringComparison.OrdinalIgnoreCase) ? "false" : "true";
 
             return $@"
 <script>
@@ -92,7 +96,7 @@ namespace SCS_Portal.Helpers
     var currentPage = 1;
     var pageSize = {(pageSize == -1 ? "Number.MAX_SAFE_INTEGER" : pageSize.ToString())};
     var sortedColumn = -1;
-    var sortAsc = true; // Client-side defaults to ASC
+    var sortAsc = {defaultSortAsc};
     var headerTexts = [];
 
     function init() {{
@@ -122,7 +126,7 @@ namespace SCS_Portal.Helpers
         if (sortableHeaders.length > 0) {{
             var firstSortableHeader = sortableHeaders[0];
             var firstSortableColIndex = Array.from(firstSortableHeader.parentElement.children).indexOf(firstSortableHeader);
-            sortColumn(firstSortableColIndex);
+            sortColumn(firstSortableColIndex, sortAsc);
         }} else {{
             paginate();
         }}
@@ -171,6 +175,11 @@ namespace SCS_Portal.Helpers
         filteredRows = originalRows.slice();
         currentPage = 1;
         paginate();
+    }};
+
+    // Returns the current filtered+sorted rows (DOM nodes in display order)
+    window[tableId + '_getFilteredRows'] = function() {{
+        return filteredRows ? filteredRows.slice() : [];
     }};
 
     function paginate() {{
@@ -285,14 +294,17 @@ namespace SCS_Portal.Helpers
         return li;
     }}
 
-    function sortColumn(colIndex) {{
+    function sortColumn(colIndex, initDir) {{
         if (!filteredRows) return;
 
-        if (sortedColumn === colIndex) {{
+        if (initDir !== undefined) {{
+            sortedColumn = colIndex;
+            sortAsc = initDir;
+        }} else if (sortedColumn === colIndex) {{
             sortAsc = !sortAsc;
         }} else {{
             sortedColumn = colIndex;
-            sortAsc = true; // New column starts ASC
+            sortAsc = true;
         }}
 
         // Reset all icons
@@ -309,18 +321,40 @@ namespace SCS_Portal.Helpers
             icon.className = sortAsc ? 'bi bi-caret-up-fill fs06 text-dark sort-icon' : 'bi bi-caret-down-fill fs06 text-dark sort-icon';
         }}
 
+        var _asc = sortAsc;
+        var _moMap = {{'jan':0,'feb':1,'mar':2,'apr':3,'may':4,'jun':5,'jul':6,'aug':7,'sep':8,'oct':9,'nov':10,'dec':11}};
+
+        function toTs(s) {{
+            var p = s.split(' ');
+            if (p.length >= 3 && _moMap[p[1] ? p[1].toLowerCase() : ''] !== undefined) {{
+                var mo = _moMap[p[1].toLowerCase()];
+                var dy = parseInt(p[0]), yr = parseInt(p[2]);
+                if (dy > 0 && yr > 0) {{
+                    if (yr < 100) yr += 2000;
+                    var tc = p[3] ? p[3].split(':') : [];
+                    return new Date(yr, mo, dy, parseInt(tc[0])||0, parseInt(tc[1])||0).getTime();
+                }}
+            }}
+            return NaN;
+        }}
+
         // Sort
         filteredRows.sort(function(a, b) {{
-            var aText = a.cells[colIndex] ? a.cells[colIndex].innerText.trim().toLowerCase() : '';
-            var bText = b.cells[colIndex] ? b.cells[colIndex].innerText.trim().toLowerCase() : '';
+            var aRaw = a.cells[colIndex] ? a.cells[colIndex].innerText.trim() : '';
+            var bRaw = b.cells[colIndex] ? b.cells[colIndex].innerText.trim() : '';
 
-            var an = parseFloat(aText), bn = parseFloat(bText);
-            if (!isNaN(an) && !isNaN(bn)) return sortAsc ? an - bn : bn - an;
+            var at = toTs(aRaw), bt = toTs(bRaw);
+            if (!isNaN(at) && !isNaN(bt)) return _asc ? at - bt : bt - at;
 
-            var ad = Date.parse(aText), bd = Date.parse(bText);
-            if (!isNaN(ad) && !isNaN(bd)) return sortAsc ? ad - bd : bd - ad;
+            var am = aRaw.replace(/,/g,'').match(/^-?[\d.]+/);
+            var bm = bRaw.replace(/,/g,'').match(/^-?[\d.]+/);
+            if (am && bm) {{
+                var an = parseFloat(am[0]), bn = parseFloat(bm[0]);
+                if (!isNaN(an) && !isNaN(bn)) return _asc ? an - bn : bn - an;
+            }}
 
-            return sortAsc ? aText.localeCompare(bText) : bText.localeCompare(aText);
+            var aL = aRaw.toLowerCase(), bL = bRaw.toLowerCase();
+            return _asc ? aL.localeCompare(bL) : bL.localeCompare(aL);
         }});
 
         // Also sort original rows to maintain consistency

@@ -176,7 +176,7 @@
 <div class="tab-content" id="scrapTabsContent">
     <!-- Pending Tab -->
     <div class="tab-pane fade show active" id="pending" role="tabpanel">
-        <datatable id="pendingTable" paginate="false" >
+        <datatable id="pendingTable" paginate="false" sorting-direction="desc">
             <dt-thead>
                 <tr>
                     <dt-th sortable>ID</dt-th>
@@ -201,7 +201,7 @@
 
     <!-- Approved Tab -->
     <div class="tab-pane fade" id="approved" role="tabpanel">
-        <datatable id="approvedTable" paginate="false" >
+        <datatable id="approvedTable" paginate="false" sorting-direction="desc">
             <dt-thead>
                 <tr>
                     <th><input type="checkbox" id="selectAllApproved" onclick="ScrapChecker.memo.toggleAll('approved', this.checked)" /><span class="visually-hidden">Select</span></th>
@@ -905,8 +905,23 @@
             },
 
             printReport: function() {
-                const pendingRows = ScrapChecker.data.pendingRows;
-                const approvedRows = ScrapChecker.data.approvedRows;
+                function getSortedRows(tableId, scrapIdCellIndex, dataRows) {
+                    var getRows = window[tableId + '_getFilteredRows'];
+                    if (!getRows) return dataRows;
+                    var domRows = getRows();
+                    if (domRows.length === 0) return dataRows;
+                    var map = {};
+                    dataRows.forEach(function(r) { map[r.scrap_id] = r; });
+                    return domRows.map(function(tr) {
+                        var cell = tr.cells[scrapIdCellIndex];
+                        if (!cell) return null;
+                        var a = cell.querySelector('a');
+                        var id = parseInt(a ? a.textContent.trim() : cell.innerText.trim(), 10) || 0;
+                        return id > 0 ? map[id] : null;
+                    }).filter(Boolean);
+                }
+                const pendingRows = getSortedRows('pendingTable', 0, ScrapChecker.data.pendingRows);
+                const approvedRows = getSortedRows('approvedTable', 1, ScrapChecker.data.approvedRows);
 
                 if (pendingRows.length === 0 && approvedRows.length === 0) {
                     Swal.fire({
@@ -1060,8 +1075,23 @@
             },
 
             exportExcel: function() {
-                const pendingRows = ScrapChecker.data.pendingRows;
-                const approvedRows = ScrapChecker.data.approvedRows;
+                function getSortedRows(tableId, scrapIdCellIndex, dataRows) {
+                    var getRows = window[tableId + '_getFilteredRows'];
+                    if (!getRows) return dataRows;
+                    var domRows = getRows();
+                    if (domRows.length === 0) return dataRows;
+                    var map = {};
+                    dataRows.forEach(function(r) { map[r.scrap_id] = r; });
+                    return domRows.map(function(tr) {
+                        var cell = tr.cells[scrapIdCellIndex];
+                        if (!cell) return null;
+                        var a = cell.querySelector('a');
+                        var id = parseInt(a ? a.textContent.trim() : cell.innerText.trim(), 10) || 0;
+                        return id > 0 ? map[id] : null;
+                    }).filter(Boolean);
+                }
+                const pendingRows = getSortedRows('pendingTable', 0, ScrapChecker.data.pendingRows);
+                const approvedRows = getSortedRows('approvedTable', 1, ScrapChecker.data.approvedRows);
 
                 if (pendingRows.length === 0 && approvedRows.length === 0) {
                     Swal.fire({
