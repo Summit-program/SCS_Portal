@@ -1,4 +1,5 @@
 ﻿using SCS_Portal.Services.CarBooking;
+using SCS_Portal.Services.Home;
 using SCS_Portal.Services.CarReport;
 using SCS_Portal.Services.Dashboard;
 using SCS_Portal.Services.MeetingRoomBooking;
@@ -13,6 +14,7 @@ namespace SCS_Portal.Extensions
     {
         public static void AddProjectServices(this IServiceCollection services)
         {
+            services.AddScoped<IHomeService, HomeService>();
             services.AddScoped<ICarReportService, CarReportService>();
             services.AddScoped<IMeetingRoomBookingService, MeetingRoomBookingService>();
             services.AddScoped<ICarBookingService, CarBookingService>();

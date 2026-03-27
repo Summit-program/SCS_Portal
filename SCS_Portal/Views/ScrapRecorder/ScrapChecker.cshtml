@@ -11,9 +11,43 @@
     .titleHeader {
         background: #032737;
         color: #ffffff;
+        padding: 10px;
     }
     .filterBackground {
         background: #dae1f2;
+        padding: 8px 10px;
+        border-radius: 4px;
+    }
+    .section-toggle {
+        cursor: pointer;
+        user-select: none;
+    }
+    .filter-action-btns .btn {
+        flex: 1 1 auto;
+        min-width: 100px;
+    }
+    .summary-stat {
+        background: #fff;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 10px 14px;
+        text-align: center;
+    }
+    .summary-stat .stat-label {
+        font-size: 0.75rem;
+        color: #6c757d;
+        margin-bottom: 2px;
+    }
+    .summary-stat .stat-value {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #032737;
+    }
+    .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    @@media (max-width: 576px) {
+        .filter-action-btns { flex-wrap: wrap; }
+        .filter-action-btns .btn { font-size: 0.8rem; padding: 8px 6px; }
+        .nav-tabs .nav-link { font-size: 0.85rem; padding: 8px 12px; }
     }
 </style>
 
@@ -25,35 +59,37 @@
     <p>วันที่พิมพ์ @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
 </div>
 
-<div class="d-flex justify-content-between align-items-center mb-2 filterBackground">
+<div class="d-flex justify-content-between align-items-center mb-2 filterBackground section-toggle" data-bs-toggle="collapse" data-bs-target="#filterCollapse">
     <h6 class="mb-0">
         <i class="bi bi-funnel"></i> ตัวกรองรายงาน (Report Filters)
+        <i class="bi bi-chevron-down ms-1" style="font-size:0.75rem;"></i>
     </h6>
-    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="ScrapChecker.filters.clear()">
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); ScrapChecker.filters.clear()">
         <i class="bi bi-x-circle"></i> Clear
     </button>
 </div>
 
 <!-- Filter Section -->
+<div class="collapse show" id="filterCollapse">
 <div class="filter-card">
-    <div class="row g-3">
-        <div class="form-group col-md-3">
+    <div class="row g-2">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">ตั้งแต่วันที่ <span class="text-danger">*</span></label>
             <input type="date" class="form-control form-control-sm" id="filterFromDate" required>
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">ตั้งแต่เวลา</label>
             <input type="time" class="form-control form-control-sm" id="filterFromTime">
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">ถึงวันที่ <span class="text-danger">*</span></label>
             <input type="date" class="form-control form-control-sm" id="filterToDate" required>
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">ถึงเวลา</label>
             <input type="time" class="form-control form-control-sm" id="filterToTime">
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">แผนก</label>
             <select class="form-select form-select-sm" id="filterDept">
                 <option value="">-- ทั้งหมด --</option>
@@ -63,13 +99,13 @@
                 }
             </select>
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">เครื่อง</label>
             <select class="form-select form-select-sm" id="filterMachine" disabled>
                 <option value="">-- เลือกแผนกก่อน --</option>
             </select>
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">ประเภท</label>
             <select class="form-select form-select-sm" id="filterCategory">
                 <option value="">-- ทั้งหมด --</option>
@@ -79,21 +115,21 @@
                 }
             </select>
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">ชื่อ Part</label>
             <input type="text" class="form-control form-control-sm" id="filterPartName" placeholder="Search part...">
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">เหตุผล</label>
             <select class="form-select form-select-sm" id="filterReason" disabled>
                 <option value="">-- เลือกแผนกและประเภทก่อน --</option>
             </select>
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">ชื่อผู้บันทึก (ภาษาอังกฤษ)</label>
             <input type="text" class="form-control form-control-sm" id="filterRecorder" placeholder="Search recorder...">
         </div>
-        <div class="form-group col-md-3">
+        <div class="form-group col-6 col-md-3">
             <label class="form-label">ทิ้งแล้ว</label>
             <select class="form-select form-select-sm" id="filterIsDiscard">
                 <option value="">-- ทั้งหมด --</option>
@@ -101,19 +137,19 @@
                 <option value="false">No - ยังไม่ทิ้ง</option>
             </select>
         </div>
-        <div class="form-group col-md-3 d-flex flex-column justify-content-end">
+        <div class="form-group col-6 col-md-3 d-flex flex-column justify-content-end">
             <label class="form-label">ค้นหาในตาราง (Search records)</label>
             <div class="input-group input-group-sm">
                 <input type="text" class="form-control" placeholder="Search records..." id="scrapCheckerSearch">
             </div>
         </div>
     </div>
-    <div class="d-flex gap-2 mt-3 justify-content-center">
+    <div class="d-flex flex-wrap gap-2 mt-3 justify-content-center filter-action-btns">
         <button type="button" class="btn btn-primary btn-sm" onclick="ScrapChecker.filters.apply()">
             <i class="bi bi-search"></i> Apply Filters
         </button>
         <button type="button" class="btn btn-success btn-sm" onclick="ScrapChecker.exportExcel()">
-            <i class="bi bi-file-earmark-excel"></i> Export to Excel
+            <i class="bi bi-file-earmark-excel"></i> Export
         </button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="ScrapChecker.printReport()">
             <i class="bi bi-printer"></i> Print PDF
@@ -126,31 +162,42 @@
         </button>
     </div>
 </div>
+</div>
 
-<div class="summary-card mb-3">
-    <div class="d-flex align-items-center mb-2 filterBackground w-100">
+<div class="mb-3">
+    <div class="d-flex align-items-center mb-2 filterBackground">
         <h6 class="mb-0"><i class="bi bi-clipboard2-data"></i> สรุปผลรายงาน (Summary Statistics)</h6>
     </div>
-    <div class="row g-3 justify-content-center align-items-center">
-        <div class="form-group col-md-2">
-            <label>จำนวนรายการทั้งหมด</label>
-            <input type="text" class="form-control form-control-sm" id="totalRecord" disabled>
+    <div class="row g-2">
+        <div class="col-6 col-md">
+            <div class="summary-stat">
+                <div class="stat-label">รายการทั้งหมด</div>
+                <div class="stat-value" id="totalRecord">—</div>
+            </div>
         </div>
-        <div class="form-group col-md-2">
-            <label>น้ำหนัก NG รวม</label>
-            <input type="text" class="form-control form-control-sm" id="totalNGWeight" disabled>
+        <div class="col-6 col-md">
+            <div class="summary-stat">
+                <div class="stat-label">NG รวม</div>
+                <div class="stat-value" id="totalNGWeight">—</div>
+            </div>
         </div>
-        <div class="form-group col-md-2">
-            <label>น้ำหนัก Scrap รวม</label>
-            <input type="text" class="form-control form-control-sm" id="totalScrapWeight" disabled>
+        <div class="col-6 col-md">
+            <div class="summary-stat">
+                <div class="stat-label">Scrap รวม</div>
+                <div class="stat-value" id="totalScrapWeight">—</div>
+            </div>
         </div>
-        <div class="form-group col-md-2">
-            <label>น้ำหนัก ขี้กลึง รวม</label>
-            <input type="text" class="form-control form-control-sm" id="totalKheeWeight" disabled>
+        <div class="col-6 col-md">
+            <div class="summary-stat">
+                <div class="stat-label">ขี้กลึง รวม</div>
+                <div class="stat-value" id="totalKheeWeight">—</div>
+            </div>
         </div>
-        <div class="form-group col-md-2">
-            <label>น้ำหนักรวมทั้งหมด</label>
-            <input type="text" class="form-control form-control-sm" id="totalWeight" disabled>
+        <div class="col-6 col-md">
+            <div class="summary-stat">
+                <div class="stat-label">น้ำหนักรวม</div>
+                <div class="stat-value" id="totalWeight">—</div>
+            </div>
         </div>
     </div>
 </div>
@@ -176,6 +223,7 @@
 <div class="tab-content" id="scrapTabsContent">
     <!-- Pending Tab -->
     <div class="tab-pane fade show active" id="pending" role="tabpanel">
+        <div class="table-responsive">
         <datatable id="pendingTable" paginate="false" sorting-direction="desc">
             <dt-thead>
                 <tr>
@@ -197,10 +245,12 @@
             </dt-thead>
             <dt-tbody></dt-tbody>
         </datatable>
+        </div>
     </div>
 
     <!-- Approved Tab -->
     <div class="tab-pane fade" id="approved" role="tabpanel">
+        <div class="table-responsive">
         <datatable id="approvedTable" paginate="false" sorting-direction="desc">
             <dt-thead>
                 <tr>
@@ -227,6 +277,7 @@
             </dt-thead>
             <dt-tbody></dt-tbody>
         </datatable>
+        </div>
     </div>
 </div>
 
@@ -377,11 +428,11 @@
                 .then(r => r.json())
                 .then(result => {
                     if (result.success) {
-                        document.getElementById('totalRecord').value = fmt(result.totalRecord, 0);
-                        document.getElementById('totalNGWeight').value = fmt(result.totalNGWeight) + ' kg';
-                        document.getElementById('totalScrapWeight').value = fmt(result.totalScrapWeight) + ' kg';
-                        document.getElementById('totalKheeWeight').value = fmt(result.totalKheeWeight) + ' kg';
-                        document.getElementById('totalWeight').value = fmt(result.totalWeight) + ' kg';
+                        document.getElementById('totalRecord').textContent = fmt(result.totalRecord, 0);
+                        document.getElementById('totalNGWeight').textContent = fmt(result.totalNGWeight) + ' kg';
+                        document.getElementById('totalScrapWeight').textContent = fmt(result.totalScrapWeight) + ' kg';
+                        document.getElementById('totalKheeWeight').textContent = fmt(result.totalKheeWeight) + ' kg';
+                        document.getElementById('totalWeight').textContent = fmt(result.totalWeight) + ' kg';
                     }
                 });
         }
@@ -655,11 +706,11 @@
                     // Clear badges and summary
                     document.getElementById('badge-pending').textContent = '0';
                     document.getElementById('badge-approved').textContent = '0';
-                    document.getElementById('totalRecord').value = '';
-                    document.getElementById('totalNGWeight').value = '';
-                    document.getElementById('totalScrapWeight').value = '';
-                    document.getElementById('totalKheeWeight').value = '';
-                    document.getElementById('totalWeight').value = '';
+                    document.getElementById('totalRecord').textContent = '—';
+                    document.getElementById('totalNGWeight').textContent = '—';
+                    document.getElementById('totalScrapWeight').textContent = '—';
+                    document.getElementById('totalKheeWeight').textContent = '—';
+                    document.getElementById('totalWeight').textContent = '—';
                 },
 
                 restore: function() {
@@ -944,11 +995,11 @@
                 const reason = document.getElementById('filterReason').value || 'ทั้งหมด';
 
                 // Gather summary stats
-                const totalRecord = document.getElementById('totalRecord').value || '-';
-                const totalNGWeight = document.getElementById('totalNGWeight').value || '-';
-                const totalScrapWeight = document.getElementById('totalScrapWeight').value || '-';
-                const totalKheeWeight = document.getElementById('totalKheeWeight').value || '-';
-                const totalWeight = document.getElementById('totalWeight').value || '-';
+                const totalRecord = document.getElementById('totalRecord').textContent || '-';
+                const totalNGWeight = document.getElementById('totalNGWeight').textContent || '-';
+                const totalScrapWeight = document.getElementById('totalScrapWeight').textContent || '-';
+                const totalKheeWeight = document.getElementById('totalKheeWeight').textContent || '-';
+                const totalWeight = document.getElementById('totalWeight').textContent || '-';
 
                 const allHeaders = ['รหัส', 'วันที่', 'สถานะ', 'แผนก', 'เครื่องจักร', 'ประเภท', 'ชื่อ Part', 'LOT', 'WOC',
                     'น.น.รวม (kg)', 'น.น.ภาชนะ (kg)', 'น.น.ถาด (kg)', 'น.น. สุทธิ (kg)', 'น.น.ชิ้นงาน NG (g)', 'จำนวน NG (pcs)',

@@ -1,3 +1,4 @@
+@addTagHelper *, SCS_Portal
 @{
     var sidebarMenu = ViewData["SidebarMenu"] as List<SCS_Portal.Models.Shared.SidebarModuleVM>
                       ?? new List<SCS_Portal.Models.Shared.SidebarModuleVM>();
@@ -60,13 +61,18 @@
     }
     .search-box {
         max-width: 400px;
+        min-width: 220px;
     }
 </style>
 
 <div class="d-flex justify-content-between align-items-center mb-2">
     <h5 class="mb-0 fw-bold">Apps</h5>
     <div class="search-box">
-        <input type="text" class="form-control form-control-sm" id="moduleSearch" placeholder="Search apps...">
+        <search-picker id="appSearch"
+                       name="_app_search"
+                       placeholder="Search apps..."
+                       none-text="— Search apps —"
+                       items="@(sidebarMenu.SelectMany(m => m.Items.Select(i => new SelectListItem { Text = i.Label, Value = Url.Action(i.Action, i.Controller), Group = new SelectListGroup { Name = m.Label } })))"></search-picker>
     </div>
 </div>
 
@@ -92,12 +98,8 @@
 
 @section Scripts {
     <script>
-        document.getElementById('moduleSearch').addEventListener('input', function () {
-            var query = this.value.toLowerCase();
-            document.querySelectorAll('.module-card').forEach(function (card) {
-                var name = card.querySelector('.module-name').textContent.toLowerCase();
-                card.style.display = name.includes(query) ? '' : 'none';
-            });
+        document.getElementById('appSearch').querySelector('input[type="hidden"]').addEventListener('change', function () {
+            if (this.value) window.location.href = this.value;
         });
     </script>
 }

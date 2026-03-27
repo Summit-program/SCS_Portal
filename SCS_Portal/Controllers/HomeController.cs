@@ -11,6 +11,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using SCS_Portal.Helpers;
 using SCS_Portal.Services.Dashboard;
+using SCS_Portal.Services.Home;
 
 namespace SCS_Portal.Controllers
 {
@@ -20,13 +21,15 @@ namespace SCS_Portal.Controllers
         private readonly S1DigitalizeDBContext _s1context;
         private readonly IConfiguration _config;
         private readonly IDashboardService _dashboardService;
+        private readonly IHomeService _homeService;
 
-        public HomeController(ApplicationDBContext context, S1DigitalizeDBContext s1context, IConfiguration config, IDashboardService dashboardService) : base(config, context, s1context)
+        public HomeController(ApplicationDBContext context, S1DigitalizeDBContext s1context, IConfiguration config, IDashboardService dashboardService, IHomeService homeService) : base(config, context, s1context)
         {
             _context = context;
             _s1context = s1context;
             _config = config;
             _dashboardService = dashboardService;
+            _homeService = homeService;
         }
 
         public async Task<IActionResult> Index(string? id, int period = 30)
@@ -170,19 +173,31 @@ namespace SCS_Portal.Controllers
         [HttpPost]
         public async Task<IActionResult> LoginSubmit(string empID, string password, bool rememberMe = false)
         {
+            var ip = Request.Headers["X-Forwarded-For"].FirstOrDefault() ?? HttpContext.Connection.RemoteIpAddress?.ToString();
+            var ua = Request.Headers["User-Agent"].ToString();
+
             if (string.IsNullOrEmpty(empID) || string.IsNullOrEmpty(password))
                 return Json(new { success = false, message = "Username or password cannot be empty" });
 
             var user = _context.PNT_Person.FirstOrDefault(u => u.PersonCode == empID);
 
             if (user == null || user.PersonCode == null || user.ResignStatus == false)
+            {
+                await _homeService.LogLoginAsync(empID, false, user == null ? "User not found" : "Account inactive", ip, ua);
                 return Json(new { success = false, message = "User not found or inactive" });
+            }
 
             var userPassword = _context.ADM_UserPws.FirstOrDefault(p => p.PersonID == user.PersonID);
             if (userPassword == null)
+            {
+                await _homeService.LogLoginAsync(empID, false, "Password not found", ip, ua);
                 return Json(new { success = false, message = "Password not found" });
+            }
             if (userPassword.Pws != password)
+            {
+                await _homeService.LogLoginAsync(empID, false, "Invalid password", ip, ua);
                 return Json(new { success = false, message = "Invalid password" });
+            }
 
             HttpContext.Session.SetString(SessionKeys.EmployeeId, user.PersonCode);
 
@@ -209,6 +224,7 @@ namespace SCS_Portal.Controllers
                 });
             }
 
+            await _homeService.LogLoginAsync(user.PersonCode, true, null, ip, ua);
             return Json(new { success = true, employee_id = user.PersonCode });
         }
 

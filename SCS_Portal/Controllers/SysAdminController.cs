@@ -70,12 +70,12 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateModule(string menu_module_label, string menu_module_icon, string? menu_module_notification)
+        public async Task<IActionResult> CreateModule(string menu_module_label, string menu_module_icon, string? menu_module_notification, bool menu_module_is_show_in_handheld = false)
         {
             try
             {
                 var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
-                var (success, message) = await _sysAdminService.CreateModuleAsync(menu_module_label, menu_module_icon, menu_module_notification, empId);
+                var (success, message) = await _sysAdminService.CreateModuleAsync(menu_module_label, menu_module_icon, menu_module_notification, menu_module_is_show_in_handheld, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -83,12 +83,12 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateModule(int menu_module_id, string menu_module_label, string menu_module_icon, int menu_module_sort_order, string? menu_module_notification, bool menu_module_isactive)
+        public async Task<IActionResult> UpdateModule(int menu_module_id, string menu_module_label, string menu_module_icon, int menu_module_sort_order, string? menu_module_notification, bool menu_module_isactive, bool menu_module_is_show_in_handheld = false)
         {
             try
             {
                 var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
-                var (success, message) = await _sysAdminService.UpdateModuleAsync(menu_module_id, menu_module_label, menu_module_icon, menu_module_sort_order, menu_module_notification, menu_module_isactive, empId);
+                var (success, message) = await _sysAdminService.UpdateModuleAsync(menu_module_id, menu_module_label, menu_module_icon, menu_module_sort_order, menu_module_notification, menu_module_isactive, menu_module_is_show_in_handheld, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -121,12 +121,12 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateItem(int menu_module_id, string menu_item_label, string menu_item_controller, string menu_item_view, string? menu_item_permission_code, string? menu_item_notification, int menu_item_sort_order, string? menu_item_icon)
+        public async Task<IActionResult> CreateItem(int menu_module_id, string menu_item_label, string menu_item_controller, string menu_item_view, string? menu_item_permission_code, string? menu_item_notification, int menu_item_sort_order, string? menu_item_icon, bool menu_item_is_show_in_handheld = false)
         {
             try
             {
                 var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
-                var (success, message) = await _sysAdminService.CreateItemAsync(menu_module_id, menu_item_label, menu_item_controller, menu_item_view, menu_item_permission_code, menu_item_notification, menu_item_sort_order, menu_item_icon, empId);
+                var (success, message) = await _sysAdminService.CreateItemAsync(menu_module_id, menu_item_label, menu_item_controller, menu_item_view, menu_item_permission_code, menu_item_notification, menu_item_sort_order, menu_item_icon, menu_item_is_show_in_handheld, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -134,12 +134,12 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateItem(int menu_item_id, int menu_module_id, string menu_item_label, string menu_item_controller, string menu_item_view, string? menu_item_permission_code, string? menu_item_notification, int menu_item_sort_order, string? menu_item_icon)
+        public async Task<IActionResult> UpdateItem(int menu_item_id, int menu_module_id, string menu_item_label, string menu_item_controller, string menu_item_view, string? menu_item_permission_code, string? menu_item_notification, int menu_item_sort_order, string? menu_item_icon, bool menu_item_is_show_in_handheld = false)
         {
             try
             {
                 var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
-                var (success, message) = await _sysAdminService.UpdateItemAsync(menu_item_id, menu_module_id, menu_item_label, menu_item_controller, menu_item_view, menu_item_permission_code, menu_item_notification, menu_item_sort_order, menu_item_icon, empId);
+                var (success, message) = await _sysAdminService.UpdateItemAsync(menu_item_id, menu_module_id, menu_item_label, menu_item_controller, menu_item_view, menu_item_permission_code, menu_item_notification, menu_item_sort_order, menu_item_icon, menu_item_is_show_in_handheld, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }

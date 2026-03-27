@@ -13,8 +13,17 @@ namespace SCS_Portal.Helpers
             <script>
             (function () {
                 const s = document.createElement('style');
-                s.textContent = '.search-picker { position: relative; }';
+                s.textContent = '.search-picker { position: relative; } .search-picker-group-label { font-size:0.75rem; font-weight:600; color:#6c757d; padding:6px 12px 2px; pointer-events:none; }';
                 document.head.appendChild(s);
+
+                function syncGroups(dropdown) {
+                    dropdown.querySelectorAll('.search-picker-group-label').forEach(label => {
+                        const g = label.dataset.group;
+                        const hasVisible = [...dropdown.querySelectorAll(`button[data-group="${g}"]`)]
+                            .some(b => b.style.display !== 'none');
+                        label.style.display = hasVisible ? '' : 'none';
+                    });
+                }
 
                 function initPickers(root) {
                     (root || document).querySelectorAll('.search-picker:not([data-sp])').forEach(picker => {
@@ -31,12 +40,14 @@ namespace SCS_Portal.Helpers
 
                         search.addEventListener('focus', () => {
                             btns.forEach(b => b.style.display = '');
+                            dropdown.querySelectorAll('.search-picker-group-label').forEach(l => l.style.display = '');
                             dropdown.style.display = 'block';
                         });
 
                         search.addEventListener('input', () => {
                             const q = search.value.toLowerCase();
                             btns.forEach(b => b.style.display = b.textContent.toLowerCase().includes(q) ? '' : 'none');
+                            syncGroups(dropdown);
                             dropdown.style.display = 'block';
                         });
 
@@ -103,10 +114,18 @@ namespace SCS_Portal.Helpers
             var sb = new StringBuilder();
             sb.AppendLine($@"<input type=""text"" class=""form-control"" placeholder=""{Placeholder}"" autocomplete=""off"">");
             sb.AppendLine($@"<input type=""hidden"" name=""{Name}"" value=""{Value}"">");
-            sb.AppendLine(@"<div class=""search-picker-dropdown list-group shadow"" style=""display:none; position:absolute; z-index:1060; width:100%; max-height:200px; overflow-y:auto;"">");
+            sb.AppendLine(@"<div class=""search-picker-dropdown list-group shadow"" style=""display:none; position:absolute; z-index:1060; width:100%; max-height:200px; overflow-y:auto; background-color:#fff;"">");
             sb.AppendLine($@"    <button type=""button"" class=""list-group-item list-group-item-action small"" data-value="""">{NoneText}</button>");
-            foreach (var item in Items)
-                sb.AppendLine($@"    <button type=""button"" class=""list-group-item list-group-item-action small"" data-value=""{item.Value}"">{item.Text}</button>");
+
+            var grouped = Items.GroupBy(i => i.Group?.Name ?? "");
+            foreach (var group in grouped)
+            {
+                if (!string.IsNullOrEmpty(group.Key))
+                    sb.AppendLine($@"    <div class=""search-picker-group-label"" data-group=""{group.Key}"">{group.Key}</div>");
+                foreach (var item in group)
+                    sb.AppendLine($@"    <button type=""button"" class=""list-group-item list-group-item-action small ps-4"" data-value=""{item.Value}"" data-group=""{group.Key}"">{item.Text}</button>");
+            }
+
             sb.AppendLine("</div>");
 
             // Emit the script once per page (first picker instance only)
