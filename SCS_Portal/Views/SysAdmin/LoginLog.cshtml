@@ -1,0 +1,71 @@
+@addTagHelper *, SCS_Portal
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Login Log</h4>
+</div>
+
+<div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+    <input type="date" class="form-control form-control-sm" id="filter-from" style="width:auto;">
+    <input type="date" class="form-control form-control-sm" id="filter-to" style="width:auto;">
+    <select class="form-select form-select-sm" id="filter-status" style="width:auto;">
+        <option value="">— All —</option>
+        <option value="true">Success</option>
+        <option value="false">Failed</option>
+    </select>
+    <div class="input-group input-group-sm" style="width:220px;">
+        <input type="text" class="form-control" id="filter-search" placeholder="Search...">
+        <span class="btn btn-dark"><i class="bi bi-search"></i></span>
+    </div>
+</div>
+
+<datatable-server id="loginLogTable"
+                  api-url="/api/sysadmin/login-log"
+                  columns="ID:login_id, Employee:emp_id, DateTime:login_datetime, IP:login_ip_address, Browser:login_browser, OS:login_os, Device:login_device_type, Success, Fail Reason"
+                  row-template="renderLoginLogRow"
+                  enable-search="false"
+                  page-size="25">
+</datatable-server>
+
+@section Scripts {
+    <script>
+        function renderLoginLogRow(item) {
+            const success = item.login_is_success
+                ? '<span class="badge text-bg-success">Success</span>'
+                : '<span class="badge text-bg-danger">Failed</span>';
+            return `
+                <td>${item.login_id}</td>
+                <td>${item.emp_id ?? '—'}</td>
+                <td>${item.login_datetime}</td>
+                <td>${item.login_ip_address ?? '—'}</td>
+                <td>${item.login_browser ?? '—'}</td>
+                <td>${item.login_os ?? '—'}</td>
+                <td>${item.login_device_type ?? '—'}</td>
+                <td>${success}</td>
+                <td>${item.login_fail_reason ?? '—'}</td>
+            `;
+        }
+
+        function applyFilters() {
+            const params = {};
+            const from   = document.getElementById('filter-from').value;
+            const to     = document.getElementById('filter-to').value;
+            const status = document.getElementById('filter-status').value;
+            const search = document.getElementById('filter-search').value;
+            if (from)   params.fromDate  = from;
+            if (to)     params.toDate    = to;
+            if (status) params.isSuccess = status;
+            if (search) params.search    = search;
+            loginLogTable_reload(params);
+        }
+
+        document.getElementById('filter-from').addEventListener('change', applyFilters);
+        document.getElementById('filter-to').addEventListener('change', applyFilters);
+        document.getElementById('filter-status').addEventListener('change', applyFilters);
+
+        let debounce;
+        document.getElementById('filter-search').addEventListener('input', function () {
+            clearTimeout(debounce);
+            debounce = setTimeout(applyFilters, 300);
+        });
+    </script>
+}

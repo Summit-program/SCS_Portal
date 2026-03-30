@@ -12,7 +12,6 @@ namespace SCS_Portal.Models.Shared
         public string menu_module_icon { get; set; } = string.Empty;
         public int menu_module_sort_order { get; set; }
         public bool menu_module_isactive { get; set; } = true;
-        public bool? menu_module_is_show_in_handheld { get; set; } = false;
         public string? menu_module_notification { get; set; }
         public ICollection<MasMenuItemModel> MenuItems { get; set; } = new List<MasMenuItemModel>();
     }

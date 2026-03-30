@@ -46,7 +46,11 @@ namespace SCS_Portal.Helpers
 
                         search.addEventListener('input', () => {
                             const q = search.value.toLowerCase();
-                            btns.forEach(b => b.style.display = b.textContent.toLowerCase().includes(q) ? '' : 'none');
+                            btns.forEach(b => {
+                                const labelMatch = b.textContent.toLowerCase().includes(q);
+                                const groupMatch = (b.dataset.group || '').toLowerCase().includes(q);
+                                b.style.display = (labelMatch || groupMatch) ? '' : 'none';
+                            });
                             syncGroups(dropdown);
                             dropdown.style.display = 'block';
                         });

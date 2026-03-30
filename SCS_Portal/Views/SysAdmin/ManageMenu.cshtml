@@ -39,7 +39,6 @@
                             <th>Icon</th>
                             <th>Notification Key</th>
                             <th>Active</th>
-                            <th>Handheld</th>
                             <th style="width:72px"></th>
                         </tr>
                     </thead>
@@ -64,24 +63,13 @@
                                     }
                                 </td>
                                 <td>
-                                    @if (m.menu_module_is_show_in_handheld == true)
-                                    {
-                                        <span class="badge text-bg-info">Yes</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge text-bg-light text-muted">No</span>
-                                    }
-                                </td>
-                                <td>
                                     <button class="border-0 bg-transparent p-0 me-2 edit-module-btn"
                                             data-id="@m.menu_module_id"
                                             data-label="@m.menu_module_label"
                                             data-icon="@m.menu_module_icon"
                                             data-sort="@m.menu_module_sort_order"
                                             data-noti="@m.menu_module_notification"
-                                            data-active="@m.menu_module_isactive.ToString().ToLower()"
-                                            data-handheld="@(m.menu_module_is_show_in_handheld == true ? "true" : "false")">
+                                            data-active="@m.menu_module_isactive.ToString().ToLower()">
                                         <i class="bi bi-pencil-square text-primary"></i>
                                     </button>
                                     <button class="border-0 bg-transparent p-0 delete-module-btn"
@@ -121,7 +109,6 @@
                             <th>Controller / Action</th>
                             <th>Permission</th>
                             <th>Noti Key</th>
-                            <th>Handheld</th>
                             <th style="width:72px"></th>
                         </tr>
                     </thead>
@@ -138,16 +125,6 @@
                                 <td><small class="text-muted">@(item.menu_item_permission_code ?? "— public —")</small></td>
                                 <td><small class="text-muted">@item.menu_item_notification</small></td>
                                 <td>
-                                    @if (item.menu_item_is_show_in_handheld == true)
-                                    {
-                                        <span class="badge text-bg-info">Yes</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge text-bg-light text-muted">No</span>
-                                    }
-                                </td>
-                                <td>
                                     <button class="border-0 bg-transparent p-0 me-2 edit-item-btn"
                                             data-id="@item.menu_item_id"
                                             data-module="@item.menu_module_id"
@@ -157,8 +134,7 @@
                                             data-perm="@item.menu_item_permission_code"
                                             data-noti="@item.menu_item_notification"
                                             data-icon="@item.menu_item_icon"
-                                            data-sort="@item.menu_item_sort_order"
-                                            data-handheld="@(item.menu_item_is_show_in_handheld == true ? "true" : "false")">
+                                            data-sort="@item.menu_item_sort_order">
                                         <i class="bi bi-pencil-square text-primary"></i>
                                     </button>
                                     <button class="border-0 bg-transparent p-0 delete-item-btn"
@@ -195,10 +171,6 @@
             <label class="form-label">Notification Key</label>
             <input type="text" class="form-control" name="menu_module_notification" placeholder="e.g. pendingNoti">
         </div>
-        <div class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" name="menu_module_is_show_in_handheld" id="create-module-handheld" value="true">
-            <label class="form-check-label" for="create-module-handheld">Show in Handheld</label>
-        </div>
     </form>
 </data-modal>
 
@@ -230,10 +202,6 @@
         <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="menu_module_isactive" id="edit-module-active" value="true">
             <label class="form-check-label" for="edit-module-active">Active</label>
-        </div>
-        <div class="form-check form-switch mt-2">
-            <input class="form-check-input" type="checkbox" name="menu_module_is_show_in_handheld" id="edit-module-handheld" value="true">
-            <label class="form-check-label" for="edit-module-handheld">Show in Handheld</label>
         </div>
     </form>
 </data-modal>
@@ -290,10 +258,6 @@
                 <input type="text" class="form-control" name="menu_item_notification" placeholder="e.g. pendingBookingNoti">
             </div>
         </div>
-        <div class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" name="menu_item_is_show_in_handheld" id="create-item-handheld" value="true">
-            <label class="form-check-label" for="create-item-handheld">Show in Handheld</label>
-        </div>
     </form>
 </data-modal>
 
@@ -348,10 +312,6 @@
                 <label class="form-label">Notification Key</label>
                 <input type="text" class="form-control" name="menu_item_notification" id="edit-item-noti">
             </div>
-        </div>
-        <div class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" name="menu_item_is_show_in_handheld" id="edit-item-handheld" value="true">
-            <label class="form-check-label" for="edit-item-handheld">Show in Handheld</label>
         </div>
     </form>
 </data-modal>
@@ -449,8 +409,7 @@
                         document.getElementById('edit-module-icon-preview').className = btn.dataset.icon;
                         document.getElementById('edit-module-sort').value  = btn.dataset.sort;
                         document.getElementById('edit-module-noti').value  = btn.dataset.noti || '';
-                        document.getElementById('edit-module-active').checked   = btn.dataset.active === 'true';
-                        document.getElementById('edit-module-handheld').checked = btn.dataset.handheld === 'true';
+                        document.getElementById('edit-module-active').checked = btn.dataset.active === 'true';
                         new bootstrap.Modal(document.getElementById('editModuleModal')).show();
                     });
 
@@ -517,7 +476,6 @@
                         document.getElementById('edit-item-icon').value       = btn.dataset.icon || '';
                         document.getElementById('edit-item-icon-preview').className = btn.dataset.icon || '';
                         SearchPicker.setValue('edit-perm-picker', btn.dataset.perm || '');
-                        document.getElementById('edit-item-handheld').checked = btn.dataset.handheld === 'true';
                         new bootstrap.Modal(document.getElementById('editItemModal')).show();
                     });
 

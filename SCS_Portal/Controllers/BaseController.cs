@@ -193,10 +193,8 @@ namespace SCS_Portal.Controllers
             // ViewBag values are the same dictionary as ViewData — read notification counts set above
             int GetNoti(string? key) => key != null && ViewData[key] is int v ? v : 0;
 
-            var isHandheld = Request.Headers["User-Agent"].ToString().Contains("; wv)");
-
             var modules = _s1context.MasMenuModule
-                .Where(m => m.menu_module_isactive && (!isHandheld || m.menu_module_is_show_in_handheld == true))
+                .Where(m => m.menu_module_isactive)
                 .OrderBy(m => m.menu_module_sort_order)
                 .Include(m => m.MenuItems)
                 .AsEnumerable()
@@ -206,7 +204,7 @@ namespace SCS_Portal.Controllers
                     Icon      = m.menu_module_icon,
                     NotiCount = GetNoti(m.menu_module_notification),
                     Items = m.MenuItems
-                        .Where(i => HasPermission(i.menu_item_permission_code) && (!isHandheld || i.menu_item_is_show_in_handheld == true))
+                        .Where(i => HasPermission(i.menu_item_permission_code))
                         .OrderBy(i => i.menu_item_sort_order)
                         .Select(i => new SidebarItemVM
                         {
