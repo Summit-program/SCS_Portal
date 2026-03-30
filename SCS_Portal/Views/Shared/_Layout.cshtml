@@ -127,14 +127,11 @@
                         </ul>
                     }
 
-                    @if (!Context.Request.Headers["User-Agent"].ToString().Contains("; wv)"))
-                    {
-                           <div class="position-absolute width250 bottom-0 start-0 px-4 mb-4 mt-0 text-center">
-                                 <hr>
-                                    <span class="userDept">@ViewData["dept"]</span>
-                                  <hr>
-                           </div>
-                    }
+                    <div class="position-absolute width250 bottom-0 start-0 px-4 mb-4 mt-0 text-center">
+                        <hr>
+                        <span class="userDept">@ViewData["dept"]</span>
+                        <hr>
+                    </div>
             </nav>
 
             <div id="content" class="bg-background @(ViewBag.Organization == "active" ? "overflow-x-auto" : "")">

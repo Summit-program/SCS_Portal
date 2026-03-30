@@ -4,9 +4,15 @@
     <h4 class="mb-0">Login Log</h4>
 </div>
 
-<div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
-    <input type="date" class="form-control form-control-sm" id="filter-from" style="width:auto;">
-    <input type="date" class="form-control form-control-sm" id="filter-to" style="width:auto;">
+<div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mb-3">
+    <div style="display: flex; align-items: center; gap: 8px;">
+        <label for="filter-from" style="font-size: 14px; white-space: nowrap;">From</label>
+        <input type="date" class="form-control form-control-sm" id="filter-from" style="width: auto;">
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px;">
+        <label for="filter-to" style="font-size: 14px; white-space: nowrap;">To</label>
+        <input type="date" class="form-control form-control-sm" id="filter-to" style="width: auto;">
+    </div>
     <select class="form-select form-select-sm" id="filter-status" style="width:auto;">
         <option value="">— All —</option>
         <option value="true">Success</option>
