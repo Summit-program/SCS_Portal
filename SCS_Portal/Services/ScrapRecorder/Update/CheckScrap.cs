@@ -12,6 +12,7 @@ namespace SCS_Portal.Services.ScrapRecorder
 
             if (checker_photo != null && checker_photo.Length > 0)
             {
+                DeleteScrapImage(scrap.scrap_image_checker);
                 scrap.scrap_image_checker = await SavePhotoAsync(checker_photo);
             }
             var employeeName = await GetEmployeeNameAsync(employee_id);

@@ -26,7 +26,7 @@ namespace SCS_Portal.Services.MeetingRoomBooking
 
             if (request.equipment_image != null && request.equipment_image.Length > 0)
             {
-                var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "EquipmentImages");
+                var uploadPath = Path.Combine(@"D:\S1_Images", "EquipmentImages");
                 if (!Directory.Exists(uploadPath))
                 {
                     Directory.CreateDirectory(uploadPath);

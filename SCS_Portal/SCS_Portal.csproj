@@ -4,7 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>wwwroot\Images\s1_logo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

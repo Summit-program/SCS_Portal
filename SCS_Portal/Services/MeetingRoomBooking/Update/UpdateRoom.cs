@@ -43,7 +43,7 @@ namespace SCS_Portal.Services.MeetingRoomBooking
             room.meeting_room_location = locationEnum;
 
             // Create directory if it doesn't exist
-            var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "MeetingRoomImages");
+            var uploadPath = Path.Combine(@"D:\S1_Images", "MeetingRoomImages");
             if (!Directory.Exists(uploadPath))
             {
                 Directory.CreateDirectory(uploadPath);
@@ -66,7 +66,7 @@ namespace SCS_Portal.Services.MeetingRoomBooking
                     // Delete old image if exists
                     if (!string.IsNullOrEmpty(currentImagePath))
                     {
-                        var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", currentImagePath.TrimStart('/'));
+                        var oldImagePath = Path.Combine(@"D:\S1_Images", currentImagePath.TrimStart('/').Substring("Images/".Length));
                         if (File.Exists(oldImagePath))
                         {
                             File.Delete(oldImagePath);

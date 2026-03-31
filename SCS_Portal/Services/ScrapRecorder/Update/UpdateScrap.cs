@@ -52,12 +52,14 @@ namespace SCS_Portal.Services.ScrapRecorder
             // Save new entry photo if provided
             if (request.photo != null && request.photo.Length > 0)
             {
+                DeleteScrapImage(scrap.scrap_image_entry);
                 scrap.scrap_image_entry = await SavePhotoAsync(request.photo);
             }
 
             // Save checker photo if provided
             if (request.checker_photo != null && request.checker_photo.Length > 0)
             {
+                DeleteScrapImage(scrap.scrap_image_checker);
                 scrap.scrap_image_checker = await SavePhotoAsync(request.checker_photo);
             }
 

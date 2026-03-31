@@ -12,7 +12,7 @@
 
             if (!string.IsNullOrEmpty(equipment.equipment_image))
             {
-                var imagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", equipment.equipment_image.TrimStart('/'));
+                var imagePath = Path.Combine(@"D:\S1_Images", equipment.equipment_image.TrimStart('/').Substring("Images/".Length));
                 if (File.Exists(imagePath))
                 {
                     File.Delete(imagePath);

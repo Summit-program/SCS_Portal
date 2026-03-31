@@ -34,7 +34,7 @@ namespace SCS_Portal.Services.MeetingRoomBooking
 
                 if (!string.IsNullOrEmpty(imagePath))
                 {
-                    var fullPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", imagePath.TrimStart('/'));
+                    var fullPath = Path.Combine(@"D:\S1_Images", imagePath.TrimStart('/').Substring("Images/".Length));
                     if (File.Exists(fullPath))
                     {
                         File.Delete(fullPath);

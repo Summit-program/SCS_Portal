@@ -31,7 +31,7 @@ namespace SCS_Portal.Services.ScrapRecorder
 
         private async Task<string> SavePhotoAsync(IFormFile photo)
         {
-            var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "ScrapImages");
+            var uploadPath = Path.Combine(@"D:\S1_Images", "ScrapImages");
             if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
 
             var fileName = Guid.NewGuid().ToString() + ".webp";

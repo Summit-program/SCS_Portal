@@ -80,7 +80,7 @@ namespace SCS_Portal.Services.CarBooking
             }
 
             // Create directory if it doesn't exist
-            var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "CarImages");
+            var uploadPath = Path.Combine(@"D:\S1_Images", "CarImages");
             if (!Directory.Exists(uploadPath))
             {
                 Directory.CreateDirectory(uploadPath);

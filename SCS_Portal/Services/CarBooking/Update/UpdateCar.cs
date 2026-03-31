@@ -83,7 +83,7 @@ namespace SCS_Portal.Services.CarBooking
             }
 
             // Create directory if it doesn't exist
-            var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "CarImages");
+            var uploadPath = Path.Combine(@"D:\S1_Images", "CarImages");
             if (!Directory.Exists(uploadPath))
             {
                 Directory.CreateDirectory(uploadPath);
@@ -105,7 +105,7 @@ namespace SCS_Portal.Services.CarBooking
                     // Delete old image if exists
                     if (!string.IsNullOrEmpty(currentImagePath))
                     {
-                        var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", currentImagePath.TrimStart('/'));
+                        var oldImagePath = Path.Combine(@"D:\S1_Images", currentImagePath.TrimStart('/').Substring("Images/".Length));
                         if (System.IO.File.Exists(oldImagePath))
                         {
                             System.IO.File.Delete(oldImagePath);

@@ -39,7 +39,7 @@ namespace SCS_Portal.Services.MeetingRoomBooking
             };
 
             // Create directory if it doesn't exist
-            var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Images", "MeetingRoomImages");
+            var uploadPath = Path.Combine(@"D:\S1_Images", "MeetingRoomImages");
             if (!Directory.Exists(uploadPath))
             {
                 Directory.CreateDirectory(uploadPath);

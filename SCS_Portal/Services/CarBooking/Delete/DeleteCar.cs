@@ -20,7 +20,7 @@
 
                 if (!string.IsNullOrEmpty(imagePath))
                 {
-                    var fullPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", imagePath.TrimStart('/'));
+                    var fullPath = Path.Combine(@"D:\S1_Images", imagePath.TrimStart('/').Substring("Images/".Length));
                     if (System.IO.File.Exists(fullPath))
                     {
                         System.IO.File.Delete(fullPath);
