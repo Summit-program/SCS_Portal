@@ -53,7 +53,7 @@ namespace SCS_Portal.Services.Home
 
             string deviceType = (ua.Contains("Mobi") && ua.Contains("; wv)")) ? "Handheld"
                                : ua.Contains("Mobi")    ? "Mobile"
-                               : ua.Contains("Tablet")  ? "Tablet"
+                               : ua.Contains("Tablet") || ua.Contains("iPad") ? "Tablet"
                                : "Desktop";
 
             return (browser, os, deviceType);
