@@ -103,7 +103,7 @@
                 Invoice
             </button>
         </li>
-        <li class="nav-item" role="presentation">
+        @* <li class="nav-item" role="presentation">
             <button class="nav-link" id="not-delivered-tab" data-bs-toggle="tab" data-bs-target="#not-delivered" type="button" role="tab">
                 Not Delivered
             </button>
@@ -112,7 +112,7 @@
             <button class="nav-link" id="partial-delivered-tab" data-bs-toggle="tab" data-bs-target="#partial-delivered" type="button" role="tab">
                 Partial Delivered
             </button>
-        </li>
+        </li> *@
     </ul>
 
     <div class="tab-content" id="invoiceTabsContent">
@@ -330,14 +330,14 @@ async function loadInvoices() {
         // Badge counts on tab buttons
         const ndCount = data.saleOrders.filter(so => (so.lines ?? []).some(l => l.qtyDelivered === 0 && l.quantity > 0)).length;
         const pdCount = data.saleOrders.filter(so => (so.lines ?? []).some(l => l.qtyDelivered > 0 && (l.quantity - l.qtyDelivered) > 0)).length;
-        document.getElementById('not-delivered-tab').innerHTML =
-            `Not Delivered${ndCount ? ` <span class="badge bg-danger">${ndCount}</span>` : ''}`;
-        document.getElementById('partial-delivered-tab').innerHTML =
-            `Partial Delivered${pdCount ? ` <span class="badge bg-warning text-dark">${pdCount}</span>` : ''}`;
+        const ndTab = document.getElementById('not-delivered-tab');
+        const pdTab = document.getElementById('partial-delivered-tab');
+        if (ndTab) ndTab.innerHTML = `Not Delivered${ndCount ? ` <span class="badge bg-danger">${ndCount}</span>` : ''}`;
+        if (pdTab) pdTab.innerHTML = `Partial Delivered${pdCount ? ` <span class="badge bg-warning text-dark">${pdCount}</span>` : ''}`;
 
-        if (document.getElementById('invoice-tab').classList.contains('active'))       renderInvoiceTab();
-        if (document.getElementById('not-delivered-tab').classList.contains('active')) renderTab3();
-        if (document.getElementById('partial-delivered-tab').classList.contains('active')) renderTab4();
+        if (document.getElementById('invoice-tab').classList.contains('active')) renderInvoiceTab();
+        if (ndTab?.classList.contains('active')) renderTab3();
+        if (pdTab?.classList.contains('active')) renderTab4();
 
         document.getElementById('statSo').textContent    = data.soCount;
         document.getElementById('statInv').textContent   = data.totalInvoices;
@@ -619,8 +619,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ['searchBar','soDateFrom','soDateTo','soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo']
         .forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
     document.getElementById('invoice-tab').addEventListener('shown.bs.tab', renderInvoiceTab);
-    document.getElementById('not-delivered-tab').addEventListener('shown.bs.tab', renderTab3);
-    document.getElementById('partial-delivered-tab').addEventListener('shown.bs.tab', renderTab4);
+    document.getElementById('not-delivered-tab')?.addEventListener('shown.bs.tab', renderTab3);
+    document.getElementById('partial-delivered-tab')?.addEventListener('shown.bs.tab', renderTab4);
 });
 
 // ── Export Excel ──────────────────────────────────────────────────────────────
