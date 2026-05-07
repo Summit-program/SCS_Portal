@@ -109,7 +109,11 @@ namespace SCS_Portal.Controllers.Api
 
         // GET api/odoo/invoices
         [HttpGet("invoices")]
-        public async Task<IActionResult> GetInvoices()
+        public async Task<IActionResult> GetInvoices(
+            [FromQuery] string? soDeliveryFrom  = null,
+            [FromQuery] string? soDeliveryTo    = null,
+            [FromQuery] string? invDeliveryFrom = null,
+            [FromQuery] string? invDeliveryTo   = null)
         {
             var baseUrl = _config["Odoo:BaseUrl"]!.TrimEnd('/');
             var db      = _config["Odoo:Db"]!;
@@ -178,13 +182,17 @@ namespace SCS_Portal.Controllers.Api
                     .Distinct().ToList();
 
                 // 3. Parallel fetches
+                var allSoLinesDomain = new List<object?[]>
+                {
+                    new object?[] { "order_id", "in", allSoIds },
+                    new object?[] { "state",    "=",  "sale"   }
+                };
+                if (!string.IsNullOrEmpty(soDeliveryFrom)) allSoLinesDomain.Add(new object?[] { "commitment_date", ">=", UtcStart(soDeliveryFrom) });
+                if (!string.IsNullOrEmpty(soDeliveryTo))   allSoLinesDomain.Add(new object?[] { "commitment_date", "<=", UtcEnd(soDeliveryTo) });
+
                 var allSoLinesTask = SearchReadAsync(client, baseUrl, sessionId,
                     model:  "sale.order.line",
-                    domain: new object?[][]
-                    {
-                        new object?[] { "order_id", "in", allSoIds },
-                        new object?[] { "state",    "=",  "sale"   }
-                    },
+                    domain: allSoLinesDomain.ToArray(),
                     fields: new[] { "order_id", "commitment_date",
                                     "product_id", "product_uom_qty", "product_uom",
                                     "price_unit", "scs_part_product" });
@@ -203,15 +211,20 @@ namespace SCS_Portal.Controllers.Api
 
                 if (allInvIds.Count > 0)
                 {
+                    var invoicesDomain = new List<object?[]>
+                    {
+                        new object?[] { "id",    "in",  allInvIds },
+                        new object?[] { "state", "!=",  "cancel"  }
+                    };
+                    if (!string.IsNullOrEmpty(invDeliveryFrom)) invoicesDomain.Add(new object?[] { "delivery_date", ">=", invDeliveryFrom });
+                    if (!string.IsNullOrEmpty(invDeliveryTo))   invoicesDomain.Add(new object?[] { "delivery_date", "<=", invDeliveryTo });
+
                     invoicesTask = SearchReadAsync(client, baseUrl, sessionId,
                         model:  "account.move",
-                        domain: new object?[][]
-                        {
-                            new object?[] { "id",    "in",  allInvIds },
-                            new object?[] { "state", "!=",  "cancel"  }
-                        },
+                        domain: invoicesDomain.ToArray(),
                         fields: new[] { "name", "ref", "invoice_date", "invoice_date_due",
-                                        "state", "payment_state", "amount_untaxed", "amount_total", "currency_id" });
+                                        "state", "payment_state", "amount_untaxed", "amount_total", "currency_id",
+                                        "delivery_date" });
 
                     soLinesTask = SearchReadAsync(client, baseUrl, sessionId,
                         model:  "sale.order.line",
@@ -419,7 +432,7 @@ namespace SCS_Portal.Controllers.Api
                                     AmountUntaxed  = inv.TryGetProperty("amount_untaxed", out var au) && au.ValueKind == JsonValueKind.Number ? au.GetDecimal() : 0m,
                                     AmountTotal    = inv.TryGetProperty("amount_total",   out var at) && at.ValueKind == JsonValueKind.Number ? at.GetDecimal() : 0m,
                                     Currency       = ci.ValueKind == JsonValueKind.Array ? ci[1].GetString() ?? "" : "",
-                                    CommitmentDate = so.CommitmentDate,
+                                    CommitmentDate = Date(Str(inv, "delivery_date")),
                                     Lines          = soLines
                                 };
                             }).ToList()
@@ -517,6 +530,13 @@ namespace SCS_Portal.Controllers.Api
                 return dt.AddHours(7).ToString("yyyy-MM-dd");
             return s.Length >= 10 ? s[..10] : s;
         }
+
+        // Input is a local date string (UTC+7); convert to UTC datetime string for Odoo domain filter.
+        private static string UtcStart(string localDate)
+            => DateTime.Parse(localDate).AddHours(-7).ToString("yyyy-MM-dd HH:mm:ss");
+
+        private static string UtcEnd(string localDate)
+            => DateTime.Parse(localDate).Date.AddDays(1).AddHours(-7).AddSeconds(-1).ToString("yyyy-MM-dd HH:mm:ss");
 
         private sealed class SaleOrderEntry
         {

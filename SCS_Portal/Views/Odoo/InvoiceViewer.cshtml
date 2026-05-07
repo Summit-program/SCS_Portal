@@ -18,27 +18,15 @@
     <!-- Load + Filters + Stats (global) -->
     <div class="card shadow-sm mb-3">
         <div class="card-body">
-            <!-- Refresh row -->
-            <div class="d-flex align-items-center gap-3 flex-wrap mb-3">
-                <button class="btn btn-dark px-4" id="loadBtn" onclick="loadInvoices()">
-                    <i class="bi bi-lightning-fill me-1"></i> Refresh Data
-                </button>
+            <div class="mb-2">
                 <span id="statusMsg" class="small"></span>
             </div>
             <!-- Filter row -->
-            <div id="filterPanel" style="display:none">
+            <div id="filterPanel">
                 <div class="row g-2 align-items-end mb-2">
                     <div class="col-lg-4 col-md-12">
                         <label class="form-label fw-semibold small mb-1">Search (SO, product)</label>
                         <input type="text" class="form-control form-control-sm" id="searchBar" placeholder="Type to search...">
-                    </div>
-                    <div class="col-lg-3 col-md-6">
-                        <label class="form-label fw-semibold small mb-1">SO Date</label>
-                        <div class="input-group input-group-sm">
-                            <input type="date" class="form-control" id="soDateFrom">
-                            <span class="input-group-text px-2">—</span>
-                            <input type="date" class="form-control" id="soDateTo">
-                        </div>
                     </div>
                     <div class="col-lg-3 col-md-6">
                         <label class="form-label fw-semibold small mb-1">SO Delivery Date</label>
@@ -57,13 +45,19 @@
                         </div>
                     </div>
                     <div class="col-lg-2 col-md-12 d-flex gap-2 align-self-end">
-                        <button class="btn btn-sm btn-outline-secondary flex-grow-1" onclick="clearFilters()">
+                        <button class="btn btn-sm btn-primary flex-grow-1" onclick="applyFilterWithValidation()">
+                            <i class="bi bi-funnel-fill me-1"></i>Apply
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="clearFilters()">
                             <i class="bi bi-x-circle me-1"></i>Clear
                         </button>
                         <button class="btn btn-sm btn-success" onclick="exportExcel()" title="Export to Excel">
                             <i class="bi bi-file-earmark-excel-fill"></i>
                         </button>
                     </div>
+                </div>
+                <div id="filterError" class="text-danger small mt-1" style="display:none">
+                    <i class="bi bi-exclamation-triangle me-1"></i>Please select at least one date filter.
                 </div>
                 <div id="filterMeta" class="text-muted small" style="min-height:18px"></div>
             </div>
@@ -150,6 +144,12 @@
     <div id="emptyState" class="text-center py-5 text-muted" style="display:none">
         <i class="bi bi-inbox fs-1 d-block mb-2"></i>
         <div>No SO lines found.</div>
+    </div>
+
+    <!-- Initial -->
+    <div id="initialState" class="text-center py-5 text-muted">
+        <i class="bi bi-funnel fs-1 d-block mb-2"></i>
+        <div>Set at least one date filter above and click <strong>Apply</strong> to load data.</div>
     </div>
 
     </div> <!-- end tab-pane #so-invoice -->
@@ -306,15 +306,23 @@ function payBadge(paymentState) {
 // ── Load ─────────────────────────────────────────────────────────────────────
 
 async function loadInvoices() {
-    const btn = document.getElementById('loadBtn');
-    btn.disabled = true;
-    ['statsRow','filterPanel','tablePanel','emptyState'].forEach(hide);
+    allData = null;
+    inv2Rendered = false;
+    tab3Rendered = false;
+    tab4Rendered = false;
+    ['statsRow','tablePanel','emptyState','initialState'].forEach(hide);
     document.getElementById('invoiceBody').innerHTML = '';
+    document.getElementById('inv2Body').innerHTML = '';
+    hide('inv2TablePanel'); show('inv2NoData');
 
     setStatus('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Loading invoices from Odoo…', 'loading');
 
+    const params = new URLSearchParams();
+    ['soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo']
+        .forEach(id => { const v = document.getElementById(id).value; if (v) params.set(id, v); });
+
     try {
-        const resp = await fetch('/api/odoo/invoices');
+        const resp = await fetch('/api/odoo/invoices?' + params.toString());
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
             throw new Error(err.message ?? `HTTP ${resp.status}`);
@@ -323,9 +331,6 @@ async function loadInvoices() {
         if (data.message && !data.saleOrders) throw new Error(data.message);
 
         allData = data;
-        inv2Rendered = false;
-        tab3Rendered = false;
-        tab4Rendered = false;
 
         // Badge counts on tab buttons
         const ndCount = data.saleOrders.filter(so => (so.lines ?? []).some(l => l.qtyDelivered === 0 && l.quantity > 0)).length;
@@ -351,14 +356,11 @@ async function loadInvoices() {
         }
 
         renderSoLineFlat('invoiceBody', data.soLines);
-        show('filterPanel');
         show('tablePanel');
         setStatus(`Done — ${data.totalInvoices} invoice(s) across ${data.soWithInvoices} sale order(s).`, 'success');
 
     } catch (err) {
         setStatus(`<i class="bi bi-exclamation-triangle me-1"></i>${err.message}`, 'error');
-    } finally {
-        btn.disabled = false;
     }
 }
 
@@ -547,77 +549,64 @@ function renderTab4() {
 
 function applyFilters() {
     if (!allData) return;
-    const search          = document.getElementById('searchBar').value.trim().toLowerCase();
-    const soFrom          = document.getElementById('soDateFrom').value;
-    const soTo            = document.getElementById('soDateTo').value;
-    const soDeliveryFrom  = document.getElementById('soDeliveryFrom').value;
-    const soDeliveryTo    = document.getElementById('soDeliveryTo').value;
-    const invDeliveryFrom = document.getElementById('invDeliveryFrom').value;
-    const invDeliveryTo   = document.getElementById('invDeliveryTo').value;
-
-    const filterRows = (bodyId, rowClass, groupClass) => {
-        let total = 0, visible = 0;
-        document.querySelectorAll(`#${bodyId} .${groupClass}`).forEach(grpRow => {
-            const gid      = grpRow.dataset.group;
-            const children = document.querySelectorAll(`#${bodyId} .${rowClass}[data-group="${gid}"]`);
-            let grpVisible = 0;
-            children.forEach(row => {
-                total++;
-                let show = true;
-                if (search) show = (row.dataset.so || '').includes(search)
-                                || (row.dataset.products || '').includes(search);
-                if (show && soFrom)         show = row.dataset.soDate     >= soFrom;
-                if (show && soTo)           show = row.dataset.soDate     <= soTo;
-                if (show && soDeliveryFrom) show = row.dataset.commitDate >= soDeliveryFrom;
-                if (show && soDeliveryTo)   show = row.dataset.commitDate <= soDeliveryTo;
-                row.style.display = show ? '' : 'none';
-                if (show) { grpVisible++; visible++; }
-            });
-            grpRow.style.display = grpVisible > 0 ? '' : 'none';
-        });
-        return { total, visible };
-    };
+    const search = document.getElementById('searchBar').value.trim().toLowerCase();
 
     let t1total = 0, t1visible = 0;
     document.querySelectorAll('#invoiceBody .sol-row').forEach(row => {
         t1total++;
-        let vis = true;
-        if (search)          vis = (row.dataset.so || '').includes(search) || (row.dataset.products || '').includes(search);
-        if (vis && soFrom)         vis = row.dataset.soDate     >= soFrom;
-        if (vis && soTo)           vis = row.dataset.soDate     <= soTo;
-        if (vis && soDeliveryFrom) vis = row.dataset.commitDate >= soDeliveryFrom;
-        if (vis && soDeliveryTo)   vis = row.dataset.commitDate <= soDeliveryTo;
+        const vis = !search || (row.dataset.so || '').includes(search) || (row.dataset.products || '').includes(search);
         row.style.display = vis ? '' : 'none';
         if (vis) t1visible++;
     });
-    const t1 = { total: t1total, visible: t1visible };
+
     if (inv2Rendered) {
         document.querySelectorAll('#inv2Body .inv2-row').forEach(row => {
-            let vis = true;
-            if (search)           vis = (row.dataset.so || '').includes(search) || (row.dataset.invName || '').includes(search);
-            if (vis && soFrom)          vis = row.dataset.soDate     >= soFrom;
-            if (vis && soTo)            vis = row.dataset.soDate     <= soTo;
-            if (vis && invDeliveryFrom) vis = row.dataset.commitDate >= invDeliveryFrom;
-            if (vis && invDeliveryTo)   vis = row.dataset.commitDate <= invDeliveryTo;
+            const vis = !search || (row.dataset.so || '').includes(search) || (row.dataset.invName || '').includes(search);
             row.style.display = vis ? '' : 'none';
         });
     }
-    if (tab3Rendered)  filterRows('tab3Body',  'inv-row', 'so-group-row');
-    if (tab4Rendered)  filterRows('tab4Body',  'inv-row', 'so-group-row');
+
+    const filterGrouped = bodyId => {
+        document.querySelectorAll(`#${bodyId} .so-group-row`).forEach(grpRow => {
+            const gid = grpRow.dataset.group;
+            const children = document.querySelectorAll(`#${bodyId} .inv-row[data-group="${gid}"]`);
+            let grpVisible = 0;
+            children.forEach(row => {
+                const vis = !search || (row.dataset.so || '').includes(search) || (row.dataset.products || '').includes(search);
+                row.style.display = vis ? '' : 'none';
+                if (vis) grpVisible++;
+            });
+            grpRow.style.display = grpVisible > 0 ? '' : 'none';
+        });
+    };
+    if (tab3Rendered) filterGrouped('tab3Body');
+    if (tab4Rendered) filterGrouped('tab4Body');
 
     document.getElementById('filterMeta').textContent =
-        t1.visible === t1.total ? '' : `Showing ${t1.visible} of ${t1.total} SO lines`;
+        t1visible === t1total ? '' : `Showing ${t1visible} of ${t1total} SO lines`;
 }
 
 function clearFilters() {
-    ['searchBar','soDateFrom','soDateTo','soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo']
+    ['searchBar','soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo']
         .forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('filterError').style.display = 'none';
     applyFilters();
 }
 
+function applyFilterWithValidation() {
+    const dateFields = ['soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo'];
+    const hasDate = dateFields.some(id => document.getElementById(id).value !== '');
+    const errEl = document.getElementById('filterError');
+    if (!hasDate) {
+        errEl.style.display = '';
+        return;
+    }
+    errEl.style.display = 'none';
+    loadInvoices();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-    ['searchBar','soDateFrom','soDateTo','soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo']
-        .forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
+    document.getElementById('searchBar').addEventListener('input', applyFilters);
     document.getElementById('invoice-tab').addEventListener('shown.bs.tab', renderInvoiceTab);
     document.getElementById('not-delivered-tab')?.addEventListener('shown.bs.tab', renderTab3);
     document.getElementById('partial-delivered-tab')?.addEventListener('shown.bs.tab', renderTab4);
@@ -629,8 +618,6 @@ function exportExcel() {
     if (!allData) return;
 
     const search          = document.getElementById('searchBar').value.trim().toLowerCase();
-    const soFrom          = document.getElementById('soDateFrom').value;
-    const soTo            = document.getElementById('soDateTo').value;
     const soDeliveryFrom  = document.getElementById('soDeliveryFrom').value;
     const soDeliveryTo    = document.getElementById('soDeliveryTo').value;
     const invDeliveryFrom = document.getElementById('invDeliveryFrom').value;
@@ -639,19 +626,17 @@ function exportExcel() {
     const wb = XLSX.utils.book_new();
 
     // ── Sheet: SO Line ────────────────────────────────────────────────────────
-    const soRows = [['Sales Order', 'SO Date', 'Customer', 'Customer Ref', 'Delivery Address', 'Note for Picking',
+    const soRows = [['Sales Order', 'Customer', 'Customer Ref', 'Delivery Address', 'Note for Picking',
         'Customer Part', 'SCS Part', 'Qty', 'UOM', 'Unit Price', 'Line Amount', 'Delivery Date']];
 
     allData.soLines.forEach(line => {
         const soName     = (line.soName || '').toLowerCase();
         const commitDate = line.commitmentDate || '';
         if (search && !soName.includes(search) && !(line.productName || '').toLowerCase().includes(search)) return;
-        if (soFrom && (line.soDate || '') < soFrom) return;
-        if (soTo   && (line.soDate || '') > soTo)   return;
         if (soDeliveryFrom && commitDate < soDeliveryFrom) return;
         if (soDeliveryTo   && commitDate > soDeliveryTo)   return;
         soRows.push([
-            line.soName, line.soDate, line.customerShortName, line.customerRef, line.shippingAddress,
+            line.soName, line.customerShortName, line.customerRef, line.shippingAddress,
             line.noteForPicking,
             line.productName, line.scsPartName, line.quantity, line.uom, line.unitPrice, line.lineAmount,
             commitDate
@@ -660,14 +645,14 @@ function exportExcel() {
 
     if (soRows.length > 1) {
         const ws1 = XLSX.utils.aoa_to_sheet(soRows);
-        ws1['!cols'] = [20, 12, 16, 18, 28, 30, 38, 20, 8, 8, 12, 14, 13].map(w => ({ wch: w }));
+        ws1['!cols'] = [20, 16, 18, 28, 30, 38, 20, 8, 8, 12, 14, 13].map(w => ({ wch: w }));
         XLSX.utils.book_append_sheet(wb, ws1, 'SO Line');
     }
 
     // ── Sheet: Invoice ────────────────────────────────────────────────────────
     const invRows = [['Invoice', 'Invoice Date', 'Due Date', 'Delivery', 'Payment',
     'Ex-Vat', 'Inc-Vat', 'Currency', 'Delivery Date',
-    'Sales Order', 'SO Date', 'Customer', 'Customer Ref', 'Delivery Address', 'Note for Picking', 'Qty', 'Products']];
+    'Sales Order', 'Customer', 'Customer Ref', 'Delivery Address', 'Note for Picking', 'Qty', 'Products']];
 
     const exportInvoices = [];
     allData.saleOrders.forEach(so => {
@@ -680,8 +665,6 @@ function exportExcel() {
             const invName    = (inv.name || '').toLowerCase();
             const commitDate = inv.commitmentDate || '';
             if (search && !soName.includes(search) && !invName.includes(search)) return;
-            if (soFrom && so.soDate < soFrom) return;
-            if (soTo   && so.soDate > soTo)   return;
             if (invDeliveryFrom && commitDate < invDeliveryFrom) return;
             if (invDeliveryTo   && commitDate > invDeliveryTo)   return;
             const products = inv.lines.map(l => l.productName).filter(Boolean).join(', ');
@@ -690,23 +673,23 @@ function exportExcel() {
                 inv.name, inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
                 (inv.paymentState || '').replace('_', ' '), inv.amountUntaxed, inv.amountTotal, inv.currency,
                 inv.commitmentDate,
-                so.name, so.soDate, so.customerShortName, so.customerRef,
+                so.name, so.customerShortName, so.customerRef,
                 so.shippingAddress, so.noteForPicking,
-                totalQty,     
+                totalQty,
                 products
             ]);
         });
 
     if (invRows.length > 1) {
         const ws2 = XLSX.utils.aoa_to_sheet(invRows);
-        ws2['!cols'] = [20, 13, 13, 10, 12, 14, 14, 10, 13, 20, 12, 16, 18, 28, 30, 8, 60].map(w => ({ wch: w }));
+        ws2['!cols'] = [20, 13, 13, 10, 12, 14, 14, 10, 13, 20, 16, 18, 28, 30, 8, 60].map(w => ({ wch: w }));
         XLSX.utils.book_append_sheet(wb, ws2, 'Invoice');
     }
 
     // ── Helper: build SO-line rows for tabs 3 & 4 ────────────────────────────
-    const soLineHeader = ['Sales Order', 'SO Date', 'Customer', 'Customer Ref', 'Delivery Address',
+    const soLineHeader = ['Sales Order', 'Customer', 'Customer Ref', 'Delivery Address',
         'Note for Picking', 'Customer Part', 'SCS Part', 'Ordered', 'Delivered', 'Left', 'UOM', 'Unit Price', 'Line Amount', 'Delivery Date'];
-    const soLineCols   = [20, 12, 16, 18, 28, 30, 38, 20, 8, 9, 7, 8, 12, 14, 13].map(w => ({ wch: w }));
+    const soLineCols   = [20, 16, 18, 28, 30, 38, 20, 8, 9, 7, 8, 12, 14, 13].map(w => ({ wch: w }));
 
     function buildSoFilteredRows(predicate, lineFilter) {
         const rows = [soLineHeader.slice()];
@@ -717,11 +700,9 @@ function exportExcel() {
             const soLines    = lineFilter ? allLines.filter(lineFilter) : allLines.filter(l => (l.quantity - l.qtyDelivered) > 0);
             soLines.forEach(l => {
                 if (search && !soName.includes(search) && !(l.productName || '').toLowerCase().includes(search)) return;
-                if (soFrom && (so.soDate || '') < soFrom) return;
-                if (soTo   && (so.soDate || '') > soTo)   return;
                 if (soDeliveryFrom && commitDate < soDeliveryFrom) return;
                 if (soDeliveryTo   && commitDate > soDeliveryTo)   return;
-                rows.push([so.name, so.soDate, so.customerShortName, so.customerRef, so.shippingAddress,
+                rows.push([so.name, so.customerShortName, so.customerRef, so.shippingAddress,
                     so.noteForPicking, l.productName, l.scsPartName,
                     l.quantity, l.qtyDelivered, l.quantity - l.qtyDelivered,
                     l.uom, l.unitPrice, l.lineAmount, commitDate]);
@@ -757,7 +738,6 @@ function exportExcel() {
     XLSX.writeFile(wb, `export_${ts}.xlsx`);
 }
 
-// Auto-load on page open
-loadInvoices();
+
 </script>
 }
