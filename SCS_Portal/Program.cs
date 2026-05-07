@@ -28,6 +28,10 @@ builder.Services.AddDbContext<S1DigitalizeDBContext>(options =>
 
 builder.Services.AddProjectServices();
 builder.Services.AddScoped<ApiKeyAuthFilter>();
+builder.Services.AddHttpClient("Odoo", c =>
+{
+    c.Timeout = TimeSpan.FromMinutes(2);
+});
 
 builder.Services.AddAuthentication("SCSPortalAuth")
     .AddCookie("SCSPortalAuth", options =>
@@ -65,11 +69,11 @@ app.Use(async (context, next) =>
 });
 
 app.UseHttpsRedirection();
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(@"D:\S1_Images"),
-    RequestPath = "/Images"
-});
+//app.UseStaticFiles(new StaticFileOptions
+//{
+//    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(@"D:\S1_Images"),
+//    RequestPath = "/Images"
+//});
 app.UseStaticFiles();
 app.UseRouting();
 

@@ -1,0 +1,370 @@
+@{
+    ViewData["Title"] = "Invoice Viewer";
+}
+
+<style>
+    .so-group-row { cursor: pointer; }
+    .so-group-row:hover td { background-color: rgba(13,110,253,.06) !important; }
+    .inv-row td:first-child { padding-left: 2.2rem; }
+    .products-cell { white-space: normal; min-width: 220px; }
+    .prod-line { font-size: 11px; padding: 3px 0; border-bottom: 1px solid #f0f0f0; }
+    .prod-line:last-child { border-bottom: none; }
+    thead.sticky-top th { position: sticky; top: 0; z-index: 2; }
+</style>
+
+<div class="container-fluid">
+    <h4 class="fw-bold mb-4"><i class="bi bi-receipt me-2"></i>Sale Order Invoice Viewer</h4>
+
+    <!-- Load -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-body d-flex align-items-center gap-3 flex-wrap py-3">
+            <button class="btn btn-dark px-4" id="loadBtn" onclick="loadInvoices()">
+                <i class="bi bi-lightning-fill me-1"></i> Refresh Data
+            </button>
+            <span id="statusMsg" class="small"></span>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div id="statsRow" class="row g-3 mb-3" style="display:none">
+        <div class="col-auto">
+            <div class="card border-0 shadow-sm text-center px-4 py-3" style="min-width:130px">
+                <div class="fw-bold fs-4 mb-0" id="statSo">—</div>
+                <div class="text-muted small">Sale Orders</div>
+            </div>
+        </div>
+  
+        <div class="col-auto">
+            <div class="card border-0 shadow-sm text-center px-4 py-3" style="min-width:130px">
+                <div class="fw-bold fs-4 mb-0 text-primary" id="statInv">—</div>
+                <div class="text-muted small">Total Invoices</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div id="filterPanel" class="card shadow-sm mb-3" style="display:none">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-lg-4 col-md-12">
+                    <label class="form-label fw-semibold small mb-1">Search (SO, invoice, product)</label>
+                    <input type="text" class="form-control form-control-sm" id="searchBar" placeholder="Type to search...">
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label fw-semibold small mb-1">SO Date</label>
+                    <div class="input-group input-group-sm">
+                        <input type="date" class="form-control" id="soDateFrom">
+                        <span class="input-group-text px-2">—</span>
+                        <input type="date" class="form-control" id="soDateTo">
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label fw-semibold small mb-1">Invoice Date</label>
+                    <div class="input-group input-group-sm">
+                        <input type="date" class="form-control" id="invDateFrom">
+                        <span class="input-group-text px-2">—</span>
+                        <input type="date" class="form-control" id="invDateTo">
+                    </div>
+                </div>
+                <div class="col-lg-2 col-md-12 d-flex gap-2">
+                    <button class="btn btn-sm btn-outline-secondary flex-grow-1" onclick="clearFilters()">
+                        <i class="bi bi-x-circle me-1"></i>Clear
+                    </button>
+                    <button class="btn btn-sm btn-success" onclick="exportExcel()" title="Export to Excel">
+                        <i class="bi bi-file-earmark-excel-fill"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="filterMeta" class="text-muted small mt-2" style="min-height:18px"></div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div id="tablePanel" class="card shadow-sm" style="display:none">
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height:calc(100vh - 340px)">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                    <thead class="table-dark sticky-top">
+                        <tr>
+                            <th style="min-width:160px">Invoice</th>
+                            <th style="min-width:120px">Customer Shortname</th>
+                            <th style="min-width:160px">Delivery Address</th>
+                            <th style="min-width:160px">Note for Picking</th>
+                            <th class="products-cell">Products</th>
+                            <th style="min-width:110px">Invoice Date</th>
+                            <th style="min-width:110px">Due Date</th>
+                            <th>Status</th>
+                            <th>Payment</th>
+                            <th class="text-end" style="min-width:130px">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="invoiceBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty -->
+    <div id="emptyState" class="text-center py-5 text-muted" style="display:none">
+        <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+        <div>No invoices found across all sale orders.</div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+let allData = null;
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function setStatus(html, type) {
+    const el = document.getElementById('statusMsg');
+    el.className = 'small ' + ({ loading: 'text-primary', error: 'text-danger', success: 'text-success' }[type] ?? 'text-muted');
+    el.innerHTML = html;
+}
+
+function show(id, disp) { document.getElementById(id).style.display = disp ?? ''; }
+function hide(id)       { document.getElementById(id).style.display = 'none'; }
+
+function stateBadge(state) {
+    const map = { posted: 'bg-success', draft: 'bg-warning text-dark', cancel: 'bg-danger' };
+    return `<span class="badge ${map[state] ?? 'bg-secondary'}">${state}</span>`;
+}
+
+function payBadge(paymentState) {
+    const map = { paid: 'bg-success', not_paid: 'bg-danger', partial: 'bg-warning text-dark' };
+    const label = (paymentState ?? '—').replace('_', ' ');
+    return `<span class="badge ${map[paymentState] ?? 'bg-secondary'}">${label}</span>`;
+}
+
+// ── Load ─────────────────────────────────────────────────────────────────────
+
+async function loadInvoices() {
+    const btn = document.getElementById('loadBtn');
+    btn.disabled = true;
+    ['statsRow','filterPanel','tablePanel','emptyState'].forEach(hide);
+    document.getElementById('invoiceBody').innerHTML = '';
+
+    setStatus('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Loading invoices from Odoo…', 'loading');
+
+    try {
+        const resp = await fetch('/api/odoo/invoices');
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.message ?? `HTTP ${resp.status}`);
+        }
+        const data = await resp.json();
+        if (data.message && !data.saleOrders) throw new Error(data.message);
+
+        allData = data;
+
+        document.getElementById('statSo').textContent  = data.soCount;
+        document.getElementById('statInv').textContent = data.totalInvoices;
+        show('statsRow');
+
+        if (!data.totalInvoices) {
+            show('emptyState');
+            setStatus('Done — no invoices found.', 'success');
+            return;
+        }
+
+        renderTable(data.saleOrders);
+        show('filterPanel');
+        show('tablePanel');
+        setStatus(`Done — ${data.totalInvoices} invoice(s) across ${data.soWithInvoices} sale order(s).`, 'success');
+
+    } catch (err) {
+        setStatus(`<i class="bi bi-exclamation-triangle me-1"></i>${err.message}`, 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+
+function renderTable(saleOrders) {
+    const tbody = document.getElementById('invoiceBody');
+    tbody.innerHTML = '';
+
+    saleOrders.forEach(so => {
+        const gid = `g${so.id}`;
+
+        // SO group header row
+        const soRow = tbody.insertRow();
+        soRow.className = 'so-group-row table-light fw-semibold';
+        soRow.dataset.group  = gid;
+        soRow.dataset.so     = so.name.toLowerCase();
+        soRow.dataset.soDate = so.soDate;
+        soRow.innerHTML = `
+            <td colspan="10" class="py-2">
+                <i class="bi bi-chevron-down me-2 so-chevron" id="chev-${gid}"></i>
+                <span class="text-primary me-2">${so.name}</span>
+                <span class="text-muted fw-normal small me-2">${so.soDate || ''}</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">${so.invoices.length} invoice${so.invoices.length !== 1 ? 's' : ''}</span>
+            </td>`;
+        soRow.addEventListener('click', () => toggleGroup(gid));
+
+        // Invoice child rows
+        so.invoices.forEach(inv => {
+            const productsHtml = inv.lines.length
+                ? inv.lines.map(l => `
+                    <div class="prod-line d-flex justify-content-between gap-3"
+                         data-unit-price="${l.unitPrice}" data-line-amount="${l.lineAmount}">
+                        <span>
+                            ${l.productName}
+                            ${l.scsPartName ? `<span class="text-muted small ms-1">(${l.scsPartName})</span>` : ''}
+                        </span>
+                        <span class="text-muted text-nowrap">
+                            ${l.quantity % 1 === 0 ? l.quantity : l.quantity.toFixed(2)} ${l.uom}
+                            · ${l.unitPrice.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}
+                        </span>
+                    </div>`).join('')
+                : '<span class="text-muted small">—</span>';
+
+            const row = tbody.insertRow();
+            row.className = 'inv-row';
+            row.dataset.group      = gid;
+            row.dataset.so         = so.name.toLowerCase();
+            row.dataset.soDate     = so.soDate;
+            row.dataset.invDate    = inv.invoiceDate || '';
+            row.dataset.invoice    = ((inv.name || '') + ' ' + (inv.ref || '')).toLowerCase();
+            row.dataset.products   = inv.lines.map(l => l.productName).join('\n').toLowerCase();
+            row.dataset.invId      = inv.id;
+            row.innerHTML = `
+                <td>
+                    <div class="fw-semibold text-primary lh-sm">${inv.name || '—'}</div>
+                    <div class="text-muted small">${inv.ref || ''}</div>
+                </td>
+                <td class="small">${so.customerShortName || '—'}</td>
+                <td class="small">${so.shippingAddress || '—'}</td>
+                <td class="small">${so.noteForPicking || '—'}</td>
+                <td class="products-cell">${productsHtml}</td>
+                <td class="small">${inv.invoiceDate || '—'}</td>
+                <td class="small">${inv.invoiceDateDue || '—'}</td>
+                <td>${stateBadge(inv.state)}</td>
+                <td>${payBadge(inv.paymentState)}</td>
+                <td class="text-end fw-semibold small">
+                    ${(inv.amountTotal ?? 0).toLocaleString()}
+                    <span class="text-muted fw-normal">${inv.currency}</span>
+                </td>`;
+        });
+    });
+}
+
+// ── Toggle group ──────────────────────────────────────────────────────────────
+
+function toggleGroup(gid) {
+    const chev = document.getElementById(`chev-${gid}`);
+    const collapsed = chev.classList.toggle('bi-chevron-right');
+    chev.classList.toggle('bi-chevron-down', !collapsed);
+    document.querySelectorAll(`.inv-row[data-group="${gid}"]`).forEach(r => {
+        r.style.display = collapsed ? 'none' : '';
+    });
+}
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+
+function applyFilters() {
+    if (!allData) return;
+    const search  = document.getElementById('searchBar').value.trim().toLowerCase();
+    const soFrom  = document.getElementById('soDateFrom').value;
+    const soTo    = document.getElementById('soDateTo').value;
+    const invFrom = document.getElementById('invDateFrom').value;
+    const invTo   = document.getElementById('invDateTo').value;
+
+    let total = 0, visible = 0;
+
+    document.querySelectorAll('#invoiceBody .so-group-row').forEach(soRow => {
+        const gid     = soRow.dataset.group;
+        const invRows = document.querySelectorAll(`#invoiceBody .inv-row[data-group="${gid}"]`);
+        let groupVisible = 0;
+
+        invRows.forEach(row => {
+            total++;
+            let show = true;
+            if (search)  show = row.dataset.so.includes(search) || row.dataset.invoice.includes(search) || row.dataset.products.includes(search);
+            if (show && soFrom)  show = row.dataset.soDate  >= soFrom;
+            if (show && soTo)    show = row.dataset.soDate  <= soTo;
+            if (show && invFrom) show = row.dataset.invDate >= invFrom;
+            if (show && invTo)   show = row.dataset.invDate <= invTo;
+            row.style.display = show ? '' : 'none';
+            if (show) { groupVisible++; visible++; }
+        });
+
+        soRow.style.display = groupVisible > 0 ? '' : 'none';
+    });
+
+    document.getElementById('filterMeta').textContent =
+        visible === total ? '' : `Showing ${visible} of ${total} invoices`;
+}
+
+function clearFilters() {
+    ['searchBar','soDateFrom','soDateTo','invDateFrom','invDateTo']
+        .forEach(id => { document.getElementById(id).value = ''; });
+    applyFilters();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    ['searchBar','soDateFrom','soDateTo','invDateFrom','invDateTo']
+        .forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
+});
+
+// ── Export Excel ──────────────────────────────────────────────────────────────
+
+function exportExcel() {
+    if (!allData) return;
+
+    // Collect visible invoice IDs from DOM
+    const visibleIds = new Set(
+        [...document.querySelectorAll('.inv-row')]
+            .filter(r => r.style.display !== 'none')
+            .map(r => parseInt(r.dataset.invId))
+    );
+
+    const headers = [
+        'Sales Order', 'SO Date', 'Customer Shortname', 'Delivery Address', 'Note for Picking', 'Customer Ref', 'Delivery Date',
+        'Invoice', 'Invoice Date', 'Due Date', 'Status', 'Payment', 'SO Amount', 'Currency',
+        'Customer Part', 'SCS Part', 'Qty', 'UOM', 'Unit Price', 'Line Amount'
+    ];
+    const rows = [headers];
+
+    allData.saleOrders.forEach(so => {
+        so.invoices
+            .filter(inv => visibleIds.has(inv.id))
+            .forEach(inv => {
+                const base = [
+                    so.name, so.soDate, so.customerShortName, so.shippingAddress, so.noteForPicking, so.customerRef, inv.commitmentDate,
+                    inv.name, inv.invoiceDate, inv.invoiceDateDue, inv.state,
+                    (inv.paymentState ?? '').replace('_', ' '), inv.amountTotal, inv.currency
+                ];
+                if (!inv.lines.length) {
+                    rows.push([...base, '', '', '', '', '', '']);
+                } else {
+                    inv.lines.forEach((l, i) => {
+                        const soAmt = i === 0 ? inv.amountTotal : '';
+                        const curr  = i === 0 ? inv.currency    : '';
+                        rows.push([
+                            so.name, so.soDate, so.customerShortName, so.shippingAddress, so.noteForPicking, so.customerRef, inv.commitmentDate,
+                            inv.name, inv.invoiceDate, inv.invoiceDateDue, inv.state,
+                            (inv.paymentState ?? '').replace('_', ' '), soAmt, curr,
+                            l.productName, l.scsPartName, l.quantity, l.uom, l.unitPrice, l.lineAmount
+                        ]);
+                    });
+                }
+            });
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [20, 12, 16, 28, 30, 12, 13, 20, 13, 13, 10, 12, 14, 10, 38, 20, 8, 8, 12, 14].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Invoices');
+    const now = new Date();
+    const ts = now.toISOString().slice(0,10) + '_' + now.toTimeString().slice(0,5).replace(':','-');
+    XLSX.writeFile(wb, `invoices_${ts}.xlsx`);
+}
+
+// Auto-load on page open
+loadInvoices();
+</script>
+}
