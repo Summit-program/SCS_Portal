@@ -36,7 +36,7 @@
             <div id="filterPanel">
                 <div class="row g-2 align-items-end mb-2">
                     <div class="col-lg-4 col-md-12">
-                        <label class="form-label fw-semibold small mb-1">Search (SO, product)</label>
+                        <label class="form-label fw-semibold small mb-1">Search (SO, product, Customer)</label>
                         <input type="text" class="form-control form-control-sm" id="searchBar" placeholder="Type to search...">
                     </div>
                     <div class="col-lg-3 col-md-6">
@@ -68,7 +68,7 @@
                     </div>
                 </div>
                 <div id="filterError" class="text-danger small mt-1" style="display:none">
-                    <i class="bi bi-exclamation-triangle me-1"></i>Please select at least one date filter.
+                    <i class="bi bi-exclamation-triangle me-1"></i>Please enter a search term or select at least one date filter.
                 </div>
                 <div id="filterMeta" class="text-muted small" style="min-height:18px"></div>
             </div>
@@ -181,7 +181,7 @@
             <div class="card-body p-0">
                 <div class="table-responsive" style="max-height:calc(100vh - 280px)">
                     <table class="table table-sm table-hover mb-0 align-middle">
-                        <colgroup>
+                        <colgroup id="inv2Colgroup">
                             <col class="col-2"><col class="col-2"><col class="col-2">
                             <col class="col-2"><col class="col-1"><col class="col-1"><col class="col-2">
                         </colgroup>
@@ -337,6 +337,24 @@ function payBadge(paymentState) {
 
 // ── Load ─────────────────────────────────────────────────────────────────────
 
+function soMatchesSearch(so, search) {
+    if (!search) return true;
+    if ((so.name || '').toLowerCase().includes(search)) return true;
+    if ((so.customerShortName || '').toLowerCase().includes(search)) return true;
+    if ((so.customerRef || '').toLowerCase().includes(search)) return true;
+    if ((so.lines ?? []).some(l => (l.productName || '').toLowerCase().includes(search))) return true;
+    if ((so.invoices ?? []).some(inv => (inv.name || '').toLowerCase().includes(search))) return true;
+    return false;
+}
+
+function soLineMatchesSearch(line, search) {
+    if (!search) return true;
+    return (line.soName || '').toLowerCase().includes(search)
+        || (line.productName || '').toLowerCase().includes(search)
+        || (line.customerShortName || '').toLowerCase().includes(search)
+        || (line.customerRef || '').toLowerCase().includes(search);
+}
+
 async function loadInvoices() {
     allData = null;
     inv2Rendered = false;
@@ -364,11 +382,15 @@ async function loadInvoices() {
 
         allData = data;
 
-        // Badge counts on tab buttons
-        const ndCount = data.saleOrders.filter(so =>
+        const search = document.getElementById('searchBar').value.trim().toLowerCase();
+        const filteredSos   = data.saleOrders.filter(so => soMatchesSearch(so, search));
+        const filteredLines = (data.soLines ?? []).filter(l => soLineMatchesSearch(l, search));
+
+        // Badge counts on tab buttons (filtered)
+        const ndCount = filteredSos.filter(so =>
             (so.calcDeliveryStatus === 'pending' || so.calcDeliveryStatus === 'partial') &&
             (so.lines ?? []).some(l => l.qtyDelivered === 0)).length;
-        const pdCount = data.saleOrders.filter(so =>
+        const pdCount = filteredSos.filter(so =>
             so.calcDeliveryStatus === 'partial' &&
             (so.lines ?? []).some(l => l.qtyDelivered > 0 && (l.quantity - l.qtyDelivered) > 0)).length;
         const ndTab = document.getElementById('not-delivered-tab');
@@ -380,9 +402,11 @@ async function loadInvoices() {
         if (ndTab?.classList.contains('active')) renderTab3();
         if (pdTab?.classList.contains('active')) renderTab4();
 
-        document.getElementById('statSo').textContent    = data.soCount;
-        document.getElementById('statInv').textContent   = data.totalInvoices;
-        document.getElementById('statLines').textContent = data.totalSoLines;
+        // Stats (filtered)
+        const filteredInvIds = new Set(filteredSos.flatMap(so => (so.invoices ?? []).map(inv => inv.id)));
+        document.getElementById('statSo').textContent    = new Set(filteredLines.map(l => l.soName)).size;
+        document.getElementById('statInv').textContent   = filteredInvIds.size;
+        document.getElementById('statLines').textContent = filteredLines.length;
         show('statsRow');
 
         if (!data.soLines || !data.soLines.length) {
@@ -412,6 +436,8 @@ function renderSoLineFlat(tbodyId, soLines) {
         row.dataset.soDate     = line.soDate || '';
         row.dataset.products   = (line.productName || '').toLowerCase();
         row.dataset.commitDate = line.commitmentDate || '';
+        row.dataset.customer   = (line.customerShortName || '').toLowerCase();
+        row.dataset.custRef    = (line.customerRef || '').toLowerCase();
         row.innerHTML = `
             <td class="small fw-semibold text-primary">${line.soName || '—'}</td>
             <td class="small">${line.customerShortName || '—'}</td>
@@ -459,6 +485,8 @@ function renderSoLines(tbodyId, saleOrders, lineFilter) {
             row.dataset.soDate     = so.soDate;
             row.dataset.products   = line.productName.toLowerCase();
             row.dataset.commitDate = commitDate;
+            row.dataset.customer   = (so.customerShortName || '').toLowerCase();
+            row.dataset.custRef    = (so.customerRef || '').toLowerCase();
             row.innerHTML = `
                 <td class="small">${so.customerShortName || '—'}</td>
                 <td class="small">
@@ -493,8 +521,14 @@ const INV2_HEADS = {
         </tr>`,
     2: `<tr>
             <th>Invoice</th><th>Sales Order</th><th>Customer</th>
-            <th>Product</th><th class="text-end">Qty</th><th>Invoice Date</th><th class="text-end">Line Amount</th>
+            <th>Invoice Date</th><th>Due Date</th><th>Payment</th><th class="text-end">Inc-Vat</th>
+            <th>Product</th><th class="text-end">Qty</th><th class="text-end">Line Amount</th>
         </tr>`
+};
+
+const INV2_COLGROUPS = {
+    1: `<col class="col-2"><col class="col-2"><col class="col-2"><col class="col-2"><col class="col-1"><col class="col-1"><col class="col-2">`,
+    2: `<col class="col-2"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-2"><col class="col-1"><col class="col-1">`
 };
 
 function renderInvoiceTab() {
@@ -503,7 +537,8 @@ function renderInvoiceTab() {
     inv2Rendered = true;
 
     hide('inv2NoData');
-    document.getElementById('inv2Head').innerHTML = INV2_HEADS[inv2Mode];
+    document.getElementById('inv2Head').innerHTML     = INV2_HEADS[inv2Mode];
+    document.getElementById('inv2Colgroup').innerHTML = INV2_COLGROUPS[inv2Mode];
 
     const tbody = document.getElementById('inv2Body');
     tbody.innerHTML = '';
@@ -518,8 +553,10 @@ function renderInvoiceTab() {
         allInvoices.forEach(({ inv, so }) => {
             const row = tbody.insertRow();
             row.className = 'inv2-row';
-            row.dataset.so      = so.name.toLowerCase();
-            row.dataset.invName = (inv.name || '').toLowerCase();
+            row.dataset.so       = so.name.toLowerCase();
+            row.dataset.invName  = (inv.name || '').toLowerCase();
+            row.dataset.customer = (so.customerShortName || '').toLowerCase();
+            row.dataset.custRef  = (so.customerRef || '').toLowerCase();
             row.innerHTML = `
                 <td class="small fw-semibold text-primary">${inv.name || '—'}${inv.ref ? `<div class="text-muted fw-normal" style="font-size:11px">${inv.ref}</div>` : ''}</td>
                 <td class="small text-primary">${so.name || '—'}</td>
@@ -535,16 +572,21 @@ function renderInvoiceTab() {
             if (!lines.length) {
                 const row = tbody.insertRow();
                 row.className = 'inv2-row';
-                row.dataset.so      = so.name.toLowerCase();
-                row.dataset.invName = (inv.name || '').toLowerCase();
+                row.dataset.so       = so.name.toLowerCase();
+                row.dataset.invName  = (inv.name || '').toLowerCase();
                 row.dataset.products = '';
+                row.dataset.customer = (so.customerShortName || '').toLowerCase();
+                row.dataset.custRef  = (so.customerRef || '').toLowerCase();
                 row.innerHTML = `
                     <td class="small fw-semibold text-primary">${inv.name || '—'}</td>
                     <td class="small text-primary">${so.name || '—'}</td>
                     <td class="small">${so.customerShortName || '—'}</td>
+                    <td class="small">${fmtDate(inv.invoiceDate)}</td>
+                    <td class="small">${fmtDate(inv.invoiceDateDue)}</td>
+                    <td class="small">${payBadge(inv.paymentState)}</td>
+                    <td class="text-end small fw-semibold">${(inv.amountTotal ?? 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})} <span class="text-muted fw-normal">${inv.currency || ''}</span></td>
                     <td class="small text-muted">—</td>
                     <td class="text-end small">—</td>
-                    <td class="small">${fmtDate(inv.invoiceDate)}</td>
                     <td class="text-end small">—</td>`;
                 return;
             }
@@ -554,16 +596,21 @@ function renderInvoiceTab() {
                 row.dataset.so       = so.name.toLowerCase();
                 row.dataset.invName  = (inv.name || '').toLowerCase();
                 row.dataset.products = (line.productName || '').toLowerCase();
+                row.dataset.customer = (so.customerShortName || '').toLowerCase();
+                row.dataset.custRef  = (so.customerRef || '').toLowerCase();
                 row.innerHTML = `
                     <td class="small fw-semibold text-primary">${inv.name || '—'}${inv.ref ? `<div class="text-muted fw-normal" style="font-size:11px">${inv.ref}</div>` : ''}</td>
                     <td class="small text-primary">${so.name || '—'}</td>
                     <td class="small">${so.customerShortName || '—'}</td>
+                    <td class="small">${fmtDate(inv.invoiceDate)}</td>
+                    <td class="small">${fmtDate(inv.invoiceDateDue)}</td>
+                    <td class="small">${payBadge(inv.paymentState)}</td>
+                    <td class="text-end small fw-semibold">${(inv.amountTotal ?? 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})} <span class="text-muted fw-normal">${inv.currency || ''}</span></td>
                     <td class="small">
                         <div>${line.productName || '—'}</div>
                         ${line.scsPartName ? `<div class="text-muted" style="font-size:11px">${line.scsPartName}</div>` : ''}
                     </td>
                     <td class="text-end small">${fmt(line.quantity)}</td>
-                    <td class="small">${fmtDate(inv.invoiceDate)}</td>
                     <td class="text-end small fw-semibold">${(line.lineAmount ?? 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>`;
             });
         });
@@ -616,7 +663,8 @@ function applyFilters() {
     let t1total = 0, t1visible = 0;
     document.querySelectorAll('#invoiceBody .sol-row').forEach(row => {
         t1total++;
-        const vis = !search || (row.dataset.so || '').includes(search) || (row.dataset.products || '').includes(search);
+        const vis = !search || (row.dataset.so || '').includes(search) || (row.dataset.products || '').includes(search)
+            || (row.dataset.customer || '').includes(search) || (row.dataset.custRef || '').includes(search);
         row.style.display = vis ? '' : 'none';
         if (vis) t1visible++;
     });
@@ -626,7 +674,9 @@ function applyFilters() {
             const vis = !search
                 || (row.dataset.so       || '').includes(search)
                 || (row.dataset.invName  || '').includes(search)
-                || (row.dataset.products || '').includes(search);
+                || (row.dataset.products || '').includes(search)
+                || (row.dataset.customer || '').includes(search)
+                || (row.dataset.custRef  || '').includes(search);
             row.style.display = vis ? '' : 'none';
         });
     }
@@ -637,7 +687,8 @@ function applyFilters() {
             const children = document.querySelectorAll(`#${bodyId} .inv-row[data-group="${gid}"]`);
             let grpVisible = 0;
             children.forEach(row => {
-                const vis = !search || (row.dataset.so || '').includes(search) || (row.dataset.products || '').includes(search);
+                const vis = !search || (row.dataset.so || '').includes(search) || (row.dataset.products || '').includes(search)
+                    || (row.dataset.customer || '').includes(search) || (row.dataset.custRef || '').includes(search);
                 row.style.display = vis ? '' : 'none';
                 if (vis) grpVisible++;
             });
@@ -666,9 +717,10 @@ function clearFilters() {
 
 function applyFilterWithValidation() {
     const dateFields = ['soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo'];
-    const hasDate = dateFields.some(id => getFpValue(id) !== '');
+    const hasDate   = dateFields.some(id => getFpValue(id) !== '');
+    const hasSearch = document.getElementById('searchBar').value.trim() !== '';
     const errEl = document.getElementById('filterError');
-    if (!hasDate) {
+    if (!hasDate && !hasSearch) {
         errEl.style.display = '';
         return;
     }
@@ -725,7 +777,9 @@ function exportExcel() {
     allData.soLines.forEach(line => {
         const soName     = (line.soName || '').toLowerCase();
         const commitDate = line.commitmentDate || '';
-        if (search && !soName.includes(search) && !(line.productName || '').toLowerCase().includes(search)) return;
+        if (search && !soName.includes(search) && !(line.productName || '').toLowerCase().includes(search)
+            && !(line.customerShortName || '').toLowerCase().includes(search)
+            && !(line.customerRef || '').toLowerCase().includes(search)) return;
         if (soDeliveryFrom && commitDate < soDeliveryFrom) return;
         if (soDeliveryTo   && commitDate > soDeliveryTo)   return;
         soRows.push([
@@ -759,7 +813,9 @@ function exportExcel() {
             const soName     = so.name.toLowerCase();
             const invName    = (inv.name || '').toLowerCase();
             const commitDate = inv.commitmentDate || '';
-            if (search && !soName.includes(search) && !invName.includes(search)) return;
+            if (search && !soName.includes(search) && !invName.includes(search)
+                && !(so.customerShortName || '').toLowerCase().includes(search)
+                && !(so.customerRef || '').toLowerCase().includes(search)) return;
             if (invDeliveryFrom && commitDate < invDeliveryFrom) return;
             if (invDeliveryTo   && commitDate > invDeliveryTo)   return;
             const products = inv.lines.map(l => l.productName).filter(Boolean).join(', ');
@@ -773,16 +829,19 @@ function exportExcel() {
             ]);
         });
     } else {
-        invRows = [['Invoice', 'Sales Order', 'Customer', 'Product', 'SCS Part', 'Qty', 'Invoice Date', 'Line Amount', 'Payment']];
-        invCols = [20, 20, 16, 38, 20, 8, 13, 14, 12].map(w => ({ wch: w }));
+        invRows = [['Invoice', 'Sales Order', 'Customer', 'Invoice Date', 'Due Date', 'Payment', 'Inc-Vat', 'Currency', 'Product', 'SCS Part', 'Qty', 'Line Amount']];
+        invCols = [20, 20, 16, 13, 13, 12, 14, 10, 38, 20, 8, 14].map(w => ({ wch: w }));
         exportInvoices.forEach(({ inv, so }) => {
             const soName  = so.name.toLowerCase();
             const invName = (inv.name || '').toLowerCase();
-            if (search && !soName.includes(search) && !invName.includes(search)) return;
+            if (search && !soName.includes(search) && !invName.includes(search)
+                && !(so.customerShortName || '').toLowerCase().includes(search)
+                && !(so.customerRef || '').toLowerCase().includes(search)) return;
             const lines = inv.lines ?? [];
             if (!lines.length) {
-                invRows.push([inv.name, so.name, so.customerShortName, '—', '—', '—', inv.invoiceDate, '—',
-                    (inv.paymentState || '').replace('_', ' ')]);
+                invRows.push([inv.name, so.name, so.customerShortName,
+                    inv.invoiceDate, inv.invoiceDateDue, (inv.paymentState || '').replace('_', ' '),
+                    inv.amountTotal, inv.currency, '—', '—', '—', '—']);
                 return;
             }
             lines.forEach(line => {
@@ -790,9 +849,9 @@ function exportExcel() {
                     && !(line.productName || '').toLowerCase().includes(search)) return;
                 invRows.push([
                     inv.name, so.name, so.customerShortName,
-                    line.productName, line.scsPartName,
-                    line.quantity, inv.invoiceDate, line.lineAmount,
-                    (inv.paymentState || '').replace('_', ' ')
+                    inv.invoiceDate, inv.invoiceDateDue, (inv.paymentState || '').replace('_', ' '),
+                    inv.amountTotal, inv.currency,
+                    line.productName, line.scsPartName, line.quantity, line.lineAmount
                 ]);
             });
         });
@@ -817,7 +876,9 @@ function exportExcel() {
             const soName     = so.name.toLowerCase();
             const soLines    = lineFilter ? allLines.filter(lineFilter) : allLines.filter(l => (l.quantity - l.qtyDelivered) > 0);
             soLines.forEach(l => {
-                if (search && !soName.includes(search) && !(l.productName || '').toLowerCase().includes(search)) return;
+                if (search && !soName.includes(search) && !(l.productName || '').toLowerCase().includes(search)
+                    && !(so.customerShortName || '').toLowerCase().includes(search)
+                    && !(so.customerRef || '').toLowerCase().includes(search)) return;
                 if (soDeliveryFrom && commitDate < soDeliveryFrom) return;
                 if (soDeliveryTo   && commitDate > soDeliveryTo)   return;
                 rows.push([so.name, so.customerShortName, so.customerRef, so.shippingAddress,
