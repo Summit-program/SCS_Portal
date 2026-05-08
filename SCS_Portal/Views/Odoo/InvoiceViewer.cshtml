@@ -2,14 +2,25 @@
     ViewData["Title"] = "Invoice Viewer";
 }
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
 <style>
     .so-group-row { cursor: pointer; }
-    .so-group-row:hover td { background-color: rgba(13,110,253,.06) !important; }
+    .so-group-row:hover td { background-color: rgba(3,105,134,.06) !important; }
     .inv-row td:first-child { padding-left: 2.2rem; }
     .products-cell { white-space: normal; min-width: 220px; }
     .prod-line { font-size: 11px; padding: 3px 0; border-bottom: 1px solid #f0f0f0; }
     .prod-line:last-child { border-bottom: none; }
-    thead.sticky-top th { position: sticky; top: 0; z-index: 2; }
+    thead.tbl-head th {
+        position: sticky; top: 0; z-index: 2;
+        background-color: #036986;
+        color: #fff;
+        border-color: rgba(255,255,255,.15);
+        font-weight: 600;
+        font-size: 0.78rem;
+        letter-spacing: .03em;
+        white-space: nowrap;
+    }
 </style>
 
 <div class="container-fluid">
@@ -37,7 +48,7 @@
                         </div>
                     </div>
                     <div class="col-lg-3 col-md-6">
-                        <label class="form-label fw-semibold small mb-1">INV Delivery Date</label>
+                        <label class="form-label fw-semibold small mb-1">INV Date</label>
                         <div class="input-group input-group-sm">
                             <input type="date" class="form-control" id="invDeliveryFrom">
                             <span class="input-group-text px-2">—</span>
@@ -51,8 +62,8 @@
                         <button class="btn btn-sm btn-outline-secondary" onclick="clearFilters()">
                             <i class="bi bi-x-circle me-1"></i>Clear
                         </button>
-                        <button class="btn btn-sm btn-success" onclick="exportExcel()" title="Export to Excel">
-                            <i class="bi bi-file-earmark-excel-fill"></i>
+                        <button class="btn btn-sm btn-success" onclick="exportExcel()">
+                            <i class="bi bi-file-earmark-excel-fill me-1"></i>Export
                         </button>
                     </div>
                 </div>
@@ -97,7 +108,7 @@
                 Invoice
             </button>
         </li>
-        @* <li class="nav-item" role="presentation">
+        <li class="nav-item" role="presentation">
             <button class="nav-link" id="not-delivered-tab" data-bs-toggle="tab" data-bs-target="#not-delivered" type="button" role="tab">
                 Not Delivered
             </button>
@@ -106,7 +117,7 @@
             <button class="nav-link" id="partial-delivered-tab" data-bs-toggle="tab" data-bs-target="#partial-delivered" type="button" role="tab">
                 Partial Delivered
             </button>
-        </li> *@
+        </li>
     </ul>
 
     <div class="tab-content" id="invoiceTabsContent">
@@ -119,19 +130,18 @@
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height:calc(100vh - 340px)">
                 <table class="table table-sm table-hover mb-0 align-middle">
-                    <thead class="table-dark sticky-top">
+                    <colgroup>
+                        <col class="col-2"><col class="col-2"><col class="col-2">
+                        <col class="col-2"><col class="col-2"><col class="col-2">
+                    </colgroup>
+                    <thead class="tbl-head sticky-top">
                         <tr>
-                            <th style="min-width:140px">Sales Order</th>
-                            <th style="min-width:120px">Customer</th>
-                            <th style="min-width:120px">Customer Ref</th>
-                            <th style="min-width:160px">Delivery Address</th>
-                            <th style="min-width:150px">Note for Picking</th>
-                            <th class="products-cell">Products</th>
-                            <th style="min-width:65px">Qty</th>
-                            <th style="min-width:55px">UOM</th>
-                            <th class="text-end" style="min-width:100px">Unit Price</th>
-                            <th class="text-end" style="min-width:110px">Line Amount</th>
-                            <th style="min-width:110px">Delivery Date</th>
+                            <th>Sales Order</th>
+                            <th>Customer</th>
+                            <th>Products</th>
+                            <th>Qty</th>
+                            <th class="text-end">Line Amount</th>
+                            <th>Delivery Date</th>
                         </tr>
                     </thead>
                     <tbody id="invoiceBody"></tbody>
@@ -156,25 +166,33 @@
 
     <!-- Tab 2: Invoice -->
     <div class="tab-pane fade" id="invoice" role="tabpanel">
+        <div class="mb-2 d-flex align-items-center gap-3">
+            <span class="small fw-semibold text-muted">View:</span>
+            <div class="form-check form-check-inline mb-0">
+                <input class="form-check-input" type="radio" name="inv2Mode" id="inv2ModeInvoice" value="1" checked>
+                <label class="form-check-label small" for="inv2ModeInvoice">By Invoice</label>
+            </div>
+            <div class="form-check form-check-inline mb-0">
+                <input class="form-check-input" type="radio" name="inv2Mode" id="inv2ModeProduct" value="2">
+                <label class="form-check-label small" for="inv2ModeProduct">By Product</label>
+            </div>
+        </div>
         <div id="inv2TablePanel" class="card shadow-sm" style="display:none">
             <div class="card-body p-0">
                 <div class="table-responsive" style="max-height:calc(100vh - 280px)">
                     <table class="table table-sm table-hover mb-0 align-middle">
-                        <thead class="table-dark sticky-top">
+                        <colgroup>
+                            <col class="col-2"><col class="col-2"><col class="col-2">
+                            <col class="col-2"><col class="col-1"><col class="col-1"><col class="col-2">
+                        </colgroup>
+                        <thead class="tbl-head sticky-top" id="inv2Head">
                             <tr>
-                                <th style="min-width:160px">Invoice</th>
-                                <th style="min-width:120px">Customer</th>
-                                <th style="min-width:140px">Sales Order</th>
-                                <th style="min-width:160px">Delivery Address</th>
-                                <th style="min-width:150px">Note for Picking</th>
-                                <th style="min-width:110px">Invoice Date</th>
-                                <th style="min-width:110px">Due Date</th>
-                                <th style="min-width:100px">Delivery</th>
-                                <th style="min-width:100px">Payment</th>
-                                <th style="min-width:200px">Products</th>
-                                <th class="text-end" style="min-width:75px">Qty</th>
-                                <th class="text-end" style="min-width:120px">Ex-Vat</th>
-                                <th class="text-end" style="min-width:130px">Inc-Vat</th>
+                                <th>Invoice</th>
+                                <th>Customer</th>
+                                <th>Invoice Date</th>
+                                <th>Due Date</th>
+                                <th>Payment</th>
+                                <th class="text-end">Inc-Vat</th>
                             </tr>
                         </thead>
                         <tbody id="inv2Body"></tbody>
@@ -194,20 +212,18 @@
             <div class="card-body p-0">
                 <div class="table-responsive" style="max-height:calc(100vh - 280px)">
                     <table class="table table-sm table-hover mb-0 align-middle">
-                        <thead class="table-dark sticky-top">
+                        <colgroup>
+                            <col class="col-2"><col class="col-2"><col class="col-2">
+                            <col class="col-2"><col class="col-2"><col class="col-2">
+                        </colgroup>
+                        <thead class="tbl-head sticky-top">
                             <tr>
-                                <th style="min-width:120px">Customer</th>
-                                <th style="min-width:120px">Customer Ref</th>
-                                <th style="min-width:160px">Delivery Address</th>
-                                <th style="min-width:150px">Note for Picking</th>
-                                <th class="products-cell">Products</th>
-                                <th class="text-end" style="min-width:75px">Ordered</th>
-                                <th class="text-end" style="min-width:75px">Delivered</th>
-                                <th class="text-end" style="min-width:65px">Left</th>
-                                <th style="min-width:55px">UOM</th>
-                                <th class="text-end" style="min-width:100px">Unit Price</th>
-                                <th class="text-end" style="min-width:110px">Line Amount</th>
-                                <th style="min-width:110px">Delivery Date</th>
+                                <th>Customer</th>
+                                <th>Products</th>
+                                <th class="text-end">Ordered</th>
+                                <th class="text-end">Delivered</th>
+                                <th class="text-end">Left</th>
+                                <th>Delivery Date</th>
                             </tr>
                         </thead>
                         <tbody id="tab3Body"></tbody>
@@ -231,20 +247,18 @@
             <div class="card-body p-0">
                 <div class="table-responsive" style="max-height:calc(100vh - 280px)">
                     <table class="table table-sm table-hover mb-0 align-middle">
-                        <thead class="table-dark sticky-top">
+                        <colgroup>
+                            <col class="col-2"><col class="col-2"><col class="col-2">
+                            <col class="col-2"><col class="col-2"><col class="col-2">
+                        </colgroup>
+                        <thead class="tbl-head sticky-top">
                             <tr>
-                                <th style="min-width:120px">Customer</th>
-                                <th style="min-width:120px">Customer Ref</th>
-                                <th style="min-width:160px">Delivery Address</th>
-                                <th style="min-width:150px">Note for Picking</th>
-                                <th class="products-cell">Products</th>
-                                <th class="text-end" style="min-width:75px">Ordered</th>
-                                <th class="text-end" style="min-width:75px">Delivered</th>
-                                <th class="text-end" style="min-width:65px">Left</th>
-                                <th style="min-width:55px">UOM</th>
-                                <th class="text-end" style="min-width:100px">Unit Price</th>
-                                <th class="text-end" style="min-width:110px">Line Amount</th>
-                                <th style="min-width:110px">Delivery Date</th>
+                                <th>Customer</th>
+                                <th>Products</th>
+                                <th class="text-end">Ordered</th>
+                                <th class="text-end">Delivered</th>
+                                <th class="text-end">Left</th>
+                                <th>Delivery Date</th>
                             </tr>
                         </thead>
                         <tbody id="tab4Body"></tbody>
@@ -267,15 +281,33 @@
 
 @section Scripts {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
 let allData = null;
 let inv2Rendered = false;
+let inv2Mode = 1;
 let tab3Rendered = false;
 let tab4Rendered = false;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmt(n) { return n % 1 === 0 ? n : n.toFixed(2); }
+
+function fmtDate(s) {
+    if (!s || s.length < 10) return s || '—';
+    return s.slice(8,10) + '/' + s.slice(5,7) + '/' + s.slice(0,4);
+}
+
+function getFpValue(id) {
+    const fp = fpInstances[id];
+    if (fp && fp.selectedDates && fp.selectedDates.length > 0) {
+        const d = fp.selectedDates[0];
+        return d.getFullYear() + '-' +
+            String(d.getMonth() + 1).padStart(2, '0') + '-' +
+            String(d.getDate()).padStart(2, '0');
+    }
+    return document.getElementById(id)?.value || '';
+}
 
 function setStatus(html, type) {
     const el = document.getElementById('statusMsg');
@@ -315,11 +347,11 @@ async function loadInvoices() {
     document.getElementById('inv2Body').innerHTML = '';
     hide('inv2TablePanel'); show('inv2NoData');
 
-    setStatus('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Loading invoices from Odoo…', 'loading');
-
     const params = new URLSearchParams();
     ['soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo']
-        .forEach(id => { const v = document.getElementById(id).value; if (v) params.set(id, v); });
+        .forEach(id => { const v = getFpValue(id); if (v) params.set(id, v); });
+
+    setStatus('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Loading invoices from Odoo…', 'loading');
 
     try {
         const resp = await fetch('/api/odoo/invoices?' + params.toString());
@@ -333,8 +365,12 @@ async function loadInvoices() {
         allData = data;
 
         // Badge counts on tab buttons
-        const ndCount = data.saleOrders.filter(so => (so.lines ?? []).some(l => l.qtyDelivered === 0 && l.quantity > 0)).length;
-        const pdCount = data.saleOrders.filter(so => (so.lines ?? []).some(l => l.qtyDelivered > 0 && (l.quantity - l.qtyDelivered) > 0)).length;
+        const ndCount = data.saleOrders.filter(so =>
+            (so.calcDeliveryStatus === 'pending' || so.calcDeliveryStatus === 'partial') &&
+            (so.lines ?? []).some(l => l.qtyDelivered === 0)).length;
+        const pdCount = data.saleOrders.filter(so =>
+            so.calcDeliveryStatus === 'partial' &&
+            (so.lines ?? []).some(l => l.qtyDelivered > 0 && (l.quantity - l.qtyDelivered) > 0)).length;
         const ndTab = document.getElementById('not-delivered-tab');
         const pdTab = document.getElementById('partial-delivered-tab');
         if (ndTab) ndTab.innerHTML = `Not Delivered${ndCount ? ` <span class="badge bg-danger">${ndCount}</span>` : ''}`;
@@ -379,18 +415,13 @@ function renderSoLineFlat(tbodyId, soLines) {
         row.innerHTML = `
             <td class="small fw-semibold text-primary">${line.soName || '—'}</td>
             <td class="small">${line.customerShortName || '—'}</td>
-            <td class="small">${line.customerRef || '—'}</td>
-            <td class="small">${line.shippingAddress || '—'}</td>
-            <td class="small">${line.noteForPicking || '—'}</td>
             <td class="small">
                 <div>${line.productName || '—'}</div>
                 ${line.scsPartName ? `<div class="text-muted" style="font-size:11px">${line.scsPartName}</div>` : ''}
             </td>
             <td class="small">${line.quantity % 1 === 0 ? line.quantity : line.quantity.toFixed(2)}</td>
-            <td class="small">${line.uom || ''}</td>
-            <td class="text-end small">${line.unitPrice.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
             <td class="text-end small fw-semibold">${line.lineAmount.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
-            <td class="small">${line.commitmentDate || '—'}</td>`;
+            <td class="small">${fmtDate(line.commitmentDate)}</td>`;
     });
 }
 
@@ -412,11 +443,10 @@ function renderSoLines(tbodyId, saleOrders, lineFilter) {
         soRow.dataset.so     = so.name.toLowerCase();
         soRow.dataset.soDate = so.soDate;
         soRow.innerHTML = `
-            <td colspan="12" class="py-2">
+            <td colspan="6" class="py-2">
                 <i class="bi bi-chevron-down me-2 so-chevron" id="${chevId}"></i>
                 <span class="text-primary me-2">${so.name}</span>
-                <span class="text-muted fw-normal small me-2">${so.soDate || ''}</span>
-                ${commitDate ? `<span class="text-muted fw-normal small me-2">| Delivery: ${commitDate}</span>` : ''}
+                ${commitDate ? `<span class="text-muted fw-normal small me-2">| Delivery: ${fmtDate(commitDate)}</span>` : ''}
                 <span class="badge bg-success-subtle text-success border border-success-subtle">${soLines.length} line${soLines.length !== 1 ? 's' : ''}</span>
             </td>`;
         soRow.addEventListener('click', () => toggleSoGroup(tbodyId, chevId, gid));
@@ -431,9 +461,6 @@ function renderSoLines(tbodyId, saleOrders, lineFilter) {
             row.dataset.commitDate = commitDate;
             row.innerHTML = `
                 <td class="small">${so.customerShortName || '—'}</td>
-                <td class="small">${so.customerRef || '—'}</td>
-                <td class="small">${so.shippingAddress || '—'}</td>
-                <td class="small">${so.noteForPicking || '—'}</td>
                 <td class="small">
                     <div>${line.productName || '—'}</div>
                     ${line.scsPartName ? `<div class="text-muted" style="font-size:11px">${line.scsPartName}</div>` : ''}
@@ -441,10 +468,7 @@ function renderSoLines(tbodyId, saleOrders, lineFilter) {
                 <td class="text-end small">${fmt(line.quantity)}</td>
                 <td class="text-end small">${fmt(line.qtyDelivered)}</td>
                 <td class="text-end small fw-semibold ${(line.quantity - line.qtyDelivered) > 0 ? 'text-danger' : 'text-success'}">${fmt(line.quantity - line.qtyDelivered)}</td>
-                <td class="small">${line.uom || ''}</td>
-                <td class="text-end small">${line.unitPrice.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
-                <td class="text-end small fw-semibold">${line.lineAmount.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
-                <td class="small">${commitDate || '—'}</td>`;
+                <td class="small">${fmtDate(commitDate)}</td>`;
         });
     });
 }
@@ -462,16 +486,24 @@ function toggleSoGroup(tbodyId, chevId, gid) {
 
 // ── Invoice Tab (Tab 2) ───────────────────────────────────────────────────────
 
+const INV2_HEADS = {
+    1: `<tr>
+            <th>Invoice</th><th>Sales Order</th><th>Customer</th>
+            <th>Invoice Date</th><th>Due Date</th><th>Payment</th><th class="text-end">Inc-Vat</th>
+        </tr>`,
+    2: `<tr>
+            <th>Invoice</th><th>Sales Order</th><th>Customer</th>
+            <th>Product</th><th class="text-end">Qty</th><th>Invoice Date</th><th class="text-end">Line Amount</th>
+        </tr>`
+};
+
 function renderInvoiceTab() {
-    if (!allData) {
-        hide('inv2TablePanel');
-        show('inv2NoData');
-        return;
-    }
+    if (!allData) { hide('inv2TablePanel'); show('inv2NoData'); return; }
     if (inv2Rendered) return;
     inv2Rendered = true;
 
     hide('inv2NoData');
+    document.getElementById('inv2Head').innerHTML = INV2_HEADS[inv2Mode];
 
     const tbody = document.getElementById('inv2Body');
     tbody.innerHTML = '';
@@ -482,30 +514,60 @@ function renderInvoiceTab() {
     });
     allInvoices.sort((a, b) => (b.inv.invoiceDate || '').localeCompare(a.inv.invoiceDate || ''));
 
-    allInvoices.forEach(({ inv, so }) => {
-        const row = tbody.insertRow();
-        row.className = 'inv2-row';
-        row.dataset.so         = so.name.toLowerCase();
-        row.dataset.soDate     = so.soDate;
-        row.dataset.invName    = (inv.name || '').toLowerCase();
-        row.dataset.commitDate = inv.commitmentDate || '';
-        const products = inv.lines.map(l => l.productName).filter(Boolean).join(', ') || '—';
-        const totalQty = inv.totalQty ?? 0;
-        row.innerHTML = `
-            <td class="small fw-semibold text-primary">${inv.name || '—'}${inv.ref ? `<div class="text-muted fw-normal" style="font-size:11px">${inv.ref}</div>` : ''}</td>
-            <td class="small">${so.customerShortName || '—'}</td>
-            <td class="small">${so.name}</td>
-            <td class="small">${so.shippingAddress || '—'}</td>
-            <td class="small">${so.noteForPicking || '—'}</td>
-            <td class="small">${inv.invoiceDate || '—'}</td>
-            <td class="small">${inv.invoiceDateDue || '—'}</td>
-            <td class="small">${deliveryBadge(so.deliveryStatus)}</td>
-            <td class="small">${payBadge(inv.paymentState)}</td>
-            <td class="small" style="white-space:normal">${products}</td>
-            <td class="text-end small">${totalQty % 1 === 0 ? totalQty : totalQty.toFixed(2)}</td>
-            <td class="text-end small">${(inv.amountUntaxed ?? 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
-            <td class="text-end small fw-semibold">${(inv.amountTotal ?? 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})} <span class="text-muted fw-normal">${inv.currency || ''}</span></td>`;
-    });
+    if (inv2Mode === 1) {
+        allInvoices.forEach(({ inv, so }) => {
+            const row = tbody.insertRow();
+            row.className = 'inv2-row';
+            row.dataset.so      = so.name.toLowerCase();
+            row.dataset.invName = (inv.name || '').toLowerCase();
+            row.innerHTML = `
+                <td class="small fw-semibold text-primary">${inv.name || '—'}${inv.ref ? `<div class="text-muted fw-normal" style="font-size:11px">${inv.ref}</div>` : ''}</td>
+                <td class="small text-primary">${so.name || '—'}</td>
+                <td class="small">${so.customerShortName || '—'}</td>
+                <td class="small">${fmtDate(inv.invoiceDate)}</td>
+                <td class="small">${fmtDate(inv.invoiceDateDue)}</td>
+                <td class="small">${payBadge(inv.paymentState)}</td>
+                <td class="text-end small fw-semibold">${(inv.amountTotal ?? 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})} <span class="text-muted fw-normal">${inv.currency || ''}</span></td>`;
+        });
+    } else {
+        allInvoices.forEach(({ inv, so }) => {
+            const lines = inv.lines ?? [];
+            if (!lines.length) {
+                const row = tbody.insertRow();
+                row.className = 'inv2-row';
+                row.dataset.so      = so.name.toLowerCase();
+                row.dataset.invName = (inv.name || '').toLowerCase();
+                row.dataset.products = '';
+                row.innerHTML = `
+                    <td class="small fw-semibold text-primary">${inv.name || '—'}</td>
+                    <td class="small text-primary">${so.name || '—'}</td>
+                    <td class="small">${so.customerShortName || '—'}</td>
+                    <td class="small text-muted">—</td>
+                    <td class="text-end small">—</td>
+                    <td class="small">${fmtDate(inv.invoiceDate)}</td>
+                    <td class="text-end small">—</td>`;
+                return;
+            }
+            lines.forEach(line => {
+                const row = tbody.insertRow();
+                row.className = 'inv2-row';
+                row.dataset.so       = so.name.toLowerCase();
+                row.dataset.invName  = (inv.name || '').toLowerCase();
+                row.dataset.products = (line.productName || '').toLowerCase();
+                row.innerHTML = `
+                    <td class="small fw-semibold text-primary">${inv.name || '—'}${inv.ref ? `<div class="text-muted fw-normal" style="font-size:11px">${inv.ref}</div>` : ''}</td>
+                    <td class="small text-primary">${so.name || '—'}</td>
+                    <td class="small">${so.customerShortName || '—'}</td>
+                    <td class="small">
+                        <div>${line.productName || '—'}</div>
+                        ${line.scsPartName ? `<div class="text-muted" style="font-size:11px">${line.scsPartName}</div>` : ''}
+                    </td>
+                    <td class="text-end small">${fmt(line.quantity)}</td>
+                    <td class="small">${fmtDate(inv.invoiceDate)}</td>
+                    <td class="text-end small fw-semibold">${(line.lineAmount ?? 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>`;
+            });
+        });
+    }
 
     show('inv2TablePanel');
     applyFilters();
@@ -528,8 +590,8 @@ function renderSoFilteredTab(tbodyId, panelId, emptyId, noDataId, predicate, lin
 function renderTab3() {
     renderSoFilteredTab(
         'tab3Body', 'tab3Panel', 'tab3Empty', 'tab3NoData',
-        so => (so.lines ?? []).some(l => l.qtyDelivered === 0 && l.quantity > 0),
-        l => l.qtyDelivered === 0 && l.quantity > 0,
+        so => so.calcDeliveryStatus === 'pending' || so.calcDeliveryStatus === 'partial',
+        l => l.qtyDelivered === 0,
         () => tab3Rendered,
         () => { tab3Rendered = true; }
     );
@@ -538,7 +600,7 @@ function renderTab3() {
 function renderTab4() {
     renderSoFilteredTab(
         'tab4Body', 'tab4Panel', 'tab4Empty', 'tab4NoData',
-        so => (so.lines ?? []).some(l => l.qtyDelivered > 0 && (l.quantity - l.qtyDelivered) > 0),
+        so => so.calcDeliveryStatus === 'partial',
         l => l.qtyDelivered > 0 && (l.quantity - l.qtyDelivered) > 0,
         () => tab4Rendered,
         () => { tab4Rendered = true; }
@@ -561,7 +623,10 @@ function applyFilters() {
 
     if (inv2Rendered) {
         document.querySelectorAll('#inv2Body .inv2-row').forEach(row => {
-            const vis = !search || (row.dataset.so || '').includes(search) || (row.dataset.invName || '').includes(search);
+            const vis = !search
+                || (row.dataset.so       || '').includes(search)
+                || (row.dataset.invName  || '').includes(search)
+                || (row.dataset.products || '').includes(search);
             row.style.display = vis ? '' : 'none';
         });
     }
@@ -586,16 +651,22 @@ function applyFilters() {
         t1visible === t1total ? '' : `Showing ${t1visible} of ${t1total} SO lines`;
 }
 
+const fpInstances = {};
+
 function clearFilters() {
-    ['searchBar','soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo']
-        .forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('searchBar').value = '';
+    ['soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo']
+        .forEach(id => {
+            if (fpInstances[id]) fpInstances[id].clear();
+            else document.getElementById(id).value = '';
+        });
     document.getElementById('filterError').style.display = 'none';
     applyFilters();
 }
 
 function applyFilterWithValidation() {
     const dateFields = ['soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo'];
-    const hasDate = dateFields.some(id => document.getElementById(id).value !== '');
+    const hasDate = dateFields.some(id => getFpValue(id) !== '');
     const errEl = document.getElementById('filterError');
     if (!hasDate) {
         errEl.style.display = '';
@@ -606,8 +677,30 @@ function applyFilterWithValidation() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (typeof flatpickr !== 'undefined') {
+        ['soDeliveryFrom','soDeliveryTo','invDeliveryFrom','invDeliveryTo'].forEach(id => {
+            fpInstances[id] = flatpickr('#' + id, {
+                dateFormat:    'Y-m-d',
+                altInput:      true,
+                altFormat:     'd/m/Y',
+                allowInput:    true,
+                disableMobile: true
+            });
+            fpInstances[id].altInput.placeholder = 'dd/mm/yyyy';
+        });
+    }
+
     document.getElementById('searchBar').addEventListener('input', applyFilters);
     document.getElementById('invoice-tab').addEventListener('shown.bs.tab', renderInvoiceTab);
+
+    document.querySelectorAll('input[name="inv2Mode"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            inv2Mode = parseInt(radio.value);
+            inv2Rendered = false;
+            document.getElementById('inv2Body').innerHTML = '';
+            renderInvoiceTab();
+        });
+    });
     document.getElementById('not-delivered-tab')?.addEventListener('shown.bs.tab', renderTab3);
     document.getElementById('partial-delivered-tab')?.addEventListener('shown.bs.tab', renderTab4);
 });
@@ -650,17 +743,19 @@ function exportExcel() {
     }
 
     // ── Sheet: Invoice ────────────────────────────────────────────────────────
-    const invRows = [['Invoice', 'Invoice Date', 'Due Date', 'Delivery', 'Payment',
-    'Ex-Vat', 'Inc-Vat', 'Currency', 'Delivery Date',
-    'Sales Order', 'Customer', 'Customer Ref', 'Delivery Address', 'Note for Picking', 'Qty', 'Products']];
-
     const exportInvoices = [];
     allData.saleOrders.forEach(so => {
         so.invoices.forEach(inv => exportInvoices.push({ inv, so }));
     });
-    exportInvoices
-        .sort((a, b) => (b.inv.invoiceDate || '').localeCompare(a.inv.invoiceDate || ''))
-        .forEach(({ inv, so }) => {
+    exportInvoices.sort((a, b) => (b.inv.invoiceDate || '').localeCompare(a.inv.invoiceDate || ''));
+
+    let invRows, invCols;
+    if (inv2Mode === 1) {
+        invRows = [['Invoice', 'Sales Order', 'Invoice Date', 'Due Date', 'Delivery', 'Payment',
+            'Ex-Vat', 'Inc-Vat', 'Currency', 'Delivery Date',
+            'Customer', 'Customer Ref', 'Delivery Address', 'Note for Picking', 'Qty', 'Products']];
+        invCols = [20, 20, 13, 13, 10, 12, 14, 14, 10, 13, 16, 18, 28, 30, 8, 60].map(w => ({ wch: w }));
+        exportInvoices.forEach(({ inv, so }) => {
             const soName     = so.name.toLowerCase();
             const invName    = (inv.name || '').toLowerCase();
             const commitDate = inv.commitmentDate || '';
@@ -668,21 +763,44 @@ function exportExcel() {
             if (invDeliveryFrom && commitDate < invDeliveryFrom) return;
             if (invDeliveryTo   && commitDate > invDeliveryTo)   return;
             const products = inv.lines.map(l => l.productName).filter(Boolean).join(', ');
-            const totalQty = inv.totalQty ?? 0;
             invRows.push([
-                inv.name, inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
+                inv.name, so.name, inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
                 (inv.paymentState || '').replace('_', ' '), inv.amountUntaxed, inv.amountTotal, inv.currency,
                 inv.commitmentDate,
-                so.name, so.customerShortName, so.customerRef,
+                so.customerShortName, so.customerRef,
                 so.shippingAddress, so.noteForPicking,
-                totalQty,
-                products
+                inv.totalQty ?? 0, products
             ]);
         });
+    } else {
+        invRows = [['Invoice', 'Sales Order', 'Customer', 'Product', 'SCS Part', 'Qty', 'Invoice Date', 'Line Amount', 'Payment']];
+        invCols = [20, 20, 16, 38, 20, 8, 13, 14, 12].map(w => ({ wch: w }));
+        exportInvoices.forEach(({ inv, so }) => {
+            const soName  = so.name.toLowerCase();
+            const invName = (inv.name || '').toLowerCase();
+            if (search && !soName.includes(search) && !invName.includes(search)) return;
+            const lines = inv.lines ?? [];
+            if (!lines.length) {
+                invRows.push([inv.name, so.name, so.customerShortName, '—', '—', '—', inv.invoiceDate, '—',
+                    (inv.paymentState || '').replace('_', ' ')]);
+                return;
+            }
+            lines.forEach(line => {
+                if (search && !soName.includes(search) && !invName.includes(search)
+                    && !(line.productName || '').toLowerCase().includes(search)) return;
+                invRows.push([
+                    inv.name, so.name, so.customerShortName,
+                    line.productName, line.scsPartName,
+                    line.quantity, inv.invoiceDate, line.lineAmount,
+                    (inv.paymentState || '').replace('_', ' ')
+                ]);
+            });
+        });
+    }
 
     if (invRows.length > 1) {
         const ws2 = XLSX.utils.aoa_to_sheet(invRows);
-        ws2['!cols'] = [20, 13, 13, 10, 12, 14, 14, 10, 13, 20, 16, 18, 28, 30, 8, 60].map(w => ({ wch: w }));
+        ws2['!cols'] = invCols;
         XLSX.utils.book_append_sheet(wb, ws2, 'Invoice');
     }
 
@@ -713,8 +831,8 @@ function exportExcel() {
 
     // ── Sheet: Not Delivered ──────────────────────────────────────────────────
     const ndRows = buildSoFilteredRows(
-        so => (so.lines ?? []).some(l => l.qtyDelivered === 0 && l.quantity > 0),
-        l => l.qtyDelivered === 0 && l.quantity > 0);
+        so => so.calcDeliveryStatus === 'pending' || so.calcDeliveryStatus === 'partial',
+        l => l.qtyDelivered === 0);
     if (ndRows.length > 1) {
         const ws3 = XLSX.utils.aoa_to_sheet(ndRows);
         ws3['!cols'] = soLineCols;
@@ -723,7 +841,7 @@ function exportExcel() {
 
     // ── Sheet: Partial Delivered ──────────────────────────────────────────────
     const pdRows = buildSoFilteredRows(
-        so => (so.lines ?? []).some(l => l.qtyDelivered > 0 && (l.quantity - l.qtyDelivered) > 0),
+        so => so.calcDeliveryStatus === 'partial',
         l => l.qtyDelivered > 0 && (l.quantity - l.qtyDelivered) > 0);
     if (pdRows.length > 1) {
         const ws4 = XLSX.utils.aoa_to_sheet(pdRows);

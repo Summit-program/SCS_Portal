@@ -73,21 +73,22 @@ namespace SCS_Portal.Controllers.Api
         public string CustomerRef       { get; set; } = "";
         public string ShippingAddress   { get; set; } = "";
         public string NoteForPicking    { get; set; } = "";
-        public string  DeliveryStatus    { get; set; } = "";
-        public string  InvoiceStatus     { get; set; } = "";
-        public decimal TotalOrdered      { get; set; }
-        public decimal TotalDelivered    { get; set; }
-        public string  CommitmentDate    { get; set; } = "";
+        public string  DeliveryStatus     { get; set; } = "";
+        public string  CalcDeliveryStatus { get; set; } = "";
+        public string  InvoiceStatus      { get; set; } = "";
+        public decimal TotalOrdered       { get; set; }
+        public decimal TotalDelivered     { get; set; }
+        public string  CommitmentDate     { get; set; } = "";
         public List<OdooInvoiceLineDto> Lines    { get; set; } = new();
         public List<OdooInvoiceDto>     Invoices { get; set; } = new();
     }
 
     public class OdooInvoicesResponseDto
     {
-        public int SoCount        { get; set; }
-        public int SoWithInvoices { get; set; }
-        public int TotalInvoices  { get; set; }
-        public int TotalSoLines   { get; set; }
+        public int    SoCount              { get; set; }
+        public int    SoWithInvoices       { get; set; }
+        public int    TotalInvoices        { get; set; }
+        public int    TotalSoLines         { get; set; }
         public List<OdooSaleOrderDto> SaleOrders { get; set; } = new();
         public List<OdooSoLineDto>    SoLines    { get; set; } = new();
     }
@@ -216,8 +217,8 @@ namespace SCS_Portal.Controllers.Api
                         new object?[] { "id",    "in",  allInvIds },
                         new object?[] { "state", "!=",  "cancel"  }
                     };
-                    if (!string.IsNullOrEmpty(invDeliveryFrom)) invoicesDomain.Add(new object?[] { "delivery_date", ">=", invDeliveryFrom });
-                    if (!string.IsNullOrEmpty(invDeliveryTo))   invoicesDomain.Add(new object?[] { "delivery_date", "<=", invDeliveryTo });
+                    if (!string.IsNullOrEmpty(invDeliveryFrom)) invoicesDomain.Add(new object?[] { "invoice_date", ">=", invDeliveryFrom });
+                    if (!string.IsNullOrEmpty(invDeliveryTo))   invoicesDomain.Add(new object?[] { "invoice_date", "<=", invDeliveryTo });
 
                     invoicesTask = SearchReadAsync(client, baseUrl, sessionId,
                         model:  "account.move",
@@ -230,9 +231,8 @@ namespace SCS_Portal.Controllers.Api
                         model:  "sale.order.line",
                         domain: new object?[][]
                         {
-                            new object?[] { "order_id",       "in", soIds      },
-                            new object?[] { "state",          "=",  "sale"     },
-                            new object?[] { "invoice_status", "=",  "invoiced" }
+                            new object?[] { "order_id", "in", soIds  },
+                            new object?[] { "state",    "=",  "sale" }
                         },
                         fields: new[] { "order_id", "commitment_date",
                                         "product_id", "product_uom_qty", "product_uom",
@@ -246,6 +246,7 @@ namespace SCS_Portal.Controllers.Api
                             new object?[] { "sale_line_ids", "!=",  false     }
                         },
                         fields: new[] { "move_id", "sale_line_ids", "quantity" });
+
                 }
                 else
                 {
@@ -397,7 +398,13 @@ namespace SCS_Portal.Controllers.Api
                 {
                     var (shortName, custRef) = so.PartnerId.HasValue && partnerMap.TryGetValue(so.PartnerId.Value, out var pm)
                         ? pm : ("—", "—");
-                    var soLines = soProducts.GetValueOrDefault(so.Id, new());
+                    var soLines    = soProducts.GetValueOrDefault(so.Id, new());
+                    var totOrd     = soOrderedMap.GetValueOrDefault(so.Id);
+                    var totDel     = soDeliveredMap.GetValueOrDefault(so.Id);
+                    var calcStatus = totOrd <= 0   ? "full"
+                        : totDel <= 0              ? "pending"
+                        : totDel >= totOrd          ? "full"
+                        : "partial";
                     return new OdooSaleOrderDto
                     {
                         Id                = so.Id,
@@ -408,6 +415,7 @@ namespace SCS_Portal.Controllers.Api
                         ShippingAddress   = so.ShippingAddress,
                         NoteForPicking    = so.NoteForPicking,
                         DeliveryStatus    = so.DeliveryStatus,
+                        CalcDeliveryStatus = calcStatus,
                         InvoiceStatus     = so.InvoiceStatus,
                         TotalOrdered      = soOrderedMap.GetValueOrDefault(so.Id),
                         TotalDelivered    = soDeliveredMap.GetValueOrDefault(so.Id),
@@ -441,12 +449,12 @@ namespace SCS_Portal.Controllers.Api
 
                 return Ok(new OdooInvoicesResponseDto
                 {
-                    SoCount        = soJson.GetArrayLength(),
-                    SoWithInvoices = soMap.Count,
-                    TotalInvoices  = allInvIds.Count,
-                    TotalSoLines   = soLinesList.Count,
-                    SaleOrders     = groups,
-                    SoLines        = soLinesList
+                    SoCount              = soLinesList.Select(l => l.SoName).Distinct().Count(),
+                    SoWithInvoices       = groups.Count(g => g.Invoices.Count > 0),
+                    TotalInvoices        = invMap.Count,
+                    TotalSoLines         = soLinesList.Count,
+                    SaleOrders           = groups,
+                    SoLines              = soLinesList
                 });
             }
             catch (Exception ex)
