@@ -150,8 +150,9 @@ namespace SCS_Portal.Controllers.Api
                 }
                 if (!string.IsNullOrWhiteSpace(product))  soDomain.Add(new object?[] { "order_line.product_id.name",        "ilike", product.Trim() });
 
-                // When any invoice filter is active, pre-fetch matching invoice IDs and scope the SO query
-                // to avoid fetching all SOs and building a massive domain list.
+                // Invoice filters scope which SOs (and their lines) are shown.
+                // Pre-fetch matching invoice IDs and add to SO domain so SO Line tab
+                // only shows lines of SOs that have those invoices.
                 if (!string.IsNullOrEmpty(invoice) ||
                     !string.IsNullOrEmpty(invDeliveryFrom) || !string.IsNullOrEmpty(invDeliveryTo) ||
                     !string.IsNullOrEmpty(invShippingFrom) || !string.IsNullOrEmpty(invShippingTo))
@@ -256,30 +257,42 @@ namespace SCS_Portal.Controllers.Api
 
                 if (allInvIds.Count > 0)
                 {
-                    var invoicesDomain = new List<object?[]>
-                    {
-                        new object?[] { "id",    "in",  allInvIds },
-                        new object?[] { "state", "!=",  "cancel"  }
-                    };
-                    if (!string.IsNullOrEmpty(invoice))          invoicesDomain.Add(new object?[] { "name",           "ilike", invoice.Trim() });
-                    if (!string.IsNullOrEmpty(invDeliveryFrom))  invoicesDomain.Add(new object?[] { "invoice_date",   ">=", invDeliveryFrom });
-                    if (!string.IsNullOrEmpty(invDeliveryTo))    invoicesDomain.Add(new object?[] { "invoice_date",   "<=", invDeliveryTo });
-                    if (!string.IsNullOrEmpty(invShippingFrom))  invoicesDomain.Add(new object?[] { "delivery_date",  ">=", invShippingFrom });
-                    if (!string.IsNullOrEmpty(invShippingTo))    invoicesDomain.Add(new object?[] { "delivery_date",  "<=", invShippingTo });
+                    var allInvIdSet    = new HashSet<int>(allInvIds);
+                    var useIdFilter    = allInvIds.Count <= 300;
+                    var invoicesDomain = new List<object?[]> { new object?[] { "state", "!=", "cancel" } };
+                    if (useIdFilter)                             invoicesDomain.Insert(0, new object?[] { "id", "in", allInvIds });
+                    if (!string.IsNullOrEmpty(invoice))          invoicesDomain.Add(new object?[] { "name",          "ilike", invoice.Trim() });
+                    if (!string.IsNullOrEmpty(invDeliveryFrom))  invoicesDomain.Add(new object?[] { "invoice_date",  ">=", invDeliveryFrom });
+                    if (!string.IsNullOrEmpty(invDeliveryTo))    invoicesDomain.Add(new object?[] { "invoice_date",  "<=", invDeliveryTo });
+                    if (!string.IsNullOrEmpty(invShippingFrom))  invoicesDomain.Add(new object?[] { "delivery_date", ">=", invShippingFrom });
+                    if (!string.IsNullOrEmpty(invShippingTo))    invoicesDomain.Add(new object?[] { "delivery_date", "<=", invShippingTo });
 
-                    invoicesTask = SearchReadAsync(client, baseUrl, sessionId,
+                    // When id list is too large, query without it and intersect in C#
+                    var rawInvoicesTask = SearchReadAsync(client, baseUrl, sessionId,
                         model:  "account.move",
                         domain: invoicesDomain.ToArray(),
                         fields: new[] { "name", "ref", "invoice_date", "invoice_date_due",
                                         "state", "payment_state", "delivery_date" });
 
+                    invoicesTask = useIdFilter
+                        ? rawInvoicesTask
+                        : rawInvoicesTask.ContinueWith(t =>
+                        {
+                            var filtered = t.Result.EnumerateArray()
+                                .Where(inv => allInvIdSet.Contains(inv.GetProperty("id").GetInt32()))
+                                .ToList();
+                            using var doc = JsonDocument.Parse(JsonSerializer.Serialize(filtered));
+                            return doc.RootElement.Clone();
+                        }, TaskScheduler.Default);
+
+                    // invLinesTask: filter by move_id only when safe; the processing loop already
+                    // skips lines whose move_id is not in invMap, so no data leak when unfiltered.
+                    var invLinesDomain = useIdFilter
+                        ? new object?[] { new object?[] { "move_id", "in", allInvIds }, new object?[] { "sale_line_ids", "!=", false } }
+                        : new object?[] { new object?[] { "sale_line_ids", "!=", false } };
                     invLinesTask = SearchReadAsync(client, baseUrl, sessionId,
                         model:  "account.move.line",
-                        domain: new object?[][]
-                        {
-                            new object?[] { "move_id",       "in",  allInvIds },
-                            new object?[] { "sale_line_ids", "!=",  false     }
-                        },
+                        domain: invLinesDomain,
                         fields: new[] { "move_id", "sale_line_ids", "quantity" });
                 }
                 else
@@ -353,18 +366,6 @@ namespace SCS_Portal.Controllers.Api
                     soLinesList = soLinesList.Where(l =>
                         l.ProductName.Contains(p, StringComparison.OrdinalIgnoreCase) ||
                         l.ScsPartName.Contains(p, StringComparison.OrdinalIgnoreCase)).ToList();
-                }
-
-                // When any invoice filter is active, restrict SO Line tab to SOs that have matching invoices
-                if (!string.IsNullOrEmpty(invoice) ||
-                    !string.IsNullOrEmpty(invDeliveryFrom) || !string.IsNullOrEmpty(invDeliveryTo) ||
-                    !string.IsNullOrEmpty(invShippingFrom) || !string.IsNullOrEmpty(invShippingTo))
-                {
-                    var soNamesWithInvoices = new HashSet<string>(
-                        soMap.Values
-                             .Where(e => e.InvIds.Any(invId => invMap.ContainsKey(invId)))
-                             .Select(e => e.Name));
-                    soLinesList = soLinesList.Where(l => soNamesWithInvoices.Contains(l.SoName)).ToList();
                 }
 
                 var soLineToInvoices = new Dictionary<int, HashSet<int>>();
