@@ -32,12 +32,10 @@ namespace SCS_Portal.Controllers
             _homeService = homeService;
         }
 
-        public async Task<IActionResult> Index(string? id, int period = 30)
+        public async Task<IActionResult> Index()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            var model = await _dashboardService.GetDashboardAsync(period);
-            return View(model);
+            return View();
         }
 
         [HttpGet]

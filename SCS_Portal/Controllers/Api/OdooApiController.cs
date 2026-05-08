@@ -114,8 +114,16 @@ namespace SCS_Portal.Controllers.Api
         // GET api/odoo/invoices
         [HttpGet("invoices")]
         public async Task<IActionResult> GetInvoices(
-            [FromQuery] string? invDeliveryFrom = null,
-            [FromQuery] string? invDeliveryTo   = null)
+            [FromQuery] string? soName           = null,
+            [FromQuery] string? customer         = null,
+            [FromQuery] string? product          = null,
+            [FromQuery] string? invoice          = null,
+            [FromQuery] string? invDeliveryFrom  = null,
+            [FromQuery] string? invDeliveryTo    = null,
+            [FromQuery] string? soDeliveryFrom   = null,
+            [FromQuery] string? soDeliveryTo     = null,
+            [FromQuery] string? invShippingFrom  = null,
+            [FromQuery] string? invShippingTo    = null)
         {
             var baseUrl = _config["Odoo:BaseUrl"]!.TrimEnd('/');
             var db      = _config["Odoo:Db"]!;
@@ -129,10 +137,46 @@ namespace SCS_Portal.Controllers.Api
                 // 1. Authenticate → get session_id
                 var (_, sessionId) = await AuthenticateAsync(client, baseUrl, db, login, pass);
 
-                // 2. Fetch all non-cancelled sale orders
+                // 2. Fetch sale orders (filtered by name when soName is provided)
+                var soDomain = new List<object?> { new object?[] { "state", "in", new[] { "sale", "done" } } };
+                if (!string.IsNullOrWhiteSpace(soName))   soDomain.Add(new object?[] { "name",                              "ilike", soName.Trim() });
+                if (!string.IsNullOrWhiteSpace(customer))
+                {
+                    soDomain.Add("|");
+                    soDomain.Add("|");
+                    soDomain.Add(new object?[] { "partner_id.Customer_shortname", "ilike", customer.Trim() });
+                    soDomain.Add(new object?[] { "partner_id.name",               "ilike", customer.Trim() });
+                    soDomain.Add(new object?[] { "partner_id.ref",                "ilike", customer.Trim() });
+                }
+                if (!string.IsNullOrWhiteSpace(product))  soDomain.Add(new object?[] { "order_line.product_id.name",        "ilike", product.Trim() });
+
+                // When any invoice filter is active, pre-fetch matching invoice IDs and scope the SO query
+                // to avoid fetching all SOs and building a massive domain list.
+                if (!string.IsNullOrEmpty(invoice) ||
+                    !string.IsNullOrEmpty(invDeliveryFrom) || !string.IsNullOrEmpty(invDeliveryTo) ||
+                    !string.IsNullOrEmpty(invShippingFrom) || !string.IsNullOrEmpty(invShippingTo))
+                {
+                    var preInvDomain = new List<object?[]> { new object?[] { "state", "!=", "cancel" } };
+                    if (!string.IsNullOrEmpty(invoice))         preInvDomain.Add(new object?[] { "name",          "ilike", invoice.Trim() });
+                    if (!string.IsNullOrEmpty(invDeliveryFrom)) preInvDomain.Add(new object?[] { "invoice_date",  ">=",    invDeliveryFrom });
+                    if (!string.IsNullOrEmpty(invDeliveryTo))   preInvDomain.Add(new object?[] { "invoice_date",  "<=",    invDeliveryTo });
+                    if (!string.IsNullOrEmpty(invShippingFrom)) preInvDomain.Add(new object?[] { "delivery_date", ">=",    invShippingFrom });
+                    if (!string.IsNullOrEmpty(invShippingTo))   preInvDomain.Add(new object?[] { "delivery_date", "<=",    invShippingTo });
+
+                    var preInvJson     = await SearchReadAsync(client, baseUrl, sessionId,
+                        model: "account.move", domain: preInvDomain.ToArray(), fields: new[] { "id" });
+                    var matchingInvIds = preInvJson.EnumerateArray()
+                        .Select(inv => inv.GetProperty("id").GetInt32()).ToList();
+
+                    if (matchingInvIds.Count == 0)
+                        return Ok(new OdooInvoicesResponseDto());
+
+                    soDomain.Add(new object?[] { "invoice_ids", "in", matchingInvIds });
+                }
+
                 var soJson = await SearchReadAsync(client, baseUrl, sessionId,
                     model:  "sale.order",
-                    domain: new[] { new object?[] { "state", "=", "sale" } },
+                    domain: soDomain.ToArray(),
                     fields: new[] { "name", "invoice_ids", "date_order", "partner_id",
                                     "partner_shipping_id", "note_for_picking",
                                     "delivery_status", "invoice_status" });
@@ -186,16 +230,18 @@ namespace SCS_Portal.Controllers.Api
                 // 3. Parallel fetches
                 var allSoLinesDomain = new List<object?[]>
                 {
-                    new object?[] { "order_id", "in", allSoIds },
-                    new object?[] { "state",    "=",  "sale"   }
+                    new object?[] { "order_id", "in", allSoIds }
                 };
+                if (!string.IsNullOrEmpty(soDeliveryFrom)) allSoLinesDomain.Add(new object?[] { "commitment_date", ">=", UtcStart(soDeliveryFrom) });
+                if (!string.IsNullOrEmpty(soDeliveryTo))   allSoLinesDomain.Add(new object?[] { "commitment_date", "<=", UtcEnd(soDeliveryTo) });
 
                 var allSoLinesTask = SearchReadAsync(client, baseUrl, sessionId,
                     model:  "sale.order.line",
                     domain: allSoLinesDomain.ToArray(),
-                    fields: new[] { "order_id", "commitment_date",
+                    fields: new[] { "id", "order_id", "commitment_date",
                                     "product_id", "product_uom_qty", "product_uom",
-                                    "price_unit", "scs_part_product" });
+                                    "price_unit", "scs_part_product",
+                                    "qty_delivered", "qty_invoiced" });
 
                 var partnersTask = partnerIds.Count > 0
                     ? SearchReadAsync(client, baseUrl, sessionId,
@@ -206,7 +252,6 @@ namespace SCS_Portal.Controllers.Api
 
                 // Invoice-related fetches (only if there are invoices)
                 Task<JsonElement> invoicesTask;
-                Task<JsonElement> soLinesTask;
                 Task<JsonElement> invLinesTask;
 
                 if (allInvIds.Count > 0)
@@ -216,26 +261,17 @@ namespace SCS_Portal.Controllers.Api
                         new object?[] { "id",    "in",  allInvIds },
                         new object?[] { "state", "!=",  "cancel"  }
                     };
-                    if (!string.IsNullOrEmpty(invDeliveryFrom)) invoicesDomain.Add(new object?[] { "invoice_date", ">=", invDeliveryFrom });
-                    if (!string.IsNullOrEmpty(invDeliveryTo))   invoicesDomain.Add(new object?[] { "invoice_date", "<=", invDeliveryTo });
+                    if (!string.IsNullOrEmpty(invoice))          invoicesDomain.Add(new object?[] { "name",           "ilike", invoice.Trim() });
+                    if (!string.IsNullOrEmpty(invDeliveryFrom))  invoicesDomain.Add(new object?[] { "invoice_date",   ">=", invDeliveryFrom });
+                    if (!string.IsNullOrEmpty(invDeliveryTo))    invoicesDomain.Add(new object?[] { "invoice_date",   "<=", invDeliveryTo });
+                    if (!string.IsNullOrEmpty(invShippingFrom))  invoicesDomain.Add(new object?[] { "delivery_date",  ">=", invShippingFrom });
+                    if (!string.IsNullOrEmpty(invShippingTo))    invoicesDomain.Add(new object?[] { "delivery_date",  "<=", invShippingTo });
 
                     invoicesTask = SearchReadAsync(client, baseUrl, sessionId,
                         model:  "account.move",
                         domain: invoicesDomain.ToArray(),
                         fields: new[] { "name", "ref", "invoice_date", "invoice_date_due",
-                                        "state", "payment_state", "amount_untaxed", "amount_total", "currency_id",
-                                        "delivery_date" });
-
-                    soLinesTask = SearchReadAsync(client, baseUrl, sessionId,
-                        model:  "sale.order.line",
-                        domain: new object?[][]
-                        {
-                            new object?[] { "order_id", "in", soIds  },
-                            new object?[] { "state",    "=",  "sale" }
-                        },
-                        fields: new[] { "order_id", "commitment_date",
-                                        "product_id", "product_uom_qty", "product_uom",
-                                        "price_unit", "scs_part_product", "qty_delivered", "qty_invoiced" });
+                                        "state", "payment_state", "delivery_date" });
 
                     invLinesTask = SearchReadAsync(client, baseUrl, sessionId,
                         model:  "account.move.line",
@@ -245,17 +281,15 @@ namespace SCS_Portal.Controllers.Api
                             new object?[] { "sale_line_ids", "!=",  false     }
                         },
                         fields: new[] { "move_id", "sale_line_ids", "quantity" });
-
                 }
                 else
                 {
                     var empty = Task.FromResult(JsonDocument.Parse("[]").RootElement.Clone());
                     invoicesTask = empty;
-                    soLinesTask  = empty;
                     invLinesTask = empty;
                 }
 
-                await Task.WhenAll(allSoLinesTask, partnersTask, invoicesTask, soLinesTask, invLinesTask);
+                await Task.WhenAll(allSoLinesTask, partnersTask, invoicesTask, invLinesTask);
 
                 // Parse partner shortnames
                 var partnerMap = new Dictionary<int, (string ShortName, string Ref)>();
@@ -312,6 +346,27 @@ namespace SCS_Portal.Controllers.Api
                 foreach (var inv in invoicesJson.EnumerateArray())
                     invMap[inv.GetProperty("id").GetInt32()] = inv;
 
+                // Product filter: show only lines whose product name matches (SO domain already scoped the SOs)
+                if (!string.IsNullOrWhiteSpace(product))
+                {
+                    var p = product.Trim();
+                    soLinesList = soLinesList.Where(l =>
+                        l.ProductName.Contains(p, StringComparison.OrdinalIgnoreCase) ||
+                        l.ScsPartName.Contains(p, StringComparison.OrdinalIgnoreCase)).ToList();
+                }
+
+                // When any invoice filter is active, restrict SO Line tab to SOs that have matching invoices
+                if (!string.IsNullOrEmpty(invoice) ||
+                    !string.IsNullOrEmpty(invDeliveryFrom) || !string.IsNullOrEmpty(invDeliveryTo) ||
+                    !string.IsNullOrEmpty(invShippingFrom) || !string.IsNullOrEmpty(invShippingTo))
+                {
+                    var soNamesWithInvoices = new HashSet<string>(
+                        soMap.Values
+                             .Where(e => e.InvIds.Any(invId => invMap.ContainsKey(invId)))
+                             .Select(e => e.Name));
+                    soLinesList = soLinesList.Where(l => soNamesWithInvoices.Contains(l.SoName)).ToList();
+                }
+
                 var soLineToInvoices = new Dictionary<int, HashSet<int>>();
                 var invToSoLineIds   = new Dictionary<int, HashSet<int>>();
                 var invQtyMap        = new Dictionary<int, decimal>();
@@ -339,12 +394,12 @@ namespace SCS_Portal.Controllers.Api
                 var soDeliveredMap    = new Dictionary<int, decimal>();
                 var soLineDeliveredMap = new Dictionary<int, decimal>();
 
-                foreach (var sl in (await soLinesTask).EnumerateArray())
+                foreach (var sl in (await allSoLinesTask).EnumerateArray())
                 {
                     var orderEl = sl.GetProperty("order_id");
                     if (orderEl.ValueKind != JsonValueKind.Array) continue;
                     var soId = orderEl[0].GetInt32();
-                    if (!soMap.TryGetValue(soId, out var soEntry)) continue;
+                    if (!soAllMap.TryGetValue(soId, out var soEntry)) continue;
 
                     if (string.IsNullOrEmpty(soEntry.CommitmentDate))
                     {
@@ -371,7 +426,6 @@ namespace SCS_Portal.Controllers.Api
                         ? invIds.Where(invMap.ContainsKey).Select(invId =>
                         {
                             var inv = invMap[invId];
-                            var ci  = inv.GetProperty("currency_id");
                             return new OdooLineInvoiceDto
                             {
                                 Id             = invId,
@@ -380,8 +434,6 @@ namespace SCS_Portal.Controllers.Api
                                 InvoiceDateDue = Date(Str(inv, "invoice_date_due")),
                                 State          = Str(inv, "state"),
                                 PaymentState   = Str(inv, "payment_state"),
-                                AmountTotal    = inv.TryGetProperty("amount_total", out var at) && at.ValueKind == JsonValueKind.Number ? at.GetDecimal() : 0m,
-                                Currency       = ci.ValueKind == JsonValueKind.Array ? ci[1].GetString() ?? "" : ""
                             };
                         }).ToList()
                         : new List<OdooLineInvoiceDto>();
@@ -406,11 +458,18 @@ namespace SCS_Portal.Controllers.Api
                     kvp => kvp.Key,
                     kvp => kvp.Value.Sum(slId => soLineDeliveredMap.GetValueOrDefault(slId)));
 
-                var groups = soMap.Values.Select(so =>
+                var groups = soAllMap.Values.Select(so =>
                 {
                     var (shortName, custRef) = so.PartnerId.HasValue && partnerMap.TryGetValue(so.PartnerId.Value, out var pm)
                         ? pm : ("—", "—");
                     var soLines    = soProducts.GetValueOrDefault(so.Id, new());
+                    if (!string.IsNullOrWhiteSpace(product))
+                    {
+                        var p = product.Trim();
+                        soLines = soLines.Where(l =>
+                            l.ProductName.Contains(p, StringComparison.OrdinalIgnoreCase) ||
+                            l.ScsPartName.Contains(p, StringComparison.OrdinalIgnoreCase)).ToList();
+                    }
                     var totOrd     = soOrderedMap.GetValueOrDefault(so.Id);
                     var totDel     = soDeliveredMap.GetValueOrDefault(so.Id);
                     var calcStatus = totOrd <= 0   ? "full"
@@ -438,7 +497,6 @@ namespace SCS_Portal.Controllers.Api
                             .Select(invId =>
                             {
                                 var inv = invMap[invId];
-                                var ci  = inv.GetProperty("currency_id");
                                 return new OdooInvoiceDto
                                 {
                                     Id             = invId,
@@ -450,9 +508,6 @@ namespace SCS_Portal.Controllers.Api
                                     PaymentState   = Str(inv, "payment_state"),
                                     TotalQty       = invQtyMap.GetValueOrDefault(invId),
                                     DeliveredQty   = invDeliveredMap.GetValueOrDefault(invId),
-                                    AmountUntaxed  = inv.TryGetProperty("amount_untaxed", out var au) && au.ValueKind == JsonValueKind.Number ? au.GetDecimal() : 0m,
-                                    AmountTotal    = inv.TryGetProperty("amount_total",   out var at) && at.ValueKind == JsonValueKind.Number ? at.GetDecimal() : 0m,
-                                    Currency       = ci.ValueKind == JsonValueKind.Array ? ci[1].GetString() ?? "" : "",
                                     CommitmentDate = Date(Str(inv, "delivery_date")),
                                     Lines          = soLines
                                 };
@@ -460,13 +515,15 @@ namespace SCS_Portal.Controllers.Api
                     };
                 }).ToList();
 
+                var groupsList = groups.ToList();
+
                 return Ok(new OdooInvoicesResponseDto
                 {
                     SoCount              = soLinesList.Select(l => l.SoName).Distinct().Count(),
-                    SoWithInvoices       = groups.Count(g => g.Invoices.Count > 0),
+                    SoWithInvoices       = groupsList.Count(g => g.Invoices.Count > 0),
                     TotalInvoices        = invMap.Count,
                     TotalSoLines         = soLinesList.Count,
-                    SaleOrders           = groups,
+                    SaleOrders           = groupsList,
                     SoLines              = soLinesList
                 });
             }
@@ -497,7 +554,7 @@ namespace SCS_Portal.Controllers.Api
 
         private static Task<JsonElement> SearchReadAsync(
             HttpClient client, string baseUrl, string? sessionId,
-            string model, object?[][] domain, string[] fields)
+            string model, object?[] domain, string[] fields)
             => CallKwAsync(client, baseUrl, sessionId, new
             {
                 jsonrpc = "2.0", method = "call", id = 1,
