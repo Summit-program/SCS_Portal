@@ -37,13 +37,15 @@ namespace SCS_Portal.Controllers.Api
 
     public class OdooInvoiceLineDto
     {
-        public string  ProductName   { get; set; } = "";
-        public string  ScsPartName   { get; set; } = "";
-        public decimal Quantity      { get; set; }
-        public decimal QtyDelivered  { get; set; }
-        public string  Uom           { get; set; } = "";
-        public decimal UnitPrice     { get; set; }
-        public decimal LineAmount    { get; set; }
+        public string  ProductName    { get; set; } = "";
+        public string  ScsPartName    { get; set; } = "";
+        public decimal Quantity       { get; set; }
+        public decimal QtyDelivered   { get; set; }
+        public decimal QtyInvoiced    { get; set; }
+        public string  CommitmentDate { get; set; } = "";
+        public string  Uom            { get; set; } = "";
+        public decimal UnitPrice      { get; set; }
+        public decimal LineAmount     { get; set; }
         public List<OdooLineInvoiceDto> Invoices { get; set; } = new();
     }
 
@@ -57,6 +59,7 @@ namespace SCS_Portal.Controllers.Api
         public string  State           { get; set; } = "";
         public string  PaymentState    { get; set; } = "";
         public decimal TotalQty        { get; set; }
+        public decimal DeliveredQty    { get; set; }
         public decimal AmountUntaxed   { get; set; }
         public decimal AmountTotal     { get; set; }
         public string  Currency        { get; set; } = "";
@@ -111,8 +114,6 @@ namespace SCS_Portal.Controllers.Api
         // GET api/odoo/invoices
         [HttpGet("invoices")]
         public async Task<IActionResult> GetInvoices(
-            [FromQuery] string? soDeliveryFrom  = null,
-            [FromQuery] string? soDeliveryTo    = null,
             [FromQuery] string? invDeliveryFrom = null,
             [FromQuery] string? invDeliveryTo   = null)
         {
@@ -131,7 +132,7 @@ namespace SCS_Portal.Controllers.Api
                 // 2. Fetch all non-cancelled sale orders
                 var soJson = await SearchReadAsync(client, baseUrl, sessionId,
                     model:  "sale.order",
-                    domain: new[] { new object?[] { "state", "!=", "cancel" } },
+                    domain: new[] { new object?[] { "state", "=", "sale" } },
                     fields: new[] { "name", "invoice_ids", "date_order", "partner_id",
                                     "partner_shipping_id", "note_for_picking",
                                     "delivery_status", "invoice_status" });
@@ -188,8 +189,6 @@ namespace SCS_Portal.Controllers.Api
                     new object?[] { "order_id", "in", allSoIds },
                     new object?[] { "state",    "=",  "sale"   }
                 };
-                if (!string.IsNullOrEmpty(soDeliveryFrom)) allSoLinesDomain.Add(new object?[] { "commitment_date", ">=", UtcStart(soDeliveryFrom) });
-                if (!string.IsNullOrEmpty(soDeliveryTo))   allSoLinesDomain.Add(new object?[] { "commitment_date", "<=", UtcEnd(soDeliveryTo) });
 
                 var allSoLinesTask = SearchReadAsync(client, baseUrl, sessionId,
                     model:  "sale.order.line",
@@ -236,7 +235,7 @@ namespace SCS_Portal.Controllers.Api
                         },
                         fields: new[] { "order_id", "commitment_date",
                                         "product_id", "product_uom_qty", "product_uom",
-                                        "price_unit", "scs_part_product", "qty_delivered" });
+                                        "price_unit", "scs_part_product", "qty_delivered", "qty_invoiced" });
 
                     invLinesTask = SearchReadAsync(client, baseUrl, sessionId,
                         model:  "account.move.line",
@@ -314,6 +313,7 @@ namespace SCS_Portal.Controllers.Api
                     invMap[inv.GetProperty("id").GetInt32()] = inv;
 
                 var soLineToInvoices = new Dictionary<int, HashSet<int>>();
+                var invToSoLineIds   = new Dictionary<int, HashSet<int>>();
                 var invQtyMap        = new Dictionary<int, decimal>();
                 foreach (var ml in (await invLinesTask).EnumerateArray())
                 {
@@ -329,12 +329,15 @@ namespace SCS_Portal.Controllers.Api
                     {
                         if (!soLineToInvoices.ContainsKey(slId)) soLineToInvoices[slId] = new();
                         soLineToInvoices[slId].Add(moveId);
+                        if (!invToSoLineIds.ContainsKey(moveId)) invToSoLineIds[moveId] = new();
+                        invToSoLineIds[moveId].Add(slId);
                     }
                 }
 
-                var soProducts     = new Dictionary<int, List<OdooInvoiceLineDto>>();
-                var soOrderedMap   = new Dictionary<int, decimal>();
-                var soDeliveredMap = new Dictionary<int, decimal>();
+                var soProducts        = new Dictionary<int, List<OdooInvoiceLineDto>>();
+                var soOrderedMap      = new Dictionary<int, decimal>();
+                var soDeliveredMap    = new Dictionary<int, decimal>();
+                var soLineDeliveredMap = new Dictionary<int, decimal>();
 
                 foreach (var sl in (await soLinesTask).EnumerateArray())
                 {
@@ -350,14 +353,17 @@ namespace SCS_Portal.Controllers.Api
                         if (!string.IsNullOrEmpty(d)) soEntry.CommitmentDate = d;
                     }
 
-                    var slId      = sl.GetProperty("id").GetInt32();
-                    var prodEl    = sl.GetProperty("product_id");
-                    var uomEl     = sl.GetProperty("product_uom");
-                    var scsProd   = sl.GetProperty("scs_part_product");
-                    var lineQty   = sl.TryGetProperty("product_uom_qty",  out var qty) && qty.ValueKind == JsonValueKind.Number ? qty.GetDecimal() : 0m;
-                    var linePrice = sl.TryGetProperty("price_unit",       out var pu)  && pu.ValueKind  == JsonValueKind.Number ? pu.GetDecimal()  : 0m;
-                    var lineDeliv = sl.TryGetProperty("qty_delivered",    out var qd)  && qd.ValueKind  == JsonValueKind.Number ? qd.GetDecimal()  : 0m;
+                    var slId          = sl.GetProperty("id").GetInt32();
+                    var prodEl        = sl.GetProperty("product_id");
+                    var uomEl         = sl.GetProperty("product_uom");
+                    var scsProd       = sl.GetProperty("scs_part_product");
+                    var lineQty       = sl.TryGetProperty("product_uom_qty", out var qty) && qty.ValueKind == JsonValueKind.Number ? qty.GetDecimal() : 0m;
+                    var linePrice     = sl.TryGetProperty("price_unit",      out var pu)  && pu.ValueKind  == JsonValueKind.Number ? pu.GetDecimal()  : 0m;
+                    var lineDeliv     = sl.TryGetProperty("qty_delivered",   out var qd)  && qd.ValueKind  == JsonValueKind.Number ? qd.GetDecimal()  : 0m;
+                    var lineInvoiced  = sl.TryGetProperty("qty_invoiced",    out var qi)  && qi.ValueKind  == JsonValueKind.Number ? qi.GetDecimal()  : 0m;
+                    var lineCommit    = sl.TryGetProperty("commitment_date", out var lc)  && lc.ValueKind  == JsonValueKind.String ? Date(lc.GetString() ?? "") : "";
 
+                    soLineDeliveredMap[slId] = lineDeliv;
                     soOrderedMap[soId]   = soOrderedMap.GetValueOrDefault(soId)   + lineQty;
                     soDeliveredMap[soId] = soDeliveredMap.GetValueOrDefault(soId) + lineDeliv;
 
@@ -383,16 +389,22 @@ namespace SCS_Portal.Controllers.Api
                     if (!soProducts.ContainsKey(soId)) soProducts[soId] = new();
                     soProducts[soId].Add(new OdooInvoiceLineDto
                     {
-                        ProductName  = prodEl.ValueKind  == JsonValueKind.Array ? prodEl[1].GetString()  ?? "" : "",
-                        ScsPartName  = scsProd.ValueKind == JsonValueKind.Array ? scsProd[1].GetString() ?? "" : "",
-                        Quantity     = lineQty,
-                        QtyDelivered = lineDeliv,
-                        Uom          = uomEl.ValueKind   == JsonValueKind.Array ? uomEl[1].GetString()   ?? "" : "",
-                        UnitPrice    = linePrice,
-                        LineAmount   = lineQty * linePrice,
-                        Invoices     = lineInvoices
+                        ProductName    = prodEl.ValueKind  == JsonValueKind.Array ? prodEl[1].GetString()  ?? "" : "",
+                        ScsPartName    = scsProd.ValueKind == JsonValueKind.Array ? scsProd[1].GetString() ?? "" : "",
+                        Quantity       = lineQty,
+                        QtyDelivered   = lineDeliv,
+                        QtyInvoiced    = lineInvoiced,
+                        CommitmentDate = lineCommit,
+                        Uom            = uomEl.ValueKind   == JsonValueKind.Array ? uomEl[1].GetString()   ?? "" : "",
+                        UnitPrice      = linePrice,
+                        LineAmount     = lineQty * linePrice,
+                        Invoices       = lineInvoices
                     });
                 }
+
+                var invDeliveredMap = invToSoLineIds.ToDictionary(
+                    kvp => kvp.Key,
+                    kvp => kvp.Value.Sum(slId => soLineDeliveredMap.GetValueOrDefault(slId)));
 
                 var groups = soMap.Values.Select(so =>
                 {
@@ -437,6 +449,7 @@ namespace SCS_Portal.Controllers.Api
                                     State          = Str(inv, "state"),
                                     PaymentState   = Str(inv, "payment_state"),
                                     TotalQty       = invQtyMap.GetValueOrDefault(invId),
+                                    DeliveredQty   = invDeliveredMap.GetValueOrDefault(invId),
                                     AmountUntaxed  = inv.TryGetProperty("amount_untaxed", out var au) && au.ValueKind == JsonValueKind.Number ? au.GetDecimal() : 0m,
                                     AmountTotal    = inv.TryGetProperty("amount_total",   out var at) && at.ValueKind == JsonValueKind.Number ? at.GetDecimal() : 0m,
                                     Currency       = ci.ValueKind == JsonValueKind.Array ? ci[1].GetString() ?? "" : "",
