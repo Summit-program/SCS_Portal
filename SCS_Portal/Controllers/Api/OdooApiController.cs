@@ -14,6 +14,7 @@ namespace SCS_Portal.Controllers.Api
         public string  CustomerRef       { get; set; } = "";
         public string  ShippingAddress   { get; set; } = "";
         public string  NoteForPicking    { get; set; } = "";
+        public string  Description       { get; set; } = "";
         public string  CommitmentDate    { get; set; } = "";
         public string  ProductName       { get; set; } = "";
         public string  ScsPartName       { get; set; } = "";
@@ -39,6 +40,7 @@ namespace SCS_Portal.Controllers.Api
     {
         public string  ProductName    { get; set; } = "";
         public string  ScsPartName    { get; set; } = "";
+        public string  Description    { get; set; } = "";
         public decimal Quantity       { get; set; }
         public decimal QtyDelivered   { get; set; }
         public decimal QtyInvoiced    { get; set; }
@@ -239,7 +241,7 @@ namespace SCS_Portal.Controllers.Api
                 var allSoLinesTask = SearchReadAsync(client, baseUrl, sessionId,
                     model:  "sale.order.line",
                     domain: allSoLinesDomain.ToArray(),
-                    fields: new[] { "id", "order_id", "commitment_date",
+                    fields: new[] { "id", "order_id", "name", "commitment_date",
                                     "product_id", "product_uom_qty", "product_uom",
                                     "price_unit", "scs_part_product",
                                     "qty_delivered", "qty_invoiced" });
@@ -325,13 +327,15 @@ namespace SCS_Portal.Controllers.Api
                     var soId = orderEl[0].GetInt32();
                     if (!soAllMap.TryGetValue(soId, out var soEntry)) continue;
 
-                    var commitDate = sl.TryGetProperty("commitment_date", out var cd) && cd.ValueKind == JsonValueKind.String
+                    var commitDate  = sl.TryGetProperty("commitment_date", out var cd) && cd.ValueKind == JsonValueKind.String
                         ? Date(cd.GetString() ?? "") : "";
                     var prodEl    = sl.GetProperty("product_id");
                     var uomEl     = sl.GetProperty("product_uom");
                     var scsProd   = sl.GetProperty("scs_part_product");
                     var lineQty   = sl.TryGetProperty("product_uom_qty", out var qty) && qty.ValueKind == JsonValueKind.Number ? qty.GetDecimal() : 0m;
                     var linePrice = sl.TryGetProperty("price_unit",      out var pu)  && pu.ValueKind  == JsonValueKind.Number ? pu.GetDecimal()  : 0m;
+                    var lineName1 = sl.TryGetProperty("name", out var nm1) && nm1.ValueKind == JsonValueKind.String ? nm1.GetString() ?? "" : "";
+                    var desc1     = lineName1.Contains('\n') ? lineName1[(lineName1.IndexOf('\n') + 1)..] : "";
                     var (shortName, custRef) = soEntry.PartnerId.HasValue && partnerMap.TryGetValue(soEntry.PartnerId.Value, out var pm)
                         ? pm : ("—", "—");
 
@@ -343,6 +347,7 @@ namespace SCS_Portal.Controllers.Api
                         CustomerRef       = custRef,
                         ShippingAddress   = soEntry.ShippingAddress,
                         NoteForPicking    = soEntry.NoteForPicking,
+                        Description       = desc1,
                         CommitmentDate    = commitDate,
                         ProductName       = prodEl.ValueKind  == JsonValueKind.Array ? prodEl[1].GetString()  ?? "" : "",
                         ScsPartName       = scsProd.ValueKind == JsonValueKind.Array ? scsProd[1].GetString() ?? "" : "",
@@ -418,6 +423,8 @@ namespace SCS_Portal.Controllers.Api
                     var lineDeliv     = sl.TryGetProperty("qty_delivered",   out var qd)  && qd.ValueKind  == JsonValueKind.Number ? qd.GetDecimal()  : 0m;
                     var lineInvoiced  = sl.TryGetProperty("qty_invoiced",    out var qi)  && qi.ValueKind  == JsonValueKind.Number ? qi.GetDecimal()  : 0m;
                     var lineCommit    = sl.TryGetProperty("commitment_date", out var lc)  && lc.ValueKind  == JsonValueKind.String ? Date(lc.GetString() ?? "") : "";
+                    var lineName2     = sl.TryGetProperty("name", out var nm2) && nm2.ValueKind == JsonValueKind.String ? nm2.GetString() ?? "" : "";
+                    var desc2         = lineName2.Contains('\n') ? lineName2[(lineName2.IndexOf('\n') + 1)..] : "";
 
                     soLineDeliveredMap[slId] = lineDeliv;
                     soOrderedMap[soId]   = soOrderedMap.GetValueOrDefault(soId)   + lineQty;
@@ -444,6 +451,7 @@ namespace SCS_Portal.Controllers.Api
                     {
                         ProductName    = prodEl.ValueKind  == JsonValueKind.Array ? prodEl[1].GetString()  ?? "" : "",
                         ScsPartName    = scsProd.ValueKind == JsonValueKind.Array ? scsProd[1].GetString() ?? "" : "",
+                        Description    = desc2,
                         Quantity       = lineQty,
                         QtyDelivered   = lineDeliv,
                         QtyInvoiced    = lineInvoiced,
