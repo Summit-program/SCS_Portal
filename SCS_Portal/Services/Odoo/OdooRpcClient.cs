@@ -1,0 +1,95 @@
+﻿using System.Text;
+using System.Text.Json;
+
+namespace SCS_Portal.Services.Odoo
+{
+    public class OdooRpcClient
+    {
+        private readonly HttpClient _client;
+        private readonly string _baseUrl;
+        public string? SessionId { get; private set; }
+
+        public OdooRpcClient(HttpClient client, string baseUrl)
+        {
+            _client = client;
+            _baseUrl = baseUrl;
+        }
+
+        public async Task AuthenticateAsync(string db, string login, string password)
+        {
+            var root = await PostRpcAsync($"{_baseUrl}/web/session/authenticate",
+                new
+                {
+                    jsonrpc = "2.0",
+                    method = "call",
+                    id = 1,
+                    @params = new { db, login, password }
+                });
+            var result = root.GetProperty("result");
+            if (!result.TryGetProperty("uid", out var uid) || uid.ValueKind == JsonValueKind.Null)
+                throw new InvalidOperationException("Odoo authentication failed.");
+            SessionId = result.TryGetProperty("session_id", out var si) && si.ValueKind == JsonValueKind.String
+                ? si.GetString() : null;
+        }
+
+        public Task<JsonElement> SearchReadAsync(string model, object?[] domain, string[] fields)
+            => CallKwAsync(new
+            {
+                jsonrpc = "2.0",
+                method = "call",
+                id = 1,
+                @params = new
+                {
+                    model,
+                    method = "search_read",
+                    args = new object[] { domain },
+                    kwargs = new { fields, limit = 0 }
+                }
+            });
+
+        private async Task<JsonElement> CallKwAsync(object body)
+        {
+            var root = await PostRpcAsync($"{_baseUrl}/web/dataset/call_kw", body, SessionId);
+            return root.GetProperty("result");
+        }
+
+        private async Task<JsonElement> PostRpcAsync(string url, object body, string? sessionId = null)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json")
+            };
+            if (sessionId != null) req.Headers.TryAddWithoutValidation("X-Openerp-Session-Id", sessionId);
+            using var resp = await _client.SendAsync(req);
+            var text = await resp.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.TryGetProperty("error", out var err))
+            {
+                var msg = err.TryGetProperty("data", out var d) && d.TryGetProperty("message", out var m)
+                    ? m.GetString()
+                    : err.TryGetProperty("message", out var em) ? em.GetString() : "Odoo JSON-RPC error";
+                throw new InvalidOperationException(msg ?? "Odoo JSON-RPC error");
+            }
+            return doc.RootElement.Clone();
+        }
+
+        // ── Shared helpers ────────────────────────────────────────────────────
+
+        public static string Str(JsonElement el, string key)
+            => el.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String
+                ? v.GetString() ?? "" : "";
+
+        public static string Date(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return s;
+            if (DateTime.TryParse(s, out var dt)) return dt.AddHours(7).ToString("yyyy-MM-dd");
+            return s.Length >= 10 ? s[..10] : s;
+        }
+
+        public static string UtcStart(string localDate)
+            => DateTime.Parse(localDate).AddHours(-7).ToString("yyyy-MM-dd HH:mm:ss");
+
+        public static string UtcEnd(string localDate)
+            => DateTime.Parse(localDate).Date.AddDays(1).AddHours(-7).AddSeconds(-1).ToString("yyyy-MM-dd HH:mm:ss");
+    }
+}

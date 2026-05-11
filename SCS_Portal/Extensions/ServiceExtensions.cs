@@ -7,6 +7,9 @@ using SCS_Portal.Services.ScrapRecorder;
 using SCS_Portal.Services.ServiceInterfaces;
 using SCS_Portal.Services.SharedServices;
 using SCS_Portal.Services.SysAdmin;
+using SCS_Portal.Services.Odoo.Invoice;
+using SCS_Portal.Services.Odoo.SaleOrder;
+using SCS_Portal.Services.Odoo.InvoiceReport;
 
 namespace SCS_Portal.Extensions
 {
@@ -24,6 +27,9 @@ namespace SCS_Portal.Extensions
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IScrapRecorderService, ScrapRecorderService>();
             services.AddScoped<ISysAdminService, SysAdminService>();
+            services.AddScoped<IInvoiceService, InvoiceService>();
+            services.AddScoped<ISaleOrderService, SaleOrderService>();
+            services.AddScoped<IInvoiceReportService, InvoiceReportService>();
         }
     }
 }

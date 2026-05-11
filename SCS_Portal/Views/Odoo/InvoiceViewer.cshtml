@@ -35,23 +35,23 @@
             <!-- Filter row -->
             <div id="filterPanel">
                 <div class="row g-2 align-items-end mb-2">
-                    <div class="col-3">
+                    <div class="col-12 col-sm-6 col-md-3">
                         <label class="form-label fw-semibold small mb-1">SO Name</label>
                         <input type="text" class="form-control form-control-sm" id="soNameFilter" placeholder="e.g. SO-260400781">
                     </div>
-                    <div class="col-3">
+                    <div class="col-12 col-sm-6 col-md-3">
                         <label class="form-label fw-semibold small mb-1">Customer</label>
                         <input type="text" class="form-control form-control-sm" id="customerFilter" placeholder="Customer name">
                     </div>
-                    <div class="col-3">
+                    <div class="col-12 col-sm-6 col-md-3">
                         <label class="form-label fw-semibold small mb-1">Product</label>
                         <input type="text" class="form-control form-control-sm" id="productFilter" placeholder="Product name">
                     </div>
-                    <div class="col-3">
+                    <div class="col-12 col-sm-6 col-md-3">
                         <label class="form-label fw-semibold small mb-1">Invoice</label>
                         <input type="text" class="form-control form-control-sm" id="invoiceFilter" placeholder="Invoice name">
                     </div>
-                    <div class="col-4">
+                    <div class="col-12 col-sm-6 col-lg-4">
                         <label class="form-label fw-semibold small mb-1">INV Date</label>
                         <div class="input-group input-group-sm">
                             <input type="date" class="form-control" id="invDeliveryFrom">
@@ -59,7 +59,7 @@
                             <input type="date" class="form-control" id="invDeliveryTo">
                         </div>
                     </div>
-                    <div class="col-4">
+                    <div class="col-12 col-sm-6 col-lg-4">
                         <label class="form-label fw-semibold small mb-1">SO Delivery Date</label>
                         <div class="input-group input-group-sm">
                             <input type="date" class="form-control" id="soDeliveryFrom">
@@ -67,7 +67,7 @@
                             <input type="date" class="form-control" id="soDeliveryTo">
                         </div>
                     </div>
-                    <div class="col-4">
+                    <div class="col-12 col-sm-6 col-lg-4">
                         <label class="form-label fw-semibold small mb-1">INV Shipping Date</label>
                         <div class="input-group input-group-sm">
                             <input type="date" class="form-control" id="invShippingFrom">
@@ -858,10 +858,6 @@ document.addEventListener('DOMContentLoaded', () => {
 function exportExcel() {
     if (!allData) return;
 
-    const search          = '';
-    const invDeliveryFrom = getFpValue('invDeliveryFrom');
-    const invDeliveryTo   = getFpValue('invDeliveryTo');
-
     const wb = XLSX.utils.book_new();
 
     // ── Sheet: SO Line ────────────────────────────────────────────────────────
@@ -869,16 +865,11 @@ function exportExcel() {
         'Description', 'Customer Part', 'SCS Part', 'Qty', 'UOM', 'Plan Delivery Date']];
 
     allData.soLines.forEach(line => {
-        const soName     = (line.soName || '').toLowerCase();
-        const commitDate = line.commitmentDate || '';
-        if (search && !soName.includes(search) && !(line.productName || '').toLowerCase().includes(search)
-            && !(line.customerShortName || '').toLowerCase().includes(search)
-            && !(line.customerRef || '').toLowerCase().includes(search)) return;
         soRows.push([
             line.soName, line.customerShortName, line.customerRef, line.shippingAddress,
             line.noteForPicking, line.description || '',
             line.productName, line.scsPartName, line.quantity, line.uom,
-            commitDate
+            line.commitmentDate || ''
         ]);
     });
 
@@ -891,7 +882,6 @@ function exportExcel() {
     // ── Sheet: Invoice ────────────────────────────────────────────────────────
     const exportInvoices = [];
     allData.saleOrders
-        .filter(so => so.calcDeliveryStatus === 'full' || so.calcDeliveryStatus === 'partial')
         .forEach(so => { so.invoices.forEach(inv => exportInvoices.push({ inv, so })); });
     exportInvoices.sort((a, b) => (b.inv.invoiceDate || '').localeCompare(a.inv.invoiceDate || ''));
 
@@ -901,14 +891,6 @@ function exportExcel() {
             'Shipping Date', 'Customer', 'Customer Ref', 'Delivery Address', 'Note for Picking', 'Description', 'Qty', 'Products']];
         invCols = [20, 20, 13, 13, 10, 12, 13, 16, 18, 28, 30, 20, 8, 60].map(w => ({ wch: w }));
         exportInvoices.forEach(({ inv, so }) => {
-            const soName      = so.name.toLowerCase();
-            const invName     = (inv.name || '').toLowerCase();
-            const invoiceDate = inv.invoiceDate || '';
-            if (search && !soName.includes(search) && !invName.includes(search)
-                && !(so.customerShortName || '').toLowerCase().includes(search)
-                && !(so.customerRef || '').toLowerCase().includes(search)) return;
-            if (invDeliveryFrom && invoiceDate < invDeliveryFrom) return;
-            if (invDeliveryTo   && invoiceDate > invDeliveryTo)   return;
             const products     = (inv.lines ?? []).map(l => l.productName).filter(Boolean).join(', ');
             const descriptions = (inv.lines ?? []).map(l => l.description || '').filter(Boolean).join(', ');
             invRows.push([
@@ -923,11 +905,6 @@ function exportExcel() {
         invRows = [['Invoice', 'Sales Order', 'Customer', 'Customer Ref', 'Invoice Date', 'Due Date', 'Delivery', 'Payment', 'Shipping Date', 'Delivery Address', 'Note for Picking', 'Description', 'Product', 'SCS Part', 'Qty']];
         invCols = [20, 20, 16, 18, 13, 13, 10, 12, 13, 28, 30, 20, 38, 20, 10].map(w => ({ wch: w }));
         exportInvoices.forEach(({ inv, so }) => {
-            const soName  = so.name.toLowerCase();
-            const invName = (inv.name || '').toLowerCase();
-            if (search && !soName.includes(search) && !invName.includes(search)
-                && !(so.customerShortName || '').toLowerCase().includes(search)
-                && !(so.customerRef || '').toLowerCase().includes(search)) return;
             const lines = inv.lines ?? [];
             if (!lines.length) {
                 invRows.push([inv.name, so.name, so.customerShortName, so.customerRef,
@@ -938,8 +915,6 @@ function exportExcel() {
                 return;
             }
             lines.forEach(line => {
-                if (search && !soName.includes(search) && !invName.includes(search)
-                    && !(line.productName || '').toLowerCase().includes(search)) return;
                 invRows.push([
                     inv.name, so.name, so.customerShortName, so.customerRef,
                     inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
@@ -965,14 +940,9 @@ function exportExcel() {
     function buildSoFilteredRows(predicate, lineFilter) {
         const rows = [soLineHeader.slice()];
         allData.saleOrders.filter(predicate).forEach(so => {
-            const allLines   = so.lines ?? [];
             const commitDate = so.commitmentDate ?? '';
-            const soName     = so.name.toLowerCase();
-            const soLines    = lineFilter ? allLines.filter(lineFilter) : allLines.filter(l => (l.quantity - l.qtyDelivered) > 0);
+            const soLines    = lineFilter ? (so.lines ?? []).filter(lineFilter) : (so.lines ?? []).filter(l => (l.quantity - l.qtyDelivered) > 0);
             soLines.forEach(l => {
-                if (search && !soName.includes(search) && !(l.productName || '').toLowerCase().includes(search)
-                    && !(so.customerShortName || '').toLowerCase().includes(search)
-                    && !(so.customerRef || '').toLowerCase().includes(search)) return;
                 rows.push([so.name, so.customerShortName, so.customerRef, so.shippingAddress,
                     so.noteForPicking, l.description || '', l.productName, l.scsPartName,
                     l.quantity, l.qtyDelivered, l.quantity - l.qtyDelivered,
