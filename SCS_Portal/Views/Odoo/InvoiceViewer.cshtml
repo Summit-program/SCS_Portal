@@ -927,7 +927,7 @@ function exportExcel() {
         invRows = [['Invoice', 'Sales Order', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Invoice Date', 'Due Date', 'Delivery', 'Payment', 'Shipping Date', 'Delivery Address', 'Note for Picking', 'Description', 'Product', 'SCS Part', 'Qty']];
         invCols = [20, 20, 30, 16, 18, 13, 13, 10, 12, 13, 28, 30, 20, 38, 20, 10].map(w => ({ wch: w }));
         exportInvoices.forEach(({ inv, so }) => {
-            const lines = inv.lines ?? [];
+            const lines = inv.accountingLines ?? [];
             if (!lines.length) {
                 invRows.push([inv.name, so.name, so.customerFullName || '', so.customerShortName, so.customerRef,
                     inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
@@ -942,7 +942,7 @@ function exportExcel() {
                     inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
                     (inv.paymentState || '').replace('_', ' '),
                     inv.commitmentDate, so.shippingAddress, so.noteForPicking,
-                    line.description || '', line.productName, line.scsPartName, line.invoicedQty ?? 0
+                    line.description || '', line.productName, line.scsPartName, line.quantity ?? 0
                 ]);
             });
         });
