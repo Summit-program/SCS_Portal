@@ -11,7 +11,7 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
         public List<int> AllInvIds { get; set; } = new();
         public List<OdooSoLineDto> SoLines { get; set; } = new();
         public JsonElement RawSoLines { get; set; }
-        public Dictionary<int, (string ShortName, string Ref)> PartnerMap { get; set; } = new();
+        public Dictionary<int, (string ShortName, string FullName, string Ref)> PartnerMap { get; set; } = new();
     }
 
     public sealed class SaleOrderEntry
@@ -26,6 +26,7 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
         public string CommitmentDate { get; set; } = "";
         public string DeliveryStatus { get; set; } = "";
         public string InvoiceStatus { get; set; } = "";
+        public string ClientOrderRef { get; set; } = "";
     }
 
     public class SaleOrderService : ISaleOrderService
@@ -75,7 +76,7 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
 
             var soJson = await rpc.SearchReadAsync("sale.order", soDomain.ToArray(),
                 new[] { "name", "invoice_ids", "date_order", "partner_id",
-                        "partner_shipping_id", "note_for_picking", "delivery_status", "invoice_status" });
+                        "partner_shipping_id", "note_for_picking", "delivery_status", "invoice_status", "client_order_ref" });
 
             // ── Parse SOs ─────────────────────────────────────────────────────
             var soAllMap = new Dictionary<int, SaleOrderEntry>();
@@ -99,7 +100,8 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
                     ShippingAddress = shipEl.ValueKind == JsonValueKind.Array ? shipEl[1].GetString() ?? "" : "",
                     NoteForPicking = OdooRpcClient.Str(so, "note_for_picking"),
                     DeliveryStatus = OdooRpcClient.Str(so, "delivery_status"),
-                    InvoiceStatus = OdooRpcClient.Str(so, "invoice_status")
+                    InvoiceStatus = OdooRpcClient.Str(so, "invoice_status"),
+                    ClientOrderRef = OdooRpcClient.Str(so, "client_order_ref")
                 };
 
                 soAllMap[soId] = entry;
@@ -127,7 +129,7 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
             var partnersTask = partnerIds.Count > 0
                 ? rpc.SearchReadAsync("res.partner",
                     new object?[] { new object?[] { "id", "in", partnerIds } },
-                    new[] { "Customer_shortname", "ref" })
+                    new[] { "Customer_shortname", "complete_name", "ref" })
                 : Task.FromResult(JsonDocument.Parse("[]").RootElement.Clone());
 
             await Task.WhenAll(soLinesTask, partnersTask);
@@ -135,11 +137,12 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
             var rawSoLines = await soLinesTask;
 
             // ── Parse partners ────────────────────────────────────────────────
-            var partnerMap = new Dictionary<int, (string ShortName, string Ref)>();
+            var partnerMap = new Dictionary<int, (string ShortName, string FullName, string Ref)>();
             foreach (var p in (await partnersTask).EnumerateArray())
             {
                 partnerMap[p.GetProperty("id").GetInt32()] = (
                     p.TryGetProperty("Customer_shortname", out var sn) && sn.ValueKind == JsonValueKind.String ? sn.GetString() ?? "—" : "—",
+                    p.TryGetProperty("complete_name", out var cn) && cn.ValueKind == JsonValueKind.String ? cn.GetString() ?? "" : "",
                     p.TryGetProperty("ref", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "—" : "—"
                 );
             }
@@ -159,14 +162,18 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
                 var lineQty = sl.TryGetProperty("product_uom_qty", out var qty) && qty.ValueKind == JsonValueKind.Number ? qty.GetDecimal() : 0m;
                 var linePrice = sl.TryGetProperty("price_unit", out var pu) && pu.ValueKind == JsonValueKind.Number ? pu.GetDecimal() : 0m;
                 var lineName = sl.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() ?? "" : "";
-                var desc = lineName.Contains('\n') ? lineName[(lineName.IndexOf('\n') + 1)..] : "";
+                var trimmedName = lineName.Trim();
+                var desc = trimmedName.StartsWith("[")
+                    ? (lineName.Contains('\n') ? lineName[(lineName.IndexOf('\n') + 1)..].Trim() : "")
+                    : trimmedName;
                 var commit = sl.TryGetProperty("commitment_date", out var cd) && cd.ValueKind == JsonValueKind.String ? OdooRpcClient.Date(cd.GetString() ?? "") : "";
-                var (shortName, custRef) = soEntry.PartnerId.HasValue && partnerMap.TryGetValue(soEntry.PartnerId.Value, out var pm) ? pm : ("—", "—");
+                var (shortName, fullName, custRef) = soEntry.PartnerId.HasValue && partnerMap.TryGetValue(soEntry.PartnerId.Value, out var pm) ? pm : ("—", "", "—");
 
                 soLinesList.Add(new OdooSoLineDto
                 {
                     SoName = soEntry.Name,
                     SoDate = soEntry.SoDate,
+                    CustomerFullName = fullName,
                     CustomerShortName = shortName,
                     CustomerRef = custRef,
                     ShippingAddress = soEntry.ShippingAddress,

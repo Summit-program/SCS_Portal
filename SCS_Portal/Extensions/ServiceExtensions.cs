@@ -10,6 +10,8 @@ using SCS_Portal.Services.SysAdmin;
 using SCS_Portal.Services.Odoo.Invoice;
 using SCS_Portal.Services.Odoo.SaleOrder;
 using SCS_Portal.Services.Odoo.InvoiceReport;
+using SCS_Portal.Services.Odoo.Product;
+using SCS_Portal.Services.Odoo.Customer;
 
 namespace SCS_Portal.Extensions
 {
@@ -29,6 +31,9 @@ namespace SCS_Portal.Extensions
             services.AddScoped<ISysAdminService, SysAdminService>();
             services.AddScoped<IInvoiceService, InvoiceService>();
             services.AddScoped<ISaleOrderService, SaleOrderService>();
+            services.AddScoped<IProductService, ProductService>();
+            services.AddScoped<IProductTemplateService, ProductTemplateService>();
+            services.AddScoped<ICustomerService, CustomerService>();
             services.AddScoped<IInvoiceReportService, InvoiceReportService>();
         }
     }

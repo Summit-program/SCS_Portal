@@ -7,8 +7,11 @@ namespace SCS_Portal.Models.Odoo.SaleOrder
         public int Id { get; set; }
         public string Name { get; set; } = "";
         public string SoDate { get; set; } = "";
+        public string CustomerFullName { get; set; } = "";
         public string CustomerShortName { get; set; } = "";
+        public string CustomerGroup { get; set; } = "";
         public string CustomerRef { get; set; } = "";
+        public string Po { get; set; } = "";
         public string ShippingAddress { get; set; } = "";
         public string NoteForPicking { get; set; } = "";
         public string DeliveryStatus { get; set; } = "";
@@ -24,6 +27,7 @@ namespace SCS_Portal.Models.Odoo.SaleOrder
     {
         public string SoName { get; set; } = "";
         public string SoDate { get; set; } = "";
+        public string CustomerFullName { get; set; } = "";
         public string CustomerShortName { get; set; } = "";
         public string CustomerRef { get; set; } = "";
         public string ShippingAddress { get; set; } = "";

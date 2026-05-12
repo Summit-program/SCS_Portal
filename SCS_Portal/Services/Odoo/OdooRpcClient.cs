@@ -91,5 +91,13 @@ namespace SCS_Portal.Services.Odoo
 
         public static string UtcEnd(string localDate)
             => DateTime.Parse(localDate).Date.AddDays(1).AddHours(-7).AddSeconds(-1).ToString("yyyy-MM-dd HH:mm:ss");
+
+        // Strips the "[REF] " prefix from Odoo many2one display names, e.g. "[FG-0000379] 94223-80600" → "94223-80600"
+        public static string StripOdooRef(string displayName)
+        {
+            if (string.IsNullOrEmpty(displayName)) return displayName;
+            var idx = displayName.IndexOf("] ");
+            return idx >= 0 ? displayName[(idx + 2)..] : displayName;
+        }
     }
 }

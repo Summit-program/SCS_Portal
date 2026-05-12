@@ -14,12 +14,14 @@
 
     public class OdooInvoiceLineDto
     {
+        public int SlId { get; set; }
         public string ProductName { get; set; } = "";
         public string ScsPartName { get; set; } = "";
         public string Description { get; set; } = "";
         public decimal Quantity { get; set; }
         public decimal QtyDelivered { get; set; }
         public decimal QtyInvoiced { get; set; }
+        public decimal InvoicedQty { get; set; }
         public string CommitmentDate { get; set; } = "";
         public string Uom { get; set; } = "";
         public decimal UnitPrice { get; set; }
@@ -43,5 +45,24 @@
         public string Currency { get; set; } = "";
         public string CommitmentDate { get; set; } = "";
         public List<OdooInvoiceLineDto> Lines { get; set; } = new();
+        public List<OdooAccountingLineDto> AccountingLines { get; set; } = new();
+    }
+
+    public class OdooAccountingLineDto
+    {
+        public int MoveLineId { get; set; }
+        public string Description { get; set; } = "";
+        public string Barcode { get; set; } = "";
+        public string PartType { get; set; } = "";
+        public string ItemCode { get; set; } = "";
+        public string ProductName { get; set; } = "";
+        public string ScsPartName { get; set; } = "";
+        public string Boi { get; set; } = "";
+        public decimal Quantity { get; set; }
+        public decimal PriceUnit { get; set; }
+        public decimal PriceSubtotal { get; set; }
+        public decimal PriceTax { get; set; }
+        public decimal PriceTotal { get; set; }
+        public string AccountName { get; set; } = "";
     }
 }

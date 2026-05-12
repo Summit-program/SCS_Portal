@@ -11,6 +11,7 @@ namespace SCS_Portal.Controllers
         public IActionResult InvoiceViewer()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            //ViewBag.CanAccounting = HasPermission("Odoo.Accounting");
             return View();
         }
     }

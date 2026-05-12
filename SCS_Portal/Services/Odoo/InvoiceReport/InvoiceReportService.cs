@@ -2,6 +2,8 @@
 using SCS_Portal.Models.Odoo.SaleOrder;
 using SCS_Portal.Services.Odoo.Invoice;
 using SCS_Portal.Services.Odoo.SaleOrder;
+using SCS_Portal.Services.Odoo.Product;
+using SCS_Portal.Services.Odoo.Customer;
 using SCS_Portal.Services.Odoo;
 using System.Text.Json;
 
@@ -13,12 +15,18 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
         private readonly IConfiguration _config;
         private readonly ISaleOrderService _soService;
         private readonly IInvoiceService _invService;
-        public InvoiceReportService(IHttpClientFactory http, IConfiguration config, ISaleOrderService soService, IInvoiceService invService)
+        private readonly IProductService _productService;
+        private readonly IProductTemplateService _productTemplateService;
+        private readonly ICustomerService _customerService;
+        public InvoiceReportService(IHttpClientFactory http, IConfiguration config, ISaleOrderService soService, IInvoiceService invService, IProductService productService, IProductTemplateService productTemplateService, ICustomerService customerService)
         {
             _http = http;
             _config = config;
             _soService = soService;
             _invService = invService;
+            _productService = productService;
+            _productTemplateService = productTemplateService;
+            _customerService = customerService;
         }
         public async Task<OdooInvoicesResult> GetInvoicesAsync(OdooInvoiceQuery q)
         {
@@ -40,13 +48,22 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
 
             var invResult = await _invService.FetchAsync(q, soResult.AllInvIds, rpc);
 
-            return Assemble(q, soResult, invResult);
+            var partnerIds = soResult.SoAllMap.Values.Select(s => s.PartnerId).OfType<int>().Distinct().ToList();
+            var productCodesTask       = _productService.FetchDefaultCodesAsync(invResult.ProductIds, rpc);
+            var analyticAccountsTask   = _productTemplateService.FetchAnalyticAccountsAsync(invResult.ScsProductIds, rpc);
+            var customerGroupsTask     = _customerService.FetchCustomerGroupsAsync(partnerIds, rpc);
+            await Task.WhenAll(productCodesTask, analyticAccountsTask, customerGroupsTask);
+
+            return Assemble(q, soResult, invResult, await productCodesTask, await analyticAccountsTask, await customerGroupsTask);
         }
 
         private static OdooInvoicesResult Assemble(
             OdooInvoiceQuery q,
             SaleOrderFetchResult so,
-            InvoiceFetchResult inv)
+            InvoiceFetchResult inv,
+            Dictionary<int, string> productCodes,
+            Dictionary<int, (string Boi, string Barcode, string PartType)> analyticAccounts,
+            Dictionary<int, string> customerGroups)
         {
             var soOrderedMap = new Dictionary<int, decimal>();
             var soDeliveredMap = new Dictionary<int, decimal>();
@@ -78,7 +95,10 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
                 var lineInvoiced = sl.TryGetProperty("qty_invoiced", out var qi) && qi.ValueKind == JsonValueKind.Number ? qi.GetDecimal() : 0m;
                 var lineCommit = sl.TryGetProperty("commitment_date", out var lc) && lc.ValueKind == JsonValueKind.String ? OdooRpcClient.Date(lc.GetString() ?? "") : "";
                 var lineName = sl.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() ?? "" : "";
-                var desc = lineName.Contains('\n') ? lineName[(lineName.IndexOf('\n') + 1)..] : "";
+                var trimmedName = lineName.Trim();
+                var desc = trimmedName.StartsWith("[")
+                    ? (lineName.Contains('\n') ? lineName[(lineName.IndexOf('\n') + 1)..].Trim() : "")
+                    : trimmedName;
 
                 soLineDeliveredMap[slId] = lineDeliv;
                 soOrderedMap[soId] = soOrderedMap.GetValueOrDefault(soId) + lineQty;
@@ -103,6 +123,7 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
                 if (!soProducts.ContainsKey(soId)) soProducts[soId] = new();
                 soProducts[soId].Add(new OdooInvoiceLineDto
                 {
+                    SlId = slId,
                     ProductName = prodEl.ValueKind == JsonValueKind.Array ? prodEl[1].GetString() ?? "" : "",
                     ScsPartName = scsProd.ValueKind == JsonValueKind.Array ? scsProd[1].GetString() ?? "" : "",
                     Description = desc,
@@ -125,19 +146,26 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
 
             var saleOrders = so.SoAllMap.Values.Select(soEntry =>
             {
-                var (shortName, custRef) = soEntry.PartnerId.HasValue && so.PartnerMap.TryGetValue(soEntry.PartnerId.Value, out var pm)
-                    ? pm : ("—", "—");
+                var (shortName, fullName, custRef) = soEntry.PartnerId.HasValue && so.PartnerMap.TryGetValue(soEntry.PartnerId.Value, out var pm)
+                    ? pm : ("—", "", "—");
                 var soLines = soProducts.GetValueOrDefault(soEntry.Id, new());
                 var totOrd = soOrderedMap.GetValueOrDefault(soEntry.Id);
                 var totDel = soDeliveredMap.GetValueOrDefault(soEntry.Id);
+
+                var customerGroup = soEntry.PartnerId.HasValue
+                    ? customerGroups.GetValueOrDefault(soEntry.PartnerId.Value, "")
+                    : "";
 
                 return new OdooSaleOrderDto
                 {
                     Id = soEntry.Id,
                     Name = soEntry.Name,
                     SoDate = soEntry.SoDate,
+                    CustomerFullName = fullName,
                     CustomerShortName = shortName,
+                    CustomerGroup = customerGroup,
                     CustomerRef = custRef,
+                    Po = soEntry.ClientOrderRef,
                     ShippingAddress = soEntry.ShippingAddress,
                     NoteForPicking = soEntry.NoteForPicking,
                     DeliveryStatus = soEntry.DeliveryStatus,
@@ -150,6 +178,47 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
                     Invoices = soEntry.InvIds.Where(inv.InvMap.ContainsKey).Select(invId =>
                     {
                         var invEl = inv.InvMap[invId];
+                        var slIds = inv.InvToSoLineIds.GetValueOrDefault(invId);
+                        var lineQtyMap = inv.InvLineQtyMap.GetValueOrDefault(invId);
+                        var invLines = slIds == null ? new List<OdooInvoiceLineDto>()
+                            : soLines
+                                .Where(l => slIds.Contains(l.SlId))
+                                .Select(l => new OdooInvoiceLineDto
+                                {
+                                    SlId = l.SlId,
+                                    ProductName = l.ProductName,
+                                    ScsPartName = l.ScsPartName,
+                                    Description = l.Description,
+                                    Quantity = l.Quantity,
+                                    QtyDelivered = l.QtyDelivered,
+                                    QtyInvoiced = l.QtyInvoiced,
+                                    InvoicedQty = lineQtyMap?.GetValueOrDefault(l.SlId) ?? 0m,
+                                    CommitmentDate = l.CommitmentDate,
+                                    Uom = l.Uom,
+                                    UnitPrice = l.UnitPrice,
+                                    LineAmount = l.LineAmount,
+                                    Invoices = l.Invoices
+                                }).ToList();
+                        var accountingLines = inv.InvAccountingLines.TryGetValue(invId, out var acctLines)
+                            ? acctLines.Select(al => new OdooAccountingLineDto
+                            {
+                                MoveLineId    = al.MoveLineId,
+                                Description   = al.LineName.Contains('\n') ? al.LineName[(al.LineName.IndexOf('\n') + 1)..] : "",
+                                Barcode       = analyticAccounts.TryGetValue(al.ScsProductId, out var scs) ? scs.Barcode ?? "" : "",
+                                PartType      = scs.PartType ?? "",
+                                ItemCode      = productCodes.GetValueOrDefault(al.ProductId, ""),
+                                ProductName   = OdooRpcClient.StripOdooRef(al.ProductRawName),
+                                ScsPartName   = OdooRpcClient.StripOdooRef(al.ScsRawName),
+                                Boi           = scs.Boi ?? "",
+                                Quantity      = al.Quantity,
+                                PriceUnit     = al.PriceUnit,
+                                PriceSubtotal = al.PriceSubtotal,
+                                PriceTax      = al.PriceTotal - al.PriceSubtotal,
+                                PriceTotal    = al.PriceTotal,
+                                AccountName   = al.AccountName
+                            }).ToList()
+                            : new List<OdooAccountingLineDto>();
+
                         return new OdooInvoiceDto
                         {
                             Id = invId,
@@ -162,7 +231,8 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
                             TotalQty = inv.InvQtyMap.GetValueOrDefault(invId),
                             DeliveredQty = invDeliveredMap.GetValueOrDefault(invId),
                             CommitmentDate = OdooRpcClient.Date(OdooRpcClient.Str(invEl, "delivery_date")),
-                            Lines = soLines
+                            Lines = invLines,
+                            AccountingLines = accountingLines
                         };
                     }).ToList()
                 };
