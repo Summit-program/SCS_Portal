@@ -12,6 +12,7 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
         public List<OdooSoLineDto> SoLines { get; set; } = new();
         public JsonElement RawSoLines { get; set; }
         public Dictionary<int, (string ShortName, string FullName, string Ref)> PartnerMap { get; set; } = new();
+        public HashSet<int>? MatchingSoLineIds { get; set; }
     }
 
     public sealed class SaleOrderEntry
@@ -55,16 +56,19 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
             // uses  id in [...]  instead of order_line.commitment_date traversal.
             // Traversal evaluates each condition independently across all lines, causing false
             // positives when different lines satisfy the >= and <= separately.
+            HashSet<int>? matchingSoLineIds = null;
             if (!string.IsNullOrEmpty(q.SoDeliveryFrom) || !string.IsNullOrEmpty(q.SoDeliveryTo))
             {
                 var preLineDomain = new List<object?[]>();
                 if (!string.IsNullOrEmpty(q.SoDeliveryFrom)) preLineDomain.Add(new object?[] { "commitment_date", ">=", OdooRpcClient.UtcStart(q.SoDeliveryFrom) });
                 if (!string.IsNullOrEmpty(q.SoDeliveryTo))   preLineDomain.Add(new object?[] { "commitment_date", "<=", OdooRpcClient.UtcEnd(q.SoDeliveryTo) });
 
-                var preLinesJson = await rpc.SearchReadAsync("sale.order.line", preLineDomain.ToArray(), new[] { "order_id" });
-                var matchingSoIds = preLinesJson.EnumerateArray()
+                var preLinesJson = await rpc.SearchReadAsync("sale.order.line", preLineDomain.ToArray(), new[] { "id", "order_id" });
+                var preLines = preLinesJson.EnumerateArray().ToList();
+                var matchingSoIds = preLines
                     .Select(sl => { var el = sl.GetProperty("order_id"); return el.ValueKind == JsonValueKind.Array ? el[0].GetInt32() : -1; })
                     .Where(id => id > 0).Distinct().ToList();
+                matchingSoLineIds = preLines.Select(sl => sl.GetProperty("id").GetInt32()).ToHashSet();
 
                 if (matchingSoIds.Count == 0)
                     return new SaleOrderFetchResult();
@@ -196,7 +200,8 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
                 AllInvIds = allInvIds,
                 SoLines = soLinesList,
                 RawSoLines = rawSoLines,
-                PartnerMap = partnerMap
+                PartnerMap = partnerMap,
+                MatchingSoLineIds = matchingSoLineIds
             };
         }
     }

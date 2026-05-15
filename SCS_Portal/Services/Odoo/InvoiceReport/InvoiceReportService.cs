@@ -46,7 +46,7 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
             if (soResult.SoAllMap.Count == 0)
                 return new OdooInvoicesResult();
 
-            var invResult = await _invService.FetchAsync(q, soResult.AllInvIds, rpc);
+            var invResult = await _invService.FetchAsync(q, soResult.AllInvIds, rpc, soResult.MatchingSoLineIds);
 
             var partnerIds = soResult.SoAllMap.Values.Select(s => s.PartnerId).OfType<int>().Distinct().ToList();
             var productCodesTask       = _productService.FetchDefaultCodesAsync(invResult.ProductIds, rpc);

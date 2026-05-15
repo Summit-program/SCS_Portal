@@ -33,7 +33,7 @@ namespace SCS_Portal.Services.Odoo.Invoice
 
     public class InvoiceService : IInvoiceService
     {
-        public async Task<InvoiceFetchResult> FetchAsync(OdooInvoiceQuery q, List<int> allInvIds, OdooRpcClient rpc)
+        public async Task<InvoiceFetchResult> FetchAsync(OdooInvoiceQuery q, List<int> allInvIds, OdooRpcClient rpc, HashSet<int>? matchingSoLineIds = null)
         {
             if (allInvIds.Count == 0) return new InvoiceFetchResult();
 
@@ -138,6 +138,18 @@ namespace SCS_Portal.Services.Odoo.Invoice
             var referencedInvIds = soLineToInvoices.Values
                 .SelectMany(ids => ids)
                 .ToHashSet();
+
+            // If a delivery-date filter was active, further restrict to invoices whose
+            // SO lines are within the matching set (prevents extra invoices from same SO
+            // but different lines with different commitment dates).
+            if (matchingSoLineIds?.Count > 0)
+            {
+                var deliveryFilteredIds = invToSoLineIds
+                    .Where(kvp => kvp.Value.Any(slId => matchingSoLineIds.Contains(slId)))
+                    .Select(kvp => kvp.Key)
+                    .ToHashSet();
+                referencedInvIds.IntersectWith(deliveryFilteredIds);
+            }
 
             return new InvoiceFetchResult
             {
