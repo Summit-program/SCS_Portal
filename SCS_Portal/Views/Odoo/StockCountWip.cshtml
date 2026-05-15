@@ -1,0 +1,378 @@
+@addTagHelper *, SCS_Portal
+<style>
+    @@media (max-width: 768px) {
+        #stockCountWipTable-wrapper .data-card .card-row:last-child { display: none; }
+    }
+    #createWipModal .form-label, #editWipModal .form-label {
+        font-size: 1.2rem;
+        font-weight: 500;
+    }
+    #createWipModal input, #editWipModal input {
+        font-size: 18px !important;
+    }
+    #createWipModal input::placeholder, #editWipModal input::placeholder {
+        color: #adb5bd;
+        opacity: 1;
+    }
+    .wip-mode-btn { font-size: 1.2rem; font-weight: 600; padding: 0.6rem 2rem; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Stock Count WIP</h4>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createWipModal">
+        <i class="bi bi-plus-circle me-1"></i> Add Record
+    </button>
+</div>
+
+<div class="row g-2 mb-2">
+    <div class="col-6 col-md"><input type="number" id="f-tag" class="form-control form-control-sm" placeholder="Tag"></div>
+    <div class="col-6 col-md"><input type="text" id="f-item" class="form-control form-control-sm" placeholder="Item"></div>
+    <div class="col-6 col-md"><input type="text" id="f-lot" class="form-control form-control-sm" placeholder="Lot"></div>
+    <div class="col-6 col-md"><input type="text" id="f-mo" class="form-control form-control-sm" placeholder="MO"></div>
+    <div class="col-6 col-md"><input type="text" id="f-created-by" class="form-control form-control-sm" placeholder="Created By"></div>
+    <div class="col-12 col-md">
+        <div class="input-group input-group-sm">
+            <span class="input-group-text">From</span>
+            <input type="date" id="f-date-from" class="form-control form-control-sm">
+            <span class="input-group-text">To</span>
+            <input type="date" id="f-date-to" class="form-control form-control-sm">
+        </div>
+    </div>
+</div>
+<div class="d-flex justify-content-center gap-2 mb-3">
+    <button class="btn btn-primary btn-sm px-4" id="f-apply">Apply</button>
+    <button class="btn btn-outline-secondary btn-sm px-4" id="f-clear">Clear</button>
+    <button class="btn btn-success btn-sm px-4" onclick="exportExcel()"><i class="bi bi-file-earmark-excel-fill me-1"></i>Export</button>
+</div>
+
+<datatable-server id="stockCountWipTable"
+                  api-url="/StockCountWip/StockCountWipDatatable"
+                  api-params='{}'
+                  columns="Tag:stock_count_wip_tag, Item:stock_count_wip_item, Qty:stock_count_wip_qty, Lot:stock_count_wip_lot, MO:stock_count_wip_mo, Created By:created_by, Created Date:created_date, Edit"
+                  row-template="renderWipRow"
+                  page-size="10"
+                  enable-search="false">
+</datatable-server>
+
+<!-- Create Modal -->
+<data-modal id="createWipModal" title="Add Stock Count WIP" size="modal-lg" mode="create">
+    <form id="createWipForm">
+        @Html.AntiForgeryToken()
+
+        <!-- Mode toggle -->
+        <div class="d-flex justify-content-center mb-4">
+            <div class="btn-group" role="group">
+                <input type="radio" class="btn-check" name="wipMode" id="modeNew" value="new" autocomplete="off" checked>
+                <label class="btn btn-outline-primary wip-mode-btn" for="modeNew">New WIP</label>
+                <input type="radio" class="btn-check" name="wipMode" id="modeOld" value="old" autocomplete="off">
+                <label class="btn btn-outline-primary wip-mode-btn" for="modeOld">Old WIP</label>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <!-- Tag -->
+            <div class="col-md-4">
+                <label class="form-label">Tag <span class="req-star text-danger ms-1">*</span></label>
+                <div class="input-group">
+                    <input type="number" class="form-control" name="stock_count_wip_tag" id="c-wip-tag" placeholder="153" required>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-wip-tag')">📷</button>
+                </div>
+            </div>
+
+            <!-- New WIP: single scan for all other fields -->
+            <div class="col-md-8" id="c-scan-others-wrap">
+                <label class="form-label">Scan Item/Lot/Qty/MO</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="c-scan-others" placeholder="สแกนแล้วจะใส่ข้างล่างให้หมดทุกช่อง" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-scan-others')">📷</button>
+                </div>
+            </div>
+
+            <!-- Item -->
+            <div class="col-md-6">
+                <label class="form-label">Item <span class="req-star text-danger ms-1">*</span></label>
+                <input type="text" class="form-control" name="stock_count_wip_item" id="c-wip-item" placeholder="FW08164A0-I_TP1" required>
+            </div>
+            <!-- Qty -->
+            <div class="col-md-6">
+                <label class="form-label">Qty <span class="req-star text-danger ms-1">*</span></label>
+                <input type="number" class="form-control" name="stock_count_wip_qty" id="c-wip-qty" placeholder="500" required>
+            </div>
+            <!-- Lot -->
+            <div class="col-md-6">
+                <label class="form-label">Lot <span class="req-star text-danger ms-1">*</span></label>
+                <input type="text" class="form-control" name="stock_count_wip_lot" id="c-wip-lot" placeholder="26D-32" required>
+            </div>
+            <!-- MO -->
+            <div class="col-md-6">
+                <label class="form-label">MO</label>
+                <input type="text" class="form-control" name="stock_count_wip_mo" id="c-wip-mo" placeholder="TP01/SFP/00028">
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<!-- Edit Modal -->
+<data-modal id="editWipModal" title="Edit Stock Count WIP" size="modal-lg" mode="update">
+    <form id="editWipForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="stock_count_wip_id" id="e-wip-id">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Tag <span class="req-star text-danger ms-1">*</span></label>
+                <div class="input-group">
+                    <input type="number" class="form-control" name="stock_count_wip_tag" id="e-wip-tag" placeholder="153" required>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-wip-tag')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Item <span class="req-star text-danger ms-1">*</span></label>
+                <input type="text" class="form-control" name="stock_count_wip_item" id="e-wip-item" placeholder="FW08164A0-I_TP1" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Qty <span class="req-star text-danger ms-1">*</span></label>
+                <input type="number" class="form-control" name="stock_count_wip_qty" id="e-wip-qty" placeholder="500" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Lot <span class="req-star text-danger ms-1">*</span></label>
+                <input type="text" class="form-control" name="stock_count_wip_lot" id="e-wip-lot" placeholder="26D-32" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">MO</label>
+                <input type="text" class="form-control" name="stock_count_wip_mo" id="e-wip-mo" placeholder="TP01/SFP/00028">
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<!-- Scanner overlay -->
+<div id="scannerOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:9999;">
+    <div style="position:relative; max-width:500px; margin:40px auto; padding:20px;">
+        <button type="button" onclick="stopScanner()" style="position:absolute; top:10px; right:10px; background:#e74c3c; color:white; border:none; border-radius:50%; width:40px; height:40px; font-size:20px; cursor:pointer; z-index:10000;">✕</button>
+        <p style="color:white; text-align:center; margin-bottom:10px; font-size:16px;">Scan Barcode / QR Code</p>
+        <div id="scanner-reader" style="width:100%;"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script>
+        let _scanner = null;
+        let _scanTarget = null;
+
+        async function scanTo(targetId) {
+            _scanTarget = targetId;
+
+            if (_scanner) {
+                try { await _scanner.stop(); } catch (e) {}
+                try { _scanner.clear(); } catch (e) {}
+                _scanner = null;
+            }
+
+            document.getElementById('scannerOverlay').style.display = 'block';
+            _scanner = new Html5Qrcode('scanner-reader');
+
+            _scanner.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 300, height: 100 } },
+                (text) => {
+                    const target = _scanTarget;
+                    stopScanner();
+
+                    if (target === 'c-scan-others') {
+                        parseScanOthers(text);
+                    } else {
+                        document.getElementById(target).value = text.toUpperCase();
+                    }
+                },
+                () => {}
+            ).then(() => {
+                try {
+                    const video = document.querySelector('#scanner-reader video');
+                    if (!video || !video.srcObject) return;
+                    const track = video.srcObject.getVideoTracks()[0];
+                    if (!track || !track.getCapabilities) return;
+                    const caps = track.getCapabilities();
+                    if (!caps.zoom) return;
+                    const zoom = Math.min(2.2, caps.zoom.max);
+                    track.applyConstraints({ advanced: [{ zoom }] });
+                } catch (e) {}
+            }).catch(() => {
+                stopScanner();
+                Swal.fire({
+                    icon: 'error', title: 'Cannot open camera',
+                    didOpen: () => { document.querySelector('.swal2-container').style.zIndex = '99999'; }
+                });
+            });
+        }
+
+        function stopScanner() {
+            document.getElementById('scannerOverlay').style.display = 'none';
+            if (_scanner) {
+                const s = _scanner;
+                _scanner = null;
+                s.stop().then(() => s.clear()).catch(() => { try { s.clear(); } catch (e) {} });
+            }
+        }
+
+        function parseScanOthers(text) {
+            document.getElementById('c-scan-others').value = text;
+            const parts = text.split('|');
+            document.getElementById('c-wip-mo').value   = (parts[0] ?? '').trim().toUpperCase();
+            document.getElementById('c-wip-item').value = (parts[1] ?? '').trim().toUpperCase();
+            document.getElementById('c-wip-qty').value  = Math.trunc(parseFloat(parts[2] ?? '0')) || '';
+            document.getElementById('c-wip-lot').value  = (parts[3] ?? '').trim().toUpperCase();
+        }
+
+        // Mode toggle: show/hide scan-others field
+        document.querySelectorAll('input[name="wipMode"]').forEach(radio => {
+            radio.addEventListener('change', function () {
+                const isNew = this.value === 'new';
+                document.getElementById('c-scan-others-wrap').style.display = isNew ? '' : 'none';
+                if (!isNew) {
+                    document.getElementById('c-scan-others').value = '';
+                }
+            });
+        });
+
+        // Uppercase on input for editable text fields
+        document.querySelectorAll('#createWipForm input:not([type=hidden]):not([readonly]):not([type=number]):not([type=radio]), #editWipForm input:not([type=hidden]):not([readonly]):not([type=number])').forEach(input => {
+            input.addEventListener('input', function () {
+                const pos = this.selectionStart;
+                this.value = this.value.toUpperCase();
+                this.setSelectionRange(pos, pos);
+            });
+        });
+
+        function renderWipRow(item) {
+            return `<td>${item.stock_count_wip_tag ?? '-'}</td>
+                    <td>${item.stock_count_wip_item ?? '-'}</td>
+                    <td>${item.stock_count_wip_qty ?? '-'}</td>
+                    <td>${item.stock_count_wip_lot ?? '-'}</td>
+                    <td>${item.stock_count_wip_mo ?? '-'}</td>
+                    <td>${item.created_by ?? '-'}</td>
+                    <td>${item.created_date ?? '-'}</td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 edit-btn"
+                                data-id="${item.stock_count_wip_id}"
+                                data-tag="${item.stock_count_wip_tag ?? ''}"
+                                data-item="${item.stock_count_wip_item ?? ''}"
+                                data-qty="${item.stock_count_wip_qty ?? ''}"
+                                data-lot="${item.stock_count_wip_lot ?? ''}"
+                                data-mo="${item.stock_count_wip_mo ?? ''}">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                    </td>`;
+        }
+
+        function getFilterParams() {
+            const p = {};
+            const tag = document.getElementById('f-tag').value.trim();
+            const item = document.getElementById('f-item').value.trim();
+            const lot = document.getElementById('f-lot').value.trim();
+            const mo = document.getElementById('f-mo').value.trim();
+            const createdBy = document.getElementById('f-created-by').value.trim();
+            const dateFrom = document.getElementById('f-date-from').value;
+            const dateTo = document.getElementById('f-date-to').value;
+            if (tag) p.tag = tag;
+            if (item) p.item = item;
+            if (lot) p.lot = lot;
+            if (mo) p.mo = mo;
+            if (createdBy) p.createdBy = createdBy;
+            if (dateFrom) p.dateFrom = dateFrom;
+            if (dateTo) p.dateTo = dateTo;
+            return p;
+        }
+
+        document.getElementById('f-apply').addEventListener('click', () => stockCountWipTable_reload(getFilterParams()));
+        document.getElementById('f-clear').addEventListener('click', () => {
+            ['f-tag','f-item','f-lot','f-mo','f-created-by','f-date-from','f-date-to']
+                .forEach(id => document.getElementById(id).value = '');
+            stockCountWipTable_reload({});
+        });
+
+        const urls = {
+            create: '@Url.Action("CreateStockCountWip", "StockCountWip")',
+            update: '@Url.Action("UpdateStockCountWip", "StockCountWip")'
+        };
+
+        function submitForm(formId, url, modalId) {
+            const form = document.getElementById(formId);
+            if (!form.checkValidity()) { form.reportValidity(); return; }
+            const saveBtn = document.getElementById(`${modalId}SaveBtn`);
+            saveBtn.disabled = true;
+            $.ajax({
+                url, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                success: res => {
+                    if (res.success) {
+                        bootstrap.Modal.getInstance(document.getElementById(modalId)).hide();
+                        Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 1000, showConfirmButton: false })
+                            .then(() => stockCountWipTable_reload());
+                    } else {
+                        saveBtn.disabled = false;
+                        Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                    }
+                },
+                error: () => {
+                    saveBtn.disabled = false;
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
+                }
+            });
+        }
+
+        ['createWipModal', 'editWipModal'].forEach(id => {
+            document.getElementById(id).addEventListener('hidden.bs.modal', () => {
+                document.getElementById(`${id}SaveBtn`).disabled = false;
+                if (id === 'createWipModal') {
+                    document.getElementById('createWipForm').reset();
+                    document.getElementById('c-scan-others').value = '';
+                    document.getElementById('c-scan-others-wrap').style.display = '';
+                }
+            });
+        });
+
+        document.getElementById('createWipModalSaveBtn').addEventListener('click', () => submitForm('createWipForm', urls.create, 'createWipModal'));
+
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('.edit-btn');
+            if (!btn) return;
+            document.getElementById('e-wip-id').value   = btn.dataset.id;
+            document.getElementById('e-wip-tag').value  = btn.dataset.tag;
+            document.getElementById('e-wip-item').value = btn.dataset.item;
+            document.getElementById('e-wip-qty').value  = btn.dataset.qty;
+            document.getElementById('e-wip-lot').value  = btn.dataset.lot;
+            document.getElementById('e-wip-mo').value   = btn.dataset.mo;
+            new bootstrap.Modal(document.getElementById('editWipModal')).show();
+        });
+
+        document.getElementById('editWipModalSaveBtn').addEventListener('click', () => submitForm('editWipForm', urls.update, 'editWipModal'));
+
+        async function exportExcel() {
+            const params = new URLSearchParams({ ...getFilterParams(), page: 1, pageSize: 99999 });
+            const res = await fetch(`/StockCountWip/StockCountWipDatatable?${params}`);
+            const json = await res.json();
+            if (!json.success || !json.data.length) {
+                Swal.fire({ icon: 'warning', title: 'No data to export', timer: 1500, showConfirmButton: false });
+                return;
+            }
+
+            const headers = ['Tag', 'Item', 'Qty', 'Lot', 'MO', 'Created By', 'Created Date'];
+            const rows = [headers, ...json.data.map(r => [
+                r.stock_count_wip_tag ?? '',
+                r.stock_count_wip_item ?? '',
+                r.stock_count_wip_qty ?? '',
+                r.stock_count_wip_lot ?? '',
+                r.stock_count_wip_mo ?? '',
+                r.created_by ?? '',
+                r.created_date_raw ?? ''
+            ])];
+
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [8, 22, 8, 12, 22, 20, 20].map(w => ({ wch: w }));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Stock Count WIP');
+            XLSX.writeFile(wb, `StockCountWip_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+    </script>
+}
