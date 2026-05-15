@@ -96,7 +96,10 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Qty</label>
-                <input type="number" class="form-control" name="stock_count_qty" id="c-qty" placeholder="500">
+                <div class="input-group">
+                    <input type="number" class="form-control" name="stock_count_qty" id="c-qty" placeholder="500">
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-qty')">📷</button>
+                </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Box Qty</label>
@@ -157,7 +160,10 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Qty</label>
-                <input type="number" class="form-control" name="stock_count_qty" id="e-qty" placeholder="500">
+                <div class="input-group">
+                    <input type="number" class="form-control" name="stock_count_qty" id="e-qty" placeholder="500">
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-qty')">📷</button>
+                </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Box Qty</label>
@@ -384,9 +390,12 @@
                 if (id === 'createModal') {
                     document.getElementById('createForm').reset();
                     document.getElementById('c-part-name').value = '';
+                    document.getElementById('c-default-code').value = 'FG-0000';
                 }
             });
         });
+
+        document.getElementById('c-default-code').value = 'FG-0000';
 
         document.getElementById('createModalSaveBtn').addEventListener('click', () => submitForm('createForm', urls.create, 'createModal'));
 
