@@ -367,6 +367,8 @@
         function submitForm(formId, url, modalId) {
             const form = document.getElementById(formId);
             if (!form.checkValidity()) { form.reportValidity(); return; }
+            const saveBtn = document.getElementById(`${modalId}SaveBtn`);
+            saveBtn.disabled = true;
             $.ajax({
                 url, type: 'POST', data: new FormData(form), processData: false, contentType: false,
                 success: res => {
@@ -375,10 +377,14 @@
                         Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 1000, showConfirmButton: false })
                             .then(() => stockCountTable_reload());
                     } else {
+                        saveBtn.disabled = false;
                         Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
                     }
                 },
-                error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' })
+                error: () => {
+                    saveBtn.disabled = false;
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
+                }
             });
         }
 
@@ -412,6 +418,7 @@
                 document.querySelectorAll(`#${id} .btn-warning`).forEach(btn => {
                     btn.classList.replace('btn-warning', 'btn-outline-secondary');
                 });
+                document.getElementById(`${id}SaveBtn`).disabled = false;
                 if (id === 'createModal') {
                     document.getElementById('createForm').reset();
                     document.getElementById('c-part-name').value = '';
