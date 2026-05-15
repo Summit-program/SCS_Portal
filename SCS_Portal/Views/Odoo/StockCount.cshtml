@@ -1,0 +1,476 @@
+@addTagHelper *, SCS_Portal
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Stock Count</h4>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">
+        <i class="bi bi-plus-circle me-1"></i> Add Record
+    </button>
+</div>
+
+<div class="row g-2 mb-2">
+    <div class="col-6 col-md"><input type="number" id="f-tag" class="form-control form-control-sm" placeholder="Tag"></div>
+    <div class="col-6 col-md"><input type="text" id="f-fg" class="form-control form-control-sm" placeholder="FG Code"></div>
+    <div class="col-6 col-md"><input type="text" id="f-part" class="form-control form-control-sm" placeholder="Part Name"></div>
+    <div class="col-6 col-md"><input type="text" id="f-location" class="form-control form-control-sm" placeholder="Location"></div>
+    <div class="col-6 col-md"><input type="text" id="f-lot" class="form-control form-control-sm" placeholder="Lot"></div>
+    <div class="col-6 col-md"><input type="text" id="f-created-by" class="form-control form-control-sm" placeholder="Created By"></div>
+    <div class="col-6 col-md">
+        <div class="input-group input-group-sm">
+            <span class="input-group-text">From</span>
+            <input type="date" id="f-date-from" class="form-control form-control-sm">
+        </div>
+    </div>
+    <div class="col-6 col-md">
+        <div class="input-group input-group-sm">
+            <span class="input-group-text">To</span>
+            <input type="date" id="f-date-to" class="form-control form-control-sm">
+        </div>
+    </div>
+</div>
+<div class="d-flex justify-content-center gap-2 mb-3">
+    <button class="btn btn-primary btn-sm px-4" id="f-apply">Apply</button>
+    <button class="btn btn-outline-secondary btn-sm px-4" id="f-clear">Clear</button>
+    <button class="btn btn-success btn-sm px-4" onclick="exportExcel()"><i class="bi bi-file-earmark-excel-fill me-1"></i>Export</button>
+</div>
+
+<datatable-server id="stockCountTable"
+                  api-url="/StockCount/StockCountDatatable"
+                  api-params='{}'
+                  columns="Tag:stock_count_tag, FG Code:stock_count_default_code, Part Name:stock_count_part_name, Location:stock_count_location, Lot:stock_count_lot, Qty:stock_count_qty, Box Qty:stock_count_box_qty, Sum Qty, Pkg Type:stock_count_package_type, Size:stock_count_size, Color:stock_count_color, Created By:created_by, Created Date:created_date, Edit"
+                  row-template="renderStockCountRow"
+                  page-size="10"
+                  enable-search="false">
+</datatable-server>
+
+<data-modal id="createModal" title="Add Stock Count" size="modal-lg" mode="create">
+    <form id="createForm">
+        @Html.AntiForgeryToken()
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Tag</label>
+                <div class="input-group input-group-sm">
+                    <input type="number" class="form-control scan-input" name="stock_count_tag" id="c-tag" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-tag', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-tag')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">FG Code</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_default_code" id="c-default-code" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-default-code', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-default-code')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Part Name <small class="text-muted">(auto)</small></label>
+                <input type="text" class="form-control form-control-sm" name="stock_count_part_name" id="c-part-name" readonly>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Location</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_location" id="c-location" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-location', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-location')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Lot</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_lot" id="c-lot" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-lot', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-lot')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Qty</label>
+                <div class="input-group input-group-sm">
+                    <input type="number" class="form-control scan-input" name="stock_count_qty" id="c-qty" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-qty', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-qty')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Box Qty</label>
+                <input type="number" class="form-control form-control-sm" name="stock_count_box_qty" id="c-box-qty">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Package Type</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_package_type" id="c-package-type" maxlength="2" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-package-type', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-package-type')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Size</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_size" id="c-size" maxlength="1" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-size', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-size')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Color</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_color" id="c-color" maxlength="2" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-color', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-color')">📷</button>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editModal" title="Edit Stock Count" size="modal-lg" mode="update">
+    <form id="editForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="stock_count_id" id="e-id">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Tag</label>
+                <div class="input-group input-group-sm">
+                    <input type="number" class="form-control scan-input" name="stock_count_tag" id="e-tag" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-tag', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-tag')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">FG Code</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_default_code" id="e-default-code" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-default-code', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-default-code')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Part Name</label>
+                <input type="text" class="form-control form-control-sm" name="stock_count_part_name" id="e-part-name">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Location</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_location" id="e-location" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-location', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-location')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Lot</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_lot" id="e-lot" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-lot', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-lot')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Qty</label>
+                <div class="input-group input-group-sm">
+                    <input type="number" class="form-control scan-input" name="stock_count_qty" id="e-qty" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-qty', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-qty')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Box Qty</label>
+                <input type="number" class="form-control form-control-sm" name="stock_count_box_qty" id="e-box-qty">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Package Type</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_package_type" id="e-package-type" maxlength="2" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-package-type', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-package-type')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Size</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_size" id="e-size" maxlength="1" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-size', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-size')">📷</button>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Color</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control scan-input" name="stock_count_color" id="e-color" maxlength="2" readonly>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-color', this)">⌨️</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-color')">📷</button>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<!-- Scanner overlay -->
+<div id="scannerOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:9999;">
+    <div style="position:relative; max-width:500px; margin:40px auto; padding:20px;">
+        <button type="button" onclick="stopScanner()" style="position:absolute; top:10px; right:10px; background:#e74c3c; color:white; border:none; border-radius:50%; width:40px; height:40px; font-size:20px; cursor:pointer; z-index:10000;">✕</button>
+        <p style="color:white; text-align:center; margin-bottom:10px; font-size:16px;">Scan Barcode / QR Code</p>
+        <div id="scanner-reader" style="width:100%;"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script>
+        let _scanner = null;
+        let _scanTarget = null;
+
+        async function scanTo(targetId) {
+            _scanTarget = targetId;
+
+            if (_scanner) {
+                try { await _scanner.stop(); } catch (e) {}
+                try { _scanner.clear(); } catch (e) {}
+                _scanner = null;
+            }
+
+            document.getElementById('scannerOverlay').style.display = 'block';
+            _scanner = new Html5Qrcode('scanner-reader');
+
+            _scanner.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 300, height: 100 } },
+                (text) => {
+                    const target = _scanTarget;
+                    let val = text.toUpperCase();
+                    if (target.includes('location')) val = val.replace(/-/g, '/');
+                    document.getElementById(target).value = val;
+                    stopScanner();
+                    if (target === 'c-default-code' || target === 'e-default-code') lookupOdooProduct(text);
+                },
+                () => {}
+            ).then(() => {
+                try {
+                    const video = document.querySelector('#scanner-reader video');
+                    if (!video || !video.srcObject) return;
+                    const track = video.srcObject.getVideoTracks()[0];
+                    if (!track || !track.getCapabilities) return;
+                    const caps = track.getCapabilities();
+                    if (!caps.zoom) return;
+                    const zoom = Math.min(2.2, caps.zoom.max);
+                    track.applyConstraints({ advanced: [{ zoom }] });
+                } catch (e) {}
+            }).catch(() => {
+                stopScanner();
+                Swal.fire({
+                    icon: 'error', title: 'Cannot open camera',
+                    didOpen: () => { document.querySelector('.swal2-container').style.zIndex = '99999'; }
+                });
+            });
+        }
+
+        function stopScanner() {
+            document.getElementById('scannerOverlay').style.display = 'none';
+            if (_scanner) {
+                const s = _scanner;
+                _scanner = null;
+                s.stop().then(() => s.clear()).catch(() => { try { s.clear(); } catch (e) {} });
+            }
+        }
+
+        function toggleKeyboard(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (input.readOnly) {
+                input.readOnly = false;
+                input.focus();
+                btn.classList.replace('btn-outline-secondary', 'btn-warning');
+            } else {
+                input.readOnly = true;
+                btn.classList.replace('btn-warning', 'btn-outline-secondary');
+            }
+        }
+
+        function lookupOdooProduct(code) {
+            if (!code) return;
+            const partInput = document.getElementById('c-part-name');
+            partInput.value = '';
+            partInput.placeholder = 'Searching...';
+            fetch(`/StockCount/GetOdooProduct?code=${encodeURIComponent(code)}`)
+                .then(r => r.json())
+                .then(res => {
+                    partInput.placeholder = 'Part Name';
+                    if (res.success) partInput.value = res.part_name;
+                    else Swal.fire({ icon: 'warning', title: 'Not found', text: res.message, timer: 2000, showConfirmButton: false });
+                })
+                .catch(() => { partInput.placeholder = 'Part Name'; });
+        }
+
+        function renderStockCountRow(item) {
+            return `<td>${item.stock_count_tag ?? '-'}</td>
+                    <td>${item.stock_count_default_code ?? '-'}</td>
+                    <td>${item.stock_count_part_name ?? '-'}</td>
+                    <td>${item.stock_count_location ?? '-'}</td>
+                    <td>${item.stock_count_lot ?? '-'}</td>
+                    <td>${item.stock_count_qty ?? '-'}</td>
+                    <td>${item.stock_count_box_qty ?? '-'}</td>
+                    <td>${(item.stock_count_qty != null && item.stock_count_box_qty != null) ? item.stock_count_qty * item.stock_count_box_qty : '-'}</td>
+                    <td>${item.stock_count_package_type ?? '-'}</td>
+                    <td>${item.stock_count_size ?? '-'}</td>
+                    <td>${item.stock_count_color ?? '-'}</td>
+                    <td>${item.created_by ?? '-'}</td>
+                    <td>${item.created_date ?? '-'}</td>
+                    <td>
+                        <button class="border-0 bg-transparent p-0 edit-btn"
+                                data-id="${item.stock_count_id}"
+                                data-tag="${item.stock_count_tag ?? ''}"
+                                data-default-code="${item.stock_count_default_code ?? ''}"
+                                data-part-name="${item.stock_count_part_name ?? ''}"
+                                data-location="${item.stock_count_location ?? ''}"
+                                data-lot="${item.stock_count_lot ?? ''}"
+                                data-qty="${item.stock_count_qty ?? ''}"
+                                data-box-qty="${item.stock_count_box_qty ?? ''}"
+                                data-package-type="${item.stock_count_package_type ?? ''}"
+                                data-size="${item.stock_count_size ?? ''}"
+                                data-color="${item.stock_count_color ?? ''}">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                    </td>`;
+        }
+
+        function getFilterParams() {
+            const p = {};
+            const tag = document.getElementById('f-tag').value.trim();
+            const fg = document.getElementById('f-fg').value.trim();
+            const part = document.getElementById('f-part').value.trim();
+            const location = document.getElementById('f-location').value.trim();
+            const lot = document.getElementById('f-lot').value.trim();
+            const createdBy = document.getElementById('f-created-by').value.trim();
+            const dateFrom = document.getElementById('f-date-from').value;
+            const dateTo = document.getElementById('f-date-to').value;
+            if (tag) p.tag = tag;
+            if (fg) p.defaultCode = fg;
+            if (part) p.partName = part;
+            if (location) p.location = location;
+            if (lot) p.lot = lot;
+            if (createdBy) p.createdBy = createdBy;
+            if (dateFrom) p.dateFrom = dateFrom;
+            if (dateTo) p.dateTo = dateTo;
+            return p;
+        }
+
+        document.getElementById('f-apply').addEventListener('click', () => stockCountTable_reload(getFilterParams()));
+        document.getElementById('f-clear').addEventListener('click', () => {
+            ['f-tag','f-fg','f-part','f-location','f-lot','f-created-by','f-date-from','f-date-to']
+                .forEach(id => document.getElementById(id).value = '');
+            stockCountTable_reload({});
+        });
+
+        const urls = {
+            create: '@Url.Action("CreateStockCount", "StockCount")',
+            update: '@Url.Action("UpdateStockCount", "StockCount")'
+        };
+
+        function submitForm(formId, url, modalId) {
+            const form = document.getElementById(formId);
+            if (!form.checkValidity()) { form.reportValidity(); return; }
+            $.ajax({
+                url, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                success: res => {
+                    if (res.success) {
+                        bootstrap.Modal.getInstance(document.getElementById(modalId)).hide();
+                        Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 1000, showConfirmButton: false })
+                            .then(() => stockCountTable_reload());
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                    }
+                },
+                error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' })
+            });
+        }
+
+        document.querySelectorAll('#createForm input:not([type=hidden]), #editForm input:not([type=hidden])').forEach(input => {
+            input.required = true;
+            const label = input.closest('[class^="col"]')?.querySelector('label');
+            if (label && !label.querySelector('.req-star')) {
+                label.insertAdjacentHTML('beforeend', '<span class="req-star text-danger ms-1">*</span>');
+            }
+        });
+
+        document.querySelectorAll('.scan-input').forEach(input => {
+            input.addEventListener('input', function () {
+                const pos = this.selectionStart;
+                this.value = this.value.toUpperCase();
+                if (this.id.includes('location')) this.value = this.value.replace(/-/g, '/');
+                this.setSelectionRange(pos, pos);
+            });
+        });
+
+        document.getElementById('c-default-code').addEventListener('blur', function () {
+            if (!this.readOnly) lookupOdooProduct(this.value.trim());
+        });
+
+        // Reset scan inputs to readonly when modals close
+        ['createModal', 'editModal'].forEach(id => {
+            document.getElementById(id).addEventListener('hidden.bs.modal', () => {
+                document.querySelectorAll(`#${id} .scan-input`).forEach(input => {
+                    input.readOnly = true;
+                });
+                document.querySelectorAll(`#${id} .btn-warning`).forEach(btn => {
+                    btn.classList.replace('btn-warning', 'btn-outline-secondary');
+                });
+                if (id === 'createModal') {
+                    document.getElementById('createForm').reset();
+                    document.getElementById('c-part-name').value = '';
+                }
+            });
+        });
+
+        document.getElementById('createModalSaveBtn').addEventListener('click', () => submitForm('createForm', urls.create, 'createModal'));
+
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('.edit-btn');
+            if (!btn) return;
+            document.getElementById('e-id').value = btn.dataset.id;
+            document.getElementById('e-tag').value = btn.dataset.tag;
+            document.getElementById('e-default-code').value = btn.dataset.defaultCode;
+            document.getElementById('e-part-name').value = btn.dataset.partName;
+            document.getElementById('e-location').value = btn.dataset.location;
+            document.getElementById('e-lot').value = btn.dataset.lot;
+            document.getElementById('e-qty').value = btn.dataset.qty;
+            document.getElementById('e-box-qty').value = btn.dataset.boxQty;
+            document.getElementById('e-package-type').value = btn.dataset.packageType;
+            document.getElementById('e-size').value = btn.dataset.size;
+            document.getElementById('e-color').value = btn.dataset.color;
+            new bootstrap.Modal(document.getElementById('editModal')).show();
+        });
+
+        document.getElementById('editModalSaveBtn').addEventListener('click', () => submitForm('editForm', urls.update, 'editModal'));
+
+        async function exportExcel() {
+            const params = new URLSearchParams({ ...getFilterParams(), page: 1, pageSize: 99999 });
+            const res = await fetch(`/StockCount/StockCountDatatable?${params}`);
+            const json = await res.json();
+            if (!json.success || !json.data.length) {
+                Swal.fire({ icon: 'warning', title: 'No data to export', timer: 1500, showConfirmButton: false });
+                return;
+            }
+
+            const headers = ['Tag', 'FG Code', 'Part Name', 'Location', 'Lot', 'Qty', 'Box Qty', 'Sum Qty', 'Pkg Type', 'Size', 'Color', 'Created By', 'Created Date'];
+            const rows = [headers, ...json.data.map(r => [
+                r.stock_count_tag ?? '',
+                r.stock_count_default_code ?? '',
+                r.stock_count_part_name ?? '',
+                r.stock_count_location ?? '',
+                r.stock_count_lot ?? '',
+                r.stock_count_qty ?? '',
+                r.stock_count_box_qty ?? '',
+                (r.stock_count_qty != null && r.stock_count_box_qty != null) ? r.stock_count_qty * r.stock_count_box_qty : '',
+                r.stock_count_package_type ?? '',
+                r.stock_count_size ?? '',
+                r.stock_count_color ?? '',
+                r.created_by ?? '',
+                r.created_date_raw ?? ''
+            ])];
+
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [8, 14, 30, 14, 14, 8, 8, 8, 10, 6, 6, 18, 18].map(w => ({ wch: w }));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Stock Count');
+            XLSX.writeFile(wb, `StockCount_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+    </script>
+}
