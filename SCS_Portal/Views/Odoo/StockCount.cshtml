@@ -3,6 +3,17 @@
     @@media (max-width: 768px) {
         #stockCountTable-wrapper .data-card .card-row:last-child { display: none; }
     }
+    #createModal .form-label, #editModal .form-label {
+        font-size: 1.2rem;
+        font-weight: 500;
+    }
+    #createModal input, #editModal input {
+        font-size: 18px !important;
+    }
+    #createModal input::placeholder, #editModal input::placeholder {
+        color: #adb5bd;
+        opacity: 1;
+    }
 </style>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -53,75 +64,55 @@
         <div class="row g-3">
             <div class="col-md-4">
                 <label class="form-label">Tag</label>
-                <div class="input-group input-group-sm">
-                    <input type="number" class="form-control scan-input" name="stock_count_tag" id="c-tag" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-tag', this)">⌨️</button>
+                <div class="input-group">
+                    <input type="number" class="form-control" name="stock_count_tag" id="c-tag" placeholder="1">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-tag')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">FG Code</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_default_code" id="c-default-code" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-default-code', this)">⌨️</button>
+                <div class="input-group">
+                    <input type="text" class="form-control" name="stock_count_default_code" id="c-default-code" placeholder="FG-0000001">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-default-code')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Part Name <small class="text-muted">(auto)</small></label>
-                <input type="text" class="form-control form-control-sm" name="stock_count_part_name" id="c-part-name" readonly>
+                <input type="text" class="form-control" name="stock_count_part_name" id="c-part-name" readonly>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Location</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_location" id="c-location" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-location', this)">⌨️</button>
+                <div class="input-group">
+                    <input type="text" class="form-control" name="stock_count_location" id="c-location" placeholder="L01/01">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-location')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Lot</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_lot" id="c-lot" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-lot', this)">⌨️</button>
+                <div class="input-group">
+                    <input type="text" class="form-control" name="stock_count_lot" id="c-lot" placeholder="26EA001">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-lot')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Qty</label>
-                <div class="input-group input-group-sm">
-                    <input type="number" class="form-control scan-input" name="stock_count_qty" id="c-qty" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-qty', this)">⌨️</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-qty')">📷</button>
-                </div>
+                <input type="number" class="form-control" name="stock_count_qty" id="c-qty" placeholder="500">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Box Qty</label>
-                <input type="number" class="form-control form-control-sm" name="stock_count_box_qty" id="c-box-qty">
+                <input type="number" class="form-control" name="stock_count_box_qty" id="c-box-qty" placeholder="10">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Package Type</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_package_type" id="c-package-type" maxlength="2" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-package-type', this)">⌨️</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-package-type')">📷</button>
-                </div>
+                <input type="text" class="form-control" name="stock_count_package_type" id="c-package-type" maxlength="2" placeholder="C1">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Size</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_size" id="c-size" maxlength="1" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-size', this)">⌨️</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-size')">📷</button>
-                </div>
+                <input type="text" class="form-control" name="stock_count_size" id="c-size" maxlength="1" placeholder="M">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Color</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_color" id="c-color" maxlength="2" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('c-color', this)">⌨️</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-color')">📷</button>
-                </div>
+                <input type="text" class="form-control" name="stock_count_color" id="c-color" maxlength="2" placeholder="BN">
             </div>
         </div>
     </form>
@@ -134,75 +125,55 @@
         <div class="row g-3">
             <div class="col-md-4">
                 <label class="form-label">Tag</label>
-                <div class="input-group input-group-sm">
-                    <input type="number" class="form-control scan-input" name="stock_count_tag" id="e-tag" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-tag', this)">⌨️</button>
+                <div class="input-group">
+                    <input type="number" class="form-control" name="stock_count_tag" id="e-tag" placeholder="1">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-tag')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">FG Code</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_default_code" id="e-default-code" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-default-code', this)">⌨️</button>
+                <div class="input-group">
+                    <input type="text" class="form-control" name="stock_count_default_code" id="e-default-code" placeholder="FG-0000001">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-default-code')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Part Name</label>
-                <input type="text" class="form-control form-control-sm" name="stock_count_part_name" id="e-part-name">
+                <input type="text" class="form-control" name="stock_count_part_name" id="e-part-name">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Location</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_location" id="e-location" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-location', this)">⌨️</button>
+                <div class="input-group">
+                    <input type="text" class="form-control" name="stock_count_location" id="e-location" placeholder="L01/01">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-location')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Lot</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_lot" id="e-lot" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-lot', this)">⌨️</button>
+                <div class="input-group">
+                    <input type="text" class="form-control" name="stock_count_lot" id="e-lot" placeholder="26EA001">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-lot')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Qty</label>
-                <div class="input-group input-group-sm">
-                    <input type="number" class="form-control scan-input" name="stock_count_qty" id="e-qty" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-qty', this)">⌨️</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-qty')">📷</button>
-                </div>
+                <input type="number" class="form-control" name="stock_count_qty" id="e-qty" placeholder="500">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Box Qty</label>
-                <input type="number" class="form-control form-control-sm" name="stock_count_box_qty" id="e-box-qty">
+                <input type="number" class="form-control" name="stock_count_box_qty" id="e-box-qty" placeholder="10">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Package Type</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_package_type" id="e-package-type" maxlength="2" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-package-type', this)">⌨️</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-package-type')">📷</button>
-                </div>
+                <input type="text" class="form-control" name="stock_count_package_type" id="e-package-type" maxlength="2" placeholder="C1">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Size</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_size" id="e-size" maxlength="1" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-size', this)">⌨️</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-size')">📷</button>
-                </div>
+                <input type="text" class="form-control" name="stock_count_size" id="e-size" maxlength="1" placeholder="M">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Color</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scan-input" name="stock_count_color" id="e-color" maxlength="2" readonly>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleKeyboard('e-color', this)">⌨️</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-color')">📷</button>
-                </div>
+                <input type="text" class="form-control" name="stock_count_color" id="e-color" maxlength="2" placeholder="BN">
             </div>
         </div>
     </form>
@@ -245,7 +216,8 @@
                     if (target.includes('location')) val = val.replace(/-/g, '/');
                     document.getElementById(target).value = val;
                     stopScanner();
-                    if (target === 'c-default-code' || target === 'e-default-code') lookupOdooProduct(text);
+                    if (target === 'c-default-code') lookupOdooProduct(val, 'c');
+                    if (target === 'e-default-code') lookupOdooProduct(val, 'e');
                 },
                 () => {}
             ).then(() => {
@@ -277,21 +249,9 @@
             }
         }
 
-        function toggleKeyboard(inputId, btn) {
-            const input = document.getElementById(inputId);
-            if (input.readOnly) {
-                input.readOnly = false;
-                input.focus();
-                btn.classList.replace('btn-outline-secondary', 'btn-warning');
-            } else {
-                input.readOnly = true;
-                btn.classList.replace('btn-warning', 'btn-outline-secondary');
-            }
-        }
-
-        function lookupOdooProduct(code) {
+        function lookupOdooProduct(code, prefix) {
             if (!code) return;
-            const partInput = document.getElementById('c-part-name');
+            const partInput = document.getElementById(`${prefix}-part-name`);
             partInput.value = '';
             partInput.placeholder = 'Searching...';
             fetch(`/StockCount/GetOdooProduct?code=${encodeURIComponent(code)}`)
@@ -394,6 +354,7 @@
         }
 
         document.querySelectorAll('#createForm input:not([type=hidden]), #editForm input:not([type=hidden])').forEach(input => {
+            if (input.readOnly) return;
             input.required = true;
             const label = input.closest('[class^="col"]')?.querySelector('label');
             if (label && !label.querySelector('.req-star')) {
@@ -401,28 +362,24 @@
             }
         });
 
-        document.querySelectorAll('.scan-input').forEach(input => {
+        document.querySelectorAll('#createForm input:not([type=hidden]):not([readonly]), #editForm input:not([type=hidden]):not([readonly])').forEach(input => {
             input.addEventListener('input', function () {
                 const pos = this.selectionStart;
                 this.value = this.value.toUpperCase();
-                if (this.id.includes('location')) this.value = this.value.replace(/-/g, '/');
                 this.setSelectionRange(pos, pos);
             });
         });
 
         document.getElementById('c-default-code').addEventListener('blur', function () {
-            if (!this.readOnly) lookupOdooProduct(this.value.trim());
+            lookupOdooProduct(this.value.trim(), 'c');
         });
 
-        // Reset scan inputs to readonly when modals close
+        document.getElementById('e-default-code').addEventListener('blur', function () {
+            lookupOdooProduct(this.value.trim(), 'e');
+        });
+
         ['createModal', 'editModal'].forEach(id => {
             document.getElementById(id).addEventListener('hidden.bs.modal', () => {
-                document.querySelectorAll(`#${id} .scan-input`).forEach(input => {
-                    input.readOnly = true;
-                });
-                document.querySelectorAll(`#${id} .btn-warning`).forEach(btn => {
-                    btn.classList.replace('btn-warning', 'btn-outline-secondary');
-                });
                 document.getElementById(`${id}SaveBtn`).disabled = false;
                 if (id === 'createModal') {
                     document.getElementById('createForm').reset();
