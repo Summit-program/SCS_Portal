@@ -18,9 +18,14 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">Stock Count</h4>
-    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">
-        <i class="bi bi-plus-circle me-1"></i> Add Record
-    </button>
+    <div class="d-flex gap-2">
+        @*<a href="@Url.Action("StockCountImport", "StockCount")" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Excel
+        </a>*@
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">
+            <i class="bi bi-plus-circle me-1"></i> Add Record
+        </button>
+    </div>
 </div>
 
 <div class="row g-2 mb-2">
@@ -52,7 +57,7 @@
 <datatable-server id="stockCountTable"
                   api-url="/StockCount/StockCountDatatable"
                   api-params='{}'
-                  columns="Tag:stock_count_tag, FG Code:stock_count_default_code, Part Name:stock_count_part_name, Location:stock_count_location, Lot:stock_count_lot, Qty:stock_count_qty, Box Qty:stock_count_box_qty, Sum Qty, Pkg Type:stock_count_package_type, Size:stock_count_size, Color:stock_count_color, Created By:created_by, Created Date:created_date, Edit"
+                  columns="Tag:stock_count_tag, FG Code:stock_count_default_code, Part Name:stock_count_part_name, Location:stock_count_location, Lot:stock_count_lot, Qty:stock_count_qty, Box Qty:stock_count_box_qty, Sum Qty, Leftover:stock_count_leftover, Pkg Type:stock_count_package_type, Size:stock_count_size, Color:stock_count_color, Created By:created_by, Created Date:created_date, Edit"
                   row-template="renderStockCountRow"
                   page-size="10"
                   enable-search="false">
@@ -117,6 +122,10 @@
                 <label class="form-label">Color</label>
                 <input type="text" class="form-control" name="stock_count_color" id="c-color" maxlength="2" placeholder="BN">
             </div>
+            <div class="col-md-4">
+                <label class="form-label">Leftover</label>
+                <input type="number" class="form-control optional" name="stock_count_leftover" id="c-leftover" placeholder="0">
+            </div>
         </div>
     </form>
 </data-modal>
@@ -180,6 +189,10 @@
             <div class="col-md-2">
                 <label class="form-label">Color</label>
                 <input type="text" class="form-control" name="stock_count_color" id="e-color" maxlength="2" placeholder="BN">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Leftover</label>
+                <input type="number" class="form-control" name="stock_count_leftover" id="e-leftover" placeholder="0">
             </div>
         </div>
     </form>
@@ -278,7 +291,8 @@
                     <td>${item.stock_count_lot ?? '-'}</td>
                     <td>${item.stock_count_qty ?? '-'}</td>
                     <td>${item.stock_count_box_qty ?? '-'}</td>
-                    <td>${(item.stock_count_qty != null && item.stock_count_box_qty != null) ? item.stock_count_qty * item.stock_count_box_qty : '-'}</td>
+                    <td>${(item.stock_count_qty != null && item.stock_count_box_qty != null) ? item.stock_count_qty * item.stock_count_box_qty + (item.stock_count_leftover ?? 0) : '-'}</td>
+                    <td>${item.stock_count_leftover ?? '-'}</td>
                     <td>${item.stock_count_package_type ?? '-'}</td>
                     <td>${item.stock_count_size ?? '-'}</td>
                     <td>${item.stock_count_color ?? '-'}</td>
@@ -296,7 +310,8 @@
                                 data-box-qty="${item.stock_count_box_qty ?? ''}"
                                 data-package-type="${item.stock_count_package_type ?? ''}"
                                 data-size="${item.stock_count_size ?? ''}"
-                                data-color="${item.stock_count_color ?? ''}">
+                                data-color="${item.stock_count_color ?? ''}"
+                                data-leftover="${item.stock_count_leftover ?? ''}">
                             <i class="bi bi-pencil-square text-primary"></i>
                         </button>
                     </td>`;
@@ -360,7 +375,7 @@
         }
 
         document.querySelectorAll('#createForm input:not([type=hidden]), #editForm input:not([type=hidden])').forEach(input => {
-            if (input.readOnly) return;
+            if (input.readOnly || input.classList.contains('optional')) return;
             input.required = true;
             const label = input.closest('[class^="col"]')?.querySelector('label');
             if (label && !label.querySelector('.req-star')) {
@@ -413,6 +428,7 @@
             document.getElementById('e-package-type').value = btn.dataset.packageType;
             document.getElementById('e-size').value = btn.dataset.size;
             document.getElementById('e-color').value = btn.dataset.color;
+            document.getElementById('e-leftover').value = btn.dataset.leftover;
             new bootstrap.Modal(document.getElementById('editModal')).show();
         });
 
@@ -427,7 +443,7 @@
                 return;
             }
 
-            const headers = ['Tag', 'FG Code', 'Part Name', 'Location', 'Lot', 'Qty', 'Box Qty', 'Sum Qty', 'Pkg Type', 'Size', 'Color', 'Created By', 'Created Date'];
+            const headers = ['Tag', 'FG Code', 'Part Name', 'Location', 'Lot', 'Qty', 'Box Qty', 'Sum Qty', 'Leftover', 'Pkg Type', 'Size', 'Color', 'Created By', 'Created Date'];
             const rows = [headers, ...json.data.map(r => [
                 r.stock_count_tag ?? '',
                 r.stock_count_default_code ?? '',
@@ -437,6 +453,7 @@
                 r.stock_count_qty ?? '',
                 r.stock_count_box_qty ?? '',
                 (r.stock_count_qty != null && r.stock_count_box_qty != null) ? r.stock_count_qty * r.stock_count_box_qty : '',
+                r.stock_count_leftover ?? '',
                 r.stock_count_package_type ?? '',
                 r.stock_count_size ?? '',
                 r.stock_count_color ?? '',
@@ -445,7 +462,7 @@
             ])];
 
             const ws = XLSX.utils.aoa_to_sheet(rows);
-            ws['!cols'] = [8, 14, 30, 14, 14, 8, 8, 8, 10, 6, 6, 18, 18].map(w => ({ wch: w }));
+            ws['!cols'] = [8, 14, 30, 14, 14, 8, 8, 8, 10, 10, 6, 6, 18, 18].map(w => ({ wch: w }));
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Stock Count');
             XLSX.writeFile(wb, `StockCount_${new Date().toISOString().slice(0,10)}.xlsx`);

@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
@@ -78,6 +79,7 @@ namespace SCS_Portal.Controllers
                     r.stock_count_package_type,
                     r.stock_count_size,
                     r.stock_count_color,
+                    r.stock_count_leftover,
                     r.created_by,
                     created_date = r.created_date.ToString("dd MMM yy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                     created_date_raw = r.created_date.ToString("yyyy-MM-dd HH:mm:ss")
@@ -161,6 +163,216 @@ namespace SCS_Portal.Controllers
             }
         }
 
+        public IActionResult StockCountImport()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            return View("~/Views/Odoo/StockCountImport.cshtml");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> PreviewImport(IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+                return Json(new { success = false, message = "No file uploaded." });
+
+            var parsed = new List<StockCountImportRow>();
+            try
+            {
+                using var stream = file.OpenReadStream();
+                using var wb = new XLWorkbook(stream);
+
+                foreach (var (sheetName, prefix) in new[] { ("FG", "FG"), ("PT", "PT") })
+                {
+                    if (!wb.Worksheets.Contains(sheetName)) continue;
+                    var ws = wb.Worksheet(sheetName);
+
+                    foreach (var row in ws.RowsUsed().Skip(1))
+                    {
+                        var partCodeStr = row.Cell(1).GetString().Trim();
+                        if (!int.TryParse(partCodeStr, out var partCode)) continue;
+
+                        var tagCell = row.Cell(11);
+                        var tag = tagCell.TryGetValue<int>(out var ti) ? ti
+                               : tagCell.TryGetValue<double>(out var td) ? (int)td : 0;
+                        if (tag == 0) continue;
+
+                        static int GetInt(IXLCell c) =>
+                            c.TryGetValue<int>(out var i) ? i :
+                            c.TryGetValue<double>(out var d) ? (int)d : 0;
+
+                        var leftoverRaw = row.Cell(12);
+                        int? leftover = leftoverRaw.TryGetValue<int>(out var li) ? li
+                                      : leftoverRaw.TryGetValue<double>(out var ld) ? (int)ld
+                                      : null;
+
+                        parsed.Add(new StockCountImportRow
+                        {
+                            Tag         = tag,
+                            DefaultCode = $"{prefix}-{partCode:D7}",
+                            Location    = row.Cell(3).GetString().Trim(),
+                            Lot         = row.Cell(4).GetString().Trim(),
+                            BoxQty      = GetInt(row.Cell(5)),
+                            Qty         = GetInt(row.Cell(6)),
+                            PackageType = row.Cell(8).GetString().Trim(),
+                            Size        = row.Cell(9).GetString().Trim(),
+                            Color       = row.Cell(10).GetString().Trim(),
+                            Sheet       = sheetName,
+                            Leftover    = leftover
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = $"Failed to read file: {ex.Message}" });
+            }
+
+            if (parsed.Count == 0)
+                return Json(new { success = false, message = "No valid rows found in file." });
+
+            // Check existing tags
+            var allTags = parsed.Select(r => r.Tag).Distinct().ToList();
+            var existingTags = (await _s1context.TrnStockCount
+                .Where(r => r.stock_count_tag.HasValue && allTags.Contains(r.stock_count_tag!.Value))
+                .Select(r => r.stock_count_tag!.Value)
+                .ToListAsync()).ToHashSet();
+
+            // Batch Odoo part name lookup
+            var codes = parsed.Select(r => r.DefaultCode).Distinct().ToList();
+            var partNames = await BatchFetchPartNamesAsync(codes);
+
+            var rows = parsed.Select((r, i) => new
+            {
+                rowNum      = i + 1,
+                r.Tag,
+                r.DefaultCode,
+                partName    = partNames.GetValueOrDefault(r.DefaultCode, ""),
+                partFound   = partNames.ContainsKey(r.DefaultCode),
+                r.Location,
+                r.Lot,
+                r.Qty,
+                r.BoxQty,
+                r.PackageType,
+                r.Size,
+                r.Color,
+                r.Sheet,
+                tagExists   = existingTags.Contains(r.Tag),
+                r.Leftover
+            }).ToList();
+
+            return Json(new { success = true, rows });
+        }
+
+        private async Task<Dictionary<string, string>> BatchFetchPartNamesAsync(List<string> codes)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (codes.Count == 0) return result;
+            try
+            {
+                var baseUrl  = _config["Odoo:BaseUrl"]!;
+                var db       = _config["Odoo:Db"]!;
+                var login    = _config["Odoo:Username"]!;
+                var password = _config["Odoo:Password"]!;
+                var client   = _httpClientFactory.CreateClient();
+
+                var authBody = JsonSerializer.Serialize(new {
+                    jsonrpc = "2.0", method = "call", id = 1,
+                    @params = new { db, login, password }
+                });
+                using var authReq = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/web/session/authenticate")
+                    { Content = new StringContent(authBody, Encoding.UTF8, "application/json") };
+                using var authResp = await client.SendAsync(authReq);
+                using var authDoc  = JsonDocument.Parse(await authResp.Content.ReadAsStringAsync());
+                var authResult = authDoc.RootElement.GetProperty("result");
+                if (!authResult.TryGetProperty("uid", out var uid) || uid.ValueKind == JsonValueKind.Null)
+                    return result;
+                var sessionId = authResult.TryGetProperty("session_id", out var si) ? si.GetString() : null;
+
+                var searchBody = JsonSerializer.Serialize(new {
+                    jsonrpc = "2.0", method = "call", id = 2,
+                    @params = new {
+                        model  = "product.template",
+                        method = "search_read",
+                        args   = new object[] {
+                            new object[] {
+                                new object[] { "default_code", "in", codes.ToArray() },
+                                new object[] { "scs_type", "=", "main_part" }
+                            }
+                        },
+                        kwargs = new { fields = new[] { "name", "default_code" }, limit = 0 }
+                    }
+                });
+                using var searchReq = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/web/dataset/call_kw")
+                    { Content = new StringContent(searchBody, Encoding.UTF8, "application/json") };
+                if (sessionId != null) searchReq.Headers.TryAddWithoutValidation("X-Openerp-Session-Id", sessionId);
+                using var searchResp = await client.SendAsync(searchReq);
+                using var searchDoc  = JsonDocument.Parse(await searchResp.Content.ReadAsStringAsync());
+
+                foreach (var rec in searchDoc.RootElement.GetProperty("result").EnumerateArray())
+                {
+                    var code = rec.TryGetProperty("default_code", out var dc) && dc.ValueKind == JsonValueKind.String ? dc.GetString() : null;
+                    var name = rec.TryGetProperty("name",         out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() : null;
+                    if (code != null && name != null) result[code] = name;
+                }
+            }
+            catch { /* return partial results on error */ }
+            return result;
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmImport(string rows)
+        {
+            try
+            {
+                var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+                if (string.IsNullOrEmpty(employeeId))
+                    return Json(new { success = false, message = "Session expired. Please login again." });
+
+                var rowList = JsonSerializer.Deserialize<List<StockCountImportRow>>(rows,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (rowList == null || rowList.Count == 0)
+                    return Json(new { success = false, message = "No rows to import." });
+
+                var allTags = rowList.Select(r => r.Tag).Distinct().ToList();
+                var existingTags = (await _s1context.TrnStockCount
+                    .Where(r => r.stock_count_tag.HasValue && allTags.Contains(r.stock_count_tag!.Value))
+                    .Select(r => r.stock_count_tag!.Value)
+                    .ToListAsync()).ToHashSet();
+
+                var newRows = rowList.Where(r => !existingTags.Contains(r.Tag)).ToList();
+                if (newRows.Count == 0)
+                    return Json(new { success = false, message = "All rows already exist. Nothing to import." });
+
+                var employeeName = await GetEmployeeNameAsync(employeeId);
+                var now = DateTimeHelper.NowUnspecified;
+
+                _s1context.TrnStockCount.AddRange(newRows.Select(r => new TrnStockCountModel
+                {
+                    stock_count_tag          = r.Tag,
+                    stock_count_default_code = r.DefaultCode,
+                    stock_count_part_name    = r.PartName,
+                    stock_count_location     = r.Location,
+                    stock_count_lot          = r.Lot,
+                    stock_count_qty          = r.Qty,
+                    stock_count_box_qty      = r.BoxQty,
+                    stock_count_package_type = r.PackageType,
+                    stock_count_size         = r.Size,
+                    stock_count_color        = r.Color,
+                    stock_count_leftover     = r.Leftover,
+                    created_by   = employeeName,
+                    created_date = now
+                }));
+                await _s1context.SaveChangesAsync();
+
+                return Json(new { success = true, imported = newRows.Count, skipped = rowList.Count - newRows.Count });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateStockCount(TrnStockCountModel req)
@@ -184,9 +396,10 @@ namespace SCS_Portal.Controllers
                     stock_count_qty = req.stock_count_qty,
                     stock_count_box_qty = req.stock_count_box_qty,
                     stock_count_package_type = req.stock_count_package_type,
-                    stock_count_size = req.stock_count_size,
-                    stock_count_color = req.stock_count_color,
-                    created_by = await GetEmployeeNameAsync(employeeId),
+                    stock_count_size         = req.stock_count_size,
+                    stock_count_color        = req.stock_count_color,
+                    stock_count_leftover     = req.stock_count_leftover,
+                    created_by   = await GetEmployeeNameAsync(employeeId),
                     created_date = DateTimeHelper.NowUnspecified
                 };
 
@@ -226,8 +439,9 @@ namespace SCS_Portal.Controllers
                 record.stock_count_qty = req.stock_count_qty;
                 record.stock_count_box_qty = req.stock_count_box_qty;
                 record.stock_count_package_type = req.stock_count_package_type;
-                record.stock_count_size = req.stock_count_size;
-                record.stock_count_color = req.stock_count_color;
+                record.stock_count_size         = req.stock_count_size;
+                record.stock_count_color        = req.stock_count_color;
+                record.stock_count_leftover     = req.stock_count_leftover;
                 record.modified_by = await GetEmployeeNameAsync(employeeId);
                 record.modified_date = DateTimeHelper.NowUnspecified;
 
@@ -240,5 +454,21 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
             }
         }
+    }
+
+    public class StockCountImportRow
+    {
+        public int    Tag         { get; set; }
+        public string DefaultCode { get; set; } = "";
+        public string PartName    { get; set; } = "";
+        public string Location    { get; set; } = "";
+        public string Lot         { get; set; } = "";
+        public int    Qty         { get; set; }
+        public int    BoxQty      { get; set; }
+        public string PackageType { get; set; } = "";
+        public string Size        { get; set; } = "";
+        public string Color       { get; set; } = "";
+        public string Sheet       { get; set; } = "";
+        public int?   Leftover    { get; set; }
     }
 }

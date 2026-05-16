@@ -19,5 +19,6 @@ namespace SCS_Portal.Models.Odoo
         public string? stock_count_package_type { get; set; }
         public string? stock_count_size { get; set; }
         public string? stock_count_color { get; set; }
+        public int? stock_count_leftover { get; set; }
     }
 }

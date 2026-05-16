@@ -1,0 +1,255 @@
+@addTagHelper *, SCS_Portal
+<style>
+    #dropZone {
+        border: 2px dashed #0d6efd;
+        border-radius: 12px;
+        padding: 40px;
+        text-align: center;
+        cursor: pointer;
+        transition: background .2s;
+    }
+    #dropZone.drag-over { background: #e8f0fe; }
+    #dropZone .drop-icon { font-size: 3rem; }
+    .table-preview th { white-space: nowrap; }
+    .row-exists { background-color: #f5c2c7 !important; border-left: 4px solid #dc3545 !important; }
+    .row-exists td { color: #842029 !important; font-weight: 600; }
+    .row-no-part td:nth-child(5) { color: #fd7e14; font-style: italic; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Import Stock Count</h4>
+    <a href="@Url.Action("StockCount", "StockCount")" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back
+    </a>
+</div>
+
+<form id="uploadForm">
+    @Html.AntiForgeryToken()
+
+    <!-- Drop zone -->
+    <div id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-icon">📂</div>
+        <p class="mb-1 fw-semibold fs-5">Drop Excel file here or click to browse</p>
+        <p class="text-muted mb-0">Supports .xlsx — must have FG and/or PT sheets</p>
+        <p id="fileName" class="mt-2 text-primary fw-semibold"></p>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+
+    <div class="d-flex justify-content-center mt-3">
+        <button type="button" class="btn btn-primary px-5" id="previewBtn" onclick="uploadPreview()" disabled>
+            <i class="bi bi-eye me-1"></i> Preview
+        </button>
+    </div>
+</form>
+
+<!-- Loading -->
+<div id="loadingSection" style="display:none" class="text-center my-5">
+    <div class="spinner-border text-primary" style="width:3rem;height:3rem;"></div>
+    <p class="mt-3 fs-5">Reading file and fetching part names from Odoo...</p>
+</div>
+
+<!-- Preview section -->
+<div id="previewSection" style="display:none" class="mt-4">
+    <div id="summaryAlert" class="alert mb-3"></div>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered table-hover table-preview">
+            <thead class="table-dark">
+                <tr>
+                    <th>#</th>
+                    <th>Sheet</th>
+                    <th>Tag</th>
+                    <th>FG / PT Code</th>
+                    <th>Part Name</th>
+                    <th>Location</th>
+                    <th>Lot</th>
+                    <th>Qty</th>
+                    <th>Box Qty</th>
+                    <th>Sum Qty</th>
+                    <th>Leftover</th>
+                    <th>Pkg</th>
+                    <th>Size</th>
+                    <th>Color</th>
+                </tr>
+            </thead>
+            <tbody id="previewBody"></tbody>
+        </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        <div>
+            <span class="badge bg-danger me-2">Red = Tag already exists (will be skipped)</span>
+            <span class="badge bg-warning text-dark">Orange = Part not found in Odoo</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary" onclick="resetImport()">Cancel</button>
+            <button class="btn btn-success px-4" id="confirmBtn" onclick="confirmImport()">
+                <i class="bi bi-check-circle me-1"></i> Confirm Import (<span id="importCount">0</span> rows)
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let _previewRows = [];
+
+        // Drag & drop
+        const dropZone = document.getElementById('dropZone');
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const f = e.dataTransfer.files[0];
+            if (f) setFile(f);
+        });
+        document.getElementById('fileInput').addEventListener('change', e => {
+            if (e.target.files[0]) setFile(e.target.files[0]);
+        });
+
+        function setFile(f) {
+            document.getElementById('fileName').textContent = f.name;
+            document.getElementById('previewBtn').disabled = false;
+            document.getElementById('fileInput').files = createFileList(f);
+        }
+
+        function createFileList(file) {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            return dt.files;
+        }
+
+        async function uploadPreview() {
+            const fileInput = document.getElementById('fileInput');
+            if (!fileInput.files.length) return;
+
+            document.getElementById('previewSection').style.display = 'none';
+            document.getElementById('loadingSection').style.display = 'block';
+            document.getElementById('previewBtn').disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const res = await fetch('@Url.Action("PreviewImport", "StockCount")', {
+                    method: 'POST',
+                    body: formData
+                });
+                const json = await res.json();
+                document.getElementById('loadingSection').style.display = 'none';
+                document.getElementById('previewBtn').disabled = false;
+
+                if (!json.success) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: json.message });
+                    return;
+                }
+                renderPreview(json.rows);
+            } catch (e) {
+                document.getElementById('loadingSection').style.display = 'none';
+                document.getElementById('previewBtn').disabled = false;
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Request failed. Please try again.' });
+            }
+        }
+
+        function renderPreview(rows) {
+            rows.sort((a, b) => (b.tagExists ? 1 : 0) - (a.tagExists ? 1 : 0));
+            _previewRows = rows;
+            const existing = rows.filter(r => r.tagExists).length;
+            const importable = rows.length - existing;
+
+            const summary = document.getElementById('summaryAlert');
+            summary.className = existing > 0 ? 'alert alert-warning mb-3' : 'alert alert-success mb-3';
+            summary.innerHTML = `
+                <strong>${rows.length}</strong> rows found &nbsp;|&nbsp;
+                <strong class="text-danger">${existing}</strong> tags already exist (will be skipped) &nbsp;|&nbsp;
+                <strong class="text-success">${importable}</strong> will be imported
+            `;
+
+            const tbody = document.getElementById('previewBody');
+            tbody.innerHTML = rows.map(r => {
+                const sumQty = (r.qty != null && r.boxQty != null) ? r.qty * r.boxQty : '-';
+                const rowClass = r.tagExists ? 'row-exists' : (!r.partFound ? 'row-no-part' : '');
+                const partDisplay = r.partName || (r.partFound ? '' : '<span class="text-warning">Not found</span>');
+                return `<tr class="${rowClass}">
+                    <td>${r.rowNum}</td>
+                    <td>${r.sheet}</td>
+                    <td><strong>${r.tag}</strong></td>
+                    <td>${r.defaultCode}</td>
+                    <td>${partDisplay}</td>
+                    <td>${r.location}</td>
+                    <td>${r.lot}</td>
+                    <td>${r.qty}</td>
+                    <td>${r.boxQty}</td>
+                    <td>${sumQty}</td>
+                    <td>${r.leftover ?? '-'}</td>
+                    <td>${r.packageType}</td>
+                    <td>${r.size}</td>
+                    <td>${r.color}</td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('importCount').textContent = importable;
+            document.getElementById('confirmBtn').disabled = importable === 0;
+            document.getElementById('previewSection').style.display = 'block';
+        }
+
+        async function confirmImport() {
+            const importable = _previewRows.filter(r => !r.tagExists);
+            if (importable.length === 0) return;
+
+            const confirmBtn = document.getElementById('confirmBtn');
+            confirmBtn.disabled = true;
+
+            const token = document.querySelector('[name="__RequestVerificationToken"]').value;
+            const formData = new FormData();
+            formData.append('__RequestVerificationToken', token);
+            formData.append('rows', JSON.stringify(importable.map(r => ({
+                Tag: r.tag,
+                DefaultCode: r.defaultCode,
+                PartName: r.partName ?? '',
+                Location: r.location,
+                Lot: r.lot,
+                Qty: r.qty,
+                BoxQty: r.boxQty,
+                PackageType: r.packageType,
+                Size: r.size,
+                Color: r.color,
+                Sheet: r.sheet,
+                Leftover: r.leftover ?? null
+            }))));
+
+            try {
+                const res = await fetch('@Url.Action("ConfirmImport", "StockCount")', {
+                    method: 'POST',
+                    body: formData
+                });
+                const json = await res.json();
+                if (json.success) {
+                    await Swal.fire({
+                        icon: 'success',
+                        title: 'Import Complete',
+                        html: `Imported <strong>${json.imported}</strong> rows` +
+                              (json.skipped > 0 ? `, skipped <strong>${json.skipped}</strong> duplicates` : ''),
+                        confirmButtonColor: '#198754'
+                    });
+                    window.location.href = '@Url.Action("StockCount", "StockCount")';
+                } else {
+                    confirmBtn.disabled = false;
+                    Swal.fire({ icon: 'error', title: 'Error', text: json.message, confirmButtonColor: '#d33' });
+                }
+            } catch {
+                confirmBtn.disabled = false;
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Request failed.', confirmButtonColor: '#d33' });
+            }
+        }
+
+        function resetImport() {
+            document.getElementById('previewSection').style.display = 'none';
+            document.getElementById('fileName').textContent = '';
+            document.getElementById('fileInput').value = '';
+            document.getElementById('previewBtn').disabled = true;
+            _previewRows = [];
+        }
+    </script>
+}
