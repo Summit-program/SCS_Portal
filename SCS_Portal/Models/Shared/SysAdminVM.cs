@@ -68,4 +68,36 @@ namespace SCS_Portal.Models.Shared
         public string? personCode { get; set; }
         public string? name { get; set; }
     }
+
+    // ── Manage Person Permissions ───────────────────────────────
+    public class ManagePersonPermVM
+    {
+        public List<PermissionGroupVM> Groups { get; set; } = new();
+        public List<PersonWithOverridesVM> PeopleWithOverrides { get; set; } = new();
+        public List<MasMenuModuleModel> Modules { get; set; } = new();
+    }
+
+    public class PersonWithOverridesVM
+    {
+        public decimal PersonID { get; set; }
+        public string PersonCode { get; set; } = string.Empty;
+        public string EmployeeName { get; set; } = string.Empty;
+        public int GrantCount { get; set; }
+        public int DenyCount { get; set; }
+        public int MenuBlockCount { get; set; }
+    }
+
+    public class TogglePersonPermRequest
+    {
+        public string person_code { get; set; } = string.Empty;
+        public string permission_code { get; set; } = string.Empty;
+        public string state { get; set; } = "default"; // "default" | "grant" | "deny"
+    }
+
+    public class ToggleMenuItemBlockRequest
+    {
+        public string person_code { get; set; } = string.Empty;
+        public int menu_item_id { get; set; }
+        public bool blocked { get; set; }
+    }
 }

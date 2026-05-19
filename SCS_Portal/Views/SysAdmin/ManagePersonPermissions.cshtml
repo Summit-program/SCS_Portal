@@ -1,0 +1,519 @@
+@addTagHelper *, SCS_Portal
+@model SCS_Portal.Models.Shared.ManagePersonPermVM
+
+@Html.AntiForgeryToken()
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Person Permission Overrides</h4>
+    <span id="saveStatus" class="text-muted small" style="display:none"></span>
+</div>
+
+@* ── People List Panel ──────────────────────────────────────── *@
+<div id="personListPanel">
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body py-2">
+            <div class="d-flex align-items-center gap-2">
+                <div class="position-relative">
+                    <div class="input-group input-group-sm">
+                        <input type="text" class="form-control" id="emp-search-input"
+                               placeholder="Search employee to configure..." style="min-width:260px">
+                        <button class="btn btn-outline-secondary" type="button" id="emp-search-btn">
+                            <i class="bi bi-search"></i>
+                        </button>
+                    </div>
+                    <div id="emp-search-results" class="list-group mt-1 position-absolute"
+                         style="display:none; max-height:180px; overflow-y:auto; z-index:999; min-width:320px"></div>
+                </div>
+                <small class="text-muted">Select any employee to view or edit their overrides</small>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.PeopleWithOverrides.Any())
+    {
+        <div class="card shadow-sm">
+            <div class="card-header py-2">
+                <small class="fw-semibold text-muted text-uppercase">People with overrides</small>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="px-3">Code</th>
+                            <th class="px-3">Name</th>
+                            <th class="px-3 text-center">Grant</th>
+                            <th class="px-3 text-center">Deny</th>
+                            <th class="px-3 text-center">Blocked</th>
+                            <th class="px-3"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.PeopleWithOverrides)
+                        {
+                            <tr class="person-list-row" style="cursor:pointer"
+                                data-person-code="@row.PersonCode"
+                                data-person-name="@row.PersonCode — @row.EmployeeName">
+                                <td class="px-3"><code>@row.PersonCode</code></td>
+                                <td class="px-3">@row.EmployeeName</td>
+                                <td class="px-3 text-center">
+                                    @if (row.GrantCount > 0)
+                                    {
+                                        <span class="badge text-bg-success">@row.GrantCount</span>
+                                    }
+                                    else { <span class="text-muted">—</span> }
+                                </td>
+                                <td class="px-3 text-center">
+                                    @if (row.DenyCount > 0)
+                                    {
+                                        <span class="badge text-bg-danger">@row.DenyCount</span>
+                                    }
+                                    else { <span class="text-muted">—</span> }
+                                </td>
+                                <td class="px-3 text-center">
+                                    @if (row.MenuBlockCount > 0)
+                                    {
+                                        <span class="badge text-bg-warning text-dark">@row.MenuBlockCount</span>
+                                    }
+                                    else { <span class="text-muted">—</span> }
+                                </td>
+                                <td class="px-3 text-end">
+                                    <i class="bi bi-chevron-right text-muted"></i>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-person-lock fs-2 d-block mb-2"></i>
+            No person overrides configured yet.
+        </div>
+    }
+</div>
+
+@* ── Override Editor Panel ──────────────────────────────────── *@
+<div id="permOverridePanel" style="display:none">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex align-items-center gap-3">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="backBtn">
+                <i class="bi bi-arrow-left me-1"></i> Back
+            </button>
+            <span id="emp-display-name" class="fw-semibold"></span>
+        </div>
+    </div>
+
+    <input type="hidden" id="emp-person-code">
+
+    @* ── Tabs ── *@
+    <ul class="nav nav-tabs mb-3" id="permTabs">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabPermCodes">
+                Permission Overrides
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMenuItems">
+                Menu Item Blocks
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+
+        @* ── Tab 1: Permission Overrides ── *@
+        <div class="tab-pane fade show active" id="tabPermCodes">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div style="min-width:220px">
+                    <search-picker id="group-filter"
+                                   name="_group_filter"
+                                   none-text="— All Groups —"
+                                   placeholder="Search group..."
+                                   items="@(Model.Groups.Select(g => new SelectListItem(g.Label, g.Label)))"></search-picker>
+                </div>
+                <small class="text-muted">
+                    <span class="badge text-bg-secondary me-1">Default</span>inherit from role &nbsp;
+                    <span class="badge text-bg-success me-1">Grant</span>always allow &nbsp;
+                    <span class="badge text-bg-danger me-1">Deny</span>always block
+                </small>
+            </div>
+
+            @foreach (var group in Model.Groups)
+            {
+                <div class="perm-group-panel mb-3" data-group="@group.Label">
+                    <div class="card shadow-sm">
+                        <div class="card-header py-2">
+                            <small class="fw-semibold text-muted text-uppercase">@group.Label</small>
+                        </div>
+                        <div class="card-body p-0">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="px-3">Permission</th>
+                                        <th class="px-3"><code style="font-size:.75rem">code</code></th>
+                                        <th class="px-3" style="width:140px">Override</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var perm in group.Permissions)
+                                    {
+                                        <tr>
+                                            <td class="px-3">@perm.permission_name</td>
+                                            <td class="px-3"><code class="text-muted" style="font-size:.75rem">@perm.permission_code</code></td>
+                                            <td class="px-3">
+                                                <select class="form-select form-select-sm person-perm-select"
+                                                        data-perm="@perm.permission_code" disabled>
+                                                    <option value="default">Default</option>
+                                                    <option value="grant">Grant</option>
+                                                    <option value="deny">Deny</option>
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* ── Tab 2: Menu Item Blocks ── *@
+        <div class="tab-pane fade" id="tabMenuItems">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div style="min-width:220px">
+                    <select class="form-select form-select-sm" id="module-filter">
+                        <option value="">— All Modules —</option>
+                        @foreach (var module in Model.Modules)
+                        {
+                            <option value="@module.menu_module_label">@module.menu_module_label</option>
+                        }
+                    </select>
+                </div>
+                <small class="text-muted">Block a menu item for this person regardless of role or permission code.</small>
+            </div>
+
+            @foreach (var module in Model.Modules)
+            {
+                <div class="card shadow-sm mb-3 menu-module-panel" data-module="@module.menu_module_label">
+                    <div class="card-header py-2">
+                        <small class="fw-semibold text-muted text-uppercase">@module.menu_module_label</small>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="px-3">Menu Item</th>
+                                    <th class="px-3">Controller / Action</th>
+                                    <th class="px-3">Permission Code</th>
+                                    <th class="px-3 text-center" style="width:100px">Block</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in module.MenuItems.OrderBy(i => i.menu_item_sort_order))
+                                {
+                                    <tr class="menu-item-row" data-perm-code="@(item.menu_item_permission_code ?? "")">
+                                        <td class="px-3">@item.menu_item_label</td>
+                                        <td class="px-3">
+                                            <code class="text-muted" style="font-size:.75rem">
+                                                @item.menu_item_controller / @item.menu_item_view
+                                            </code>
+                                        </td>
+                                        <td class="px-3">
+                                            @if (item.menu_item_permission_code != null)
+                                            {
+                                                <code class="text-muted" style="font-size:.75rem">@item.menu_item_permission_code</code>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge text-bg-secondary">public</span>
+                                            }
+                                        </td>
+                                        <td class="px-3 text-center">
+                                            <div class="form-check form-switch d-flex justify-content-center mb-0">
+                                                <input class="form-check-input menu-deny-toggle"
+                                                       type="checkbox"
+                                                       data-item-id="@item.menu_item_id"
+                                                       disabled>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const PersonPerm = {
+            urls: {
+                search:           '@Url.Action("SearchEmployee",            "SysAdmin")',
+                loadPerms:        '@Url.Action("GetPersonPermissions",      "SysAdmin")',
+                loadEffectivePerms:'@Url.Action("GetPersonEffectivePermCodes","SysAdmin")',
+                loadMenuBlocks:   '@Url.Action("GetPersonMenuBlocks",       "SysAdmin")',
+                togglePerm:       '@Url.Action("TogglePersonPermission",    "SysAdmin")',
+                toggleMenuBlock:  '@Url.Action("ToggleMenuItemBlock",       "SysAdmin")'
+            },
+            csrf: () => document.querySelector('input[name="__RequestVerificationToken"]').value,
+            saveTimer: null,
+
+            showList() {
+                document.getElementById('personListPanel').style.display = '';
+                document.getElementById('permOverridePanel').style.display = 'none';
+                document.getElementById('emp-search-input').value = '';
+                document.getElementById('emp-person-code').value  = '';
+                document.getElementById('emp-display-name').textContent = '';
+                document.querySelectorAll('.person-perm-select').forEach(s => {
+                    s.value = 'default';
+                    s.className = 'form-select form-select-sm person-perm-select';
+                    s.disabled = true;
+                });
+                document.querySelectorAll('.menu-deny-toggle').forEach(cb => {
+                    cb.checked = false;
+                    cb.disabled = true;
+                });
+                SearchPicker.clear('group-filter');
+                document.querySelectorAll('.perm-group-panel').forEach(p => p.style.display = '');
+                PersonPerm.filter.resetModuleFilter();
+                document.querySelectorAll('.menu-item-row').forEach(r => r.style.display = '');
+                // reset to first tab
+                const firstTab = document.querySelector('#permTabs .nav-link');
+                bootstrap.Tab.getOrCreateInstance(firstTab).show();
+            },
+
+            openPerson(personCode, displayName) {
+                document.getElementById('emp-person-code').value       = personCode;
+                document.getElementById('emp-display-name').textContent = displayName;
+
+                PersonPerm.filter.resetModuleFilter();
+
+                // Reset while loading
+                document.querySelectorAll('.person-perm-select').forEach(s => {
+                    s.value = 'default';
+                    s.className = 'form-select form-select-sm person-perm-select';
+                    s.disabled = true;
+                });
+                document.querySelectorAll('.menu-deny-toggle').forEach(cb => {
+                    cb.checked = false;
+                    cb.disabled = true;
+                });
+
+                // Load all three in parallel
+                const permsDone = $.getJSON(PersonPerm.urls.loadPerms, { personCode }, data => {
+                    Object.entries(data).forEach(([code, state]) => {
+                        const sel = document.querySelector(`.person-perm-select[data-perm="${CSS.escape(code)}"]`);
+                        if (sel) sel.value = state;
+                    });
+                    document.querySelectorAll('.person-perm-select').forEach(s => {
+                        s.disabled = false;
+                        PersonPerm.applySelectStyle(s);
+                    });
+                });
+
+                const effectiveDone = $.getJSON(PersonPerm.urls.loadEffectivePerms, { personCode });
+
+                const denyDone = $.getJSON(PersonPerm.urls.loadMenuBlocks, { personCode }, blockedIds => {
+                    const blockedSet = new Set(blockedIds);
+                    document.querySelectorAll('.menu-deny-toggle').forEach(cb => {
+                        cb.checked  = blockedSet.has(parseInt(cb.dataset.itemId));
+                        cb.disabled = false;
+                    });
+                });
+
+                $.when(permsDone, effectiveDone, denyDone).then((_, effectiveRes) => {
+                    const effectivePerms = new Set(effectiveRes[0]);
+                    // Show only public items (data-perm-code="") or items the person can see
+                    document.querySelectorAll('.menu-item-row').forEach(row => {
+                        const code = row.dataset.permCode;
+                        row.style.display = (code === '' || effectivePerms.has(code)) ? '' : 'none';
+                    });
+                    // Hide module cards where all rows are hidden
+                    document.querySelectorAll('.menu-module-panel').forEach(card => {
+                        const visible = card.querySelectorAll('.menu-item-row:not([style*="display: none"])').length;
+                        card.style.display = visible > 0 ? '' : 'none';
+                    });
+
+                    document.getElementById('personListPanel').style.display  = 'none';
+                    document.getElementById('permOverridePanel').style.display = '';
+                });
+            },
+
+            applySelectStyle(sel) {
+                sel.classList.remove('border-success', 'border-danger', 'text-success', 'text-danger');
+                if (sel.value === 'grant')     sel.classList.add('border-success', 'text-success');
+                else if (sel.value === 'deny') sel.classList.add('border-danger',  'text-danger');
+            },
+
+            setSaveStatus(text) {
+                const el = document.getElementById('saveStatus');
+                el.style.display = '';
+                el.textContent = text;
+                if (text === 'Saved ✓') {
+                    clearTimeout(PersonPerm.saveTimer);
+                    PersonPerm.saveTimer = setTimeout(() => { el.style.display = 'none'; }, 2000);
+                }
+            },
+
+            search: {
+                init() {
+                    document.getElementById('emp-search-btn').addEventListener('click',  () => this.run());
+                    document.getElementById('emp-search-input').addEventListener('keydown', e => {
+                        if (e.key === 'Enter') { e.preventDefault(); this.run(); }
+                    });
+                    document.addEventListener('click', e => {
+                        if (!e.target.closest('#emp-search-results') && !e.target.closest('#emp-search-input'))
+                            document.getElementById('emp-search-results').style.display = 'none';
+                    });
+                },
+                run() {
+                    const q = document.getElementById('emp-search-input').value.trim();
+                    if (q.length < 2) return;
+                    $.getJSON(PersonPerm.urls.search, { q }, results => {
+                        const list = document.getElementById('emp-search-results');
+                        list.innerHTML = '';
+                        if (!results.length) {
+                            list.innerHTML = '<div class="list-group-item text-muted small">No results</div>';
+                        } else {
+                            results.forEach(r => {
+                                const btn = document.createElement('button');
+                                btn.type = 'button';
+                                btn.className = 'list-group-item list-group-item-action small';
+                                btn.textContent = `${r.personCode} — ${r.name}`;
+                                btn.addEventListener('click', () => {
+                                    list.style.display = 'none';
+                                    PersonPerm.openPerson(r.personCode, `${r.personCode} — ${r.name}`);
+                                });
+                                list.appendChild(btn);
+                            });
+                        }
+                        list.style.display = 'block';
+                    });
+                }
+            },
+
+            listRows: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const row = e.target.closest('.person-list-row');
+                        if (!row) return;
+                        PersonPerm.openPerson(row.dataset.personCode, row.dataset.personName);
+                    });
+                }
+            },
+
+            back: {
+                init() {
+                    document.getElementById('backBtn').addEventListener('click', () => PersonPerm.showList());
+                }
+            },
+
+            // Permission code select auto-save
+            permSelects: {
+                init() {
+                    document.addEventListener('change', e => {
+                        const sel = e.target.closest('.person-perm-select');
+                        if (!sel) return;
+                        const personCode = document.getElementById('emp-person-code').value;
+                        if (!personCode) return;
+
+                        PersonPerm.applySelectStyle(sel);
+                        sel.disabled = true;
+                        PersonPerm.setSaveStatus('Saving…');
+
+                        $.ajax({
+                            url: PersonPerm.urls.togglePerm,
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify({ person_code: personCode, permission_code: sel.dataset.perm, state: sel.value }),
+                            headers: { 'RequestVerificationToken': PersonPerm.csrf() },
+                            success(res) {
+                                if (res.success) PersonPerm.setSaveStatus('Saved ✓');
+                                else Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                            },
+                            error() { Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' }); },
+                            complete() { sel.disabled = false; }
+                        });
+                    });
+                }
+            },
+
+            // Menu item block toggle auto-save
+            menuToggles: {
+                init() {
+                    document.addEventListener('change', e => {
+                        const cb = e.target.closest('.menu-deny-toggle');
+                        if (!cb) return;
+                        const personCode = document.getElementById('emp-person-code').value;
+                        if (!personCode) return;
+
+                        cb.disabled = true;
+                        PersonPerm.setSaveStatus('Saving…');
+
+                        $.ajax({
+                            url: PersonPerm.urls.toggleMenuBlock,
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify({ person_code: personCode, menu_item_id: parseInt(cb.dataset.itemId), blocked: cb.checked }),
+                            headers: { 'RequestVerificationToken': PersonPerm.csrf() },
+                            success(res) {
+                                if (res.success) PersonPerm.setSaveStatus('Saved ✓');
+                                else {
+                                    cb.checked = !cb.checked; // revert
+                                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                                }
+                            },
+                            error() {
+                                cb.checked = !cb.checked; // revert
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' });
+                            },
+                            complete() { cb.disabled = false; }
+                        });
+                    });
+                }
+            },
+
+            filter: {
+                init() {
+                    document.getElementById('group-filter').addEventListener('change', function () {
+                        const val = this.querySelector('input[type="hidden"]').value;
+                        document.querySelectorAll('.perm-group-panel').forEach(panel => {
+                            panel.style.display = (val && panel.dataset.group !== val) ? 'none' : '';
+                        });
+                    });
+                    document.getElementById('module-filter').addEventListener('change', function () {
+                        const val = this.value;
+                        document.querySelectorAll('.menu-module-panel').forEach(panel => {
+                            panel.style.display = (val && panel.dataset.module !== val) ? 'none' : '';
+                        });
+                    });
+                },
+                resetModuleFilter() {
+                    document.getElementById('module-filter').value = '';
+                    document.querySelectorAll('.menu-module-panel').forEach(p => p.style.display = '');
+                }
+            },
+
+            init() {
+                this.search.init();
+                this.listRows.init();
+                this.back.init();
+                this.permSelects.init();
+                this.menuToggles.init();
+                this.filter.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => PersonPerm.init());
+    </script>
+}

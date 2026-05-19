@@ -31,52 +31,76 @@ namespace SCS_Portal.Controllers
             HttpContext.RequestServices.GetRequiredService<INotificationService>();
 
         private HashSet<string>? _allowedPerms;
-        protected HashSet<string> AllowedPerms => _allowedPerms ??= LoadAllowedPerms();
-        protected bool HasPermission(string? code) => code == null || AllowedPerms.Contains(code);
+        private HashSet<string>? _deniedPerms;
+        private bool _permsLoaded;
 
-        private HashSet<string> LoadAllowedPerms()
+        protected HashSet<string> AllowedPerms { get { EnsurePermsLoaded(); return _allowedPerms!; } }
+        protected HashSet<string> DeniedPerms  { get { EnsurePermsLoaded(); return _deniedPerms!;  } }
+        protected bool HasPermission(string? code) => code == null || (AllowedPerms.Contains(code) && !DeniedPerms.Contains(code));
+        protected bool IsMenuItemBlocked(int id)   => DeniedPerms.Contains($"item:{id}");
+
+        private void EnsurePermsLoaded()
         {
+            if (_permsLoaded) return;
+            _permsLoaded = true;
+
             var personCode = HttpContext.Session.GetString(SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(personCode)) return new();
-            return ComputePerms(personCode);
-        }
+            if (string.IsNullOrEmpty(personCode)) { _allowedPerms = new(); _deniedPerms = new(); return; }
 
-        private HashSet<string> ComputePerms(string personCode)
-        {
-            var perms = new HashSet<string>();
-            var user = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
-            if (user == null) return perms;
+            // Hit 1 (Tiger): user + all derived-role flags in one SQL with EXISTS subqueries
+            var userInfo = _tigercontext.PNT_Person
+                .Where(p => p.PersonCode == personCode && p.ResignStatus == true)
+                .Select(p => new
+                {
+                    p.PersonID,
+                    IsGA = _tigercontext.PNM_Dept.Any(
+                        d => d.deptID == p.deptID && d.deptName == AppConstants.Departments.GA),
+                    IsApprover = _tigercontext.TAM_ApproveGroup.Any(
+                        g => g.personid1 == p.PersonID),
+                    IsScrapChecker = _tigercontext.PNM_Position.Any(
+                        pos => pos.PositionID == p.PositionID
+                            && (pos.PositionNameE == AppConstants.Positions.Leader
+                             || pos.PositionNameE == AppConstants.Positions.Manager
+                             || pos.PositionNameE == AppConstants.Positions.Supervisor))
+                })
+                .FirstOrDefault();
 
-            // 1. Explicit role from MasAuthorize
-            var masAuth = _s1context.MasAuthorize.FirstOrDefault(a => a.personID == user.PersonID && a.is_active == true);
-            if (masAuth?.role_id != null)
-                perms.UnionWith(_s1context.MasRolePermission
-                    .Where(rp => rp.role_id == masAuth.role_id && rp.is_allowed)
-                    .Select(rp => rp.permission_code));
+            if (userInfo == null) { _allowedPerms = new(); _deniedPerms = new(); return; }
 
-            // 2. Tiger-derived: GA (PNM_Dept)
-            var dept = _tigercontext.PNM_Dept.FirstOrDefault(d => d.deptID == user.deptID);
-            if (dept?.deptName == AppConstants.Departments.GA)
-                perms.UnionWith(_s1context.MasRolePermission
-                    .Where(rp => rp.role_id == AppConstants.RoleIds.GA && rp.is_allowed)
-                    .Select(rp => rp.permission_code));
+            // Hit 2 (S1): explicit role assignment
+            var explicitRoleId = _s1context.MasAuthorize
+                .Where(a => a.personID == userInfo.PersonID && a.is_active == true)
+                .Select(a => a.role_id)
+                .FirstOrDefault();
 
-            // 3. Tiger-derived: Approver (TAM_ApproveGroup)
-            if (_tigercontext.TAM_ApproveGroup.Any(g => g.personid1 == user.PersonID))
-                perms.UnionWith(_s1context.MasRolePermission
-                    .Where(rp => rp.role_id == AppConstants.RoleIds.Approver && rp.is_allowed)
-                    .Select(rp => rp.permission_code));
+            var roleIds = new List<int>();
+            if (explicitRoleId != null) roleIds.Add(explicitRoleId.Value);
+            if (userInfo.IsGA)           roleIds.Add(AppConstants.RoleIds.GA);
+            if (userInfo.IsApprover)     roleIds.Add(AppConstants.RoleIds.Approver);
+            if (userInfo.IsScrapChecker) roleIds.Add(AppConstants.RoleIds.ScrapChecker);
 
-            // 4. Tiger-derived: ScrapChecker (PNM_Position)
-            if (_tigercontext.PNM_Position.Any(pos => pos.PositionID == user.PositionID
-                && (pos.PositionNameE == AppConstants.Positions.Leader
-                    || pos.PositionNameE == AppConstants.Positions.Manager
-                    || pos.PositionNameE == AppConstants.Positions.Supervisor)))
-                perms.UnionWith(_s1context.MasRolePermission
-                    .Where(rp => rp.role_id == AppConstants.RoleIds.ScrapChecker && rp.is_allowed)
-                    .Select(rp => rp.permission_code));
+            // Hit 3 (S1): all role permissions in one query
+            var rolePerms = roleIds.Count > 0
+                ? _s1context.MasRolePermission
+                    .Where(rp => roleIds.Contains(rp.role_id) && rp.is_allowed)
+                    .Select(rp => rp.permission_code)
+                    .ToHashSet()
+                : new HashSet<string>();
 
-            return perms;
+            // Hit 4 (S1): all person overrides — grants, denies, and "item:X" menu blocks
+            var personOverrides = _s1context.MasPersonPermission
+                .Where(pp => pp.personID == userInfo.PersonID)
+                .Select(pp => new { pp.permission_code, pp.is_allowed })
+                .ToList();
+
+            _allowedPerms = new HashSet<string>(rolePerms);
+            foreach (var o in personOverrides.Where(o => o.is_allowed))
+                _allowedPerms.Add(o.permission_code);
+
+            _deniedPerms = personOverrides
+                .Where(o => !o.is_allowed)
+                .Select(o => o.permission_code)
+                .ToHashSet();
         }
 
         public BaseController(IConfiguration config, ApplicationDBContext contextemp, S1DigitalizeDBContext s1context)
@@ -204,7 +228,7 @@ namespace SCS_Portal.Controllers
                     Icon      = m.menu_module_icon,
                     NotiCount = GetNoti(m.menu_module_notification),
                     Items = m.MenuItems
-                        .Where(i => HasPermission(i.menu_item_permission_code))
+                        .Where(i => HasPermission(i.menu_item_permission_code) && !IsMenuItemBlocked(i.menu_item_id))
                         .OrderBy(i => i.menu_item_sort_order)
                         .Select(i => new SidebarItemVM
                         {
@@ -233,6 +257,13 @@ namespace SCS_Portal.Controllers
 
             var item = _s1context.MasMenuItem.AsNoTracking().FirstOrDefault(
                 i => i.menu_item_controller == ctrl && i.menu_item_view == action);
+
+            // Check menu-item-level block first (covers public items too)
+            if (item != null && IsMenuItemBlocked(item.menu_item_id))
+            {
+                context.Result = new RedirectToActionResult("Index", "Home", null);
+                return;
+            }
 
             // Not in menu or no permission required = public
             if (item?.menu_item_permission_code == null) return;

@@ -10,5 +10,6 @@ namespace SCS_Portal.Data
         public DbSet<MasRolePermissionModel> MasRolePermission { get; set; }
         public DbSet<MasMenuModuleModel> MasMenuModule { get; set; }
         public DbSet<MasMenuItemModel> MasMenuItem { get; set; }
+        public DbSet<MasPersonPermissionModel> MasPersonPermission { get; set; }
     }
 }

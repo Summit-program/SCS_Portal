@@ -35,5 +35,15 @@ namespace SCS_Portal.Services.SysAdmin
         // ── Authorize ────────────────────────────────────────────
         Task<(bool success, string message)> SaveAuthorizeAsync(string personCode, int roleId, string? email, string? emailGroup, bool isActive, string empId);
         Task<(bool success, string message)> DeleteAuthorizeAsync(decimal personId);
+
+        // ── Person Permissions ────────────────────────────────────
+        ManagePersonPermVM GetManagePersonPermVM();
+        Dictionary<string, string> GetPersonPermissions(string personCode);
+        HashSet<string> GetPersonEffectivePermCodes(string personCode);
+        Task<(bool success, string message)> TogglePersonPermAsync(string personCode, string permissionCode, string state, string empId);
+
+        // ── Person Menu Blocks ────────────────────────────────────
+        HashSet<int> GetPersonMenuBlocks(string personCode);
+        Task<(bool success, string message)> ToggleMenuItemBlockAsync(string personCode, int menuItemId, bool blocked, string empId);
     }
 }

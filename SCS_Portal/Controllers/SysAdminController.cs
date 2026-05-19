@@ -247,5 +247,59 @@ namespace SCS_Portal.Controllers
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
         }
+
+        // ── Manage Person Permissions ───────────────────────────
+        public IActionResult ManagePersonPermissions()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            return View(_sysAdminService.GetManagePersonPermVM());
+        }
+
+        [HttpGet]
+        public IActionResult GetPersonPermissions(string personCode)
+        {
+            if (string.IsNullOrWhiteSpace(personCode)) return Json(new Dictionary<string, string>());
+            return Json(_sysAdminService.GetPersonPermissions(personCode));
+        }
+
+        [HttpGet]
+        public IActionResult GetPersonEffectivePermCodes(string personCode)
+        {
+            if (string.IsNullOrWhiteSpace(personCode)) return Json(new string[0]);
+            return Json(_sysAdminService.GetPersonEffectivePermCodes(personCode));
+        }
+
+        [HttpGet]
+        public IActionResult GetPersonMenuBlocks(string personCode)
+        {
+            if (string.IsNullOrWhiteSpace(personCode)) return Json(new int[0]);
+            return Json(_sysAdminService.GetPersonMenuBlocks(personCode));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleMenuItemBlock([FromBody] ToggleMenuItemBlockRequest req)
+        {
+            try
+            {
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
+                var (success, message) = await _sysAdminService.ToggleMenuItemBlockAsync(req.person_code, req.menu_item_id, req.blocked, empId);
+                return Json(new { success, message });
+            }
+            catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> TogglePersonPermission([FromBody] TogglePersonPermRequest req)
+        {
+            try
+            {
+                var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
+                var (success, message) = await _sysAdminService.TogglePersonPermAsync(req.person_code, req.permission_code, req.state, empId);
+                return Json(new { success, message });
+            }
+            catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+        }
     }
 }
