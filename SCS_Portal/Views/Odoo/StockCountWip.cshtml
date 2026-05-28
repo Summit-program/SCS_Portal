@@ -48,7 +48,7 @@
 <datatable-server id="stockCountWipTable"
                   api-url="/StockCountWip/StockCountWipDatatable"
                   api-params='{}'
-                  columns="Tag:stock_count_wip_tag, Item:stock_count_wip_item, Qty:stock_count_wip_qty, Lot:stock_count_wip_lot, MO:stock_count_wip_mo, Created By:created_by, Created Date:created_date, Edit"
+                  columns="Tag:stock_count_wip_tag, Item:stock_count_wip_item, Qty:stock_count_wip_qty, Lot:stock_count_wip_lot, MO:stock_count_wip_mo, Remark:stock_count_wip_remark, Created By:created_by, Created Date:created_date, Edit"
                   row-template="renderWipRow"
                   page-size="10"
                   enable-search="false">
@@ -108,6 +108,14 @@
                 <label class="form-label">MO</label>
                 <input type="text" class="form-control" name="stock_count_wip_mo" id="c-wip-mo" placeholder="TP01/SFP/00028">
             </div>
+            <!-- Remark -->
+            <div class="col-md-12">
+                <label class="form-label">Remark</label>
+                <div class="input-group">
+                    <input type="text" class="form-control no-upper" name="stock_count_wip_remark" id="c-wip-remark" placeholder="Remark">
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-wip-remark')">📷</button>
+                </div>
+            </div>
         </div>
     </form>
 </data-modal>
@@ -140,6 +148,13 @@
             <div class="col-md-4">
                 <label class="form-label">MO</label>
                 <input type="text" class="form-control" name="stock_count_wip_mo" id="e-wip-mo" placeholder="TP01/SFP/00028">
+            </div>
+            <div class="col-md-12">
+                <label class="form-label">Remark</label>
+                <div class="input-group">
+                    <input type="text" class="form-control no-upper" name="stock_count_wip_remark" id="e-wip-remark" placeholder="Remark">
+                    <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-wip-remark')">📷</button>
+                </div>
             </div>
         </div>
     </form>
@@ -237,7 +252,7 @@
         });
 
         // Uppercase on input for editable text fields
-        document.querySelectorAll('#createWipForm input:not([type=hidden]):not([readonly]):not([type=number]):not([type=radio]), #editWipForm input:not([type=hidden]):not([readonly]):not([type=number])').forEach(input => {
+        document.querySelectorAll('#createWipForm input:not([type=hidden]):not([readonly]):not([type=number]):not([type=radio]):not(.no-upper), #editWipForm input:not([type=hidden]):not([readonly]):not([type=number]):not(.no-upper)').forEach(input => {
             input.addEventListener('input', function () {
                 const pos = this.selectionStart;
                 this.value = this.value.toUpperCase();
@@ -251,6 +266,7 @@
                     <td>${item.stock_count_wip_qty ?? '-'}</td>
                     <td>${item.stock_count_wip_lot ?? '-'}</td>
                     <td>${item.stock_count_wip_mo ?? '-'}</td>
+                    <td>${item.stock_count_wip_remark ?? '-'}</td>
                     <td>${item.created_by ?? '-'}</td>
                     <td>${item.created_date ?? '-'}</td>
                     <td>
@@ -260,7 +276,8 @@
                                 data-item="${item.stock_count_wip_item ?? ''}"
                                 data-qty="${item.stock_count_wip_qty ?? ''}"
                                 data-lot="${item.stock_count_wip_lot ?? ''}"
-                                data-mo="${item.stock_count_wip_mo ?? ''}">
+                                data-mo="${item.stock_count_wip_mo ?? ''}"
+                                data-remark="${item.stock_count_wip_remark ?? ''}">
                             <i class="bi bi-pencil-square text-primary"></i>
                         </button>
                     </td>`;
@@ -342,7 +359,8 @@
             document.getElementById('e-wip-item').value = btn.dataset.item;
             document.getElementById('e-wip-qty').value  = btn.dataset.qty;
             document.getElementById('e-wip-lot').value  = btn.dataset.lot;
-            document.getElementById('e-wip-mo').value   = btn.dataset.mo;
+            document.getElementById('e-wip-mo').value     = btn.dataset.mo;
+            document.getElementById('e-wip-remark').value = btn.dataset.remark;
             new bootstrap.Modal(document.getElementById('editWipModal')).show();
         });
 
@@ -357,19 +375,20 @@
                 return;
             }
 
-            const headers = ['Tag', 'Item', 'Qty', 'Lot', 'MO', 'Created By', 'Created Date'];
+            const headers = ['Tag', 'Item', 'Qty', 'Lot', 'MO', 'Remark', 'Created By', 'Created Date'];
             const rows = [headers, ...json.data.map(r => [
                 r.stock_count_wip_tag ?? '',
                 r.stock_count_wip_item ?? '',
                 r.stock_count_wip_qty ?? '',
                 r.stock_count_wip_lot ?? '',
                 r.stock_count_wip_mo ?? '',
+                r.stock_count_wip_remark ?? '',
                 r.created_by ?? '',
                 r.created_date_raw ?? ''
             ])];
 
             const ws = XLSX.utils.aoa_to_sheet(rows);
-            ws['!cols'] = [8, 22, 8, 12, 22, 20, 20].map(w => ({ wch: w }));
+            ws['!cols'] = [8, 22, 8, 12, 22, 20, 20, 20].map(w => ({ wch: w }));
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Stock Count WIP');
             XLSX.writeFile(wb, `StockCountWip_${new Date().toISOString().slice(0,10)}.xlsx`);

@@ -21,5 +21,6 @@ namespace SCS_Portal.Models.Odoo
 
         [MaxLength(20)]
         public string? stock_count_wip_mo { get; set; }
+        public string? stock_count_wip_remark { get; set; }
     }
 }

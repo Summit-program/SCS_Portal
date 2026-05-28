@@ -80,6 +80,7 @@ namespace SCS_Portal.Controllers
                     r.stock_count_size,
                     r.stock_count_color,
                     r.stock_count_leftover,
+                    r.stock_count_remark,
                     r.created_by,
                     created_date = r.created_date.ToString("dd MMM yy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                     created_date_raw = r.created_date.ToString("yyyy-MM-dd HH:mm:ss")
@@ -399,6 +400,7 @@ namespace SCS_Portal.Controllers
                     stock_count_size         = req.stock_count_size,
                     stock_count_color        = req.stock_count_color,
                     stock_count_leftover     = req.stock_count_leftover,
+                    stock_count_remark       = string.IsNullOrWhiteSpace(req.stock_count_remark) ? null : req.stock_count_remark,
                     created_by   = await GetEmployeeNameAsync(employeeId),
                     created_date = DateTimeHelper.NowUnspecified
                 };
@@ -442,6 +444,7 @@ namespace SCS_Portal.Controllers
                 record.stock_count_size         = req.stock_count_size;
                 record.stock_count_color        = req.stock_count_color;
                 record.stock_count_leftover     = req.stock_count_leftover;
+                record.stock_count_remark       = string.IsNullOrWhiteSpace(req.stock_count_remark) ? null : req.stock_count_remark;
                 record.modified_by = await GetEmployeeNameAsync(employeeId);
                 record.modified_date = DateTimeHelper.NowUnspecified;
 

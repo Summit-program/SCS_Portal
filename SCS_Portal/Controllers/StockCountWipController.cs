@@ -66,6 +66,7 @@ namespace SCS_Portal.Controllers
                     r.stock_count_wip_qty,
                     r.stock_count_wip_lot,
                     r.stock_count_wip_mo,
+                    r.stock_count_wip_remark,
                     r.created_by,
                     created_date = r.created_date.ToString("dd MMM yy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                     created_date_raw = r.created_date.ToString("yyyy-MM-dd HH:mm:ss")
@@ -96,7 +97,8 @@ namespace SCS_Portal.Controllers
                     stock_count_wip_item = req.stock_count_wip_item,
                     stock_count_wip_qty  = req.stock_count_wip_qty,
                     stock_count_wip_lot  = req.stock_count_wip_lot,
-                    stock_count_wip_mo   = string.IsNullOrWhiteSpace(req.stock_count_wip_mo) ? null : req.stock_count_wip_mo,
+                    stock_count_wip_mo     = string.IsNullOrWhiteSpace(req.stock_count_wip_mo) ? null : req.stock_count_wip_mo,
+                    stock_count_wip_remark = string.IsNullOrWhiteSpace(req.stock_count_wip_remark) ? null : req.stock_count_wip_remark,
                     created_by   = await GetEmployeeNameAsync(employeeId),
                     created_date = DateTimeHelper.NowUnspecified
                 };
@@ -133,7 +135,8 @@ namespace SCS_Portal.Controllers
                 record.stock_count_wip_item = req.stock_count_wip_item;
                 record.stock_count_wip_qty  = req.stock_count_wip_qty;
                 record.stock_count_wip_lot  = req.stock_count_wip_lot;
-                record.stock_count_wip_mo   = string.IsNullOrWhiteSpace(req.stock_count_wip_mo) ? null : req.stock_count_wip_mo;
+                record.stock_count_wip_mo     = string.IsNullOrWhiteSpace(req.stock_count_wip_mo) ? null : req.stock_count_wip_mo;
+                record.stock_count_wip_remark = string.IsNullOrWhiteSpace(req.stock_count_wip_remark) ? null : req.stock_count_wip_remark;
                 record.modified_by   = await GetEmployeeNameAsync(employeeId);
                 record.modified_date = DateTimeHelper.NowUnspecified;
 
