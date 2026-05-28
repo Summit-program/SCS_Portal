@@ -234,6 +234,9 @@ namespace SCS_Portal.Helpers
             .catch(err => {{
                 tbody.innerHTML = '<tr><td colspan=""100"" class=""text-center text-danger py-4"">Failed to load data</td></tr>';
                 console.error(err);
+            }})
+            .finally(() => {{
+                if (typeof window[id + '_onComplete'] === 'function') window[id + '_onComplete']();
             }});
     }}
 

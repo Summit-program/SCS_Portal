@@ -28,6 +28,7 @@
 
 <!-- jQuery -->
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
 
 <style>
     #submit {
@@ -86,7 +87,7 @@
                                     </label>
                                 </div>
 
-                                <button type="submit" id="submit" class="btn btn-navbar w-100" style="box-shadow: 0 4px 12px rgba(36, 91, 243, 0.4); color:white">Login</button>
+                                <button type="submit" id="submit" load-anim class="btn btn-navbar w-100" style="box-shadow: 0 4px 12px rgba(36, 91, 243, 0.4); color:white">Login</button>
                             </form>
 
                         </div>
@@ -96,6 +97,8 @@
     </div>
 </section>
 <script>
+        const submitBtn = document.getElementById('submit');
+
         document.getElementById('loginForm').addEventListener('submit', async function (e) {
         e.preventDefault();
 
@@ -106,6 +109,8 @@
         if (!empID || !password) {
             return Swal.fire('Incomplete Form!', 'Please fill in both the employee id and password.', 'warning');
         }
+
+        btnLoad.start(submitBtn);
 
         try {
             const response = await fetch('@Url.Action("LoginSubmit", "Home")', {
@@ -134,9 +139,11 @@
                     }
                 });
             } else {
+                btnLoad.stop(submitBtn);
                 Swal.fire('Login Failed!', data.message || 'Invalid credentials.', 'error');
             }
         } catch (error) {
+            btnLoad.stop(submitBtn);
             Swal.fire('Error!', 'An unexpected error occurred. Please try again.', 'error');
         }
     });

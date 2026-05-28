@@ -25,5 +25,10 @@ namespace SCS_Portal.Constants
             public const int Approver = 3;
             public const int ScrapChecker = 4;
         }
+
+        public static class CacheKeys
+        {
+            public const string TigerHRDeptMap = "TigerHR_NameDeptMap";
+        }
     }
 }

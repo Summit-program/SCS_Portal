@@ -1,4 +1,10 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
-
-// Write your JavaScript code.
+﻿window.btnLoad = {
+    start(btn) {
+        btn.disabled = true;
+        btn.classList.add('btn-loading');
+    },
+    stop(btn) {
+        btn.disabled = false;
+        btn.classList.remove('btn-loading');
+    }
+};

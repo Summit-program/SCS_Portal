@@ -36,6 +36,15 @@
     <div class="col-6 col-md"><input type="text" id="f-lot" class="form-control form-control-sm" placeholder="Lot"></div>
     <div class="col-6 col-md"><input type="text" id="f-created-by" class="form-control form-control-sm" placeholder="Created By"></div>
     <div class="col-6 col-md">
+        <select id="f-dept" class="form-select form-select-sm">
+            <option value="">All Dept</option>
+            @foreach (var d in ViewBag.DeptList as List<string> ?? new List<string>())
+            {
+                <option value="@d">@d</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md">
         <div class="input-group input-group-sm">
             <span class="input-group-text">From</span>
             <input type="date" id="f-date-from" class="form-control form-control-sm">
@@ -49,15 +58,15 @@
     </div>
 </div>
 <div class="d-flex justify-content-center gap-2 mb-3">
-    <button class="btn btn-primary btn-sm px-4" id="f-apply">Apply</button>
+    <button class="btn btn-primary btn-sm px-4" id="f-apply" load-anim>Apply</button>
     <button class="btn btn-outline-secondary btn-sm px-4" id="f-clear">Clear</button>
-    <button class="btn btn-success btn-sm px-4" onclick="exportExcel()"><i class="bi bi-file-earmark-excel-fill me-1"></i>Export</button>
+    <button class="btn btn-success btn-sm px-4" onclick="exportExcel(this)" load-anim><i class="bi bi-file-earmark-excel-fill me-1"></i>Export</button>
 </div>
 
 <datatable-server id="stockCountTable"
-                  api-url="/StockCount/StockCountDatatable"
+                  api-url="/api/stockcount/datatable"
                   api-params='{}'
-                  columns="Tag:stock_count_tag, FG Code:stock_count_default_code, Part Name:stock_count_part_name, Location:stock_count_location, Lot:stock_count_lot, Qty:stock_count_qty, Box Qty:stock_count_box_qty, Sum Qty, Leftover:stock_count_leftover, Pkg Type:stock_count_package_type, Size:stock_count_size, Color:stock_count_color, Remark:stock_count_remark, Created By:created_by, Created Date:created_date, Edit"
+                  columns="Tag:stock_count_tag, FG Code:stock_count_default_code, Part Name:stock_count_part_name, Location:stock_count_location, Lot:stock_count_lot, Qty:stock_count_qty, Box Qty:stock_count_box_qty, Sum Qty, Leftover:stock_count_leftover, Pkg Type:stock_count_package_type, Size:stock_count_size, Color:stock_count_color, Remark:stock_count_remark, Dept, Created By:created_by, Created Date:created_date, Actions"
                   row-template="renderStockCountRow"
                   page-size="10"
                   enable-search="false">
@@ -70,7 +79,7 @@
             <div class="col-md-4">
                 <label class="form-label">Tag</label>
                 <div class="input-group">
-                    <input type="number" class="form-control" name="stock_count_tag" id="c-tag" placeholder="1">
+                    <input type="number" class="form-control" name="stock_count_tag" id="c-tag" placeholder="1" min="0">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-tag')">📷</button>
                 </div>
             </div>
@@ -102,13 +111,13 @@
             <div class="col-md-4">
                 <label class="form-label">Qty</label>
                 <div class="input-group">
-                    <input type="number" class="form-control" name="stock_count_qty" id="c-qty" placeholder="500">
+                    <input type="number" class="form-control" name="stock_count_qty" id="c-qty" placeholder="500" min="0">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-qty')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Box Qty</label>
-                <input type="number" class="form-control" name="stock_count_box_qty" id="c-box-qty" placeholder="10">
+                <input type="number" class="form-control" name="stock_count_box_qty" id="c-box-qty" placeholder="10" min="0">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Package Type</label>
@@ -124,7 +133,7 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Leftover</label>
-                <input type="number" class="form-control optional" name="stock_count_leftover" id="c-leftover" placeholder="0">
+                <input type="number" class="form-control optional" name="stock_count_leftover" id="c-leftover" placeholder="0" min="0">
             </div>
             <div class="col-md-12">
                 <label class="form-label">Remark</label>
@@ -145,7 +154,7 @@
             <div class="col-md-4">
                 <label class="form-label">Tag</label>
                 <div class="input-group">
-                    <input type="number" class="form-control" name="stock_count_tag" id="e-tag" placeholder="1">
+                    <input type="number" class="form-control" name="stock_count_tag" id="e-tag" placeholder="1" min="0">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-tag')">📷</button>
                 </div>
             </div>
@@ -177,13 +186,13 @@
             <div class="col-md-4">
                 <label class="form-label">Qty</label>
                 <div class="input-group">
-                    <input type="number" class="form-control" name="stock_count_qty" id="e-qty" placeholder="500">
+                    <input type="number" class="form-control" name="stock_count_qty" id="e-qty" placeholder="500" min="0">
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-qty')">📷</button>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Box Qty</label>
-                <input type="number" class="form-control" name="stock_count_box_qty" id="e-box-qty" placeholder="10">
+                <input type="number" class="form-control" name="stock_count_box_qty" id="e-box-qty" placeholder="10" min="0">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Package Type</label>
@@ -199,7 +208,7 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Leftover</label>
-                <input type="number" class="form-control optional" name="stock_count_leftover" id="e-leftover" placeholder="0">
+                <input type="number" class="form-control optional" name="stock_count_leftover" id="e-leftover" placeholder="0" min="0">
             </div>
             <div class="col-md-12">
                 <label class="form-label">Remark</label>
@@ -287,7 +296,7 @@
             const partInput = document.getElementById(`${prefix}-part-name`);
             partInput.value = '';
             partInput.placeholder = 'Searching...';
-            fetch(`/StockCount/GetOdooProduct?code=${encodeURIComponent(code)}`)
+            fetch(`/api/stockcount/odoo-product?code=${encodeURIComponent(code)}`)
                 .then(r => r.json())
                 .then(res => {
                     partInput.placeholder = 'Part Name';
@@ -311,9 +320,10 @@
                     <td>${item.stock_count_size ?? '-'}</td>
                     <td>${item.stock_count_color ?? '-'}</td>
                     <td>${item.stock_count_remark ?? '-'}</td>
+                    <td>${item.dept ?? '-'}</td>
                     <td>${item.created_by ?? '-'}</td>
                     <td>${item.created_date ?? '-'}</td>
-                    <td>
+                    <td class="d-flex gap-2">
                         <button class="border-0 bg-transparent p-0 edit-btn"
                                 data-id="${item.stock_count_id}"
                                 data-tag="${item.stock_count_tag ?? ''}"
@@ -329,6 +339,9 @@
                                 data-leftover="${item.stock_count_leftover ?? ''}"
                                 data-remark="${item.stock_count_remark ?? ''}">
                             <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                        <button class="border-0 bg-transparent p-0 delete-btn" data-load-anim data-id="${item.stock_count_id}">
+                            <span class="btn-text"><i class="bi bi-trash text-danger"></i></span>
                         </button>
                     </td>`;
         }
@@ -348,29 +361,35 @@
             if (part) p.partName = part;
             if (location) p.location = location;
             if (lot) p.lot = lot;
+            const dept = document.getElementById('f-dept').value.trim();
             if (createdBy) p.createdBy = createdBy;
+            if (dept) p.dept = dept;
             if (dateFrom) p.dateFrom = dateFrom;
             if (dateTo) p.dateTo = dateTo;
             return p;
         }
 
-        document.getElementById('f-apply').addEventListener('click', () => stockCountTable_reload(getFilterParams()));
+        const applyBtn = document.getElementById('f-apply');
+        window.stockCountTable_onComplete = () => btnLoad.stop(applyBtn);
+        applyBtn.addEventListener('click', () => { btnLoad.start(applyBtn); stockCountTable_reload(getFilterParams()); });
         document.getElementById('f-clear').addEventListener('click', () => {
             ['f-tag','f-fg','f-part','f-location','f-lot','f-created-by','f-date-from','f-date-to']
                 .forEach(id => document.getElementById(id).value = '');
+            document.getElementById('f-dept').value = '';
             stockCountTable_reload({});
         });
 
         const urls = {
             create: '@Url.Action("CreateStockCount", "StockCount")',
-            update: '@Url.Action("UpdateStockCount", "StockCount")'
+            update: '@Url.Action("UpdateStockCount", "StockCount")',
+            delete: '@Url.Action("DeleteStockCount", "StockCount")'
         };
 
         function submitForm(formId, url, modalId) {
             const form = document.getElementById(formId);
             if (!form.checkValidity()) { form.reportValidity(); return; }
             const saveBtn = document.getElementById(`${modalId}SaveBtn`);
-            saveBtn.disabled = true;
+            btnLoad.start(saveBtn);
             $.ajax({
                 url, type: 'POST', data: new FormData(form), processData: false, contentType: false,
                 success: res => {
@@ -379,12 +398,12 @@
                         Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 1000, showConfirmButton: false })
                             .then(() => stockCountTable_reload());
                     } else {
-                        saveBtn.disabled = false;
+                        btnLoad.stop(saveBtn);
                         Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
                     }
                 },
                 error: () => {
-                    saveBtn.disabled = false;
+                    btnLoad.stop(saveBtn);
                     Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
                 }
             });
@@ -417,7 +436,7 @@
 
         ['createModal', 'editModal'].forEach(id => {
             document.getElementById(id).addEventListener('hidden.bs.modal', () => {
-                document.getElementById(`${id}SaveBtn`).disabled = false;
+                btnLoad.stop(document.getElementById(`${id}SaveBtn`));
                 if (id === 'createModal') {
                     document.getElementById('createForm').reset();
                     document.getElementById('c-part-name').value = '';
@@ -451,16 +470,50 @@
 
         document.getElementById('editModalSaveBtn').addEventListener('click', () => submitForm('editForm', urls.update, 'editModal'));
 
-        async function exportExcel() {
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('.delete-btn');
+            if (!btn) return;
+            const id = btn.dataset.id;
+            Swal.fire({
+                icon: 'warning', title: 'Delete this record?', text: 'This cannot be undone.',
+                showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Delete'
+            }).then(result => {
+                if (!result.isConfirmed) return;
+                btnLoad.start(btn);
+                const fd = new FormData();
+                fd.append('id', id);
+                fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+                $.ajax({
+                    url: urls.delete, type: 'POST', data: fd, processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: 'Deleted', timer: 800, showConfirmButton: false })
+                                .then(() => stockCountTable_reload());
+                        } else {
+                            btnLoad.stop(btn);
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                        }
+                    },
+                    error: () => {
+                        btnLoad.stop(btn);
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
+                    }
+                });
+            });
+        });
+
+        async function exportExcel(btn) {
+            btnLoad.start(btn);
+            try {
             const params = new URLSearchParams({ ...getFilterParams(), page: 1, pageSize: 99999 });
-            const res = await fetch(`/StockCount/StockCountDatatable?${params}`);
+            const res = await fetch(`/api/stockcount/datatable?${params}`);
             const json = await res.json();
             if (!json.success || !json.data.length) {
                 Swal.fire({ icon: 'warning', title: 'No data to export', timer: 1500, showConfirmButton: false });
                 return;
             }
 
-            const headers = ['Tag', 'FG Code', 'Part Name', 'Location', 'Lot', 'Qty', 'Box Qty', 'Sum Qty', 'Leftover', 'Pkg Type', 'Size', 'Color', 'Remark', 'Created By', 'Created Date'];
+            const headers = ['Tag', 'FG Code', 'Part Name', 'Location', 'Lot', 'Qty', 'Box Qty', 'Sum Qty', 'Leftover', 'Pkg Type', 'Size', 'Color', 'Remark', 'Dept', 'Created By', 'Created Date'];
             const rows = [headers, ...json.data.map(r => [
                 r.stock_count_tag ?? '',
                 r.stock_count_default_code ?? '',
@@ -475,15 +528,17 @@
                 r.stock_count_size ?? '',
                 r.stock_count_color ?? '',
                 r.stock_count_remark ?? '',
+                r.dept ?? '',
                 r.created_by ?? '',
                 r.created_date_raw ?? ''
             ])];
 
             const ws = XLSX.utils.aoa_to_sheet(rows);
-            ws['!cols'] = [8, 14, 30, 14, 14, 8, 8, 8, 10, 10, 6, 6, 20, 18, 18].map(w => ({ wch: w }));
+            ws['!cols'] = [8, 14, 30, 14, 14, 8, 8, 8, 10, 10, 6, 6, 20, 20, 18, 18].map(w => ({ wch: w }));
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Stock Count');
             XLSX.writeFile(wb, `StockCount_${new Date().toISOString().slice(0,10)}.xlsx`);
+            } finally { btnLoad.stop(btn); }
         }
     </script>
 }

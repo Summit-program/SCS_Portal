@@ -1,0 +1,128 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Guidelines
+
+- If unsure about a requirement or intended behavior, ask for clarification instead of guessing.
+- Always show the implementation flow first before writing any code, and wait for confirmation before proceeding.
+
+## Commands
+
+```bash
+# Run the app (development)
+dotnet run --project SCS_Portal/SCS_Portal.csproj
+
+# Build only
+dotnet build SCS_Portal/SCS_Portal.csproj
+
+# Run on specific URL
+dotnet run --project SCS_Portal/SCS_Portal.csproj --launch-profile https
+```
+
+Local URLs: `http://localhost:5028` / `https://localhost:7162`
+
+No test project exists in this repository.
+
+## Architecture Overview
+
+ASP.NET Core 10 MVC application (**.NET 10**, `net10.0`) targeting internal company use. No JavaScript framework — server-rendered Razor views with vanilla JS/fetch calls to API controllers.
+
+### Two Database Contexts
+
+| Context | Connection String Key | Purpose |
+|---|---|---|
+| `ApplicationDBContext` | `TigerE-HR` | Read-only HR data (employees, departments, positions) from legacy Tiger E-HR system |
+| `S1DigitalizeDBContext` | `S1Digitalize` / `S1Digitalize-Dev` | All app-owned data: bookings, permissions, menus, scrap records, etc. |
+
+Both use SQL Server. `S1DigitalizeDBContext` is a `partial class` split across files in `Data/DbSets/` — each domain adds its own `DbSet<>` properties there. Entity configurations live in `Data/Configurations/` and are applied via `ApplyConfigurationsFromAssembly`.
+
+### Authentication & Authorization
+
+- Cookie auth scheme: `SCSPortalAuth` (30-day sliding expiration). Login at `/Home/Login`.
+- Session key `employee_id` (see `SessionKeys.EmployeeId`) holds the logged-in person code. A middleware in `Program.cs` restores the session from cookie if the session is empty.
+- Permission system lives in `BaseController.EnsurePermsLoaded()` — called lazily on first access. It performs 4 DB queries to build two `HashSet<string>`: `AllowedPerms` and `DeniedPerms`:
+  1. Tiger: fetch `PersonID`, derive role flags (IsGA, IsApprover, IsScrapChecker) from dept/position/approvegroup
+  2. S1: fetch explicit `role_id` from `MasAuthorize`
+  3. S1: load all `MasRolePermission` rows for all applicable role IDs
+  4. S1: load `MasPersonPermission` overrides (grants and denies, including `item:X` menu blocks)
+- `HasPermission(code)` → allowed if in `AllowedPerms` AND not in `DeniedPerms`.
+- `OnActionExecuting` in `BaseController` enforces this automatically for every non-Home controller action by looking up `MasMenuItem` by controller+action name.
+
+### Menu & Sidebar
+
+The sidebar is database-driven. `MasMenuModule` → `MasMenuItem` defines modules and their items. Each item has a `menu_item_permission_code` and `menu_item_controller`/`menu_item_view` that match the MVC route. `BuildSidebar()` in `BaseController` filters items by permission and assembles `ViewData["SidebarMenu"]`.
+
+### Controller Pattern
+
+All feature controllers inherit `BaseController`, which provides:
+- `_tigercontext` (HR DB)
+- `_s1context` (App DB)
+- `_config` (appsettings)
+- `SetLoginNameInViewData()` — call at the top of every page action; returns `true` if the user is not logged in (redirect to Login in that case)
+- `SendEmail()` — SMTP via settings in `EmailSettings`
+- `NotificationService` — lazy-resolved via DI
+
+API controllers live in `Controllers/Api/` and are protected by `ApiKeyAuthFilter` (`X-Api-Key: <ApiKeys:N8n>` header).
+
+### Service Layer
+
+All services are registered in `Extensions/ServiceExtensions.cs` as `Scoped`.
+
+**Two types of interfaces:**
+- `Services/ServiceInterfaces/` — shared across multiple domains (e.g. `IDataTableService`, `IEmployeeLookupService`, `INotificationService`). Never put feature-specific interfaces here.
+- `Services/<Domain>/<Feature>/IXxxService.cs` — co-located with the implementation for feature-specific services.
+
+**Service structure — one file per operation, `partial class`:**
+```
+Services/<Domain>/<Feature>/
+├── IXxxService.cs          # interface co-located here
+├── XxxService.cs           # partial class: constructor + private helpers only
+├── Query/
+│   ├── GetDatatable.cs     # filtering logic, params DTO, row DTO, response DTO
+│   └── GetXxx.cs           # other read operations
+├── Create/
+│   └── CreateXxx.cs
+├── Update/
+│   └── UpdateXxx.cs
+└── Import/                 # only if the feature has bulk import
+    ├── PreviewImport.cs
+    └── ConfirmImport.cs
+```
+
+Each operation file is a `partial class` in the same namespace. Request/response DTOs are defined in the same file as the operation that uses them.
+
+**Shared services to inject — never re-implement:**
+- `IEmployeeLookupService.GetEmployeeNameAsync(personCode)` — get full name from Tiger HR by person code
+- `IEmployeeLookupService.GetDeptMap()` — cached `Dictionary<name, deptName>` from Tiger HR (1-hour expiry)
+- `IDataTableService.Query(...)` — pagination + sorting
+
+**Cache keys:** always use `AppConstants.CacheKeys.*` constants — never bare string literals.
+
+**Datatable pattern:** The `GetDatatable` service method owns all filter logic and projection. The API controller is a one-liner: `Json(_service.GetDatatable(p))`. Params and response types live in `Query/GetDatatable.cs`.
+
+**API controllers vs MVC controllers:**
+- `Controllers/Api/` — datatable queries and Odoo lookups only. One-liner per endpoint.
+- `Controllers/` — page renders + CRUD actions (`[ValidateAntiForgeryToken]`). Session check at the top, delegate to service, return `Json(new { success, message })`.
+
+**Return types:**
+- Mutating operations: `Task<(bool success, string message)>`
+- Query operations: strongly-typed result class — never `object?` or anonymous types from service methods
+- Import preview: `Task<(bool success, List<PreviewImportRow>? rows, string message)>`
+
+### Odoo Integration
+
+`OdooRpcClient` in `Services/Odoo/` wraps Odoo's JSON-RPC API (`/web/session/authenticate` + `/web/dataset/call_kw`). Services under `Services/Odoo/` (Invoice, SaleOrder, Product, Customer, InvoiceReport) construct an `OdooRpcClient` per request using the `"Odoo"` named `HttpClient`. Odoo credentials and base URL come from `appsettings.json` under the `Odoo` section. All date helpers assume UTC+7 (Bangkok time).
+
+### Static Files
+
+Images are also served from `D:\S1_Images` on the host machine, mounted at the `/Images` request path.
+
+### Key NuGet Packages
+
+| Package | Use |
+|---|---|
+| `ClosedXML` | Excel export |
+| `iTextSharp.LGPLv2.Core` | PDF generation |
+| `SixLabors.ImageSharp` | Image processing |
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | Present in csproj but both contexts currently use SQL Server |

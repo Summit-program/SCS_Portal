@@ -31,5 +31,9 @@ namespace SCS_Portal.Services.ServiceInterfaces
         List<int> GetEmployeeIdsUnderApprover(decimal approverPersonId);
 
         Dictionary<int, string> GetEmployeeNames(IEnumerable<int> empIds);
+
+        Task<string> GetEmployeeNameAsync(string personCode);
+
+        Dictionary<string, string> GetDeptMap();
     }
 }

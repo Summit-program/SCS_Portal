@@ -12,6 +12,8 @@ using SCS_Portal.Services.Odoo.SaleOrder;
 using SCS_Portal.Services.Odoo.InvoiceReport;
 using SCS_Portal.Services.Odoo.Product;
 using SCS_Portal.Services.Odoo.Customer;
+using SCS_Portal.Services.StockCount.StockCountFG;
+using SCS_Portal.Services.StockCount.StockCountWip;
 
 namespace SCS_Portal.Extensions
 {
@@ -35,6 +37,8 @@ namespace SCS_Portal.Extensions
             services.AddScoped<IProductTemplateService, ProductTemplateService>();
             services.AddScoped<ICustomerService, CustomerService>();
             services.AddScoped<IInvoiceReportService, InvoiceReportService>();
+            services.AddScoped<IStockCountFGService, StockCountFGService>();
+            services.AddScoped<IStockCountWipService, StockCountWipService>();
         }
     }
 }

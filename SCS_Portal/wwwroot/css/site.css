@@ -29,3 +29,24 @@ body {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+/* Button load animation */
+[data-load-anim].btn-loading {
+    pointer-events: none;
+    opacity: 0.75;
+}
+[data-load-anim].btn-loading::before {
+    content: '';
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: btnLoadSpin 0.65s linear infinite;
+    margin-right: 0.4em;
+    vertical-align: middle;
+}
+@keyframes btnLoadSpin {
+    to { transform: rotate(360deg); }
+}

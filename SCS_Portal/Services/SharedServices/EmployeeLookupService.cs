@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Services.ServiceInterfaces;
 
@@ -6,10 +9,12 @@ namespace SCS_Portal.Services.SharedServices
     public class EmployeeLookupService : IEmployeeLookupService
     {
         private readonly ApplicationDBContext _tigercontext;
+        private readonly IMemoryCache _cache;
 
-        public EmployeeLookupService(ApplicationDBContext tigercontext)
+        public EmployeeLookupService(ApplicationDBContext tigercontext, IMemoryCache cache)
         {
             _tigercontext = tigercontext;
+            _cache = cache;
         }
 
         public EmployeeInfo? GetEmployeeByCode(string personCode)
@@ -149,5 +154,27 @@ namespace SCS_Portal.Services.SharedServices
                     p => $"{p.FnameE} {p.LnameE}".Trim()
                 );
         }
+
+        public async Task<string> GetEmployeeNameAsync(string personCode)
+        {
+            var person = await _tigercontext.PNT_Person
+                .Where(p => p.PersonCode == personCode)
+                .Select(p => new { p.FnameE, p.LnameE })
+                .FirstOrDefaultAsync();
+            return person != null ? $"{person.FnameE} {person.LnameE}".Trim() : personCode;
+        }
+
+        public Dictionary<string, string> GetDeptMap() =>
+            _cache.GetOrCreate(AppConstants.CacheKeys.TigerHRDeptMap, entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1);
+                return _tigercontext.PNT_Person
+                    .Where(p => p.ResignStatus == true)
+                    .Join(_tigercontext.PNM_Dept, p => p.deptID, d => d.deptID,
+                        (p, d) => new { FullName = (p.FnameE + " " + p.LnameE).Trim(), d.deptName })
+                    .AsEnumerable()
+                    .GroupBy(x => x.FullName)
+                    .ToDictionary(g => g.Key, g => g.First().deptName ?? "");
+            })!;
     }
 }

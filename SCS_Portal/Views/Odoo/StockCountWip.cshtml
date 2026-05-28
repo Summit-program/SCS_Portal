@@ -30,6 +30,15 @@
     <div class="col-6 col-md"><input type="text" id="f-lot" class="form-control form-control-sm" placeholder="Lot"></div>
     <div class="col-6 col-md"><input type="text" id="f-mo" class="form-control form-control-sm" placeholder="MO"></div>
     <div class="col-6 col-md"><input type="text" id="f-created-by" class="form-control form-control-sm" placeholder="Created By"></div>
+    <div class="col-6 col-md">
+        <select id="f-dept" class="form-select form-select-sm">
+            <option value="">All Dept</option>
+            @foreach (var d in ViewBag.DeptList as List<string> ?? new List<string>())
+            {
+                <option value="@d">@d</option>
+            }
+        </select>
+    </div>
     <div class="col-12 col-md">
         <div class="input-group input-group-sm">
             <span class="input-group-text">From</span>
@@ -40,15 +49,15 @@
     </div>
 </div>
 <div class="d-flex justify-content-center gap-2 mb-3">
-    <button class="btn btn-primary btn-sm px-4" id="f-apply">Apply</button>
+    <button class="btn btn-primary btn-sm px-4" id="f-apply" load-anim>Apply</button>
     <button class="btn btn-outline-secondary btn-sm px-4" id="f-clear">Clear</button>
-    <button class="btn btn-success btn-sm px-4" onclick="exportExcel()"><i class="bi bi-file-earmark-excel-fill me-1"></i>Export</button>
+    <button class="btn btn-success btn-sm px-4" onclick="exportExcel(this)" load-anim><i class="bi bi-file-earmark-excel-fill me-1"></i>Export</button>
 </div>
 
 <datatable-server id="stockCountWipTable"
-                  api-url="/StockCountWip/StockCountWipDatatable"
+                  api-url="/api/stockcountwip/datatable"
                   api-params='{}'
-                  columns="Tag:stock_count_wip_tag, Item:stock_count_wip_item, Qty:stock_count_wip_qty, Lot:stock_count_wip_lot, MO:stock_count_wip_mo, Remark:stock_count_wip_remark, Created By:created_by, Created Date:created_date, Edit"
+                  columns="Tag:stock_count_wip_tag, Item:stock_count_wip_item, Qty:stock_count_wip_qty, Lot:stock_count_wip_lot, MO:stock_count_wip_mo, Remark:stock_count_wip_remark, Dept, Created By:created_by, Created Date:created_date, Actions"
                   row-template="renderWipRow"
                   page-size="10"
                   enable-search="false">
@@ -74,7 +83,7 @@
             <div class="col-md-4">
                 <label class="form-label">Tag <span class="req-star text-danger ms-1">*</span></label>
                 <div class="input-group">
-                    <input type="number" class="form-control" name="stock_count_wip_tag" id="c-wip-tag" placeholder="153" required>
+                    <input type="number" class="form-control" name="stock_count_wip_tag" id="c-wip-tag" placeholder="153" min="0" required>
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('c-wip-tag')">📷</button>
                 </div>
             </div>
@@ -96,7 +105,7 @@
             <!-- Qty -->
             <div class="col-md-6">
                 <label class="form-label">Qty <span class="req-star text-danger ms-1">*</span></label>
-                <input type="number" class="form-control" name="stock_count_wip_qty" id="c-wip-qty" placeholder="500" required>
+                <input type="number" class="form-control" name="stock_count_wip_qty" id="c-wip-qty" placeholder="500" min="0" required>
             </div>
             <!-- Lot -->
             <div class="col-md-6">
@@ -129,7 +138,7 @@
             <div class="col-md-4">
                 <label class="form-label">Tag <span class="req-star text-danger ms-1">*</span></label>
                 <div class="input-group">
-                    <input type="number" class="form-control" name="stock_count_wip_tag" id="e-wip-tag" placeholder="153" required>
+                    <input type="number" class="form-control" name="stock_count_wip_tag" id="e-wip-tag" placeholder="153" min="0" required>
                     <button type="button" class="btn btn-outline-secondary" onclick="scanTo('e-wip-tag')">📷</button>
                 </div>
             </div>
@@ -139,7 +148,7 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Qty <span class="req-star text-danger ms-1">*</span></label>
-                <input type="number" class="form-control" name="stock_count_wip_qty" id="e-wip-qty" placeholder="500" required>
+                <input type="number" class="form-control" name="stock_count_wip_qty" id="e-wip-qty" placeholder="500" min="0" required>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Lot <span class="req-star text-danger ms-1">*</span></label>
@@ -267,9 +276,10 @@
                     <td>${item.stock_count_wip_lot ?? '-'}</td>
                     <td>${item.stock_count_wip_mo ?? '-'}</td>
                     <td>${item.stock_count_wip_remark ?? '-'}</td>
+                    <td>${item.dept ?? '-'}</td>
                     <td>${item.created_by ?? '-'}</td>
                     <td>${item.created_date ?? '-'}</td>
-                    <td>
+                    <td class="d-flex gap-2">
                         <button class="border-0 bg-transparent p-0 edit-btn"
                                 data-id="${item.stock_count_wip_id}"
                                 data-tag="${item.stock_count_wip_tag ?? ''}"
@@ -279,6 +289,9 @@
                                 data-mo="${item.stock_count_wip_mo ?? ''}"
                                 data-remark="${item.stock_count_wip_remark ?? ''}">
                             <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                        <button class="border-0 bg-transparent p-0 delete-btn" data-load-anim data-id="${item.stock_count_wip_id}">
+                            <span class="btn-text"><i class="bi bi-trash text-danger"></i></span>
                         </button>
                     </td>`;
         }
@@ -296,29 +309,35 @@
             if (item) p.item = item;
             if (lot) p.lot = lot;
             if (mo) p.mo = mo;
+            const dept = document.getElementById('f-dept').value.trim();
             if (createdBy) p.createdBy = createdBy;
+            if (dept) p.dept = dept;
             if (dateFrom) p.dateFrom = dateFrom;
             if (dateTo) p.dateTo = dateTo;
             return p;
         }
 
-        document.getElementById('f-apply').addEventListener('click', () => stockCountWipTable_reload(getFilterParams()));
+        const applyBtn = document.getElementById('f-apply');
+        window.stockCountWipTable_onComplete = () => btnLoad.stop(applyBtn);
+        applyBtn.addEventListener('click', () => { btnLoad.start(applyBtn); stockCountWipTable_reload(getFilterParams()); });
         document.getElementById('f-clear').addEventListener('click', () => {
             ['f-tag','f-item','f-lot','f-mo','f-created-by','f-date-from','f-date-to']
                 .forEach(id => document.getElementById(id).value = '');
+            document.getElementById('f-dept').value = '';
             stockCountWipTable_reload({});
         });
 
         const urls = {
             create: '@Url.Action("CreateStockCountWip", "StockCountWip")',
-            update: '@Url.Action("UpdateStockCountWip", "StockCountWip")'
+            update: '@Url.Action("UpdateStockCountWip", "StockCountWip")',
+            delete: '@Url.Action("DeleteStockCountWip", "StockCountWip")'
         };
 
         function submitForm(formId, url, modalId) {
             const form = document.getElementById(formId);
             if (!form.checkValidity()) { form.reportValidity(); return; }
             const saveBtn = document.getElementById(`${modalId}SaveBtn`);
-            saveBtn.disabled = true;
+            btnLoad.start(saveBtn);
             $.ajax({
                 url, type: 'POST', data: new FormData(form), processData: false, contentType: false,
                 success: res => {
@@ -327,12 +346,12 @@
                         Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 1000, showConfirmButton: false })
                             .then(() => stockCountWipTable_reload());
                     } else {
-                        saveBtn.disabled = false;
+                        btnLoad.stop(saveBtn);
                         Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
                     }
                 },
                 error: () => {
-                    saveBtn.disabled = false;
+                    btnLoad.stop(saveBtn);
                     Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
                 }
             });
@@ -340,7 +359,7 @@
 
         ['createWipModal', 'editWipModal'].forEach(id => {
             document.getElementById(id).addEventListener('hidden.bs.modal', () => {
-                document.getElementById(`${id}SaveBtn`).disabled = false;
+                btnLoad.stop(document.getElementById(`${id}SaveBtn`));
                 if (id === 'createWipModal') {
                     document.getElementById('createWipForm').reset();
                     document.getElementById('c-scan-others').value = '';
@@ -366,16 +385,50 @@
 
         document.getElementById('editWipModalSaveBtn').addEventListener('click', () => submitForm('editWipForm', urls.update, 'editWipModal'));
 
-        async function exportExcel() {
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('.delete-btn');
+            if (!btn) return;
+            const id = btn.dataset.id;
+            Swal.fire({
+                icon: 'warning', title: 'Delete this record?', text: 'This cannot be undone.',
+                showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Delete'
+            }).then(result => {
+                if (!result.isConfirmed) return;
+                btnLoad.start(btn);
+                const fd = new FormData();
+                fd.append('id', id);
+                fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+                $.ajax({
+                    url: urls.delete, type: 'POST', data: fd, processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: 'Deleted', timer: 800, showConfirmButton: false })
+                                .then(() => stockCountWipTable_reload());
+                        } else {
+                            btnLoad.stop(btn);
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                        }
+                    },
+                    error: () => {
+                        btnLoad.stop(btn);
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
+                    }
+                });
+            });
+        });
+
+        async function exportExcel(btn) {
+            btnLoad.start(btn);
+            try {
             const params = new URLSearchParams({ ...getFilterParams(), page: 1, pageSize: 99999 });
-            const res = await fetch(`/StockCountWip/StockCountWipDatatable?${params}`);
+            const res = await fetch(`/api/stockcountwip/datatable?${params}`);
             const json = await res.json();
             if (!json.success || !json.data.length) {
                 Swal.fire({ icon: 'warning', title: 'No data to export', timer: 1500, showConfirmButton: false });
                 return;
             }
 
-            const headers = ['Tag', 'Item', 'Qty', 'Lot', 'MO', 'Remark', 'Created By', 'Created Date'];
+            const headers = ['Tag', 'Item', 'Qty', 'Lot', 'MO', 'Remark', 'Dept', 'Created By', 'Created Date'];
             const rows = [headers, ...json.data.map(r => [
                 r.stock_count_wip_tag ?? '',
                 r.stock_count_wip_item ?? '',
@@ -383,15 +436,17 @@
                 r.stock_count_wip_lot ?? '',
                 r.stock_count_wip_mo ?? '',
                 r.stock_count_wip_remark ?? '',
+                r.dept ?? '',
                 r.created_by ?? '',
                 r.created_date_raw ?? ''
             ])];
 
             const ws = XLSX.utils.aoa_to_sheet(rows);
-            ws['!cols'] = [8, 22, 8, 12, 22, 20, 20, 20].map(w => ({ wch: w }));
+            ws['!cols'] = [8, 22, 8, 12, 22, 20, 20, 20, 20].map(w => ({ wch: w }));
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Stock Count WIP');
             XLSX.writeFile(wb, `StockCountWip_${new Date().toISOString().slice(0,10)}.xlsx`);
+            } finally { btnLoad.stop(btn); }
         }
     </script>
 }

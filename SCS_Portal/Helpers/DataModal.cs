@@ -61,7 +61,7 @@ namespace SCS_Portal.Helpers
                         </div>
                         <div class=""modal-footer"">
                             <button type=""button"" class=""btn btn-secondary"" data-bs-dismiss=""modal"">{CancelButtonText}</button>
-                            <button type=""button"" class=""btn btn-primary"" id=""{saveId}"">{buttonText}</button>
+                            <button type=""button"" class=""btn btn-primary"" id=""{saveId}"" data-load-anim><span class=""btn-text"">{buttonText}</span></button>
                         </div>
                     </div>
                 </div>";
