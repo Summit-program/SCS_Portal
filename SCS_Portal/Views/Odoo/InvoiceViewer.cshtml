@@ -161,7 +161,7 @@
                 <table class="table table-sm table-hover mb-0 align-middle">
                     <colgroup>
                         <col class="col-2"><col class="col-2"><col class="col-1">
-                        <col class="col-3"><col class="col-2"><col class="col-2">
+                        <col class="col-2"><col><col><col><col><col>
                     </colgroup>
                     <thead class="tbl-head sticky-top">
                         <tr>
@@ -169,7 +169,11 @@
                             <th>Customer</th>
                             <th>Ref</th>
                             <th>Products</th>
-                            <th>Qty</th>
+                            <th class="text-end">Qty</th>
+                            <th class="text-end">Rate</th>
+                            <th class="text-end">Amount (Gross)</th>
+                            <th class="text-end">Amount (Tax)</th>
+                            <th class="text-end">Amount (Net)</th>
                             <th>Delivery Date</th>
                         </tr>
                     </thead>
@@ -544,7 +548,11 @@ function renderSoLineFlat(tbodyId, soLines) {
                 <div>${line.productName || '—'}</div>
                 ${line.scsPartName ? `<div class="text-muted" style="font-size:11px">${line.scsPartName}</div>` : ''}
             </td>
-            <td class="small">${line.quantity % 1 === 0 ? line.quantity : line.quantity.toFixed(2)}</td>
+            <td class="text-end small">${fmt(line.quantity)}</td>
+            <td class="text-end small">${fmt(line.unitPrice ?? 0)}</td>
+            <td class="text-end small">${fmt(line.priceSubtotal ?? 0)}</td>
+            <td class="text-end small">${fmt(line.priceTax ?? 0)}</td>
+            <td class="text-end small">${fmt(line.priceTotal ?? 0)}</td>
             <td class="small">${fmtDate(line.commitmentDate)}</td>`;
     });
 }
@@ -619,23 +627,36 @@ const INV2_HEADS = {
             <th>Invoice</th><th>Sales Order</th><th>Customer</th>
             <th>Invoice Date</th><th>Delivery Date</th><th>Due Date</th><th>Payment</th>
             <th class="text-end">Qty</th>
+            <th class="text-end">Amount (Gross)</th>
+            <th class="text-end">Amount (Tax)</th>
+            <th class="text-end">Amount (Net)</th>
         </tr>`,
     2: `<tr>
             <th>Invoice</th><th>Sales Order</th><th>Customer</th>
             <th>Invoice Date</th><th>Delivery Date</th><th>Due Date</th><th>Payment</th>
-            <th>Product</th><th class="text-end">Qty</th>
+            <th>Product</th>
+            <th class="text-end">Qty</th>
+            <th class="text-end">Rate</th>
+            <th class="text-end">Amount (Gross)</th>
+            <th class="text-end">Amount (Tax)</th>
+            <th class="text-end">Amount (Net)</th>
         </tr>`,
     3: `<tr>
             <th>Internal ID</th><th>Invoice</th><th>Sales Order</th><th>Customer</th>
             <th>Invoice Date</th><th>Delivery Date</th><th>Due Date</th><th>Payment</th>
             <th>Product</th>
+            <th class="text-end">Qty</th>
+            <th class="text-end">Rate</th>
+            <th class="text-end">Amount (Gross)</th>
+            <th class="text-end">Amount (Tax)</th>
+            <th class="text-end">Amount (Net)</th>
         </tr>`
 };
 
 const INV2_COLGROUPS = {
-    1: `<col class="col-2"><col class="col-2"><col class="col-2"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-2">`,
-    2: `<col class="col-2"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-2"><col class="col-1">`,
-    3: `<col style="width:80px"><col class="col-2"><col class="col-1"><col class="col-2"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col>`
+    1: `<col class="col-2"><col class="col-1"><col class="col-2"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col><col><col><col>`,
+    2: `<col class="col-2"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col><col><col><col><col>`,
+    3: `<col style="width:80px"><col class="col-2"><col class="col-1"><col class="col-2"><col class="col-1"><col class="col-1"><col class="col-1"><col class="col-1"><col><col><col><col><col><col>`
 };
 
 function renderInvoiceTab() {
@@ -664,6 +685,7 @@ function renderInvoiceTab() {
             row.dataset.invName  = (inv.name || '').toLowerCase();
             row.dataset.customer = (so.customerShortName || '').toLowerCase();
             row.dataset.custRef  = (so.customerRef || '').toLowerCase();
+            const invTax = (inv.amountTotal ?? 0) - (inv.amountUntaxed ?? 0);
             row.innerHTML = `
                 <td class="small fw-semibold text-primary">${inv.name || '—'}${inv.ref ? `<div class="text-muted fw-normal" style="font-size:11px">${inv.ref}</div>` : ''}</td>
                 <td class="small text-primary">${so.name || '—'}</td>
@@ -672,7 +694,10 @@ function renderInvoiceTab() {
                 <td class="small">${fmtDate(inv.commitmentDate)}</td>
                 <td class="small">${fmtDate(inv.invoiceDateDue)}</td>
                 <td class="small">${payBadge(inv.paymentState)}</td>
-                <td class="text-end small">${fmt(inv.totalQty ?? 0)}</td>`;
+                <td class="text-end small">${fmt(inv.totalQty ?? 0)}</td>
+                <td class="text-end small">${fmt(inv.amountUntaxed ?? 0)}</td>
+                <td class="text-end small">${fmt(invTax)}</td>
+                <td class="text-end small">${fmt(inv.amountTotal ?? 0)}</td>`;
         });
     } else if (inv2Mode === 2) {
         allInvoices.forEach(({ inv, so }) => {
@@ -697,7 +722,11 @@ function renderInvoiceTab() {
                         <div>${line.productName || '—'}</div>
                         ${line.scsPartName ? `<div class="text-muted" style="font-size:11px">${line.scsPartName}</div>` : ''}
                     </td>
-                    <td class="text-end small">${fmt(line.quantity)}</td>`;
+                    <td class="text-end small">${fmt(line.invoicedQty ?? 0)}</td>
+                    <td class="text-end small">${fmt(line.unitPrice ?? 0)}</td>
+                    <td class="text-end small">${fmt(line.priceSubtotal ?? 0)}</td>
+                    <td class="text-end small">${fmt(line.priceTax ?? 0)}</td>
+                    <td class="text-end small">${fmt(line.priceTotal ?? 0)}</td>`;
             });
         });
     } else if (inv2Mode === 3) {
@@ -723,7 +752,12 @@ function renderInvoiceTab() {
                     <td class="small">
                         <div>${al.productName || '—'}</div>
                         ${al.scsPartName ? `<div class="text-muted" style="font-size:11px">${al.scsPartName}</div>` : ''}
-                    </td>`;
+                    </td>
+                    <td class="text-end small">${fmt(al.quantity ?? 0)}</td>
+                    <td class="text-end small">${fmt(al.priceUnit ?? 0)}</td>
+                    <td class="text-end small">${fmt(al.priceSubtotal ?? 0)}</td>
+                    <td class="text-end small">${fmt(al.priceTax ?? 0)}</td>
+                    <td class="text-end small">${fmt(al.priceTotal ?? 0)}</td>`;
             });
         });
     }
@@ -900,20 +934,21 @@ function exportExcel() {
 
     // ── Sheet: SO Line ────────────────────────────────────────────────────────
     const soRows = [['Sales Order', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Delivery Address', 'Note for Picking',
-        'Description', 'Customer Part', 'SCS Part', 'Qty', 'UOM', 'Plan Delivery Date']];
+        'Description', 'Customer Part', 'SCS Part', 'Qty', 'UOM', 'Rate', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)', 'Plan Delivery Date']];
 
     allData.soLines.forEach(line => {
         soRows.push([
             line.soName, line.customerFullName || '', line.customerShortName, line.customerRef, line.shippingAddress,
             line.noteForPicking, line.description || '',
             line.productName, line.scsPartName, line.quantity, line.uom,
+            line.unitPrice ?? 0, line.priceSubtotal ?? 0, line.priceTax ?? 0, line.priceTotal ?? 0,
             line.commitmentDate || ''
         ]);
     });
 
     if (soRows.length > 1) {
         const ws1 = XLSX.utils.aoa_to_sheet(soRows);
-        ws1['!cols'] = [20, 30, 16, 18, 28, 30, 20, 38, 20, 8, 8, 13].map(w => ({ wch: w }));
+        ws1['!cols'] = [20, 30, 16, 18, 28, 30, 20, 38, 20, 8, 8, 12, 15, 14, 14, 13].map(w => ({ wch: w }));
         XLSX.utils.book_append_sheet(wb, ws1, 'SO Line');
     }
 
@@ -926,22 +961,24 @@ function exportExcel() {
     let invRows, invCols;
     if (inv2Mode === 1) {
         invRows = [['Invoice', 'Sales Order', 'Invoice Date', 'Due Date', 'Delivery Status', 'Payment',
-            'Shipping Date', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Delivery Address', 'Note for Picking', 'Description', 'Qty', 'Products']];
-        invCols = [20, 20, 13, 13, 10, 12, 13, 30, 16, 18, 28, 30, 20, 8, 60].map(w => ({ wch: w }));
+            'Shipping Date', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Delivery Address', 'Note for Picking', 'Description',
+            'Qty', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)', 'Products']];
+        invCols = [20, 20, 13, 13, 10, 12, 13, 30, 16, 18, 28, 30, 20, 8, 15, 14, 14, 60].map(w => ({ wch: w }));
         exportInvoices.forEach(({ inv, so }) => {
             const products     = (inv.lines ?? []).map(l => l.productName).filter(Boolean).join(', ');
             const descriptions = (inv.lines ?? []).map(l => l.description || '').filter(Boolean).join(', ');
+            const invTaxExp    = (inv.amountTotal ?? 0) - (inv.amountUntaxed ?? 0);
             invRows.push([
                 inv.name, so.name, inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
                 (inv.paymentState || '').replace('_', ' '),
                 inv.commitmentDate, so.customerFullName || '', so.customerShortName, so.customerRef,
                 so.shippingAddress, so.noteForPicking, descriptions,
-                inv.totalQty ?? 0, products
+                inv.totalQty ?? 0, inv.amountUntaxed ?? 0, invTaxExp, inv.amountTotal ?? 0, products
             ]);
         });
     } else if (inv2Mode === 2) {
-        invRows = [['Invoice', 'Sales Order', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Invoice Date', 'Due Date', 'Delivery', 'Payment', 'Shipping Date', 'Delivery Address', 'Note for Picking', 'Description', 'Product', 'SCS Part', 'Qty']];
-        invCols = [20, 20, 30, 16, 18, 13, 13, 10, 12, 13, 28, 30, 20, 38, 20, 10].map(w => ({ wch: w }));
+        invRows = [['Invoice', 'Sales Order', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Invoice Date', 'Due Date', 'Delivery', 'Payment', 'Shipping Date', 'Delivery Address', 'Note for Picking', 'Description', 'Product', 'SCS Part', 'Qty', 'Rate', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)']];
+        invCols = [20, 20, 30, 16, 18, 13, 13, 10, 12, 13, 28, 30, 20, 38, 20, 10, 12, 15, 14, 14].map(w => ({ wch: w }));
         exportInvoices.forEach(({ inv, so }) => {
             const lines = inv.accountingLines ?? [];
             if (!lines.length) {
@@ -949,7 +986,7 @@ function exportExcel() {
                     inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
                     (inv.paymentState || '').replace('_', ' '),
                     inv.commitmentDate, so.shippingAddress, so.noteForPicking,
-                    '—', '—', '—', '—']);
+                    '—', '—', '—', '—', '—', '—', '—', '—']);
                 return;
             }
             lines.forEach(line => {
@@ -958,7 +995,8 @@ function exportExcel() {
                     inv.invoiceDate, inv.invoiceDateDue, so.deliveryStatus || 'pending',
                     (inv.paymentState || '').replace('_', ' '),
                     inv.commitmentDate, so.shippingAddress, so.noteForPicking,
-                    line.description || '', line.productName, line.scsPartName, line.quantity ?? 0
+                    line.description || '', line.productName, line.scsPartName,
+                    line.quantity ?? 0, line.priceUnit ?? 0, line.priceSubtotal ?? 0, line.priceTax ?? 0, line.priceTotal ?? 0
                 ]);
             });
         });

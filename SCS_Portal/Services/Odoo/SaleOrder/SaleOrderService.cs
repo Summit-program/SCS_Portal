@@ -128,7 +128,8 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
 
             var soLinesTask = rpc.SearchReadAsync("sale.order.line", allSoLinesDomain.ToArray(),
                 new[] { "id", "order_id", "name", "commitment_date", "product_id", "product_uom_qty",
-                        "product_uom", "price_unit", "scs_part_product", "qty_delivered", "qty_invoiced" });
+                        "product_uom", "price_unit", "price_subtotal", "price_tax", "price_total",
+                        "scs_part_product", "qty_delivered", "qty_invoiced" });
 
             var partnersTask = partnerIds.Count > 0
                 ? rpc.SearchReadAsync("res.partner",
@@ -163,8 +164,11 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
                 var prodEl = sl.GetProperty("product_id");
                 var uomEl = sl.GetProperty("product_uom");
                 var scsProd = sl.GetProperty("scs_part_product");
-                var lineQty = sl.TryGetProperty("product_uom_qty", out var qty) && qty.ValueKind == JsonValueKind.Number ? qty.GetDecimal() : 0m;
-                var linePrice = sl.TryGetProperty("price_unit", out var pu) && pu.ValueKind == JsonValueKind.Number ? pu.GetDecimal() : 0m;
+                var lineQty        = sl.TryGetProperty("product_uom_qty",  out var qty)  && qty.ValueKind  == JsonValueKind.Number ? qty.GetDecimal()  : 0m;
+                var linePrice      = sl.TryGetProperty("price_unit",       out var pu)   && pu.ValueKind   == JsonValueKind.Number ? pu.GetDecimal()   : 0m;
+                var lineSubtotal   = sl.TryGetProperty("price_subtotal",   out var ps)   && ps.ValueKind   == JsonValueKind.Number ? ps.GetDecimal()   : 0m;
+                var lineTax        = sl.TryGetProperty("price_tax",        out var ptax) && ptax.ValueKind == JsonValueKind.Number ? ptax.GetDecimal() : 0m;
+                var lineTotal      = sl.TryGetProperty("price_total",      out var pt)   && pt.ValueKind   == JsonValueKind.Number ? pt.GetDecimal()   : 0m;
                 var lineName = sl.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() ?? "" : "";
                 var trimmedName = lineName.Trim();
                 var desc = trimmedName.StartsWith("[")
@@ -189,7 +193,10 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
                     Quantity = lineQty,
                     Uom = uomEl.ValueKind == JsonValueKind.Array ? uomEl[1].GetString() ?? "" : "",
                     UnitPrice = linePrice,
-                    LineAmount = lineQty * linePrice
+                    LineAmount = lineQty * linePrice,
+                    PriceSubtotal = lineSubtotal,
+                    PriceTax = lineTax,
+                    PriceTotal = lineTotal
                 });
             }
 
