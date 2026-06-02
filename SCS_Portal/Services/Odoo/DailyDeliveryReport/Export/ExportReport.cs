@@ -1,0 +1,82 @@
+using ClosedXML.Excel;
+
+namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
+{
+    public partial class DailyDeliveryReportService
+    {
+        private static readonly string[] ExcelHeaders =
+        {
+            "Status", "Sale Order", "Delivery Date", "Customer Code", "Customer Name",
+            "Short Name", "Ship To", "Customer Part Name", "Ref. Customer's PO",
+            "SCS Code", "SCS Part", "Description", "Qty", "Delivery Quantity",
+            "Invoiced Quantity", "Delay", "Back Order"
+        };
+
+        // Builds the xlsx from the rows the client currently shows (after on-screen filtering),
+        // so the export always matches the UI.
+        public (byte[] bytes, string fileName) BuildExcel(IReadOnlyList<DailyDeliveryRow> rows)
+        {
+            rows ??= new List<DailyDeliveryRow>();
+
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Daily Delivery");
+
+            // Header row — like the on-screen table header (bold, light grey, centered)
+            for (int c = 0; c < ExcelHeaders.Length; c++)
+                ws.Cell(1, c + 1).Value = ExcelHeaders[c];
+
+            var head = ws.Range(1, 1, 1, ExcelHeaders.Length);
+            head.Style.Font.Bold = true;
+            head.Style.Fill.BackgroundColor = XLColor.FromHtml("#F8F9FA");
+            head.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            var row = 2;
+            foreach (var r in rows)
+            {
+                // Status — green flag (delivering) / fire (not started), icon only, like the UI
+                var status = ws.Cell(row, 1);
+                status.Value = r.HasDelivery ? "⚑" : "🔥";
+                status.Style.Font.FontColor = r.HasDelivery ? XLColor.FromHtml("#198754") : XLColor.FromHtml("#DC3545");
+                status.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+                ws.Cell(row, 2).Value = r.SoName;
+                ws.Cell(row, 3).Value = r.DeliveryDate;
+                ws.Cell(row, 4).Value = r.CustomerCode;
+                ws.Cell(row, 5).Value = r.CustomerName;
+                ws.Cell(row, 6).Value = r.ShortName;
+                ws.Cell(row, 7).Value = r.ShipTo;
+                ws.Cell(row, 8).Value = r.CustomerPartName;
+                ws.Cell(row, 9).Value = r.CustomerPo;
+                ws.Cell(row, 10).Value = r.ScsCode;
+                ws.Cell(row, 11).Value = r.ScsPart;
+                ws.Cell(row, 12).Value = r.Description;
+                ws.Cell(row, 13).Value = r.Qty;
+                ws.Cell(row, 14).Value = r.DeliveryQty;
+                ws.Cell(row, 15).Value = r.InvoicedQty;
+                ws.Cell(row, 16).Value = r.Delay;
+                ws.Cell(row, 17).Value = r.BackOrder;
+
+                // Numeric columns right-aligned, like the UI
+                ws.Range(row, 13, row, 17).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                // Yellow fill for partial-stock rows (matches the table-warning highlight on screen)
+                if (r.StockShortage)
+                    ws.Range(row, 1, row, ExcelHeaders.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF3CD");
+
+                row++;
+            }
+
+            // Table look: borders around the whole grid + frozen header + auto-fit columns
+            var used = ws.Range(1, 1, Math.Max(1, row - 1), ExcelHeaders.Length);
+            used.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            used.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            ws.SheetView.FreezeRows(1);
+            ws.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            wb.SaveAs(stream);
+            var today = DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd");
+            return (stream.ToArray(), $"DailyDeliveryReport_{today}.xlsx");
+        }
+    }
+}

@@ -1,0 +1,251 @@
+@{
+    ViewData["Title"] = "Daily Delivery Report";
+}
+
+<style>
+    /* Let the flex content column shrink so the wide table scrolls inside its box
+       instead of stretching the whole page. */
+    #content { min-width: 0; }
+
+    thead.tbl-head th {
+        position: sticky; top: 0; z-index: 2;
+        background-color: #036986;
+        color: #fff;
+        border-color: rgba(255,255,255,.15);
+        font-weight: 600;
+        font-size: 0.78rem;
+        letter-spacing: .03em;
+        white-space: nowrap;
+    }
+</style>
+
+<div class="mb-3">
+    <h4 class="mb-0">Daily Delivery Report</h4>
+    <small class="text-muted" id="subtitle">Loading…</small>
+</div>
+
+<!-- Filters -->
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Status</label>
+                <select id="fStatus" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="started">⚑</option>
+                    <option value="notstarted">🔥</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Customer</label>
+                <input id="fCustomer" class="form-control form-control-sm" placeholder="full name / short name / ref">
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Customer Part</label>
+                <input id="fCustPart" class="form-control form-control-sm" placeholder="Customer part">
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">SCS Part</label>
+                <input id="fScsPart" class="form-control form-control-sm" placeholder="SCS part">
+            </div>
+            <div class="col-12 col-sm-6 col-lg-4">
+                <label class="form-label fw-semibold small mb-1">Delivery Date</label>
+                <div class="input-group input-group-sm">
+                    <input type="date" class="form-control" id="fDateFrom">
+                    <span class="input-group-text px-2">—</span>
+                    <input type="date" class="form-control" id="fDateTo">
+                </div>
+            </div>
+            <div class="col-12 d-flex justify-content-center gap-2 mt-3">
+                <button class="btn btn-sm btn-outline-secondary px-4" onclick="clearFilters()">
+                    <i class="bi bi-x-circle me-1"></i>Clear
+                </button>
+                <button class="btn btn-sm btn-success px-4" id="btnExport" data-load-anim onclick="exportReport(this)">
+                    <i class="bi bi-file-earmark-excel-fill me-1"></i>Export
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap gap-3 mb-2 small text-muted">
+    <span><i class="bi bi-flag-fill text-success"></i> Delivery started (Qty &gt; 0)</span>
+    <span><i class="bi bi-fire text-danger"></i> Not started (Qty = 0)</span>
+    <span><span class="d-inline-block border" style="width:14px;height:14px;background:#fff3cd;"></span> Partial stock (Onhand &lt; Qty - Delivered)</span>
+</div>
+
+<div id="loading" class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="mt-2 text-muted mb-0">Loading report data from Odoo…</p>
+</div>
+
+<div id="emptyMsg" class="text-center text-muted py-5" style="display:none">
+    No sale orders pending delivery up to today.
+</div>
+
+<div id="tableWrap" class="table-responsive" style="max-height:75vh; overflow:auto; display:none;">
+    <table class="table table-sm table-bordered table-hover align-middle small text-nowrap mb-0">
+        <thead class="tbl-head sticky-top">
+            <tr>
+                <th class="text-center">Status</th>
+                <th>Sale Order</th>
+                <th>Delivery Date</th>
+                <th>Customer Code</th>
+                <th>Customer Name</th>
+                <th>Short Name</th>
+                <th>Ship To</th>
+                <th>Customer Part Name</th>
+                <th>Ref. Customer's PO</th>
+                <th>SCS Code</th>
+                <th>SCS Part</th>
+                <th>Description</th>
+                <th class="text-end">Qty</th>
+                <th class="text-end">Delivery Qty</th>
+                <th class="text-end">Invoiced Qty</th>
+                <th class="text-end">Delay</th>
+                <th class="text-end">Back Order</th>
+            </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        let allRows = [];
+        let shownRows = [];
+        let reportDate = '';
+
+        function esc(s) {
+            return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        }
+        function num(d) {
+            d = +d || 0;
+            return d === 0 ? '0' : (Math.round(d * 100) / 100).toString();
+        }
+
+        function rowHtml(r) {
+            const status = r.hasDelivery
+                ? '<i class="bi bi-flag-fill text-success" title="Delivery started"></i>'
+                : '<i class="bi bi-fire text-danger" title="Not started"></i>';
+            return `<tr class="${r.stockShortage ? 'table-warning' : ''}">
+                <td class="text-center">${status}</td>
+                <td>${esc(r.soName)}</td>
+                <td>${esc(r.deliveryDate)}</td>
+                <td>${esc(r.customerCode)}</td>
+                <td>${esc(r.customerName)}</td>
+                <td>${esc(r.shortName)}</td>
+                <td>${esc(r.shipTo)}</td>
+                <td>${esc(r.customerPartName)}</td>
+                <td>${esc(r.customerPo)}</td>
+                <td>${esc(r.scsCode)}</td>
+                <td>${esc(r.scsPart)}</td>
+                <td>${esc(r.description)}</td>
+                <td class="text-end">${num(r.qty)}</td>
+                <td class="text-end">${num(r.deliveryQty)}</td>
+                <td class="text-end">${num(r.invoicedQty)}</td>
+                <td class="text-end">${num(r.delay)}</td>
+                <td class="text-end">${num(r.backOrder)}</td>
+            </tr>`;
+        }
+
+        function applyFilters() {
+            const st = document.getElementById('fStatus').value;
+            const cust = document.getElementById('fCustomer').value.trim().toLowerCase();
+            const dFrom = document.getElementById('fDateFrom').value;
+            const dTo = document.getElementById('fDateTo').value;
+            const cpart = document.getElementById('fCustPart').value.trim().toLowerCase();
+            const spart = document.getElementById('fScsPart').value.trim().toLowerCase();
+
+            const rows = allRows.filter(r => {
+                if (st === 'started' && !r.hasDelivery) return false;
+                if (st === 'notstarted' && r.hasDelivery) return false;
+                if (cust && !`${r.customerName} ${r.shortName} ${r.customerCode}`.toLowerCase().includes(cust)) return false;
+                if (dFrom && (!r.deliveryDate || r.deliveryDate < dFrom)) return false;
+                if (dTo && (!r.deliveryDate || r.deliveryDate > dTo)) return false;
+                if (cpart && !(r.customerPartName || '').toLowerCase().includes(cpart)) return false;
+                if (spart && !(r.scsPart || '').toLowerCase().includes(spart)) return false;
+                return true;
+            });
+            render(rows);
+        }
+
+        function clearFilters() {
+            ['fStatus', 'fCustomer', 'fDateFrom', 'fDateTo', 'fCustPart', 'fScsPart'].forEach(id => document.getElementById(id).value = '');
+            applyFilters();
+        }
+
+        function render(rows) {
+            shownRows = rows;
+            document.getElementById('subtitle').textContent =
+                `SO to deliver up to ${reportDate} (incl. overdue) · ${rows.length} of ${allRows.length} line(s)`;
+
+            if (rows.length === 0) {
+                document.getElementById('tableWrap').style.display = 'none';
+                const em = document.getElementById('emptyMsg');
+                em.textContent = allRows.length === 0 ? 'No sale orders pending delivery up to today.' : 'No rows match the filters.';
+                em.style.display = '';
+                return;
+            }
+            document.getElementById('emptyMsg').style.display = 'none';
+            document.getElementById('tbody').innerHTML = rows.map(rowHtml).join('');
+            document.getElementById('tableWrap').style.display = '';
+        }
+
+        async function loadReport() {
+            try {
+                const resp = await fetch('/api/odoo/daily-delivery');
+                if (!resp.ok) throw new Error('Load failed (' + resp.status + ')');
+                const data = await resp.json();
+                allRows = data.rows || [];
+                reportDate = data.reportDate || '';
+                document.getElementById('loading').style.display = 'none';
+                applyFilters();
+            } catch (e) {
+                document.getElementById('loading').innerHTML =
+                    `<i class="bi bi-exclamation-triangle text-danger me-1"></i>${esc(e.message)}`;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            ['fStatus', 'fCustomer', 'fDateFrom', 'fDateTo', 'fCustPart', 'fScsPart'].forEach(id => {
+                const el = document.getElementById(id);
+                el.addEventListener('input', applyFilters);
+                el.addEventListener('change', applyFilters);
+            });
+            loadReport();
+        });
+
+        async function exportReport(btn) {
+            window.btnLoad.start(btn);
+            try {
+                const resp = await fetch('/Odoo/DailyDeliveryReportExport', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(shownRows)
+                });
+                if (!resp.ok) throw new Error('Export failed (' + resp.status + ')');
+
+                const blob = await resp.blob();
+
+                let filename = 'DailyDeliveryReport.xlsx';
+                const cd = resp.headers.get('Content-Disposition');
+                const m = cd && cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+                if (m) filename = decodeURIComponent(m[1]);
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (e) {
+                Swal.fire('Error', e.message, 'error');
+            } finally {
+                window.btnLoad.stop(btn);
+            }
+        }
+    </script>
+}

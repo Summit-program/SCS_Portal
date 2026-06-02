@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Services.Odoo.InvoiceReport;
+using SCS_Portal.Services.Odoo.DailyDeliveryReport;
 
 namespace SCS_Portal.Controllers.Api
 {
@@ -8,10 +9,25 @@ namespace SCS_Portal.Controllers.Api
     public class OdooApiController : ControllerBase
     {
         private readonly IInvoiceReportService _invoiceReportService;
+        private readonly IDailyDeliveryReportService _dailyDeliveryReport;
 
-        public OdooApiController(IInvoiceReportService invoiceReportService)
+        public OdooApiController(IInvoiceReportService invoiceReportService, IDailyDeliveryReportService dailyDeliveryReport)
         {
             _invoiceReportService = invoiceReportService;
+            _dailyDeliveryReport = dailyDeliveryReport;
+        }
+
+        [HttpGet("daily-delivery")]
+        public async Task<IActionResult> GetDailyDelivery()
+        {
+            try
+            {
+                return Ok(await _dailyDeliveryReport.GetReportAsync());
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = ex.Message });
+            }
         }
 
         [HttpGet("invoices")]
