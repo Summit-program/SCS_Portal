@@ -105,6 +105,12 @@ Each operation file is a `partial class` in the same namespace. Request/response
 - `Controllers/Api/` — datatable queries and Odoo lookups only. One-liner per endpoint.
 - `Controllers/` — page renders + CRUD actions (`[ValidateAntiForgeryToken]`). Session check at the top, delegate to service, return `Json(new { success, message })`.
 
+**View naming:** page-render actions and their `.cshtml` views are named after the feature, **never `Index`** (e.g. `Report/CarReport`, `RPACS/RpaSO`, `Odoo/DailyDeliveryReport`). The action name must match the view file name so default view resolution works, and it must match `MasMenuItem.menu_item_view` for permission/menu lookup.
+
+**Controllers only route.** No DTO/column/Excel-config blocks in controller bodies — that work lives in the service (e.g. `IDailyDeliveryReportService.ExportAsync()` returns `(byte[] bytes, string fileName)`; the controller just `return File(...)`).
+
+**Page JS — Namespace Object pattern:** non-trivial view scripts are one object literal named after the feature (`const DailyDeliveryReport = { state, util, render, <actions>, init }`), not loose globals. All mutable state lives in `state`; methods are grouped into sub-objects by role (`util` pure helpers, `render` DOM building, an actions group like `report`/`actions`); `init()` runs once on `DOMContentLoaded`. Reference siblings by full path (`Feature.util.esc`) so they survive being passed as callbacks; inline `onclick=`s call thin global wrapper functions that delegate to the object. Reference: `Views/MeetingRoomBooking/ManageApproval.cshtml`, `Views/Odoo/DailyDeliveryReport.cshtml`.
+
 **Return types:**
 - Mutating operations: `Task<(bool success, string message)>`
 - Query operations: strongly-typed result class — never `object?` or anonymous types from service methods
@@ -112,7 +118,9 @@ Each operation file is a `partial class` in the same namespace. Request/response
 
 ### Odoo Integration
 
-`OdooRpcClient` in `Services/Odoo/` wraps Odoo's JSON-RPC API (`/web/session/authenticate` + `/web/dataset/call_kw`). Services under `Services/Odoo/` (Invoice, SaleOrder, Product, Customer, InvoiceReport) construct an `OdooRpcClient` per request using the `"Odoo"` named `HttpClient`. Odoo credentials and base URL come from `appsettings.json` under the `Odoo` section. All date helpers assume UTC+7 (Bangkok time).
+`OdooRpcClient` in `Services/Odoo/` wraps Odoo's JSON-RPC API (`/web/session/authenticate` + `/web/dataset/call_kw`). Services under `Services/Odoo/` (Invoice, SaleOrder, Product, Customer, InvoiceReport, DailyDeliveryReport) construct an `OdooRpcClient` per request using the `"Odoo"` named `HttpClient`. Odoo credentials and base URL come from `appsettings.json` under the `Odoo` section. All date helpers assume UTC+7 (Bangkok time).
+
+**Odoo field notes:** `sale.order.line.scs_part_product` is a `product.template` Many2one (not `product.product`) — query `product.template` for its `default_code` / `qty_available`. The delivery date lives on `sale.order.line.commitment_date` (the SO-header `commitment_date` is usually empty), so filter SO lines by date directly (see `SaleOrderService` / InvoiceViewer). A SO line `name` is `"[REF] code\ndescription"` — the description is the part after the newline; strip a many2one's `[REF]` prefix with `OdooRpcClient.StripOdooRef`.
 
 ### Static Files
 

@@ -9,7 +9,7 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
             "Status", "Sale Order", "Delivery Date", "Customer Code", "Customer Name",
             "Short Name", "Ship To", "Customer Part Name", "Ref. Customer's PO",
             "SCS Code", "SCS Part", "Description", "Qty", "Delivery Quantity",
-            "Invoiced Quantity", "Delay", "Back Order"
+            "Invoiced Quantity", "Delay", "Back Order", "FM", "TP", "CT", "FI", "OS", "FG"
         };
 
         // Builds the xlsx from the rows the client currently shows (after on-screen filtering),
@@ -55,9 +55,15 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                 ws.Cell(row, 15).Value = r.InvoicedQty;
                 ws.Cell(row, 16).Value = r.Delay;
                 ws.Cell(row, 17).Value = r.BackOrder;
+                ws.Cell(row, 18).Value = r.Fm;
+                ws.Cell(row, 19).Value = r.Tp;
+                ws.Cell(row, 20).Value = r.Ct;
+                ws.Cell(row, 21).Value = r.Fi;
+                ws.Cell(row, 22).Value = r.Os;
+                ws.Cell(row, 23).Value = r.Fg;
 
-                // Numeric columns right-aligned, like the UI
-                ws.Range(row, 13, row, 17).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                // Numeric columns right-aligned, like the UI (qty columns + warehouse on-hand)
+                ws.Range(row, 13, row, 23).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
                 // Yellow fill for partial-stock rows (matches the table-warning highlight on screen)
                 if (r.StockShortage)

@@ -47,6 +47,21 @@ namespace SCS_Portal.Services.Odoo
                 }
             });
 
+        public Task<JsonElement> ReadGroupAsync(string model, object?[] domain, string[] fields, string[] groupby)
+            => CallKwAsync(new
+            {
+                jsonrpc = "2.0",
+                method = "call",
+                id = 1,
+                @params = new
+                {
+                    model,
+                    method = "read_group",
+                    args = new object[] { domain },
+                    kwargs = new { fields, groupby, lazy = false }
+                }
+            });
+
         private async Task<JsonElement> CallKwAsync(object body)
         {
             var root = await PostRpcAsync($"{_baseUrl}/web/dataset/call_kw", body, SessionId);

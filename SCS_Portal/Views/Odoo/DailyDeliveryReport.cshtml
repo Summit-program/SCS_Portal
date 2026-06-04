@@ -21,7 +21,7 @@
 
 <div class="mb-3">
     <h4 class="mb-0">Daily Delivery Report</h4>
-    <small class="text-muted" id="subtitle">Loading…</small>
+    <small class="text-muted" id="subtitle">Pick a delivery date and click Apply.</small>
 </div>
 
 <!-- Filters -->
@@ -48,15 +48,18 @@
                 <label class="form-label fw-semibold small mb-1">SCS Part</label>
                 <input id="fScsPart" class="form-control form-control-sm" placeholder="SCS part">
             </div>
-            <div class="col-12 col-sm-6 col-lg-4">
-                <label class="form-label fw-semibold small mb-1">Delivery Date</label>
-                <div class="input-group input-group-sm">
-                    <input type="date" class="form-control" id="fDateFrom">
-                    <span class="input-group-text px-2">—</span>
-                    <input type="date" class="form-control" id="fDateTo">
-                </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">SCS Code</label>
+                <input id="fScsCode" class="form-control form-control-sm" placeholder="FG-0000XXX">
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Delivery Date (max) <span class="text-danger">*</span></label>
+                <input type="date" class="form-control form-control-sm" id="fMaxDate" required>
             </div>
             <div class="col-12 d-flex justify-content-center gap-2 mt-3">
+                <button class="btn btn-sm btn-primary px-4" id="btnApply" data-load-anim onclick="loadReport(this)">
+                    <i class="bi bi-search me-1"></i>Apply
+                </button>
                 <button class="btn btn-sm btn-outline-secondary px-4" onclick="clearFilters()">
                     <i class="bi bi-x-circle me-1"></i>Clear
                 </button>
@@ -104,6 +107,12 @@
                 <th class="text-end">Invoiced Qty</th>
                 <th class="text-end">Delay</th>
                 <th class="text-end">Back Order</th>
+                <th class="text-end">FM</th>
+                <th class="text-end">TP</th>
+                <th class="text-end">CT</th>
+                <th class="text-end">FI</th>
+                <th class="text-end">OS</th>
+                <th class="text-end">FG</th>
             </tr>
         </thead>
         <tbody id="tbody"></tbody>
@@ -112,140 +121,176 @@
 
 @section Scripts {
     <script>
-        let allRows = [];
-        let shownRows = [];
-        let reportDate = '';
+        const DailyDeliveryReport = {
+            state: { rows: [], reportDate: '' },
 
-        function esc(s) {
-            return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        }
-        function num(d) {
-            d = +d || 0;
-            return d === 0 ? '0' : (Math.round(d * 100) / 100).toString();
-        }
+            util: {
+                esc(s) {
+                    return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+                },
+                num(d) {
+                    d = +d || 0;
+                    return d === 0 ? '0' : (Math.round(d * 100) / 100).toString();
+                },
+                todayLocal() {
+                    const d = new Date();
+                    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                }
+            },
 
-        function rowHtml(r) {
-            const status = r.hasDelivery
-                ? '<i class="bi bi-flag-fill text-success" title="Delivery started"></i>'
-                : '<i class="bi bi-fire text-danger" title="Not started"></i>';
-            return `<tr class="${r.stockShortage ? 'table-warning' : ''}">
-                <td class="text-center">${status}</td>
-                <td>${esc(r.soName)}</td>
-                <td>${esc(r.deliveryDate)}</td>
-                <td>${esc(r.customerCode)}</td>
-                <td>${esc(r.customerName)}</td>
-                <td>${esc(r.shortName)}</td>
-                <td>${esc(r.shipTo)}</td>
-                <td>${esc(r.customerPartName)}</td>
-                <td>${esc(r.customerPo)}</td>
-                <td>${esc(r.scsCode)}</td>
-                <td>${esc(r.scsPart)}</td>
-                <td>${esc(r.description)}</td>
-                <td class="text-end">${num(r.qty)}</td>
-                <td class="text-end">${num(r.deliveryQty)}</td>
-                <td class="text-end">${num(r.invoicedQty)}</td>
-                <td class="text-end">${num(r.delay)}</td>
-                <td class="text-end">${num(r.backOrder)}</td>
-            </tr>`;
-        }
+            render: {
+                rowHtml(r) {
+                    const u = DailyDeliveryReport.util;
+                    const status = r.hasDelivery
+                        ? '<i class="bi bi-flag-fill text-success" title="Delivery started"></i>'
+                        : '<i class="bi bi-fire text-danger" title="Not started"></i>';
+                    return `<tr class="${r.stockShortage ? 'table-warning' : ''}">
+                        <td class="text-center">${status}</td>
+                        <td>${u.esc(r.soName)}</td>
+                        <td>${u.esc(r.deliveryDate)}</td>
+                        <td>${u.esc(r.customerCode)}</td>
+                        <td>${u.esc(r.customerName)}</td>
+                        <td>${u.esc(r.shortName)}</td>
+                        <td>${u.esc(r.shipTo)}</td>
+                        <td>${u.esc(r.customerPartName)}</td>
+                        <td>${u.esc(r.customerPo)}</td>
+                        <td>${u.esc(r.scsCode)}</td>
+                        <td>${u.esc(r.scsPart)}</td>
+                        <td>${u.esc(r.description)}</td>
+                        <td class="text-end">${u.num(r.qty)}</td>
+                        <td class="text-end">${u.num(r.deliveryQty)}</td>
+                        <td class="text-end">${u.num(r.invoicedQty)}</td>
+                        <td class="text-end">${u.num(r.delay)}</td>
+                        <td class="text-end">${u.num(r.backOrder)}</td>
+                        <td class="text-end">${u.num(r.fm)}</td>
+                        <td class="text-end">${u.num(r.tp)}</td>
+                        <td class="text-end">${u.num(r.ct)}</td>
+                        <td class="text-end">${u.num(r.fi)}</td>
+                        <td class="text-end">${u.num(r.os)}</td>
+                        <td class="text-end">${u.num(r.fg)}</td>
+                    </tr>`;
+                },
+                table(rows) {
+                    DailyDeliveryReport.state.rows = rows;
+                    document.getElementById('subtitle').textContent =
+                        `SO to deliver up to ${DailyDeliveryReport.state.reportDate} (incl. overdue) · ${rows.length} line(s)`;
 
-        function applyFilters() {
-            const st = document.getElementById('fStatus').value;
-            const cust = document.getElementById('fCustomer').value.trim().toLowerCase();
-            const dFrom = document.getElementById('fDateFrom').value;
-            const dTo = document.getElementById('fDateTo').value;
-            const cpart = document.getElementById('fCustPart').value.trim().toLowerCase();
-            const spart = document.getElementById('fScsPart').value.trim().toLowerCase();
+                    if (rows.length === 0) {
+                        document.getElementById('tableWrap').style.display = 'none';
+                        const em = document.getElementById('emptyMsg');
+                        em.textContent = 'No rows match the current filters.';
+                        em.style.display = '';
+                        return;
+                    }
+                    document.getElementById('emptyMsg').style.display = 'none';
+                    document.getElementById('tbody').innerHTML = rows.map(DailyDeliveryReport.render.rowHtml).join('');
+                    document.getElementById('tableWrap').style.display = '';
+                }
+            },
 
-            const rows = allRows.filter(r => {
-                if (st === 'started' && !r.hasDelivery) return false;
-                if (st === 'notstarted' && r.hasDelivery) return false;
-                if (cust && !`${r.customerName} ${r.shortName} ${r.customerCode}`.toLowerCase().includes(cust)) return false;
-                if (dFrom && (!r.deliveryDate || r.deliveryDate < dFrom)) return false;
-                if (dTo && (!r.deliveryDate || r.deliveryDate > dTo)) return false;
-                if (cpart && !(r.customerPartName || '').toLowerCase().includes(cpart)) return false;
-                if (spart && !(r.scsPart || '').toLowerCase().includes(spart)) return false;
-                return true;
-            });
-            render(rows);
-        }
+            report: {
+                // Fetches the report for the picked date + filters. All filtering is server-side.
+                load: async function (btn) {
+                    const maxDate = document.getElementById('fMaxDate').value;
+                    if (!maxDate) { Swal.fire('Required', 'Please pick a delivery date.', 'warning'); return; }
 
-        function clearFilters() {
-            ['fStatus', 'fCustomer', 'fDateFrom', 'fDateTo', 'fCustPart', 'fScsPart'].forEach(id => document.getElementById(id).value = '');
-            applyFilters();
-        }
+                    const params = new URLSearchParams({ maxDate });
+                    const status = document.getElementById('fStatus').value;
+                    const customer = document.getElementById('fCustomer').value.trim();
+                    const custPart = document.getElementById('fCustPart').value.trim();
+                    const scsPart = document.getElementById('fScsPart').value.trim();
+                    const scsCode = document.getElementById('fScsCode').value.trim();
+                    if (status) params.set('status', status);
+                    if (customer) params.set('customer', customer);
+                    if (custPart) params.set('custPart', custPart);
+                    if (scsPart) params.set('scsPart', scsPart);
+                    if (scsCode) params.set('scsCode', scsCode);
 
-        function render(rows) {
-            shownRows = rows;
-            document.getElementById('subtitle').textContent =
-                `SO to deliver up to ${reportDate} (incl. overdue) · ${rows.length} of ${allRows.length} line(s)`;
+                    if (btn) window.btnLoad.start(btn);
+                    const loading = document.getElementById('loading');
+                    loading.innerHTML = '<div class="spinner-border text-primary" role="status"></div>' +
+                        '<p class="mt-2 text-muted mb-0">Loading report data from Odoo…</p>';
+                    loading.style.display = '';
+                    document.getElementById('tableWrap').style.display = 'none';
+                    document.getElementById('emptyMsg').style.display = 'none';
 
-            if (rows.length === 0) {
-                document.getElementById('tableWrap').style.display = 'none';
-                const em = document.getElementById('emptyMsg');
-                em.textContent = allRows.length === 0 ? 'No sale orders pending delivery up to today.' : 'No rows match the filters.';
-                em.style.display = '';
-                return;
-            }
-            document.getElementById('emptyMsg').style.display = 'none';
-            document.getElementById('tbody').innerHTML = rows.map(rowHtml).join('');
-            document.getElementById('tableWrap').style.display = '';
-        }
+                    try {
+                        const resp = await fetch('/api/odoo/daily-delivery?' + params.toString());
+                        if (!resp.ok) throw new Error('Load failed (' + resp.status + ')');
+                        const data = await resp.json();
+                        DailyDeliveryReport.state.reportDate = data.reportDate || maxDate;
+                        DailyDeliveryReport.render.table(data.rows || []);
+                        loading.style.display = 'none';
+                    } catch (e) {
+                        loading.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i>${DailyDeliveryReport.util.esc(e.message)}`;
+                        loading.style.display = '';
+                    } finally {
+                        if (btn) window.btnLoad.stop(btn);
+                    }
+                },
 
-        async function loadReport() {
-            try {
-                const resp = await fetch('/api/odoo/daily-delivery');
-                if (!resp.ok) throw new Error('Load failed (' + resp.status + ')');
-                const data = await resp.json();
-                allRows = data.rows || [];
-                reportDate = data.reportDate || '';
+                // Clears all filters (keeps the picked date) and re-fetches.
+                clear: function () {
+                    ['fStatus', 'fCustomer', 'fCustPart', 'fScsPart', 'fScsCode'].forEach(id => document.getElementById(id).value = '');
+                    this.load();
+                },
+
+                export: async function (btn) {
+                    window.btnLoad.start(btn);
+                    try {
+                        const resp = await fetch('/Odoo/DailyDeliveryReportExport', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(DailyDeliveryReport.state.rows)
+                        });
+                        if (!resp.ok) throw new Error('Export failed (' + resp.status + ')');
+
+                        const blob = await resp.blob();
+
+                        let filename = 'DailyDeliveryReport.xlsx';
+                        const cd = resp.headers.get('Content-Disposition');
+                        const m = cd && cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+                        if (m) filename = decodeURIComponent(m[1]);
+
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(url);
+                    } catch (e) {
+                        Swal.fire('Error', e.message, 'error');
+                    } finally {
+                        window.btnLoad.stop(btn);
+                    }
+                }
+            },
+
+            init: function () {
+                // Default the required max date to today (browser-local = Bangkok).
+                document.getElementById('fMaxDate').value = this.util.todayLocal();
+
+                // Server-side filtering; only Apply fetches. Enter in a field is treated as Apply.
+                ['fCustomer', 'fCustPart', 'fScsPart', 'fScsCode', 'fMaxDate'].forEach(id =>
+                    document.getElementById(id).addEventListener('keydown', e => {
+                        if (e.key === 'Enter') { e.preventDefault(); DailyDeliveryReport.report.load(); }
+                    }));
+
+                // No auto-fetch — wait for Apply.
                 document.getElementById('loading').style.display = 'none';
-                applyFilters();
-            } catch (e) {
-                document.getElementById('loading').innerHTML =
-                    `<i class="bi bi-exclamation-triangle text-danger me-1"></i>${esc(e.message)}`;
+                const em = document.getElementById('emptyMsg');
+                em.textContent = 'Pick a delivery date and click Apply.';
+                em.style.display = '';
             }
-        }
+        };
 
-        document.addEventListener('DOMContentLoaded', () => {
-            ['fStatus', 'fCustomer', 'fDateFrom', 'fDateTo', 'fCustPart', 'fScsPart'].forEach(id => {
-                const el = document.getElementById(id);
-                el.addEventListener('input', applyFilters);
-                el.addEventListener('change', applyFilters);
-            });
-            loadReport();
-        });
+        // Global wrappers for inline onclick handlers
+        function loadReport(btn) { DailyDeliveryReport.report.load(btn); }
+        function clearFilters() { DailyDeliveryReport.report.clear(); }
+        function exportReport(btn) { DailyDeliveryReport.report.export(btn); }
 
-        async function exportReport(btn) {
-            window.btnLoad.start(btn);
-            try {
-                const resp = await fetch('/Odoo/DailyDeliveryReportExport', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(shownRows)
-                });
-                if (!resp.ok) throw new Error('Export failed (' + resp.status + ')');
-
-                const blob = await resp.blob();
-
-                let filename = 'DailyDeliveryReport.xlsx';
-                const cd = resp.headers.get('Content-Disposition');
-                const m = cd && cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
-                if (m) filename = decodeURIComponent(m[1]);
-
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = filename;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-            } catch (e) {
-                Swal.fire('Error', e.message, 'error');
-            } finally {
-                window.btnLoad.stop(btn);
-            }
-        }
+        document.addEventListener('DOMContentLoaded', () => DailyDeliveryReport.init());
     </script>
 }

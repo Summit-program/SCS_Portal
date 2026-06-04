@@ -18,11 +18,17 @@ namespace SCS_Portal.Controllers.Api
         }
 
         [HttpGet("daily-delivery")]
-        public async Task<IActionResult> GetDailyDelivery()
+        public async Task<IActionResult> GetDailyDelivery(
+            [FromQuery] string? maxDate = null,
+            [FromQuery] string? status = null,
+            [FromQuery] string? customer = null,
+            [FromQuery] string? custPart = null,
+            [FromQuery] string? scsPart = null,
+            [FromQuery] string? scsCode = null)
         {
             try
             {
-                return Ok(await _dailyDeliveryReport.GetReportAsync());
+                return Ok(await _dailyDeliveryReport.GetReportAsync(maxDate, status, customer, custPart, scsPart, scsCode));
             }
             catch (Exception ex)
             {

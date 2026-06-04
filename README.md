@@ -451,6 +451,48 @@ if (json.success) {
 }
 ```
 
+### Page JavaScript — Namespace Object Pattern
+
+Non-trivial page scripts are written as a **single namespace object** named after the view, instead of loose top-level functions and `let` globals. This keeps state and behavior grouped, avoids polluting the global scope, and makes the script easy to scan. See `Views/MeetingRoomBooking/ManageApproval.cshtml` and `Views/Odoo/DailyDeliveryReport.cshtml` for reference.
+
+**Structure:**
+
+```javascript
+const FeatureName = {
+    state: { rows: [], reportDate: '' },        // all mutable page state lives here
+
+    util: {                                     // pure helpers (esc, num, date, ...)
+        esc(s) { /* ... */ },
+        num(d) { /* ... */ }
+    },
+
+    render: {                                   // DOM/HTML building
+        rowHtml(r) { return `<tr>...</tr>`; },
+        table(rows) { /* writes to the DOM */ }
+    },
+
+    report: {                                   // actions / data fetching
+        load: async function (btn) { /* fetch + render */ },
+        clear: function () { this.load(); },
+        export: async function (btn) { /* ... */ }
+    },
+
+    init: function () { /* defaults, event listeners, initial state */ }
+};
+
+// Thin global wrappers for inline onclick handlers in the markup
+function loadReport(btn) { FeatureName.report.load(btn); }
+function clearFilters() { FeatureName.report.clear(); }
+
+document.addEventListener('DOMContentLoaded', () => FeatureName.init());
+```
+
+**Rules:**
+- One object per view, named after the feature (PascalCase). All page state goes in `state` — no loose `let` globals.
+- Group methods into sub-objects by role: `util` (pure), `render` (DOM), and an actions group (`report`, `actions`, …). Add an `init()` and call it once on `DOMContentLoaded`.
+- Reference siblings by full path (`FeatureName.util.esc`) so methods work when passed as callbacks (e.g. `rows.map(FeatureName.render.rowHtml)`); use `this` only for same-sub-object calls.
+- Inline `onclick="..."` handlers in the markup call **thin global wrapper functions** that delegate to the object — the object itself stays out of the global scope.
+
 ### Tag Helpers
 
 Custom tag helpers in `Helpers/` reduce boilerplate in views:
