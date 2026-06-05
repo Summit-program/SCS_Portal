@@ -180,27 +180,45 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
                         var invEl = inv.InvMap[invId];
                         var slIds = inv.InvToSoLineIds.GetValueOrDefault(invId);
                         var lineQtyMap = inv.InvLineQtyMap.GetValueOrDefault(invId);
+                        var rawAcctLines = inv.InvAccountingLines.TryGetValue(invId, out var ral) ? ral : new List<AccountingLineData>();
+                        var soLineAmtMap = rawAcctLines
+                            .SelectMany(al => al.SoLineIds.Select(slId => (slId, al)))
+                            .GroupBy(x => x.slId)
+                            .ToDictionary(
+                                g => g.Key,
+                                g => (
+                                    Gross: g.Sum(x => x.al.PriceSubtotal),
+                                    Tax:   g.Sum(x => x.al.PriceTotal - x.al.PriceSubtotal),
+                                    Net:   g.Sum(x => x.al.PriceTotal)
+                                ));
+
                         var invLines = slIds == null ? new List<OdooInvoiceLineDto>()
                             : soLines
                                 .Where(l => slIds.Contains(l.SlId))
-                                .Select(l => new OdooInvoiceLineDto
+                                .Select(l =>
                                 {
-                                    SlId = l.SlId,
-                                    ProductName = l.ProductName,
-                                    ScsPartName = l.ScsPartName,
-                                    Description = l.Description,
-                                    Quantity = l.Quantity,
-                                    QtyDelivered = l.QtyDelivered,
-                                    QtyInvoiced = l.QtyInvoiced,
-                                    InvoicedQty = lineQtyMap?.GetValueOrDefault(l.SlId) ?? 0m,
-                                    CommitmentDate = l.CommitmentDate,
-                                    Uom = l.Uom,
-                                    UnitPrice = l.UnitPrice,
-                                    LineAmount = l.LineAmount,
-                                    Invoices = l.Invoices
+                                    soLineAmtMap.TryGetValue(l.SlId, out var amt);
+                                    return new OdooInvoiceLineDto
+                                    {
+                                        SlId = l.SlId,
+                                        ProductName = l.ProductName,
+                                        ScsPartName = l.ScsPartName,
+                                        Description = l.Description,
+                                        Quantity = l.Quantity,
+                                        QtyDelivered = l.QtyDelivered,
+                                        QtyInvoiced = l.QtyInvoiced,
+                                        InvoicedQty = lineQtyMap?.GetValueOrDefault(l.SlId) ?? 0m,
+                                        CommitmentDate = l.CommitmentDate,
+                                        Uom = l.Uom,
+                                        UnitPrice = l.UnitPrice,
+                                        LineAmount = l.LineAmount,
+                                        PriceSubtotal = amt.Gross,
+                                        PriceTax = amt.Tax,
+                                        PriceTotal = amt.Net,
+                                        Invoices = l.Invoices
+                                    };
                                 }).ToList();
-                        var accountingLines = inv.InvAccountingLines.TryGetValue(invId, out var acctLines)
-                            ? acctLines.Select(al => new OdooAccountingLineDto
+                        var accountingLines = rawAcctLines.Select(al => new OdooAccountingLineDto
                             {
                                 MoveLineId    = al.MoveLineId,
                                 Description   = al.LineName.Contains('\n') ? al.LineName[(al.LineName.IndexOf('\n') + 1)..] : "",
@@ -216,8 +234,7 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
                                 PriceTax      = al.PriceTotal - al.PriceSubtotal,
                                 PriceTotal    = al.PriceTotal,
                                 AccountName   = al.AccountName
-                            }).ToList()
-                            : new List<OdooAccountingLineDto>();
+                            }).ToList();
 
                         return new OdooInvoiceDto
                         {
@@ -230,6 +247,8 @@ namespace SCS_Portal.Services.Odoo.InvoiceReport
                             PaymentState = OdooRpcClient.Str(invEl, "payment_state"),
                             TotalQty = inv.InvQtyMap.GetValueOrDefault(invId),
                             DeliveredQty = invDeliveredMap.GetValueOrDefault(invId),
+                            AmountUntaxed = rawAcctLines.Sum(al => al.PriceSubtotal),
+                            AmountTotal = rawAcctLines.Sum(al => al.PriceTotal),
                             CommitmentDate = OdooRpcClient.Date(OdooRpcClient.Str(invEl, "delivery_date")),
                             Lines = invLines,
                             AccountingLines = accountingLines

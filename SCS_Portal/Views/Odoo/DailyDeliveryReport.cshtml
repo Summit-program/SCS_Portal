@@ -1,0 +1,317 @@
+@{
+    ViewData["Title"] = "Daily Delivery Report";
+}
+
+<style>
+    /* Let the flex content column shrink so the wide table scrolls inside its box
+       instead of stretching the whole page. */
+    #content { min-width: 0; }
+
+    thead.tbl-head th {
+        position: sticky; top: 0; z-index: 2;
+        background-color: #036986;
+        color: #fff;
+        border-color: rgba(255,255,255,.15);
+        font-weight: 600;
+        font-size: 0.78rem;
+        letter-spacing: .03em;
+        white-space: nowrap;
+    }
+</style>
+
+<div class="mb-3">
+    <h4 class="mb-0">Daily Delivery Report</h4>
+    <small class="text-muted" id="subtitle">Pick a delivery date and click Apply.</small>
+</div>
+
+<!-- Filters -->
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Status</label>
+                <select id="fStatus" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="started">⚑</option>
+                    <option value="notstarted">🔥</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Customer</label>
+                <input id="fCustomer" class="form-control form-control-sm" placeholder="full name / short name / ref">
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Customer Part</label>
+                <input id="fCustPart" class="form-control form-control-sm" placeholder="Customer part">
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">SCS Part</label>
+                <input id="fScsPart" class="form-control form-control-sm" placeholder="SCS part">
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">SCS Code</label>
+                <input id="fScsCode" class="form-control form-control-sm" placeholder="FG-0000XXX">
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Delivery Date (max) <span class="text-danger">*</span></label>
+                <input type="date" class="form-control form-control-sm" id="fMaxDate" required>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Back Order Range</label>
+                <select id="fScanMonths" class="form-select form-select-sm">
+                    <option value="12">12 months</option>
+                    <option value="6" selected>6 months</option>
+                    <option value="3">3 months</option>
+                </select>
+            </div>
+            <div class="col-12 d-flex justify-content-center gap-2 mt-3">
+                <button class="btn btn-sm btn-primary px-4" id="btnApply" data-load-anim onclick="loadReport(this)">
+                    <i class="bi bi-search me-1"></i>Apply
+                </button>
+                <button class="btn btn-sm btn-outline-secondary px-4" onclick="clearFilters()">
+                    <i class="bi bi-x-circle me-1"></i>Clear
+                </button>
+                <button class="btn btn-sm btn-success px-4" id="btnExport" data-load-anim onclick="exportReport(this)">
+                    <i class="bi bi-file-earmark-excel-fill me-1"></i>Export
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap gap-3 mb-2 small text-muted">
+    <span><i class="bi bi-flag-fill text-success"></i> Delivered &amp; invoiced (Delivery = Invoiced = Qty)</span>
+    <span><i class="bi bi-exclamation-triangle-fill text-warning"></i> Delivered, invoice pending (Delivery = Qty, Invoiced &ne; Qty)</span>
+    <span><i class="bi bi-fire text-danger"></i> Back order (&gt; 0)</span>
+    <span><span class="d-inline-block border" style="width:14px;height:14px;background:#fff3cd;"></span> Partial stock (some on-hand but short, due today/later)</span>
+    <span><span class="d-inline-block border" style="width:14px;height:14px;background:#f2dcdb;"></span> Critical (no stock for a back-order, or overdue &amp; under-stocked)</span>
+</div>
+
+<div id="loading" class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="mt-2 text-muted mb-0">Loading report data from Odoo…</p>
+</div>
+
+<div id="emptyMsg" class="text-center text-muted py-5" style="display:none">
+    No sale orders pending delivery up to today.
+</div>
+
+<div id="tableWrap" class="table-responsive" style="max-height:75vh; overflow:auto; display:none;">
+    <table class="table table-sm table-bordered table-hover align-middle small text-nowrap mb-0">
+        <thead class="tbl-head sticky-top">
+            <tr>
+                <th class="text-center">Status</th>
+                <th>Sale Order</th>
+                <th>Delivery Date</th>
+                <th>Customer Code</th>
+                <th>Customer Name</th>
+                <th>Short Name</th>
+                <th>Ship To</th>
+                <th>Customer Part Name</th>
+                <th>Ref. Customer's PO</th>
+                <th>SCS Code</th>
+                <th>SCS Part</th>
+                <th>Description</th>
+                <th class="text-end">Qty</th>
+                <th class="text-end">Delivery Qty</th>
+                <th class="text-end">Invoiced Qty</th>
+                <th class="text-end">Back Order</th>
+                <th class="text-end">FM</th>
+                <th class="text-end">TP</th>
+                <th class="text-end">CT</th>
+                <th class="text-end">FI</th>
+                <th class="text-end">OS</th>
+                <th class="text-end">FG</th>
+            </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        const DailyDeliveryReport = {
+            state: { rows: [], reportDate: '' },
+
+            util: {
+                esc(s) {
+                    return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+                },
+                num(d) {
+                    d = +d || 0;
+                    return d === 0 ? '0' : (Math.round(d * 100) / 100).toString();
+                },
+                todayLocal() {
+                    const d = new Date();
+                    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                },
+                statusIcon(s) {
+                    switch (s) {
+                        case 'done': return '<i class="bi bi-flag-fill text-success" title="Delivered & invoiced"></i>';
+                        case 'invoice': return '<i class="bi bi-exclamation-triangle-fill text-warning" title="Delivered, invoice pending"></i>';
+                        case 'backorder': return '<i class="bi bi-fire text-danger" title="Back order"></i>';
+                        default: return '';
+                    }
+                }
+            },
+
+            render: {
+                rowHtml(r) {
+                    const u = DailyDeliveryReport.util;
+                    const status = DailyDeliveryReport.util.statusIcon(r.status);
+                    // Bootstrap paints the cell background from --bs-table-bg, so set that (not
+                    // plain background, which the cells would cover).
+                    const rowStyle = r.criticalShortage ? ' style="--bs-table-bg:#F2DCDB"'
+                        : r.stockShortage ? ' style="--bs-table-bg:#FFF3CD"' : '';
+                    return `<tr${rowStyle}>
+                        <td class="text-center">${status}</td>
+                        <td>${u.esc(r.soName)}</td>
+                        <td>${u.esc(r.deliveryDate)}</td>
+                        <td>${u.esc(r.customerCode)}</td>
+                        <td>${u.esc(r.customerName)}</td>
+                        <td>${u.esc(r.shortName)}</td>
+                        <td>${u.esc(r.shipTo)}</td>
+                        <td>${u.esc(r.customerPartName)}</td>
+                        <td>${u.esc(r.customerPo)}</td>
+                        <td>${u.esc(r.scsCode)}</td>
+                        <td>${u.esc(r.scsPart)}</td>
+                        <td>${u.esc(r.description)}</td>
+                        <td class="text-end">${u.num(r.qty)}</td>
+                        <td class="text-end">${u.num(r.deliveryQty)}</td>
+                        <td class="text-end">${u.num(r.invoicedQty)}</td>
+                        <td class="text-end">${u.num(r.backOrder)}</td>
+                        <td class="text-end">${u.num(r.fm)}</td>
+                        <td class="text-end">${u.num(r.tp)}</td>
+                        <td class="text-end">${u.num(r.ct)}</td>
+                        <td class="text-end">${u.num(r.fi)}</td>
+                        <td class="text-end">${u.num(r.os)}</td>
+                        <td class="text-end">${u.num(r.fg)}</td>
+                    </tr>`;
+                },
+                table(rows) {
+                    DailyDeliveryReport.state.rows = rows;
+                    document.getElementById('subtitle').textContent =
+                        `SO to deliver up to ${DailyDeliveryReport.state.reportDate} (incl. overdue) · ${rows.length} line(s)`;
+
+                    if (rows.length === 0) {
+                        document.getElementById('tableWrap').style.display = 'none';
+                        const em = document.getElementById('emptyMsg');
+                        em.textContent = 'No rows match the current filters.';
+                        em.style.display = '';
+                        return;
+                    }
+                    document.getElementById('emptyMsg').style.display = 'none';
+                    document.getElementById('tbody').innerHTML = rows.map(DailyDeliveryReport.render.rowHtml).join('');
+                    document.getElementById('tableWrap').style.display = '';
+                }
+            },
+
+            report: {
+                // Fetches the report for the picked date + filters. All filtering is server-side.
+                load: async function (btn) {
+                    const maxDate = document.getElementById('fMaxDate').value;
+                    if (!maxDate) { Swal.fire('Required', 'Please pick a delivery date.', 'warning'); return; }
+
+                    const params = new URLSearchParams({ maxDate });
+                    const status = document.getElementById('fStatus').value;
+                    const customer = document.getElementById('fCustomer').value.trim();
+                    const custPart = document.getElementById('fCustPart').value.trim();
+                    const scsPart = document.getElementById('fScsPart').value.trim();
+                    const scsCode = document.getElementById('fScsCode').value.trim();
+                    const scanMonths = document.getElementById('fScanMonths').value;
+                    if (status) params.set('status', status);
+                    if (customer) params.set('customer', customer);
+                    if (custPart) params.set('custPart', custPart);
+                    if (scsPart) params.set('scsPart', scsPart);
+                    if (scsCode) params.set('scsCode', scsCode);
+                    if (scanMonths) params.set('scanMonths', scanMonths);
+
+                    if (btn) window.btnLoad.start(btn);
+                    const loading = document.getElementById('loading');
+                    loading.innerHTML = '<div class="spinner-border text-primary" role="status"></div>' +
+                        '<p class="mt-2 text-muted mb-0">Loading report data from Odoo…</p>';
+                    loading.style.display = '';
+                    document.getElementById('tableWrap').style.display = 'none';
+                    document.getElementById('emptyMsg').style.display = 'none';
+
+                    try {
+                        const resp = await fetch('/api/odoo/daily-delivery?' + params.toString());
+                        if (!resp.ok) throw new Error('Load failed (' + resp.status + ')');
+                        const data = await resp.json();
+                        DailyDeliveryReport.state.reportDate = data.reportDate || maxDate;
+                        DailyDeliveryReport.render.table(data.rows || []);
+                        loading.style.display = 'none';
+                    } catch (e) {
+                        loading.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i>${DailyDeliveryReport.util.esc(e.message)}`;
+                        loading.style.display = '';
+                    } finally {
+                        if (btn) window.btnLoad.stop(btn);
+                    }
+                },
+
+                // Clears all filters (keeps the picked date) and re-fetches.
+                clear: function () {
+                    ['fStatus', 'fCustomer', 'fCustPart', 'fScsPart', 'fScsCode'].forEach(id => document.getElementById(id).value = '');
+                    document.getElementById('fScanMonths').value = '6';
+                    this.load();
+                },
+
+                export: async function (btn) {
+                    window.btnLoad.start(btn);
+                    try {
+                        const resp = await fetch('/Odoo/DailyDeliveryReportExport', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(DailyDeliveryReport.state.rows)
+                        });
+                        if (!resp.ok) throw new Error('Export failed (' + resp.status + ')');
+
+                        const blob = await resp.blob();
+
+                        let filename = 'DailyDeliveryReport.xlsx';
+                        const cd = resp.headers.get('Content-Disposition');
+                        const m = cd && cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+                        if (m) filename = decodeURIComponent(m[1]);
+
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(url);
+                    } catch (e) {
+                        Swal.fire('Error', e.message, 'error');
+                    } finally {
+                        window.btnLoad.stop(btn);
+                    }
+                }
+            },
+
+            init: function () {
+                // Default the required max date to today (browser-local = Bangkok).
+                document.getElementById('fMaxDate').value = this.util.todayLocal();
+
+                // Server-side filtering; only Apply fetches. Enter in a field is treated as Apply.
+                ['fCustomer', 'fCustPart', 'fScsPart', 'fScsCode', 'fMaxDate'].forEach(id =>
+                    document.getElementById(id).addEventListener('keydown', e => {
+                        if (e.key === 'Enter') { e.preventDefault(); DailyDeliveryReport.report.load(); }
+                    }));
+
+                // No auto-fetch — wait for Apply.
+                document.getElementById('loading').style.display = 'none';
+                const em = document.getElementById('emptyMsg');
+                em.textContent = 'Pick a delivery date and click Apply.';
+                em.style.display = '';
+            }
+        };
+
+        // Global wrappers for inline onclick handlers
+        function loadReport(btn) { DailyDeliveryReport.report.load(btn); }
+        function clearFilters() { DailyDeliveryReport.report.clear(); }
+        function exportReport(btn) { DailyDeliveryReport.report.export(btn); }
+
+        document.addEventListener('DOMContentLoaded', () => DailyDeliveryReport.init());
+    </script>
+}

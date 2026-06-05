@@ -26,6 +26,9 @@
         public string Uom { get; set; } = "";
         public decimal UnitPrice { get; set; }
         public decimal LineAmount { get; set; }
+        public decimal PriceSubtotal { get; set; }
+        public decimal PriceTax { get; set; }
+        public decimal PriceTotal { get; set; }
         public List<OdooLineInvoiceDto> Invoices { get; set; } = new();
     }
 
