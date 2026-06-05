@@ -9,7 +9,7 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
             "Status", "Sale Order", "Delivery Date", "Customer Code", "Customer Name",
             "Short Name", "Ship To", "Customer Part Name", "Ref. Customer's PO",
             "SCS Code", "SCS Part", "Description", "Qty", "Delivery Quantity",
-            "Invoiced Quantity", "Delay", "Back Order", "FM", "TP", "CT", "FI", "OS", "FG"
+            "Invoiced Quantity", "Back Order", "FM", "TP", "CT", "FI", "OS", "FG"
         };
 
         // Builds the xlsx from the rows the client currently shows (after on-screen filtering),
@@ -33,10 +33,18 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
             var row = 2;
             foreach (var r in rows)
             {
-                // Status — green flag (delivering) / fire (not started), icon only, like the UI
+                // Status — icon only, like the UI: ⚑ delivered & invoiced, ⚠ invoice pending,
+                // 🔥 back order, blank otherwise.
                 var status = ws.Cell(row, 1);
-                status.Value = r.HasDelivery ? "⚑" : "🔥";
-                status.Style.Font.FontColor = r.HasDelivery ? XLColor.FromHtml("#198754") : XLColor.FromHtml("#DC3545");
+                var (statusGlyph, statusColor) = r.Status switch
+                {
+                    "done" => ("⚑", "#198754"),
+                    "invoice" => ("⚠", "#FFC107"),
+                    "backorder" => ("🔥", "#DC3545"),
+                    _ => ("", "#000000")
+                };
+                status.Value = statusGlyph;
+                status.Style.Font.FontColor = XLColor.FromHtml(statusColor);
                 status.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
                 ws.Cell(row, 2).Value = r.SoName;
@@ -53,20 +61,21 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                 ws.Cell(row, 13).Value = r.Qty;
                 ws.Cell(row, 14).Value = r.DeliveryQty;
                 ws.Cell(row, 15).Value = r.InvoicedQty;
-                ws.Cell(row, 16).Value = r.Delay;
-                ws.Cell(row, 17).Value = r.BackOrder;
-                ws.Cell(row, 18).Value = r.Fm;
-                ws.Cell(row, 19).Value = r.Tp;
-                ws.Cell(row, 20).Value = r.Ct;
-                ws.Cell(row, 21).Value = r.Fi;
-                ws.Cell(row, 22).Value = r.Os;
-                ws.Cell(row, 23).Value = r.Fg;
+                ws.Cell(row, 16).Value = r.BackOrder;
+                ws.Cell(row, 17).Value = r.Fm;
+                ws.Cell(row, 18).Value = r.Tp;
+                ws.Cell(row, 19).Value = r.Ct;
+                ws.Cell(row, 20).Value = r.Fi;
+                ws.Cell(row, 21).Value = r.Os;
+                ws.Cell(row, 22).Value = r.Fg;
 
                 // Numeric columns right-aligned, like the UI (qty columns + warehouse on-hand)
-                ws.Range(row, 13, row, 23).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                ws.Range(row, 13, row, 22).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
-                // Yellow fill for partial-stock rows (matches the table-warning highlight on screen)
-                if (r.StockShortage)
+                // Row highlight, matching the on-screen colors: red (critical) over yellow (partial).
+                if (r.CriticalShortage)
+                    ws.Range(row, 1, row, ExcelHeaders.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#F2DCDB");
+                else if (r.StockShortage)
                     ws.Range(row, 1, row, ExcelHeaders.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF3CD");
 
                 row++;

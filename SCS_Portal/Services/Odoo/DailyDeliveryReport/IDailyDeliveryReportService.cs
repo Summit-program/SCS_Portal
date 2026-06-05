@@ -7,7 +7,8 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
         // The status/customer/custPart/scsPart filters are applied server-side to the built rows.
         Task<DailyDeliveryReportResult> GetReportAsync(
             string? maxDate = null, string? status = null, string? customer = null,
-            string? custPart = null, string? scsPart = null, string? scsCode = null);
+            string? custPart = null, string? scsPart = null, string? scsCode = null,
+            int? scanMonths = null);
 
         // Renders the given rows (the client's currently-filtered set) to an .xlsx workbook.
         (byte[] bytes, string fileName) BuildExcel(IReadOnlyList<DailyDeliveryRow> rows);

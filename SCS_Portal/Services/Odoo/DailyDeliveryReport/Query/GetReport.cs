@@ -5,8 +5,11 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
     // One row per sale.order.line.
     public sealed class DailyDeliveryRow
     {
-        public bool HasDelivery { get; set; }    // Status: green flag (delivered > 0) vs fire (= 0)
-        public bool StockShortage { get; set; }  // yellow background: Onhand < (Qty - DeliveryQty)
+        // Status icon: "done" = green flag (delivered & invoiced in full), "invoice" = warning
+        // (delivered in full, invoice still short), "backorder" = fire (back-order > 0), "" = none.
+        public string Status { get; set; } = "";
+        public bool StockShortage { get; set; }     // yellow: some stock but short, due today/future
+        public bool CriticalShortage { get; set; }   // red: back-order with no stock, or overdue & short
         public string SoName { get; set; } = "";
         public string DeliveryDate { get; set; } = "";   // SO line commitment_date
         public string CustomerCode { get; set; } = "";   // partner ref
@@ -22,7 +25,6 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
         public decimal DeliveryQty { get; set; }
         public decimal InvoicedQty { get; set; }
         public decimal Onhand { get; set; }              // scs_part_product qty_available
-        public decimal Delay { get; set; }               // Qty where line delivery date < today
         public decimal BackOrder { get; set; }           // Qty - DeliveryQty where line delivery date < today
         // Per-warehouse on-hand of the SCS part (stock.quant quantity, internal locations), shown last.
         public decimal Fm { get; set; }   // FORMING (FM01)
@@ -30,7 +32,7 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
         public decimal Ct { get; set; }   // CUTTING (CT01)
         public decimal Fi { get; set; }   // FINAL_INSPECTION (FI01)
         public decimal Os { get; set; }   // OUTSOURCE (OS01)
-        public decimal Fg { get; set; }   // packaging part: all FG01 for the code; base part: FG01 w/ packaging rule
+        public decimal Fg { get; set; }   // FG01 on-hand, packaging rule (the part's own stock)
     }
 
     public sealed class DailyDeliveryReportResult
@@ -43,7 +45,8 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
     {
         public async Task<DailyDeliveryReportResult> GetReportAsync(
             string? maxDate = null, string? status = null, string? customer = null,
-            string? custPart = null, string? scsPart = null, string? scsCode = null)
+            string? custPart = null, string? scsPart = null, string? scsCode = null,
+            int? scanMonths = null)
         {
             // Delay / Back Order are always measured against the REAL current day.
             var todayDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
@@ -55,8 +58,11 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
 
             // How far back the back-order scan looks. Open back-orders don't realistically stretch
             // back years, so this caps the scan so it can't grow without bound. Configurable.
-            var scanMonths = int.TryParse(_config["Odoo:DailyDelivery:BackorderScanMonths"], out var m) ? m : 12;
-            var floorDate = maxDateOnly.AddMonths(-scanMonths).ToString("yyyy-MM-dd");
+            // The UI picks the window (12/6/3); fall back to config, then 6. Clamp to a sane range.
+            var months = scanMonths
+                ?? (int.TryParse(_config["Odoo:DailyDelivery:BackorderScanMonths"], out var m) ? m : 6);
+            if (months < 1) months = 6;
+            var floorDate = maxDateOnly.AddMonths(-months).ToString("yyyy-MM-dd");
 
             var rpc = CreateRpc();
             await rpc.AuthenticateAsync(_config["Odoo:Db"]!, _config["Odoo:Username"]!, _config["Odoo:Password"]!);
@@ -305,6 +311,12 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                 var isPast = hasDate && ld < todayDate;
                 var isBackorder = remaining > 0m && (isPast || !hasDate);
 
+                // Status: fully delivered + invoiced → done; fully delivered, invoice short →
+                // invoice (warning); on back-order → backorder (fire); otherwise no icon.
+                var statusVal = delivered == qty
+                    ? (invoiced == qty ? "done" : "invoice")
+                    : (isBackorder ? "backorder" : "");
+
                 // Description: line name is "[REF] code\ndescription"; take the part after the newline
                 var name = Str(l, "name");
                 var trimmed = name.Trim();
@@ -315,10 +327,28 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                 var (code, custName, shortName) = so.PartnerId.HasValue && partnerMap.TryGetValue(so.PartnerId.Value, out var pm)
                     ? pm : ("", "", "");
 
+                // Warehouse on-hand columns (computed once so we can also sum them for the highlight).
+                var fmVal = Wh("FM");
+                var tpVal = Wh("TP");
+                var ctVal = Wh("CT");
+                var fiVal = IsPackaging(scsPartName) ? WhAll("FI") : Wh("FI");
+                var osVal = Wh("OS");
+                var fgVal = Wh("FG");
+                var whSum = fmVal + tpVal + ctVal + fiVal + osVal + fgVal;
+
+                // Row highlight. Red (critical): a back-order with no warehouse stock at all, OR an
+                // overdue line whose on-hand can't cover what's left. Yellow: some stock but short,
+                // for a line due today or later. Red takes priority over yellow.
+                var criticalShortage = (remaining > 0m && whSum == 0m)
+                    || (isPast && onhand < remaining);
+                var stockShortage = !criticalShortage
+                    && onhand > 0m && onhand < remaining && hasDate && ld >= todayDate;
+
                 rows.Add(new DailyDeliveryRow
                 {
-                    HasDelivery = delivered > 0,
-                    StockShortage = onhand < remaining,
+                    Status = statusVal,
+                    StockShortage = stockShortage,
+                    CriticalShortage = criticalShortage,
                     SoName = so.Name,
                     DeliveryDate = lineDate,
                     CustomerCode = code,
@@ -334,16 +364,15 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                     DeliveryQty = delivered,
                     InvoicedQty = invoiced,
                     Onhand = onhand,
-                    Delay = isPast ? qty : 0m,
                     BackOrder = isBackorder ? remaining : 0m,
-                    Fm = Wh("FM"),
-                    Tp = Wh("TP"),
-                    Ct = Wh("CT"),
-                    // FI and FG sum all same-code stock for a packaging part (e.g. "...-C1BNL2000"),
-                    // but use the packaging rule for a base part (e.g. "HN08031C0").
-                    Fi = IsPackaging(scsPartName) ? WhAll("FI") : Wh("FI"),
-                    Os = Wh("OS"),
-                    Fg = IsPackaging(scsPartName) ? WhAll("FG") : Wh("FG")
+                    // FI sums all same-code stock for a packaging part (e.g. "...-C1BNL2000"),
+                    // but uses the packaging rule for a base part. FG always uses the packaging rule.
+                    Fm = fmVal,
+                    Tp = tpVal,
+                    Ct = ctVal,
+                    Fi = fiVal,
+                    Os = osVal,
+                    Fg = fgVal
                 });
             }
 
@@ -359,7 +388,7 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
             return new DailyDeliveryReportResult
             {
                 ReportDate = maxDate,
-                Rows = result.OrderByDescending(r => r.DeliveryDate).ThenBy(r => r.SoName).ToList()
+                Rows = result.OrderBy(r => r.DeliveryDate).ThenBy(r => r.SoName).ToList()
             };
         }
     }

@@ -170,7 +170,7 @@
                             <th>Ref</th>
                             <th>Products</th>
                             <th class="text-end">Qty</th>
-                            <th class="text-end">Rate</th>
+                            <th class="text-end">Unit Price</th>
                             <th class="text-end">Amount (Gross)</th>
                             <th class="text-end">Amount (Tax)</th>
                             <th class="text-end">Amount (Net)</th>
@@ -636,7 +636,7 @@ const INV2_HEADS = {
             <th>Invoice Date</th><th>Delivery Date</th><th>Due Date</th><th>Payment</th>
             <th>Product</th>
             <th class="text-end">Qty</th>
-            <th class="text-end">Rate</th>
+            <th class="text-end">Unit Price</th>
             <th class="text-end">Amount (Gross)</th>
             <th class="text-end">Amount (Tax)</th>
             <th class="text-end">Amount (Net)</th>
@@ -646,7 +646,7 @@ const INV2_HEADS = {
             <th>Invoice Date</th><th>Delivery Date</th><th>Due Date</th><th>Payment</th>
             <th>Product</th>
             <th class="text-end">Qty</th>
-            <th class="text-end">Rate</th>
+            <th class="text-end">Unit Price</th>
             <th class="text-end">Amount (Gross)</th>
             <th class="text-end">Amount (Tax)</th>
             <th class="text-end">Amount (Net)</th>
@@ -934,7 +934,7 @@ function exportExcel() {
 
     // ── Sheet: SO Line ────────────────────────────────────────────────────────
     const soRows = [['Sales Order', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Delivery Address', 'Note for Picking',
-        'Description', 'Customer Part', 'SCS Part', 'Qty', 'UOM', 'Rate', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)', 'Plan Delivery Date']];
+        'Description', 'Customer Part', 'SCS Part', 'Qty', 'UOM', 'Unit Price', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)', 'Plan Delivery Date']];
 
     allData.soLines.forEach(line => {
         soRows.push([
@@ -977,7 +977,7 @@ function exportExcel() {
             ]);
         });
     } else if (inv2Mode === 2) {
-        invRows = [['Invoice', 'Sales Order', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Invoice Date', 'Due Date', 'Delivery', 'Payment', 'Shipping Date', 'Delivery Address', 'Note for Picking', 'Description', 'Product', 'SCS Part', 'Qty', 'Rate', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)']];
+        invRows = [['Invoice', 'Sales Order', 'Customer Full Name', 'Customer Shortname', 'Customer Ref', 'Invoice Date', 'Due Date', 'Delivery', 'Payment', 'Shipping Date', 'Delivery Address', 'Note for Picking', 'Description', 'Product', 'SCS Part', 'Qty', 'Unit Price', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)']];
         invCols = [20, 20, 30, 16, 18, 13, 13, 10, 12, 13, 28, 30, 20, 38, 20, 10, 12, 15, 14, 14].map(w => ({ wch: w }));
         exportInvoices.forEach(({ inv, so }) => {
             const lines = inv.accountingLines ?? [];
@@ -1001,7 +1001,7 @@ function exportExcel() {
             });
         });
     } else if (inv2Mode === 3) {
-        invRows = [['Internal ID', 'Invoice Date', 'Invoice', 'Customer Ref', 'Customer Full Name', 'Customer Group', 'Item Code', 'SCS Part', 'SCS - Part Type', 'Customer Part', 'PO', 'Qty', 'Rate', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)', 'BOI', 'Payment', 'Income Account', 'Sales Order', 'Description', 'Delivery Address', 'Customer Shortname', 'Due Date', 'Delivery', 'Shipping Date', 'Note for Picking', 'Barcode']];
+        invRows = [['Internal ID', 'Invoice Date', 'Invoice', 'Customer Ref', 'Customer Full Name', 'Customer Group', 'Item Code', 'SCS Part', 'SCS - Part Type', 'Customer Part', 'PO', 'Qty', 'Unit Price', 'Amount (Gross)', 'Amount (Tax)', 'Amount (Net)', 'BOI', 'Payment', 'Income Account', 'Sales Order', 'Description', 'Delivery Address', 'Customer Shortname', 'Due Date', 'Delivery', 'Shipping Date', 'Note for Picking', 'Barcode']];
         invCols = [12, 13, 20, 18, 30, 18, 14, 20, 18, 38, 20, 10, 14, 15, 14, 14, 20, 12, 32, 20, 20, 28, 16, 13, 10, 13, 30, 16].map(w => ({ wch: w }));
         exportInvoices.forEach(({ inv, so }) => {
             const acctLines = inv.accountingLines ?? [];

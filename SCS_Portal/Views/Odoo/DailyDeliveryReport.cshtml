@@ -56,6 +56,14 @@
                 <label class="form-label fw-semibold small mb-1">Delivery Date (max) <span class="text-danger">*</span></label>
                 <input type="date" class="form-control form-control-sm" id="fMaxDate" required>
             </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Back Order Range</label>
+                <select id="fScanMonths" class="form-select form-select-sm">
+                    <option value="12">12 months</option>
+                    <option value="6" selected>6 months</option>
+                    <option value="3">3 months</option>
+                </select>
+            </div>
             <div class="col-12 d-flex justify-content-center gap-2 mt-3">
                 <button class="btn btn-sm btn-primary px-4" id="btnApply" data-load-anim onclick="loadReport(this)">
                     <i class="bi bi-search me-1"></i>Apply
@@ -72,9 +80,11 @@
 </div>
 
 <div class="d-flex flex-wrap gap-3 mb-2 small text-muted">
-    <span><i class="bi bi-flag-fill text-success"></i> Delivery started (Qty &gt; 0)</span>
-    <span><i class="bi bi-fire text-danger"></i> Not started (Qty = 0)</span>
-    <span><span class="d-inline-block border" style="width:14px;height:14px;background:#fff3cd;"></span> Partial stock (Onhand &lt; Qty - Delivered)</span>
+    <span><i class="bi bi-flag-fill text-success"></i> Delivered &amp; invoiced (Delivery = Invoiced = Qty)</span>
+    <span><i class="bi bi-exclamation-triangle-fill text-warning"></i> Delivered, invoice pending (Delivery = Qty, Invoiced &ne; Qty)</span>
+    <span><i class="bi bi-fire text-danger"></i> Back order (&gt; 0)</span>
+    <span><span class="d-inline-block border" style="width:14px;height:14px;background:#fff3cd;"></span> Partial stock (some on-hand but short, due today/later)</span>
+    <span><span class="d-inline-block border" style="width:14px;height:14px;background:#f2dcdb;"></span> Critical (no stock for a back-order, or overdue &amp; under-stocked)</span>
 </div>
 
 <div id="loading" class="text-center py-5">
@@ -105,7 +115,6 @@
                 <th class="text-end">Qty</th>
                 <th class="text-end">Delivery Qty</th>
                 <th class="text-end">Invoiced Qty</th>
-                <th class="text-end">Delay</th>
                 <th class="text-end">Back Order</th>
                 <th class="text-end">FM</th>
                 <th class="text-end">TP</th>
@@ -135,16 +144,26 @@
                 todayLocal() {
                     const d = new Date();
                     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                },
+                statusIcon(s) {
+                    switch (s) {
+                        case 'done': return '<i class="bi bi-flag-fill text-success" title="Delivered & invoiced"></i>';
+                        case 'invoice': return '<i class="bi bi-exclamation-triangle-fill text-warning" title="Delivered, invoice pending"></i>';
+                        case 'backorder': return '<i class="bi bi-fire text-danger" title="Back order"></i>';
+                        default: return '';
+                    }
                 }
             },
 
             render: {
                 rowHtml(r) {
                     const u = DailyDeliveryReport.util;
-                    const status = r.hasDelivery
-                        ? '<i class="bi bi-flag-fill text-success" title="Delivery started"></i>'
-                        : '<i class="bi bi-fire text-danger" title="Not started"></i>';
-                    return `<tr class="${r.stockShortage ? 'table-warning' : ''}">
+                    const status = DailyDeliveryReport.util.statusIcon(r.status);
+                    // Bootstrap paints the cell background from --bs-table-bg, so set that (not
+                    // plain background, which the cells would cover).
+                    const rowStyle = r.criticalShortage ? ' style="--bs-table-bg:#F2DCDB"'
+                        : r.stockShortage ? ' style="--bs-table-bg:#FFF3CD"' : '';
+                    return `<tr${rowStyle}>
                         <td class="text-center">${status}</td>
                         <td>${u.esc(r.soName)}</td>
                         <td>${u.esc(r.deliveryDate)}</td>
@@ -160,7 +179,6 @@
                         <td class="text-end">${u.num(r.qty)}</td>
                         <td class="text-end">${u.num(r.deliveryQty)}</td>
                         <td class="text-end">${u.num(r.invoicedQty)}</td>
-                        <td class="text-end">${u.num(r.delay)}</td>
                         <td class="text-end">${u.num(r.backOrder)}</td>
                         <td class="text-end">${u.num(r.fm)}</td>
                         <td class="text-end">${u.num(r.tp)}</td>
@@ -200,11 +218,13 @@
                     const custPart = document.getElementById('fCustPart').value.trim();
                     const scsPart = document.getElementById('fScsPart').value.trim();
                     const scsCode = document.getElementById('fScsCode').value.trim();
+                    const scanMonths = document.getElementById('fScanMonths').value;
                     if (status) params.set('status', status);
                     if (customer) params.set('customer', customer);
                     if (custPart) params.set('custPart', custPart);
                     if (scsPart) params.set('scsPart', scsPart);
                     if (scsCode) params.set('scsCode', scsCode);
+                    if (scanMonths) params.set('scanMonths', scanMonths);
 
                     if (btn) window.btnLoad.start(btn);
                     const loading = document.getElementById('loading');
@@ -232,6 +252,7 @@
                 // Clears all filters (keeps the picked date) and re-fetches.
                 clear: function () {
                     ['fStatus', 'fCustomer', 'fCustPart', 'fScsPart', 'fScsCode'].forEach(id => document.getElementById(id).value = '');
+                    document.getElementById('fScanMonths').value = '6';
                     this.load();
                 },
 
