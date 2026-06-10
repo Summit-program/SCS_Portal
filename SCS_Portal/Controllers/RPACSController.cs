@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 using SCS_Portal.Data;
+using SCS_Portal.Services.RPA_CS;
 using SCS_Portal.Services.ServiceInterfaces;
 
 namespace SCS_Portal.Controllers
@@ -8,17 +10,64 @@ namespace SCS_Portal.Controllers
     public class RPACSController : BaseController
     {
         private readonly IDataTableService _dataTableService;
+        private readonly IRpaCSPromptService _promptService;
 
-        public RPACSController(ApplicationDBContext tigercontext, IConfiguration config, S1DigitalizeDBContext s1context, IDataTableService dataTableService)
+        public RPACSController(ApplicationDBContext tigercontext, IConfiguration config, S1DigitalizeDBContext s1context, IDataTableService dataTableService, IRpaCSPromptService promptService)
             : base(config, tigercontext, s1context)
         {
             _dataTableService = dataTableService;
+            _promptService = promptService;
         }
 
         public IActionResult RpaSO()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             return View();
+        }
+
+        public IActionResult RpaCSPrompt()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            return View();
+        }
+
+        public IActionResult RpaCSPromptDatatable([FromQuery] RpaCSPromptDatatableParams p)
+            => Json(_promptService.GetDatatable(p));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateRpaCSPrompt(RpaCSPromptRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please login again." });
+
+            var (success, message) = await _promptService.CreateAsync(req, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateRpaCSPrompt(RpaCSPromptRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please login again." });
+
+            var (success, message) = await _promptService.UpdateAsync(req, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteRpaCSPrompt(int id)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please login again." });
+
+            var (success, message) = await _promptService.DeleteAsync(id);
+            return Json(new { success, message });
         }
 
         public IActionResult RpaSoDatatable(

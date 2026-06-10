@@ -3,6 +3,7 @@ using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Filters;
 using SCS_Portal.Models.RPA_CS;
+using SCS_Portal.Services.RPA_CS;
 using SCS_Portal.Services.ServiceInterfaces;
 
 namespace SCS_Portal.Controllers.Api
@@ -23,11 +24,35 @@ namespace SCS_Portal.Controllers.Api
     public class RPACSApiController : BaseController
     {
         private readonly IDataTableService _dataTableService;
+        private readonly IRpaCSPromptService _promptService;
 
-        public RPACSApiController(S1DigitalizeDBContext s1context, ApplicationDBContext tigercontext, IConfiguration config, IDataTableService dataTableService)
+        public RPACSApiController(S1DigitalizeDBContext s1context, ApplicationDBContext tigercontext, IConfiguration config, IDataTableService dataTableService, IRpaCSPromptService promptService)
             : base(config, tigercontext, s1context)
         {
             _dataTableService = dataTableService;
+            _promptService = promptService;
+        }
+
+        // GET api/rpa-cs/prompt?customerShortname=ABC&docType=PO
+        // Returns the active prompt for the RPA/n8n consumer.
+        [HttpGet("prompt")]
+        public IActionResult GetActivePrompt([FromQuery] string customerShortname, [FromQuery] string docType)
+        {
+            if (string.IsNullOrWhiteSpace(customerShortname) || string.IsNullOrWhiteSpace(docType))
+                return BadRequest(new { success = false, message = "customerShortname and docType are required." });
+
+            var record = _promptService.GetActivePrompt(customerShortname.Trim(), docType.Trim());
+            if (record == null)
+                return NotFound(new { success = false, message = $"No active prompt found for {customerShortname} / {docType}." });
+
+            return Ok(new
+            {
+                success = true,
+                record.rpa_cs_prompt_id,
+                record.rpa_cs_prompt_customer_shortname,
+                record.rpa_cs_prompt_doc_type,
+                record.rpa_cs_prompt
+            });
         }
 
         // POST api/rpa-cs/sale-order

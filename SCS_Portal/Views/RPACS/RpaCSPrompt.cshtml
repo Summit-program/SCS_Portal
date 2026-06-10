@@ -1,0 +1,262 @@
+@addTagHelper *, SCS_Portal
+<style>
+    #createPromptModal .form-label, #editPromptModal .form-label {
+        font-weight: 500;
+    }
+    .prompt-cell {
+        max-width: 420px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    #c-prompt, #e-prompt { font-family: monospace; font-size: 14px; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">RPA CS Prompt</h4>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createPromptModal">
+        <i class="bi bi-plus-circle me-1"></i> Add Prompt
+    </button>
+</div>
+
+<div class="row g-2 mb-2">
+    <div class="col-6 col-md"><input type="text" id="f-customer" class="form-control form-control-sm" placeholder="Customer Shortname"></div>
+    <div class="col-6 col-md">
+        <select id="f-doctype" class="form-select form-select-sm">
+            <option value="">All Doc Type</option>
+            <option value="image">image</option>
+            <option value="document">document</option>
+        </select>
+    </div>
+    <div class="col-6 col-md">
+        <select id="f-active" class="form-select form-select-sm">
+            <option value="">All Status</option>
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+        </select>
+    </div>
+</div>
+<div class="d-flex justify-content-center gap-2 mb-3">
+    <button class="btn btn-primary btn-sm px-4" id="f-apply" load-anim>Apply</button>
+    <button class="btn btn-outline-secondary btn-sm px-4" id="f-clear">Clear</button>
+</div>
+
+<datatable-server id="promptTable"
+                  api-url="/RPACS/RpaCSPromptDatatable"
+                  api-params='{}'
+                  columns="Customer:rpa_cs_prompt_customer_shortname, Doc Type:rpa_cs_prompt_doc_type, Prompt, Status, Created By:created_by, Created Date:created_date, Actions"
+                  row-template="renderPromptRow"
+                  page-size="10"
+                  enable-search="false">
+</datatable-server>
+
+<!-- Create Modal -->
+<data-modal id="createPromptModal" title="Add RPA CS Prompt" size="modal-lg" mode="create">
+    <form id="createPromptForm">
+        @Html.AntiForgeryToken()
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Customer Shortname <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="rpa_cs_prompt_customer_shortname" id="c-customer" maxlength="15" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Doc Type <span class="text-danger">*</span></label>
+                <select class="form-select" name="rpa_cs_prompt_doc_type" id="c-doctype" required>
+                    <option value="" disabled selected>Select...</option>
+                    <option value="image">image</option>
+                    <option value="document">document</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Prompt <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="rpa_cs_prompt" id="c-prompt" rows="10" required></textarea>
+            </div>
+            <div class="col-12">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="rpa_cs_prompt_isactive" id="c-active" value="true" checked>
+                    <label class="form-check-label" for="c-active">Active</label>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<!-- Edit Modal -->
+<data-modal id="editPromptModal" title="Edit RPA CS Prompt" size="modal-lg" mode="update">
+    <form id="editPromptForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="rpa_cs_prompt_id" id="e-id">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Customer Shortname <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="rpa_cs_prompt_customer_shortname" id="e-customer" maxlength="15" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Doc Type <span class="text-danger">*</span></label>
+                <select class="form-select" name="rpa_cs_prompt_doc_type" id="e-doctype" required>
+                    <option value="" disabled>Select...</option>
+                    <option value="image">image</option>
+                    <option value="document">document</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Prompt <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="rpa_cs_prompt" id="e-prompt" rows="10" required></textarea>
+            </div>
+            <div class="col-12">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="rpa_cs_prompt_isactive" id="e-active" value="true">
+                    <label class="form-check-label" for="e-active">Active</label>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const RpaCSPrompt = {
+            urls: {
+                create: '@Url.Action("CreateRpaCSPrompt", "RPACS")',
+                update: '@Url.Action("UpdateRpaCSPrompt", "RPACS")',
+                delete: '@Url.Action("DeleteRpaCSPrompt", "RPACS")'
+            },
+
+            util: {
+                esc(s) {
+                    return (s ?? '').toString()
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                },
+                token() { return document.querySelector('input[name="__RequestVerificationToken"]').value; },
+                filterParams() {
+                    const p = {};
+                    const customer = document.getElementById('f-customer').value.trim();
+                    const docType  = document.getElementById('f-doctype').value.trim();
+                    const active   = document.getElementById('f-active').value;
+                    if (customer) p.customerShortname = customer;
+                    if (docType)  p.docType = docType;
+                    if (active)   p.isActive = active;
+                    return p;
+                }
+            },
+
+            render: {
+                row(item) {
+                    const u = RpaCSPrompt.util;
+                    const badge = item.rpa_cs_prompt_isactive
+                        ? '<span class="badge bg-success">Active</span>'
+                        : '<span class="badge bg-secondary">Inactive</span>';
+                    return `<td>${u.esc(item.rpa_cs_prompt_customer_shortname)}</td>
+                            <td>${u.esc(item.rpa_cs_prompt_doc_type)}</td>
+                            <td><div class="prompt-cell" title="${u.esc(item.rpa_cs_prompt)}">${u.esc(item.rpa_cs_prompt)}</div></td>
+                            <td>${badge}</td>
+                            <td>${u.esc(item.created_by) || '-'}</td>
+                            <td>${u.esc(item.created_date) || '-'}</td>
+                            <td class="d-flex gap-2">
+                                <button class="border-0 bg-transparent p-0" onclick='RpaCSPrompt.editFrom(this)'
+                                        data-json="${u.esc(JSON.stringify(item))}">
+                                    <i class="bi bi-pencil-square text-primary"></i>
+                                </button>
+                                <button class="border-0 bg-transparent p-0 delete-btn" data-load-anim onclick="RpaCSPrompt.remove(${item.rpa_cs_prompt_id}, this)">
+                                    <span class="btn-text"><i class="bi bi-trash text-danger"></i></span>
+                                </button>
+                            </td>`;
+                }
+            },
+
+            submit(formId, url, modalId) {
+                const form = document.getElementById(formId);
+                if (!form.checkValidity()) { form.reportValidity(); return; }
+                const saveBtn = document.getElementById(`${modalId}SaveBtn`);
+                btnLoad.start(saveBtn);
+                $.ajax({
+                    url, type: 'POST', data: new FormData(form), processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            bootstrap.Modal.getInstance(document.getElementById(modalId)).hide();
+                            Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 1000, showConfirmButton: false })
+                                .then(() => promptTable_reload());
+                        } else {
+                            btnLoad.stop(saveBtn);
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                        }
+                    },
+                    error: () => {
+                        btnLoad.stop(saveBtn);
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
+                    }
+                });
+            },
+
+            editFrom(btn) {
+                const item = JSON.parse(btn.dataset.json);
+                document.getElementById('e-id').value       = item.rpa_cs_prompt_id;
+                document.getElementById('e-customer').value = item.rpa_cs_prompt_customer_shortname;
+                document.getElementById('e-doctype').value  = item.rpa_cs_prompt_doc_type;
+                document.getElementById('e-prompt').value   = item.rpa_cs_prompt;
+                document.getElementById('e-active').checked = item.rpa_cs_prompt_isactive;
+                new bootstrap.Modal(document.getElementById('editPromptModal')).show();
+            },
+
+            remove(id, btn) {
+                Swal.fire({
+                    icon: 'warning', title: 'Delete this prompt?', text: 'This cannot be undone.',
+                    showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Delete'
+                }).then(result => {
+                    if (!result.isConfirmed) return;
+                    btnLoad.start(btn);
+                    const fd = new FormData();
+                    fd.append('id', id);
+                    fd.append('__RequestVerificationToken', RpaCSPrompt.util.token());
+                    $.ajax({
+                        url: RpaCSPrompt.urls.delete, type: 'POST', data: fd, processData: false, contentType: false,
+                        success: res => {
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'Deleted', timer: 800, showConfirmButton: false })
+                                    .then(() => promptTable_reload());
+                            } else {
+                                btnLoad.stop(btn);
+                                Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                            }
+                        },
+                        error: () => {
+                            btnLoad.stop(btn);
+                            Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
+                        }
+                    });
+                });
+            },
+
+            init() {
+                const applyBtn = document.getElementById('f-apply');
+                window.promptTable_onComplete = () => btnLoad.stop(applyBtn);
+                applyBtn.addEventListener('click', () => { btnLoad.start(applyBtn); promptTable_reload(RpaCSPrompt.util.filterParams()); });
+                document.getElementById('f-clear').addEventListener('click', () => {
+                    ['f-customer', 'f-doctype'].forEach(id => document.getElementById(id).value = '');
+                    document.getElementById('f-active').value = '';
+                    promptTable_reload({});
+                });
+
+                document.getElementById('createPromptModalSaveBtn')
+                    .addEventListener('click', () => RpaCSPrompt.submit('createPromptForm', RpaCSPrompt.urls.create, 'createPromptModal'));
+                document.getElementById('editPromptModalSaveBtn')
+                    .addEventListener('click', () => RpaCSPrompt.submit('editPromptForm', RpaCSPrompt.urls.update, 'editPromptModal'));
+
+                document.getElementById('createPromptModal').addEventListener('hidden.bs.modal', () => {
+                    btnLoad.stop(document.getElementById('createPromptModalSaveBtn'));
+                    document.getElementById('createPromptForm').reset();
+                    document.getElementById('c-active').checked = true;
+                });
+                document.getElementById('editPromptModal').addEventListener('hidden.bs.modal', () => {
+                    btnLoad.stop(document.getElementById('editPromptModalSaveBtn'));
+                });
+            }
+        };
+
+        // Thin global wrapper for the datatable row-template callback
+        function renderPromptRow(item) { return RpaCSPrompt.render.row(item); }
+
+        document.addEventListener('DOMContentLoaded', () => RpaCSPrompt.init());
+    </script>
+}

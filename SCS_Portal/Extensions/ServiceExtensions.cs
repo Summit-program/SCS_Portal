@@ -15,6 +15,7 @@ using SCS_Portal.Services.Odoo.Product;
 using SCS_Portal.Services.Odoo.Customer;
 using SCS_Portal.Services.StockCount.StockCountFG;
 using SCS_Portal.Services.StockCount.StockCountWip;
+using SCS_Portal.Services.RPA_CS;
 
 namespace SCS_Portal.Extensions
 {
@@ -41,6 +42,7 @@ namespace SCS_Portal.Extensions
             services.AddScoped<IDailyDeliveryReportService, DailyDeliveryReportService>();
             services.AddScoped<IStockCountFGService, StockCountFGService>();
             services.AddScoped<IStockCountWipService, StockCountWipService>();
+            services.AddScoped<IRpaCSPromptService, RpaCSPromptService>();
         }
     }
 }
