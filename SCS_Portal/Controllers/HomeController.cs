@@ -144,7 +144,7 @@ namespace SCS_Portal.Controllers
             if (HttpContext.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieEmployeeId)
                 && !string.IsNullOrEmpty(cookieEmployeeId))
             {
-                var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId && e.ResignStatus == true);
+                var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId && e.ResignStatus == true && e.ChkDeletePerson == true);
                 if (employee != null)
                 {
                     HttpContext.Session.SetString(SessionKeys.EmployeeId, cookieEmployeeId);
@@ -179,7 +179,7 @@ namespace SCS_Portal.Controllers
 
             var user = _context.PNT_Person.FirstOrDefault(u => u.PersonCode == empID);
 
-            if (user == null || user.PersonCode == null || user.ResignStatus == false)
+            if (user == null || user.PersonCode == null || user.ResignStatus == false || user.ChkDeletePerson == false)
             {
                 await _homeService.LogLoginAsync(empID, false, user == null ? "User not found" : "Account inactive", ip, ua);
                 return Json(new { success = false, message = "User not found or inactive" });

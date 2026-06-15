@@ -7,7 +7,7 @@ namespace SCS_Portal.Services.SysAdmin
         public HashSet<string> GetPersonEffectivePermCodes(string personCode)
         {
             var userInfo = _tigercontext.PNT_Person
-                .Where(p => p.PersonCode == personCode && p.ResignStatus == true)
+                .Where(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true)
                 .Select(p => new
                 {
                     p.PersonID,

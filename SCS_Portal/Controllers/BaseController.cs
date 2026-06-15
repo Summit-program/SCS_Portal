@@ -49,7 +49,7 @@ namespace SCS_Portal.Controllers
 
             // Hit 1 (Tiger): user + all derived-role flags in one SQL with EXISTS subqueries
             var userInfo = _tigercontext.PNT_Person
-                .Where(p => p.PersonCode == personCode && p.ResignStatus == true)
+                .Where(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true)
                 .Select(p => new
                 {
                     p.PersonID,
@@ -150,7 +150,7 @@ namespace SCS_Portal.Controllers
             }
 
             var employee = _tigercontext.PNT_Person
-                .Where(emp => emp.ResignStatus == true)  // Only active employees
+                .Where(emp => emp.ResignStatus == true && emp.ChkDeletePerson == true)  // Only active employees
                 .Join(_tigercontext.PNM_Dept,
                     emp => emp.deptID,
                     dept => dept.deptID,

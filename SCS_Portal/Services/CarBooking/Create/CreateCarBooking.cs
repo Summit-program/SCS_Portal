@@ -114,8 +114,8 @@ namespace SCS_Portal.Services.CarBooking
                               .Join(_tigercontext.PNT_Person,
                                   pd => pd.PersonID,
                                   p => p.PersonID,
-                                  (pd, p) => new { pd.Email, p.ResignStatus })
-                              .Where(x => x.ResignStatus == true)
+                                  (pd, p) => new { pd.Email, p.ResignStatus, p.ChkDeletePerson })
+                              .Where(x => x.ResignStatus == true && x.ChkDeletePerson == true)
                               .Select(x => x.Email)
                               .FirstOrDefaultAsync();
 

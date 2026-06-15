@@ -9,7 +9,7 @@ namespace SCS_Portal.Services.SysAdmin
             string personCode, string permissionCode, string state, string empId)
         {
             var person = _tigercontext.PNT_Person
-                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true);
             if (person == null) return (false, "Employee not found.");
 
             var name = await GetEmployeeNameAsync(empId);

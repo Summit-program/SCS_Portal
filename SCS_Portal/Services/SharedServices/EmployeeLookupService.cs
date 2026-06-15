@@ -20,7 +20,7 @@ namespace SCS_Portal.Services.SharedServices
         public EmployeeInfo? GetEmployeeByCode(string personCode)
         {
             var person = _tigercontext.PNT_Person
-                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true);
 
             if (person == null) return null;
 
@@ -44,7 +44,7 @@ namespace SCS_Portal.Services.SharedServices
         public EmployeeInfo? GetEmployeeById(decimal personId)
         {
             var person = _tigercontext.PNT_Person
-                .FirstOrDefault(p => p.PersonID == personId && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonID == personId && p.ResignStatus == true && p.ChkDeletePerson == true);
 
             if (person == null) return null;
 
@@ -169,7 +169,7 @@ namespace SCS_Portal.Services.SharedServices
             {
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1);
                 return _tigercontext.PNT_Person
-                    .Where(p => p.ResignStatus == true)
+                    .Where(p => p.ResignStatus == true && p.ChkDeletePerson == true)
                     .Join(_tigercontext.PNM_Dept, p => p.deptID, d => d.deptID,
                         (p, d) => new { FullName = (p.FnameE + " " + p.LnameE).Trim(), d.deptName })
                     .AsEnumerable()

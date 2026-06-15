@@ -83,8 +83,11 @@ namespace SCS_Portal.Controllers.Api
                     .Distinct()
                     .ToList();
                 var employees = _tigercontext.PNT_Person
-                    .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
-                    .ToDictionary(p => int.Parse(p.PersonCode!), p => (p.FnameE + " " + p.LnameE).Trim());
+                    .Where(p => p.PersonCode != null && p.ResignStatus == true && p.ChkDeletePerson == true && empCodes.Contains(p.PersonCode))
+                    .AsEnumerable()
+                    .Where(p => int.TryParse(p.PersonCode, out _))
+                    .GroupBy(p => int.Parse(p.PersonCode!))
+                    .ToDictionary(g => g.Key, g => (g.First().FnameE + " " + g.First().LnameE).Trim());
 
                 var data = bookings.Select(b => new
                 {

@@ -34,7 +34,7 @@ namespace SCS_Portal.Controllers.Api
                 return Unauthorized(new { success = false, message = "Unauthorized" });
 
             var person = _tigercontext.PNT_Person.AsNoTracking()
-                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true);
             var isAdmin = person != null && _s1context.MasAuthorize.AsNoTracking()
                 .Any(a => a.personID == person.PersonID && a.role_id == AppConstants.RoleIds.Admin && a.is_active == true);
             if (!isAdmin)

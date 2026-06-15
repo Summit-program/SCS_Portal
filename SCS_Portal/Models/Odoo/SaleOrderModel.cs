@@ -30,6 +30,7 @@ namespace SCS_Portal.Models.Odoo.SaleOrder
         public string CustomerFullName { get; set; } = "";
         public string CustomerShortName { get; set; } = "";
         public string CustomerRef { get; set; } = "";
+        public string Po { get; set; } = "";
         public string ShippingAddress { get; set; } = "";
         public string NoteForPicking { get; set; } = "";
         public string Description { get; set; } = "";

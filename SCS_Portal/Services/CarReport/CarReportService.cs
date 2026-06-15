@@ -39,7 +39,7 @@ namespace SCS_Portal.Services.CarReport
                     .FirstOrDefault();
 
                 var deptEmpIds = _tigercontext.PNT_Person
-                    .Where(p => p.deptID == deptId && p.ResignStatus == true)
+                    .Where(p => p.deptID == deptId && p.ResignStatus == true && p.ChkDeletePerson == true)
                     .Select(p => p.PersonCode)
                     .ToList();
 

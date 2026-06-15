@@ -22,6 +22,8 @@ namespace SCS_Portal.Models.TigerEHR
         [Column("Cmb4ID")]
         public decimal GroupCode { get; set; }
         public bool ResignStatus { get; set; }
+        [Column("chkDeletePerson")]
+        public bool ChkDeletePerson { get; set; }
 
     }
 }

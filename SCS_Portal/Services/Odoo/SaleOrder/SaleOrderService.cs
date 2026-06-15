@@ -184,6 +184,7 @@ namespace SCS_Portal.Services.Odoo.SaleOrder
                     CustomerFullName = fullName,
                     CustomerShortName = shortName,
                     CustomerRef = custRef,
+                    Po = soEntry.ClientOrderRef,
                     ShippingAddress = soEntry.ShippingAddress,
                     NoteForPicking = soEntry.NoteForPicking,
                     Description = desc,
