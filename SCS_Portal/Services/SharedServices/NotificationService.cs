@@ -87,6 +87,13 @@ namespace SCS_Portal.Services.SharedServices
                     .Count(s => s.scrap_status == Models.Enums.scrap_status.pending);
             }
 
+            // Dummy Tracking
+            if (has("Dummy.Summary"))
+            {
+                counts.DummyPendingNoti = _s1context.TrnDummyTracking
+                    .Count(t => t.dummy_tracking_status == "pending");
+            }
+
             // User's own overdue car bookings (everyone)
             if (currentEmpId > 0)
             {

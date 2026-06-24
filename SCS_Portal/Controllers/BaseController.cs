@@ -210,6 +210,7 @@ namespace SCS_Portal.Controllers
             ViewBag.carMaintenance          = counts.CarMaintenance;
             ViewBag.countUserCarNotReturned = counts.CountUserCarNotReturned;
             ViewBag.scrapPendingNoti        = counts.ScrapPendingNoti;
+            ViewBag.dummyPendingNoti        = counts.DummyPendingNoti;
         }
 
         private void BuildSidebar()

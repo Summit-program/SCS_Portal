@@ -16,8 +16,10 @@ namespace SCS_Portal.Services.ServiceInterfaces
         public int CarMaintenance { get; set; }
         // Scrap
         public int ScrapPendingNoti { get; set; }        // scrapPendingNoti        — pending scrap checks
-       
-        
+
+        // Dummy Tracking
+        public int DummyPendingNoti { get; set; }        // dummyPendingNoti        — pending dummy tracking records
+
     }
 
     public interface INotificationService

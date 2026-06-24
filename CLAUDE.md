@@ -99,7 +99,9 @@ Each operation file is a `partial class` in the same namespace. Request/response
 
 **Cache keys:** always use `AppConstants.CacheKeys.*` constants — never bare string literals.
 
-**Datatable pattern:** The `GetDatatable` service method owns all filter logic and projection. The API controller is a one-liner: `Json(_service.GetDatatable(p))`. Params and response types live in `Query/GetDatatable.cs`.
+**Datatable pattern — pick by data kind:**
+- **Transaction data → server-side `<datatable-server>`.** The `GetDatatable` service method owns all filter logic and projection; the API/MVC datatable action is a one-liner: `Json(_service.GetDatatable(p))`. Params and response types live in `Query/GetDatatable.cs`. Use for high-volume / growing tables (bookings, scrap, sale orders, etc.). Reference: `Views/RPACS/RpaCSPrompt.cshtml`.
+- **Master data → client-side `<datatable>`.** The page action passes the full list as `@model IEnumerable<TModel>` (service exposes `List<TModel> GetAll()`), rows render server-side in `<dt-tbody>`, filtering is client-side via `tableId_filter(fn)`, and CRUD does `location.reload()`. Use for small, bounded reference tables (scrap reasons, rooms, cars, equipment). Reference: `Views/ScrapRecorder/ManageScrapReason.cshtml`.
 
 **API controllers vs MVC controllers:**
 - `Controllers/Api/` — datatable queries and Odoo lookups only. One-liner per endpoint.
