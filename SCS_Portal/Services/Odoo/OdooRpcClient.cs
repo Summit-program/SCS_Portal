@@ -47,6 +47,22 @@ namespace SCS_Portal.Services.Odoo
                 }
             });
 
+        // Creates one record and returns the new id (JSON number).
+        public Task<JsonElement> CreateAsync(string model, IDictionary<string, object?> values)
+            => CallKwAsync(new
+            {
+                jsonrpc = "2.0",
+                method = "call",
+                id = 1,
+                @params = new
+                {
+                    model,
+                    method = "create",
+                    args = new object[] { values },
+                    kwargs = new { }
+                }
+            });
+
         public Task<JsonElement> ReadGroupAsync(string model, object?[] domain, string[] fields, string[] groupby)
             => CallKwAsync(new
             {

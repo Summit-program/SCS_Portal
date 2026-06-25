@@ -1,29 +1,22 @@
 namespace SCS_Portal.Services.ServiceInterfaces
 {
-    public class NotificationCounts
+    // One email per responsible PERSON, aggregating every notification they own that has pending items.
+    public class NotificationEmailDto
     {
-        // System Admin
-        public int AdminNoti { get; set; }
-
-        // Meeting Rooms
-        public int PendingBookingNoti { get; set; }      // pendingBookingNoti      — pending room bookings
-
-        // Cars
-        public int CarNoti { get; set; }                 // carNoti         — module badge = carApprovalNoti + carAdminNoti
-        public int CarApprovalNoti { get; set; }         // carApprovalNoti — team-filtered pending (Car.Approve)
-        public int CarAdminNoti { get; set; }            // carAdminNoti    — all pending + overdue (SysAdmin.CarApproval)
-        public int CountUserCarNotReturned { get; set; } // countUserCarNotReturned — user's own overdue cars
-        public int CarMaintenance { get; set; }
-        // Scrap
-        public int ScrapPendingNoti { get; set; }        // scrapPendingNoti        — pending scrap checks
-
-        // Dummy Tracking
-        public int DummyPendingNoti { get; set; }        // dummyPendingNoti        — pending dummy tracking records
-
+        public string Email { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;   // "FnameE LnameE" — the greeting
+        public string Subject { get; set; } = string.Empty;
+        public string Body { get; set; } = string.Empty;
+        public List<string> Notifications { get; set; } = new();   // notification names, for logging
     }
 
     public interface INotificationService
     {
-        NotificationCounts GetNotificationCounts(string? employeeId, HashSet<string> perms);
+        // Per-user badge counts keyed by MasNotification.notification_code (== the ViewData key).
+        Dictionary<string, int> GetNotificationCounts(string? employeeId, HashSet<string> perms);
+
+        // System-wide email list: each notification that has active responsibles and a global
+        // count > 0, with its recipients' emails resolved from PNT_PersonDetail.
+        List<NotificationEmailDto> BuildResponsibleEmails();
     }
 }

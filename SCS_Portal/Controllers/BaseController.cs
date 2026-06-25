@@ -202,15 +202,9 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             var counts = NotificationService.GetNotificationCounts(employeeId, AllowedPerms);
 
-            ViewBag.adminNoti               = counts.AdminNoti;
-            ViewBag.pendingBookingNoti      = counts.PendingBookingNoti;
-            ViewBag.carNoti                 = counts.CarNoti;
-            ViewBag.carApprovalNoti         = counts.CarApprovalNoti;
-            ViewBag.carAdminNoti            = counts.CarAdminNoti;
-            ViewBag.carMaintenance          = counts.CarMaintenance;
-            ViewBag.countUserCarNotReturned = counts.CountUserCarNotReturned;
-            ViewBag.scrapPendingNoti        = counts.ScrapPendingNoti;
-            ViewBag.dummyPendingNoti        = counts.DummyPendingNoti;
+            // Keyed by MasNotification.notification_code; BuildSidebar reads these via ViewData[key].
+            foreach (var kv in counts)
+                ViewData[kv.Key] = kv.Value;
         }
 
         private void BuildSidebar()
@@ -271,6 +265,30 @@ namespace SCS_Portal.Controllers
 
             if (!HasPermission(item.menu_item_permission_code))
                 context.Result = new RedirectToActionResult("Index", "Home", null);
+        }
+
+        // Shared by the n8n API endpoint and the in-app test button: one email per responsible
+        // person, greeting them by name, aggregating all their pending notifications.
+        protected (int recipients, int sent, List<string> failed) DispatchResponsibleEmails()
+        {
+            var emails = NotificationService.BuildResponsibleEmails();
+            int sent = 0;
+            var failed = new List<string>();
+
+            foreach (var e in emails)
+            {
+                try
+                {
+                    SendEmail(e.Name, e.Email, "", e.Subject, e.Body, "S1-Digitalize");
+                    sent++;
+                }
+                catch
+                {
+                    failed.Add(e.Email);
+                }
+            }
+
+            return (emails.Count, sent, failed);
         }
 
         protected void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
