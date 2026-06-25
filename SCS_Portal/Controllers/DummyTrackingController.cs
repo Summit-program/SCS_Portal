@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
+using SCS_Portal.Models.Enums;
 using SCS_Portal.Services.DummyTracking;
 
 namespace SCS_Portal.Controllers
@@ -22,6 +25,7 @@ namespace SCS_Portal.Controllers
         public IActionResult DummySummary()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            ViewBag.WorkCenters = GetWorkCenterItems();
             return View();
         }
 
@@ -29,8 +33,22 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             ViewBag.EditId = id;
+            ViewBag.WorkCenters = GetWorkCenterItems();
+            ViewBag.Operators = _tigercontext.PNT_Person
+                .Where(p => p.ResignStatus == true && p.ChkDeletePerson == true && p.deptID == 8)
+                .OrderBy(p => p.FnameE)
+                .Select(p => new SelectListItem((p.FnameE + " " + p.LnameE).Trim(), p.PersonCode))
+                .ToList();
             return View();
         }
+
+        private List<SelectListItem> GetWorkCenterItems() =>
+            _s1context.MasMapWorkCenter
+                .AsNoTracking()
+                .Where(m => m.map_work_center_dept == scrap_dept.FI && m.map_work_center_machine.StartsWith("SM"))
+                .OrderBy(m => m.map_work_center_machine)
+                .Select(m => new SelectListItem(m.map_work_center_machine, m.map_work_center_id.ToString()))
+                .ToList();
 
         [HttpPost]
         [ValidateAntiForgeryToken]

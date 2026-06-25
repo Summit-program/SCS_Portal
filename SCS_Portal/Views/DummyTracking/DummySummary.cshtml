@@ -26,23 +26,28 @@
 
     <!-- Filter -->
     <div class="filter-card">
-        <div class="row g-2 align-items-end">
+        <div class="row g-2 align-items-end justify-content-center">
             <div class="col-6 col-md-3">
-                <label class="form-label mb-1" style="font-size:12px">From Date</label>
-                <input type="date" id="filterFromDate" class="form-control form-control-sm" onchange="applyFilters()">
+                <label class="form-label mb-1" style="font-size:12px">From Date <span class="text-danger">*</span></label>
+                <input type="date" id="filterFromDate" class="form-control form-control-sm">
             </div>
             <div class="col-6 col-md-3">
-                <label class="form-label mb-1" style="font-size:12px">To Date</label>
-                <input type="date" id="filterToDate" class="form-control form-control-sm" onchange="applyFilters()">
+                <label class="form-label mb-1" style="font-size:12px">To Date <span class="text-danger">*</span></label>
+                <input type="date" id="filterToDate" class="form-control form-control-sm">
             </div>
             <div class="col-12 col-md-4">
                 <label class="form-label mb-1" style="font-size:12px">Work Center</label>
-                <select id="filterWorkCenter" class="form-select form-select-sm" onchange="applyFilters()">
-                    <option value="">All Work Centers</option>
-                </select>
+                <search-picker id="filterWorkCenter"
+                               name="filterWorkCenterHidden"
+                               none-text="All Work Centers"
+                               placeholder="Search work center..."
+                               items="@((IEnumerable<SelectListItem>)ViewBag.WorkCenters)"></search-picker>
             </div>
-            <div class="col-12 col-md-2 d-flex gap-2">
-                <button type="button" class="btn btn-success btn-sm flex-fill" onclick="exportExcel()">
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="button" class="btn btn-primary btn-sm flex-fill" id="applyFiltersBtn" onclick="applyFilters()">
+                    <i class="bi bi-search me-1"></i>Apply Filters
+                </button>
+                <button type="button" class="btn btn-success btn-sm" onclick="exportExcel()">
                     <i class="bi bi-file-earmark-excel me-1"></i>Export
                 </button>
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearFilters()" title="Clear filters">
@@ -62,7 +67,7 @@
         </li>
         <li class="nav-item">
             <button type="button" class="nav-link" id="tabApproved" onclick="setTab('approved')">
-                <i class="bi bi-patch-check me-1"></i>Approved
+                <i class="bi bi-patch-check me-1"></i>Checked
                 <span class="badge bg-success ms-1" id="approvedBadge">0</span>
             </button>
         </li>
@@ -157,6 +162,33 @@
 
 @section Scripts {
 <script>
+// ──────────────────────────────────────────────────────────────────────
+// No-fetch-on-load gate (page-level only — does NOT touch the shared lib).
+// The shared <datatable-server> lib auto-calls its API once on page load.
+// Manager's rule: the datatable API must fire only when "Apply Filters"
+// is pressed, not on page load. Since we must not edit the central lib,
+// we wrap fetch() here and block calls to the datatable API until init()
+// finishes (DummyDatatableGate.open()). All other endpoints (record,
+// reason-cams, tab-counts) pass through untouched.
+// กันไม่ให้ตารางยิง API ตอนเปิดหน้า โดยไม่ไปแก้ไฟล์ lib กลางของพี่
+// ──────────────────────────────────────────────────────────────────────
+(function () {
+    const realFetch = window.fetch.bind(window);
+    let opened = false;
+    window.DummyDatatableGate = { open() { opened = true; } };
+    window.fetch = function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (!opened && url.indexOf('/api/dummy/datatable') !== -1) {
+            // Suppress the lib's automatic on-load fetch — return an empty result set.
+            return Promise.resolve(new Response(
+                JSON.stringify({ success: true, data: [], totalCount: 0, totalPages: 0, page: 1, pageSize: 20 }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } }
+            ));
+        }
+        return realFetch(input, init);
+    };
+})();
+
 function renderPendingRow(r) {
     const esc = DummySummary.util.esc;
     return `
@@ -224,7 +256,7 @@ const DummySummary = {
                 tab: DummySummary.state.tab,
                 fromDate: document.getElementById('filterFromDate').value,
                 toDate: document.getElementById('filterToDate').value,
-                workCenter: document.getElementById('filterWorkCenter').value
+                workCenter: document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value
             }));
         },
         loadFilters() {
@@ -235,7 +267,7 @@ const DummySummary = {
                 if (f.tab) DummySummary.state.tab = f.tab;
                 if (f.fromDate) document.getElementById('filterFromDate').value = f.fromDate;
                 if (f.toDate) document.getElementById('filterToDate').value = f.toDate;
-                if (f.workCenter) document.getElementById('filterWorkCenter').value = f.workCenter;
+                if (f.workCenter) SearchPicker.setValue('filterWorkCenter', f.workCenter);
             } catch {}
         },
         resultHtml(row) {
@@ -247,29 +279,46 @@ const DummySummary = {
         statusHtml(status) {
             const map = { pending:'status-pending', approved:'status-approved', rejected:'status-rejected' };
             return `<span class="${map[status] || ''} text-capitalize fw-semibold">${DummySummary.util.esc(status)}</span>`;
+        },
+        // Mobile card-view fix: the shared <datatable-server> lib skips card rendering when a
+        // query returns 0 rows, so the previous filter's card stays on screen on phones
+        // (table/info/badge update correctly, only the card list goes stale). Clear it here.
+        // แก้บั๊กมือถือ: filter แล้วไม่เจอข้อมูล lib ไม่ล้าง card เก่า เลยล้างเองตรงนี้
+        clearStaleCards(tableId) {
+            const tbody = document.getElementById(tableId + '-body');
+            const cards = document.getElementById(tableId + '-cards');
+            if (!tbody || !cards) return;
+            // lib renders a colspan=100 placeholder row for the empty / error state
+            if (tbody.querySelector('td[colspan="100"]')) {
+                cards.innerHTML = '<div class="text-center py-4 text-muted">No records found</div>';
+            }
         }
     },
 
     actions: {
-        setTab(tab) {
+        setTab(tab, reload = true) {
             DummySummary.state.tab = tab;
             document.getElementById('tabPending').className = 'nav-link' + (tab === 'pending' ? ' active' : '');
             document.getElementById('tabApproved').className = 'nav-link' + (tab === 'approved' ? ' active' : '');
             document.getElementById('pendingTableWrapper').style.display = tab === 'pending' ? '' : 'none';
             document.getElementById('approvedTableWrapper').style.display = tab === 'approved' ? '' : 'none';
-            if (tab === 'pending') {
-                pendingTable_reload(DummySummary.actions.filterParams('pending'));
-            } else {
-                approvedTable_reload(DummySummary.actions.filterParams('approved'));
-            }
             DummySummary.util.saveFilters();
+            if (reload) {
+                const btn = document.getElementById('applyFiltersBtn');
+                if (btn) btnLoad.start(btn);
+                if (tab === 'pending') {
+                    pendingTable_reload(DummySummary.actions.filterParams('pending'));
+                } else {
+                    approvedTable_reload(DummySummary.actions.filterParams('approved'));
+                }
+            }
         },
 
         filterParams(tab) {
             const params = { tab };
             const fromDate = document.getElementById('filterFromDate').value;
             const toDate = document.getElementById('filterToDate').value;
-            const workCenterId = document.getElementById('filterWorkCenter').value;
+            const workCenterId = document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value;
             if (fromDate) params.fromDate = fromDate;
             if (toDate) params.toDate = toDate;
             if (workCenterId) params.workCenterId = parseInt(workCenterId);
@@ -277,18 +326,21 @@ const DummySummary = {
         },
 
         applyFilters() {
+            const btn = document.getElementById('applyFiltersBtn');
+            if (btn) btnLoad.start(btn);
             DummySummary.util.saveFilters();
             if (DummySummary.state.tab === 'pending') {
                 pendingTable_reload(DummySummary.actions.filterParams('pending'));
             } else {
                 approvedTable_reload(DummySummary.actions.filterParams('approved'));
             }
+            DummySummary.actions.fetchTabCounts();
         },
 
         exportExcel() {
             const fromDate = document.getElementById('filterFromDate').value;
             const toDate = document.getElementById('filterToDate').value;
-            const workCenter = document.getElementById('filterWorkCenter').value;
+            const workCenter = document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value;
             const params = new URLSearchParams({ tab: DummySummary.state.tab });
             if (fromDate) params.set('fromDate', fromDate);
             if (toDate) params.set('toDate', toDate);
@@ -321,31 +373,24 @@ const DummySummary = {
             }
         },
 
-        async loadWorkCenters() {
-            try {
-                const resp = await fetch('/api/dummy/work-centers');
-                const list = await resp.json();
-                const sel = document.getElementById('filterWorkCenter');
-                list.forEach(wc => {
-                    const opt = document.createElement('option');
-                    opt.value = wc.map_work_center_id;
-                    opt.textContent = wc.map_work_center_machine;
-                    sel.appendChild(opt);
-                });
-            } catch {}
-        },
-
         clearFilters() {
             document.getElementById('filterFromDate').value = '';
             document.getElementById('filterToDate').value = '';
-            document.getElementById('filterWorkCenter').value = '';
+            SearchPicker.clear('filterWorkCenter');
             sessionStorage.removeItem('dummySummaryFilters');
             DummySummary.actions.applyFilters();
         },
 
         async fetchTabCounts() {
             try {
-                const resp = await fetch('/api/dummy/tab-counts');
+                const fromDate = document.getElementById('filterFromDate').value;
+                const toDate = document.getElementById('filterToDate').value;
+                const workCenterId = document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value;
+                const params = new URLSearchParams();
+                if (fromDate) params.set('fromDate', fromDate);
+                if (toDate) params.set('toDate', toDate);
+                if (workCenterId) params.set('workCenterId', workCenterId);
+                const resp = await fetch('/api/dummy/tab-counts?' + params.toString());
                 const data = await resp.json();
                 document.getElementById('pendingBadge').textContent = data.pending ?? 0;
                 document.getElementById('approvedBadge').textContent = data.approved ?? 0;
@@ -448,38 +493,57 @@ const DummySummary = {
                 Swal.fire({ icon: 'warning', title: 'Select Result', text: 'Please select Pass or Fail before approving.' });
                 return;
             }
-            await DummySummary.approve._submit(true, DummySummary.state.approveResult);
+            await DummySummary.approve._submit(true, DummySummary.state.approveResult, document.getElementById('approveConfirmBtn'));
         },
 
         async reject() {
-            await DummySummary.approve._submit(false, false);
+            await DummySummary.approve._submit(false, false, document.getElementById('approveRejectBtn'));
         },
 
-        async _submit(approved, result) {
+        async _submit(approved, result, btn) {
+            btnLoad.start(btn);
             const id = DummySummary.state.approvingId;
             const form = new FormData();
             form.append('__RequestVerificationToken', DummySummary.util.token());
             form.append('id', id);
             form.append('approved', approved.toString());
             form.append('result', result.toString());
-            const resp = await fetch('/DummyTracking/ApproveDummyTracking', { method: 'POST', body: form });
-            const data = await resp.json();
-            DummySummary.approve._modal?.hide();
-            if (data.success) {
-                pendingTable_reload(DummySummary.actions.filterParams('pending'));
-                approvedTable_reload(DummySummary.actions.filterParams('approved'));
-                DummySummary.actions.fetchTabCounts();
-            } else {
-                Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'An error occurred.' });
+            try {
+                const resp = await fetch('/DummyTracking/ApproveDummyTracking', { method: 'POST', body: form });
+                const data = await resp.json();
+                DummySummary.approve._modal?.hide();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: approved ? 'Approved' : 'Rejected',
+                        text: data.message,
+                        timer: 1500,
+                        timerProgressBar: true,
+                        showConfirmButton: false
+                    });
+                    pendingTable_reload(DummySummary.actions.filterParams('pending'));
+                    approvedTable_reload(DummySummary.actions.filterParams('approved'));
+                    DummySummary.actions.fetchTabCounts();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'An error occurred.' });
+                }
+            } finally {
+                btnLoad.stop(btn);
             }
         }
     },
 
-    async init() {
-        await DummySummary.actions.loadWorkCenters();
+    init() {
+        const applyBtn = document.getElementById('applyFiltersBtn');
+        window.pendingTable_onComplete = () => { btnLoad.stop(applyBtn); DummySummary.util.clearStaleCards('pendingTable'); };
+        window.approvedTable_onComplete = () => { btnLoad.stop(applyBtn); DummySummary.util.clearStaleCards('approvedTable'); };
         DummySummary.util.loadFilters();
-        DummySummary.actions.setTab(DummySummary.state.tab);
-        DummySummary.actions.fetchTabCounts();
+        const today = new Date().toISOString().split('T')[0];
+        if (!document.getElementById('filterFromDate').value) document.getElementById('filterFromDate').value = today;
+        if (!document.getElementById('filterToDate').value) document.getElementById('filterToDate').value = today;
+        DummySummary.actions.setTab(DummySummary.state.tab, false);
+        // Initial auto-loads are done & suppressed — allow real datatable calls now.
+        if (window.DummyDatatableGate) window.DummyDatatableGate.open();
     }
 };
 

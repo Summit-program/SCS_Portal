@@ -29,11 +29,22 @@ namespace SCS_Portal.Controllers.Api
         }
 
         [HttpGet("tab-counts")]
-        public async Task<IActionResult> GetTabCounts()
+        public async Task<IActionResult> GetTabCounts(string? fromDate, string? toDate, int? workCenterId)
         {
-            var pending = await _s1context.TrnDummyTracking
+            var query = _s1context.TrnDummyTracking.AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, out var from))
+                query = query.Where(t => t.dummy_tracking_date >= from);
+
+            if (!string.IsNullOrEmpty(toDate) && DateTime.TryParse(toDate, out var to))
+                query = query.Where(t => t.dummy_tracking_date < to.AddDays(1));
+
+            if (workCenterId.HasValue)
+                query = query.Where(t => t.map_work_center_id == workCenterId.Value);
+
+            var pending = await query
                 .CountAsync(t => t.dummy_tracking_status == "pending");
-            var approved = await _s1context.TrnDummyTracking
+            var approved = await query
                 .CountAsync(t => t.dummy_tracking_status == "approved" || t.dummy_tracking_status == "rejected");
             return Json(new { pending, approved });
         }
@@ -53,7 +64,7 @@ namespace SCS_Portal.Controllers.Api
                 .AsNoTracking() 
                 .Where(m => m.map_work_center_dept == scrap_dept.FI && m.map_work_center_machine.StartsWith("SM"))
                 .OrderBy(m => m.map_work_center_machine)
-                .Select(m => new { m.map_work_center_id, m.map_work_center_machine, dept = m.map_work_center_dept.ToString(), has_ccd8 = !new[] { "SM12", "SM14", "SM15", "SM17" }.Contains(m.map_work_center_machine) })
+                .Select(m => new { m.map_work_center_id, m.map_work_center_machine, dept = m.map_work_center_dept.ToString() })
                 .ToList();
             return Json(data);
         }
@@ -61,13 +72,8 @@ namespace SCS_Portal.Controllers.Api
         [HttpGet("fi-operators")]
         public IActionResult GetFiOperators()
         {
-            var fiDeptIds = _tigercontext.PNM_Dept
-                .Where(d => d.deptName.Contains("Final Inspection"))
-                .Select(d => d.deptID)
-                .ToList();
-
             var operators = _tigercontext.PNT_Person
-                .Where(p => p.ResignStatus == true && p.ChkDeletePerson == true && fiDeptIds.Contains(p.deptID))
+                .Where(p => p.ResignStatus == true && p.ChkDeletePerson == true && p.deptID == 8)
                 .OrderBy(p => p.FnameE)
                 .Select(p => new
                 {

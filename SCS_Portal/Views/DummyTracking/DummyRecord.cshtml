@@ -18,39 +18,8 @@
     .cam-check-label { font-size:13px; display:flex; align-items:center; gap:6px; margin-bottom:4px; cursor:pointer; }
     #qrScanner { width:100%; max-width:400px; margin:0 auto; }
     .readonly-field { background:#f8f9fa !important; }
-    #savingOverlay {
-        display:none; position:fixed; inset:0;
-        background:rgba(0,0,0,.5); z-index:9999;
-        justify-content:center; align-items:center;
-    }
-    #savingOverlay.active { display:flex; }
-    .saving-box {
-        background:#fff; border-radius:14px;
-        padding:28px 36px; text-align:center;
-        width:240px; box-shadow:0 8px 32px rgba(0,0,0,.25);
-    }
-    .saving-box p { margin:0 0 14px; font-weight:600; font-size:15px; color:#333; }
-    .saving-bar-track { background:#e9ecef; border-radius:99px; height:10px; overflow:hidden; }
-    .saving-bar-fill {
-        height:100%; border-radius:99px; width:0%;
-        background:linear-gradient(90deg,#0d6efd,#0dcaf0);
-        animation:barfill 1.6s ease-in-out infinite;
-    }
-    @@keyframes barfill {
-        0%   { width:0%;   margin-left:0%; }
-        50%  { width:70%;  margin-left:15%; }
-        100% { width:0%;   margin-left:100%; }
-    }
 </style>
 
-<div id="savingOverlay">
-    <div class="saving-box">
-        <p><i class="bi bi-floppy me-2"></i>Saving...</p>
-        <div class="saving-bar-track">
-            <div class="saving-bar-fill"></div>
-        </div>
-    </div>
-</div>
 
 <div class="container-fluid px-3 py-3" style="max-width:700px">
     <div class="d-flex align-items-center gap-2 mb-3">
@@ -111,15 +80,19 @@
         </div>
         <div class="mb-3">
             <label class="form-label mb-1" style="font-size:12px">Work Center <span class="text-danger">*</span></label>
-            <select id="workCenterSelect" class="form-select form-select-sm" required onchange="onWorkCenterChange()">
-                <option value="">-- Select Work Center --</option>
-            </select>
+            <search-picker id="workCenterPicker"
+                           name="workCenterPickerHidden"
+                           none-text="-- Select Work Center --"
+                           placeholder="Search work center..."
+                           items="@((IEnumerable<SelectListItem>)ViewBag.WorkCenters)"></search-picker>
         </div>
         <div class="mb-3">
             <label class="form-label mb-1" style="font-size:12px">Operator (FI) <span class="text-danger">*</span></label>
-            <select id="operatorSelect" class="form-select form-select-sm" required>
-                <option value="">-- Select Operator --</option>
-            </select>
+            <search-picker id="operatorPicker"
+                           name="operatorPickerHidden"
+                           none-text="-- Select Operator --"
+                           placeholder="Search operator..."
+                           items="@((IEnumerable<SelectListItem>)ViewBag.Operators)"></search-picker>
         </div>
     </div>
 
@@ -151,9 +124,6 @@ const DummyRecord = {
     state: {
         editId: @(editId.HasValue ? editId.Value.ToString() : "null"),
         qrScanner: null,
-        workCenters: [],
-        reasonCams: [],
-        recordStatus: 'pending',
         qty: null
     },
 
@@ -292,12 +262,10 @@ const DummyRecord = {
             document.getElementById(`imgFile${idx}`).click();
         },
 
-        onWorkCenterChange() {},
-
         async save() {
             if (!document.getElementById('partInput').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please scan the QR code before saving.' }); return; }
-            if (!document.getElementById('workCenterSelect').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select a Work Center.' }); return; }
-            if (!document.getElementById('operatorSelect').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select an Operator.' }); return; }
+            if (!document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select a Work Center.' }); return; }
+            if (!document.getElementById('operatorPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select an Operator.' }); return; }
 
             const hasPhoto = [1,2,3,4,5,6].some(i => {
                 const preview = document.getElementById(`imgPreview${i}`);
@@ -310,11 +278,11 @@ const DummyRecord = {
             const state = DummyRecord.state;
             const form = new FormData();
             form.append('__RequestVerificationToken', DummyRecord.util.token());
-            form.append('map_work_center_id', document.getElementById('workCenterSelect').value);
+            form.append('map_work_center_id', document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value);
             form.append('part', document.getElementById('partInput').value);
             form.append('lot', document.getElementById('lotInput').value);
             form.append('qty', state.qty != null ? state.qty : '');
-            form.append('operator_id', document.getElementById('operatorSelect').value);
+            form.append('operator_id', document.getElementById('operatorPicker').querySelector('input[type="hidden"]').value);
             form.append('remark', document.getElementById('remarkInput').value);
 
             for (let i = 1; i <= 6; i++) {
@@ -327,9 +295,7 @@ const DummyRecord = {
             if (state.editId) form.append('dummy_tracking_id', state.editId);
 
             const btn = document.getElementById('saveBtn');
-            const overlay = document.getElementById('savingOverlay');
-            btn.disabled = true;
-            overlay.classList.add('active');
+            btnLoad.start(btn);
 
             try {
                 const resp = await fetch(url, { method: 'POST', body: form });
@@ -343,42 +309,13 @@ const DummyRecord = {
             } catch {
                 Swal.fire({ icon: 'error', title: 'Error', text: 'An error occurred while saving.' });
             } finally {
-                overlay.classList.remove('active');
-                btn.disabled = false;
+                btnLoad.stop(btn);
             }
-        },
-
-        async loadWorkCenters() {
-            const resp = await fetch('/api/dummy/work-centers');
-            const list = await resp.json();
-            DummyRecord.state.workCenters = list;
-            const sel = document.getElementById('workCenterSelect');
-            list.forEach(wc => {
-                const opt = document.createElement('option');
-                opt.value = wc.map_work_center_id;
-                opt.textContent = wc.map_work_center_machine;
-                opt.dataset.dept = wc.dept;
-                opt.dataset.hasCcd8 = wc.has_ccd8;
-                sel.appendChild(opt);
-            });
-        },
-
-        async loadOperators() {
-            const resp = await fetch('/api/dummy/fi-operators');
-            const list = await resp.json();
-            const sel = document.getElementById('operatorSelect');
-            list.forEach(op => {
-                const opt = document.createElement('option');
-                opt.value = op.id;
-                opt.textContent = op.name;
-                sel.appendChild(opt);
-            });
         },
 
         async loadReasonCams() {
             const resp = await fetch('/api/dummy/reason-cams');
             const list = await resp.json();
-            DummyRecord.state.reasonCams = list;
             DummyRecord.render.cameraSections(list);
         },
 
@@ -390,8 +327,6 @@ const DummyRecord = {
             if (!resp.ok) { Swal.fire({ icon: 'error', title: 'Error', text: 'Record not found.' }); return; }
 
             const d = await resp.json();
-            DummyRecord.state.recordStatus = d.status;
-
             document.getElementById('pageTitle').textContent = `Edit Dummy Record #${id}`;
             DummyRecord.render.statusBadge(d.status);
             if (d.adjuster_name) document.getElementById('adjusterInput').value = d.adjuster_name;
@@ -402,13 +337,13 @@ const DummyRecord = {
                     `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
             }
 
-            document.getElementById('workCenterSelect').value = d.map_work_center_id;
+            SearchPicker.setValue('workCenterPicker', d.map_work_center_id.toString());
 
             document.getElementById('partInput').value = d.part || '';
             document.getElementById('lotInput').value = d.lot || '';
             DummyRecord.state.qty = d.qty;
             document.getElementById('qtyInput').value = d.qty != null ? d.qty.toLocaleString() + ' pcs' : '';
-            document.getElementById('operatorSelect').value = d.operator_id;
+            SearchPicker.setValue('operatorPicker', d.operator_id);
             document.getElementById('remarkInput').value = d.remark || '';
 
             const imgs = [d.image1, d.image2, d.image3, d.image4, d.image5, d.image6];
@@ -427,10 +362,16 @@ const DummyRecord = {
             const isPending = d.status === 'pending';
 
             if (!isPending) {
-                document.getElementById('saveSection').style.display = 'none';
+                const saveSection = document.getElementById('saveSection');
+                saveSection.classList.remove('d-flex');
+                saveSection.classList.add('d-none');
+                document.getElementById('qrTrigger').style.display = 'none';
                 document.getElementById('remarkSection').querySelector('textarea').disabled = true;
-                document.querySelectorAll('#workCenterSelect, #operatorSelect').forEach(el => el.disabled = true);
+                ['workCenterPicker', 'operatorPicker'].forEach(id =>
+                    document.getElementById(id).querySelector('input[type="text"]').disabled = true
+                );
                 document.querySelectorAll('.cam-photo-btn button').forEach(el => el.disabled = true);
+                document.querySelectorAll('.reason-check').forEach(el => el.disabled = true);
             }
         }
     },
@@ -438,11 +379,7 @@ const DummyRecord = {
     async init() {
         document.getElementById('trackingDateDisplay').value = DummyRecord.util.nowDisplay();
 
-        await Promise.all([
-            DummyRecord.actions.loadWorkCenters(),
-            DummyRecord.actions.loadOperators(),
-            DummyRecord.actions.loadReasonCams()
-        ]);
+        await DummyRecord.actions.loadReasonCams();
 
         if (DummyRecord.state.editId) {
             await DummyRecord.actions.loadEditData();
@@ -450,7 +387,7 @@ const DummyRecord = {
 
         // Auto-focus Work Center on new record
         if (!DummyRecord.state.editId) {
-            document.getElementById('workCenterSelect').focus();
+            document.getElementById('workCenterPicker').querySelector('input[type="text"]').focus();
         }
     }
 };
@@ -460,7 +397,6 @@ function closeScanner() { DummyRecord.actions.closeScanner(); }
 function setZoom(val) { DummyRecord.actions.setZoom(val); }
 function takePhoto(idx) { DummyRecord.actions.takePhoto(idx); }
 function onPhotoChange(el, idx) { DummyRecord.actions.onPhotoChange(el, idx); }
-function onWorkCenterChange() { DummyRecord.actions.onWorkCenterChange(); }
 function saveDummyRecord() { DummyRecord.actions.save(); }
 
 document.addEventListener('DOMContentLoaded', () => DummyRecord.init());
