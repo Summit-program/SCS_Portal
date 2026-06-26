@@ -1,7 +1,7 @@
 using SCS_Portal.Models.Base;
 using System.ComponentModel.DataAnnotations;
 
-namespace SCS_Portal.Models.Shared
+namespace SCS_Portal.Models.Permission
 {
     public class MasPermissionModel : BaseModel
     {

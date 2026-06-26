@@ -1,6 +1,6 @@
 using SCS_Portal.Models.Base;
 
-namespace SCS_Portal.Models.Shared
+namespace SCS_Portal.Models.Permission
 {
     public class MasPersonPermissionModel : BaseModel
     {

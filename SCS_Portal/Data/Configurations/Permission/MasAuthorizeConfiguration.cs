@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using SCS_Portal.Models.Shared;
+using SCS_Portal.Models.Permission;
 
-namespace SCS_Portal.Data.Configurations.Shared
+namespace SCS_Portal.Data.Configurations.Permission
 {
     public class MasAuthorizeConfiguration : IEntityTypeConfiguration<MasAuthorizeModel>
     {

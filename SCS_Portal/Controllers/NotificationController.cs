@@ -34,6 +34,8 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             ViewBag.Notifications = _service.GetNotificationOptions();
+            ViewBag.DeptResponsibles = _service.GetAllDeptResponsibles();
+            ViewBag.Depts = _service.GetDeptOptions();
             return View(_service.GetAllResponsibles());
         }
 
@@ -77,6 +79,23 @@ namespace SCS_Portal.Controllers
         public async Task<IActionResult> RemoveResponsible(int notification_responsible_id)
         {
             var result = await _service.RemoveResponsibleAsync(notification_responsible_id);
+            return Json(new { success = result.success, message = result.message });
+        }
+
+        // ── Responsibles by department ────────────────────────────────
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddDeptResponsible(string notification_code, string cmb2code)
+        {
+            var result = await _service.AddDeptResponsibleAsync(notification_code, cmb2code, EmployeeId);
+            return Json(new { success = result.success, message = result.message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveDeptResponsible(int notification_responsible_dept_id)
+        {
+            var result = await _service.RemoveDeptResponsibleAsync(notification_responsible_dept_id);
             return Json(new { success = result.success, message = result.message });
         }
     }

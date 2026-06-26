@@ -1,3 +1,4 @@
+using SCS_Portal.Models.Permission;
 namespace SCS_Portal.Models.Shared
 {
     // ── Manage Permissions ──────────────────────────────────────
@@ -99,5 +100,38 @@ namespace SCS_Portal.Models.Shared
         public string person_code { get; set; } = string.Empty;
         public int menu_item_id { get; set; }
         public bool blocked { get; set; }
+    }
+
+    // ── Manage Department Permissions ───────────────────────────
+    public class ManageDeptPermVM
+    {
+        public List<PermissionGroupVM> Groups { get; set; } = new();
+        public List<DeptWithOverridesVM> DeptsWithOverrides { get; set; } = new();
+        public List<DeptOptionVM> AllDepts { get; set; } = new();
+    }
+
+    public class DeptOptionVM
+    {
+        public string DeptId { get; set; } = string.Empty;      // Cmb2ID as string (matches resolver)
+        public string Cmb2Code { get; set; } = string.Empty;    // full Tiger code, e.g. "06IT"
+        public string DeptDisplay { get; set; } = string.Empty; // stripped, e.g. "IT"
+        public string DeptName { get; set; } = string.Empty;
+    }
+
+    public class DeptWithOverridesVM
+    {
+        public string DeptId { get; set; } = string.Empty;
+        public string Cmb2Code { get; set; } = string.Empty;
+        public string DeptDisplay { get; set; } = string.Empty;
+        public string DeptName { get; set; } = string.Empty;
+        public int GrantCount { get; set; }
+        public int DenyCount { get; set; }
+    }
+
+    public class ToggleDeptPermRequest
+    {
+        public string dept_id { get; set; } = string.Empty;
+        public string permission_code { get; set; } = string.Empty;
+        public string state { get; set; } = "default"; // "default" | "grant" | "deny"
     }
 }

@@ -1,3 +1,4 @@
+using SCS_Portal.Models.Permission;
 using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -45,5 +46,10 @@ namespace SCS_Portal.Services.SysAdmin
         // ── Person Menu Blocks ────────────────────────────────────
         HashSet<int> GetPersonMenuBlocks(string personCode);
         Task<(bool success, string message)> ToggleMenuItemBlockAsync(string personCode, int menuItemId, bool blocked, string empId);
+
+        // ── Department Permissions ────────────────────────────────
+        ManageDeptPermVM GetManageDeptPermVM();
+        Dictionary<string, string> GetDeptPermissions(string deptId);
+        Task<(bool success, string message)> ToggleDeptPermAsync(string deptId, string permissionCode, string state, string empId);
     }
 }

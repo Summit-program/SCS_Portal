@@ -215,7 +215,7 @@
                 const cbRef = this;
 
                 $.ajax({
-                    url: '@Url.Action("TogglePermission", "SysAdmin")',
+                    url: '@Url.Action("TogglePermission", "Permission")',
                     type: 'POST',
                     contentType: 'application/json',
                     data: JSON.stringify(payload),
@@ -248,8 +248,8 @@
         // ── Permission Codes CRUD ─────────────────────────────────
         const PermCodes = {
             urls: {
-                save:   '@Url.Action("SavePermission",   "SysAdmin")',
-                delete: '@Url.Action("DeletePermission", "SysAdmin")'
+                save:   '@Url.Action("SavePermission", "Permission")',
+                delete: '@Url.Action("DeletePermission", "Permission")'
             },
 
             showList: function () {

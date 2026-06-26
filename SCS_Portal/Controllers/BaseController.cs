@@ -54,6 +54,7 @@ namespace SCS_Portal.Controllers
                 .Select(p => new
                 {
                     p.PersonID,
+                    p.deptID,
                     IsGA = _tigercontext.PNM_Dept.Any(
                         d => d.deptID == p.deptID && d.deptName == AppConstants.Departments.GA),
                     IsApprover = _tigercontext.TAM_ApproveGroup.Any(
@@ -80,7 +81,7 @@ namespace SCS_Portal.Controllers
             if (userInfo.IsApprover)     roleIds.Add(AppConstants.RoleIds.Approver);
             if (userInfo.IsScrapChecker) roleIds.Add(AppConstants.RoleIds.ScrapChecker);
 
-            // Hit 3 (S1): all role permissions in one query
+            // Hit 3 (S1): role permission codes (grants only) for all applicable roles
             var rolePerms = roleIds.Count > 0
                 ? _s1context.MasRolePermission
                     .Where(rp => roleIds.Contains(rp.role_id) && rp.is_allowed)
@@ -88,20 +89,28 @@ namespace SCS_Portal.Controllers
                     .ToHashSet()
                 : new HashSet<string>();
 
-            // Hit 4 (S1): all person overrides — grants, denies, and "item:X" menu blocks
+            // Hit 4 (S1): department-level grants/denies — lowest precedence layer
+            var deptIdStr = ((long)userInfo.deptID).ToString();
+            var deptPerms = _s1context.MasDepartmentPermission
+                .Where(dp => dp.dept_id == deptIdStr)
+                .Select(dp => new { dp.permission_code, dp.is_allow })
+                .ToList();
+
+            // Hit 5 (S1): person overrides — grants, denies, and "item:X" menu blocks (highest precedence)
             var personOverrides = _s1context.MasPersonPermission
                 .Where(pp => pp.personID == userInfo.PersonID)
                 .Select(pp => new { pp.permission_code, pp.is_allowed })
                 .ToList();
 
-            _allowedPerms = new HashSet<string>(rolePerms);
-            foreach (var o in personOverrides.Where(o => o.is_allowed))
-                _allowedPerms.Add(o.permission_code);
+            // Strict per-code precedence: dept (lowest) -> role -> person (highest).
+            // The most specific layer that has an opinion on a code wins — allow or deny.
+            var resolved = new Dictionary<string, bool>();
+            foreach (var d in deptPerms)       resolved[d.permission_code] = d.is_allow;    // layer 1: dept
+            foreach (var code in rolePerms)    resolved[code] = true;                        // layer 2: role (grant-only)
+            foreach (var o in personOverrides) resolved[o.permission_code] = o.is_allowed;   // layer 3: person
 
-            _deniedPerms = personOverrides
-                .Where(o => !o.is_allowed)
-                .Select(o => o.permission_code)
-                .ToHashSet();
+            _allowedPerms = resolved.Where(kv => kv.Value).Select(kv => kv.Key).ToHashSet();
+            _deniedPerms  = resolved.Where(kv => !kv.Value).Select(kv => kv.Key).ToHashSet();
         }
 
         public BaseController(IConfiguration config, ApplicationDBContext contextemp, S1DigitalizeDBContext s1context)

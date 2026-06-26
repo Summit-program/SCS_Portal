@@ -1,0 +1,280 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@addTagHelper *, SCS_Portal
+@model SCS_Portal.Models.Shared.ManageDeptPermVM
+
+@Html.AntiForgeryToken()
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Department Permissions</h4>
+    <span id="saveStatus" class="text-muted small" style="display:none"></span>
+</div>
+
+@* ── Department List Panel ───────────────────────────────────── *@
+<div id="deptListPanel">
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body py-2">
+            <div class="d-flex align-items-center gap-2">
+                <div style="min-width:280px">
+                    <search-picker id="dept-picker"
+                                   name="_dept_picker"
+                                   none-text="Select department to configure..."
+                                   placeholder="Search department..."
+                                   items="@(Model.AllDepts.Select(d => new SelectListItem($"{d.DeptDisplay} — {d.DeptName}", d.DeptId)))"></search-picker>
+                </div>
+                <small class="text-muted">Permissions here apply to every employee in the department.</small>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.DeptsWithOverrides.Any())
+    {
+        <div class="card shadow-sm">
+            <div class="card-header py-2">
+                <small class="fw-semibold text-muted text-uppercase">Departments with overrides</small>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="px-3">Dept</th>
+                            <th class="px-3">Name</th>
+                            <th class="px-3 text-center">Permissions</th>
+                            <th class="px-3"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.DeptsWithOverrides)
+                        {
+                            <tr class="dept-list-row" style="cursor:pointer"
+                                data-dept-id="@row.DeptId"
+                                data-dept-name="@row.DeptDisplay — @row.DeptName">
+                                <td class="px-3"><code>@row.DeptDisplay</code></td>
+                                <td class="px-3">@row.DeptName</td>
+                                <td class="px-3 text-center">
+                                    @if (row.GrantCount > 0)
+                                    {
+                                        <span class="badge text-bg-success">@row.GrantCount</span>
+                                    }
+                                    else { <span class="text-muted">—</span> }
+                                </td>
+                                <td class="px-3 text-end">
+                                    <i class="bi bi-chevron-right text-muted"></i>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-building-lock fs-2 d-block mb-2"></i>
+            No department overrides configured yet.
+        </div>
+    }
+</div>
+
+@* ── Override Editor Panel ──────────────────────────────────── *@
+<div id="deptPermPanel" style="display:none">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex align-items-center gap-3">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="backBtn">
+                <i class="bi bi-arrow-left me-1"></i> Back
+            </button>
+            <span id="dept-display-name" class="fw-semibold"></span>
+        </div>
+    </div>
+
+    <input type="hidden" id="dept-id">
+
+    <div class="d-flex align-items-center gap-3 mb-3">
+        <div style="min-width:220px">
+            <search-picker id="group-filter"
+                           name="_group_filter"
+                           none-text="— All Groups —"
+                           placeholder="Search group..."
+                           items="@(Model.Groups.Select(g => new SelectListItem(g.Label, g.Label)))"></search-picker>
+        </div>
+        <small class="text-muted">
+            Toggle <span class="badge text-bg-success mx-1">on</span> to grant a permission to everyone in this department;
+            toggle off to remove it (default — no access unless a role or the person grants it).
+        </small>
+    </div>
+
+    @foreach (var group in Model.Groups)
+    {
+        <div class="perm-group-panel mb-3" data-group="@group.Label">
+            <div class="card shadow-sm">
+                <div class="card-header py-2">
+                    <small class="fw-semibold text-muted text-uppercase">@group.Label</small>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="px-3">Permission</th>
+                                <th class="px-3"><code style="font-size:.75rem">code</code></th>
+                                <th class="px-3 text-center" style="width:90px">Grant</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var perm in group.Permissions)
+                            {
+                                <tr>
+                                    <td class="px-3">@perm.permission_name</td>
+                                    <td class="px-3"><code class="text-muted" style="font-size:.75rem">@perm.permission_code</code></td>
+                                    <td class="px-3 text-center">
+                                        <div class="form-check form-switch d-flex justify-content-center mb-0">
+                                            <input class="form-check-input dept-perm-toggle" type="checkbox"
+                                                   data-perm="@perm.permission_code" disabled>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        const DeptPerm = {
+            urls: {
+                loadPerms:  '@Url.Action("GetDeptPermissions", "Permission")',
+                togglePerm: '@Url.Action("ToggleDeptPermission", "Permission")'
+            },
+            depts: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                Model.AllDepts.ToDictionary(d => d.DeptId, d => $"{d.DeptDisplay} — {d.DeptName}"))),
+            csrf: () => document.querySelector('input[name="__RequestVerificationToken"]').value,
+            saveTimer: null,
+
+            showList() {
+                document.getElementById('deptListPanel').style.display = '';
+                document.getElementById('deptPermPanel').style.display = 'none';
+                document.getElementById('dept-id').value = '';
+                document.getElementById('dept-display-name').textContent = '';
+                SearchPicker.clear('dept-picker');
+                document.querySelectorAll('.dept-perm-toggle').forEach(cb => {
+                    cb.checked = false;
+                    cb.disabled = true;
+                });
+                SearchPicker.clear('group-filter');
+                document.querySelectorAll('.perm-group-panel').forEach(p => p.style.display = '');
+            },
+
+            openDept(deptId, displayName) {
+                document.getElementById('dept-id').value = deptId;
+                document.getElementById('dept-display-name').textContent = displayName;
+
+                document.querySelectorAll('.dept-perm-toggle').forEach(cb => {
+                    cb.checked = false;
+                    cb.disabled = true;
+                });
+
+                $.getJSON(DeptPerm.urls.loadPerms, { deptId }, data => {
+                    // data is { permission_code: "grant" } — only grants are stored for departments.
+                    Object.keys(data).forEach(code => {
+                        const cb = document.querySelector(`.dept-perm-toggle[data-perm="${CSS.escape(code)}"]`);
+                        if (cb) cb.checked = true;
+                    });
+                    document.querySelectorAll('.dept-perm-toggle').forEach(cb => cb.disabled = false);
+                    document.getElementById('deptListPanel').style.display = 'none';
+                    document.getElementById('deptPermPanel').style.display = '';
+                });
+            },
+
+            setSaveStatus(text) {
+                const el = document.getElementById('saveStatus');
+                el.style.display = '';
+                el.textContent = text;
+                if (text === 'Saved ✓') {
+                    clearTimeout(DeptPerm.saveTimer);
+                    DeptPerm.saveTimer = setTimeout(() => { el.style.display = 'none'; }, 2000);
+                }
+            },
+
+            picker: {
+                init() {
+                    document.getElementById('dept-picker').addEventListener('change', function () {
+                        const deptId = this.querySelector('input[type="hidden"]').value;
+                        if (!deptId) return;
+                        DeptPerm.openDept(deptId, DeptPerm.depts[deptId] || deptId);
+                    });
+                }
+            },
+
+            listRows: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const row = e.target.closest('.dept-list-row');
+                        if (!row) return;
+                        DeptPerm.openDept(row.dataset.deptId, row.dataset.deptName);
+                    });
+                }
+            },
+
+            back: {
+                init() {
+                    document.getElementById('backBtn').addEventListener('click', () => DeptPerm.showList());
+                }
+            },
+
+            permToggles: {
+                init() {
+                    document.addEventListener('change', e => {
+                        const cb = e.target.closest('.dept-perm-toggle');
+                        if (!cb) return;
+                        const deptId = document.getElementById('dept-id').value;
+                        if (!deptId) return;
+
+                        const state = cb.checked ? 'grant' : 'default';
+                        cb.disabled = true;
+                        DeptPerm.setSaveStatus('Saving…');
+
+                        $.ajax({
+                            url: DeptPerm.urls.togglePerm,
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify({ dept_id: deptId, permission_code: cb.dataset.perm, state }),
+                            headers: { 'RequestVerificationToken': DeptPerm.csrf() },
+                            success(res) {
+                                if (res.success) DeptPerm.setSaveStatus('Saved ✓');
+                                else { cb.checked = !cb.checked; Swal.fire({ icon: 'error', title: 'Error', text: res.message }); }
+                            },
+                            error() { cb.checked = !cb.checked; Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' }); },
+                            complete() { cb.disabled = false; }
+                        });
+                    });
+                }
+            },
+
+            filter: {
+                init() {
+                    document.getElementById('group-filter').addEventListener('change', function () {
+                        const val = this.querySelector('input[type="hidden"]').value;
+                        document.querySelectorAll('.perm-group-panel').forEach(panel => {
+                            panel.style.display = (val && panel.dataset.group !== val) ? 'none' : '';
+                        });
+                    });
+                }
+            },
+
+            init() {
+                this.picker.init();
+                this.listRows.init();
+                this.back.init();
+                this.permToggles.init();
+                this.filter.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => DeptPerm.init());
+    </script>
+}

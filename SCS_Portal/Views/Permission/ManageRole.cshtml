@@ -1,4 +1,4 @@
-@model List<SCS_Portal.Models.Shared.MasRoleModel>
+@model List<SCS_Portal.Models.Permission.MasRoleModel>
 
 @Html.AntiForgeryToken()
 
@@ -93,8 +93,8 @@
     <script>
         const ManageRole = {
             urls: {
-                save:   '@Url.Action("SaveRole",   "SysAdmin")',
-                delete: '@Url.Action("DeleteRole", "SysAdmin")'
+                save:   '@Url.Action("SaveRole", "Permission")',
+                delete: '@Url.Action("DeleteRole", "Permission")'
             },
 
             submit: function (form) {

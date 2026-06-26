@@ -258,12 +258,12 @@
     <script>
         const PersonPerm = {
             urls: {
-                search:           '@Url.Action("SearchEmployee",            "SysAdmin")',
-                loadPerms:        '@Url.Action("GetPersonPermissions",      "SysAdmin")',
-                loadEffectivePerms:'@Url.Action("GetPersonEffectivePermCodes","SysAdmin")',
-                loadMenuBlocks:   '@Url.Action("GetPersonMenuBlocks",       "SysAdmin")',
-                togglePerm:       '@Url.Action("TogglePersonPermission",    "SysAdmin")',
-                toggleMenuBlock:  '@Url.Action("ToggleMenuItemBlock",       "SysAdmin")'
+                search:           '@Url.Action("SearchEmployee", "Permission")',
+                loadPerms:        '@Url.Action("GetPersonPermissions", "Permission")',
+                loadEffectivePerms:'@Url.Action("GetPersonEffectivePermCodes", "Permission")',
+                loadMenuBlocks:   '@Url.Action("GetPersonMenuBlocks", "Permission")',
+                togglePerm:       '@Url.Action("TogglePersonPermission", "Permission")',
+                toggleMenuBlock:  '@Url.Action("ToggleMenuItemBlock", "Permission")'
             },
             csrf: () => document.querySelector('input[name="__RequestVerificationToken"]').value,
             saveTimer: null,

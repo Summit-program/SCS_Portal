@@ -114,13 +114,51 @@ namespace SCS_Portal.Services.SharedServices
                 .Where(n => n.notification_is_active)
                 .ToDictionary(n => n.notification_code, n => n.notification_name, StringComparer.OrdinalIgnoreCase);
 
-            // active responsibles, but only for notifications that actually have pending items (count > 0)
+            // active per-person responsibles, but only for notifications that actually have pending items (count > 0)
             var pending = _s1context.MasNotificationResponsible
                 .Where(r => r.notification_responsible_is_active)
                 .Select(r => new { r.notification_code, r.personID })
                 .ToList()
                 .Where(r => counts.GetValueOrDefault(r.notification_code) > 0)
                 .ToList();
+
+            // by-department responsibles: expand each active row to the active employees in that
+            // department, then merge into the same per-person list (deduped below).
+            var deptRows = _s1context.MasNotificationResponsibleDept
+                .Where(r => r.notification_responsible_is_active)
+                .Select(r => new { r.notification_code, r.cmb2code })
+                .ToList()
+                .Where(r => counts.GetValueOrDefault(r.notification_code) > 0)
+                .ToList();
+
+            if (deptRows.Count > 0)
+            {
+                // cmb2code is the dept key; PNT_Person stores the numeric Cmb2ID, so map code -> id first.
+                var codes = deptRows.Select(r => r.cmb2code).Distinct().ToList();
+                var deptMap = _tigercontext.PNM_Dept
+                    .Where(d => d.deptCode != null && codes.Contains(d.deptCode))
+                    .Select(d => new { d.deptID, d.deptCode })
+                    .ToList();
+                var idToCode = deptMap.GroupBy(x => x.deptID).ToDictionary(g => g.Key, g => g.First().deptCode!);
+                var deptIds  = deptMap.Select(x => x.deptID).Distinct().ToList();
+
+                var personsByCode = _tigercontext.PNT_Person
+                    .Where(p => p.ResignStatus == true && p.ChkDeletePerson == true && deptIds.Contains(p.deptID))
+                    .Select(p => new { p.deptID, p.PersonID })
+                    .ToList()
+                    .Where(p => idToCode.ContainsKey(p.deptID))
+                    .GroupBy(p => idToCode[p.deptID])
+                    .ToDictionary(g => g.Key, g => g.Select(x => x.PersonID).ToList());
+
+                foreach (var dr in deptRows)
+                    if (personsByCode.TryGetValue(dr.cmb2code, out var pids))
+                        foreach (var pid in pids)
+                            pending.Add(new { notification_code = dr.notification_code, personID = pid });
+            }
+
+            // Unique per (notification_code, personID): a person assigned both directly and via a
+            // department gets that notification once; their single email aggregates all their codes.
+            pending = pending.Distinct().ToList();
 
             if (pending.Count == 0) return new();
 

@@ -7,5 +7,6 @@ namespace SCS_Portal.Data
     {
         public DbSet<MasNotificationModel> MasNotification { get; set; }
         public DbSet<MasNotificationResponsibleModel> MasNotificationResponsible { get; set; }
+        public DbSet<MasNotificationResponsibleDeptModel> MasNotificationResponsibleDept { get; set; }
     }
 }
