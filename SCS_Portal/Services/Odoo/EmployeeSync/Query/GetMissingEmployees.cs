@@ -13,34 +13,46 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
         public string? Gender { get; set; }                // -> gender ("male" / "female")
     }
 
-    public sealed class MissingEmployeesResult
+    // An active Odoo hr.employee whose emp code is NOT in Tiger's active set — i.e. one we will archive.
+    public sealed class OdooEmpRef
+    {
+        public int OdooId { get; set; }                    // hr.employee id (for the archive write)
+        public string EmpCode { get; set; } = "";          // ssnid
+        public string Name { get; set; } = "";
+    }
+
+    public sealed class EmployeeSyncPreview
     {
         public int TigerActiveCount { get; set; }
         public int OdooActiveCount { get; set; }
-        public int MissingCount { get; set; }
-        public List<EmployeeCreateDto> Missing { get; set; } = new();
+        public int CreateCount { get; set; }
+        public int ArchiveCount { get; set; }
+        public List<EmployeeCreateDto> ToCreate { get; set; } = new();   // active in Tiger, missing/inactive in Odoo
+        public List<OdooEmpRef> ToArchive { get; set; } = new();         // active in Odoo, not active in Tiger
     }
 
     public partial class EmployeeSyncService
     {
-        public async Task<MissingEmployeesResult> GetMissingEmployeesAsync()
+        public async Task<EmployeeSyncPreview> GetSyncPreviewAsync()
         {
             var rpc = CreateRpc();
             await rpc.AuthenticateAsync(_config["Odoo:Db"]!, _config["Odoo:Username"]!, _config["Odoo:Password"]!);
-            var (missing, tigerCount, odooCount) = await ComputeMissingAsync(rpc);
+            var (toCreate, toArchive, tigerCount, odooCount) = await ComputeSyncAsync(rpc);
 
-            return new MissingEmployeesResult
+            return new EmployeeSyncPreview
             {
                 TigerActiveCount = tigerCount,
                 OdooActiveCount = odooCount,
-                MissingCount = missing.Count,
-                Missing = missing
+                CreateCount = toCreate.Count,
+                ArchiveCount = toArchive.Count,
+                ToCreate = toCreate,
+                ToArchive = toArchive
             };
         }
 
-        // Shared by preview + create: active Tiger employees that aren't an active Odoo hr.employee
-        // (matched on Tiger PersonCode == Odoo ssnid). Returns the create payloads + the two counts.
-        private async Task<(List<EmployeeCreateDto> missing, int tigerCount, int odooCount)> ComputeMissingAsync(OdooRpcClient rpc)
+        // Shared by preview + create/archive. Matches Tiger PersonCode == Odoo ssnid and computes both
+        // directions: create (active in Tiger, not active in Odoo) and archive (active in Odoo, not in Tiger).
+        private async Task<(List<EmployeeCreateDto> toCreate, List<OdooEmpRef> toArchive, int tigerCount, int odooCount)> ComputeSyncAsync(OdooRpcClient rpc)
         {
             // ── Tiger side: active employees (excluding Directors, Cmb3ID=4) ──
             var tigerList = await _tiger.PNT_Person
@@ -49,38 +61,51 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
                 .Select(p => new { p.PersonCode, p.FnameE, p.LnameE, p.IdentityID, p.BirthDate, p.SexID })
                 .ToListAsync();
 
-            // ── Odoo side: emp codes that are currently active (ssnid of active hr.employee) ──
-            var json = await rpc.SearchReadAsync("hr.employee",
-                new object?[] { new object?[] { "active", "=", true } },
-                new[] { "ssnid" });
-
-            var odooActiveCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var e in json.EnumerateArray())
-            {
-                var code = OdooRpcClient.Str(e, "ssnid").Trim();
-                if (code.Length > 0) odooActiveCodes.Add(code);
-            }
-
-            // ── Diff: active in Tiger, not active in Odoo ──
-            var missing = new List<EmployeeCreateDto>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var tigerByCode = new Dictionary<string, EmployeeCreateDto>(StringComparer.OrdinalIgnoreCase);
             foreach (var t in tigerList)
             {
                 var code = (t.PersonCode ?? "").Trim();
-                if (code.Length == 0 || !seen.Add(code)) continue;   // skip blank / duplicate codes
-                if (odooActiveCodes.Contains(code)) continue;        // already in Odoo
-
-                missing.Add(new EmployeeCreateDto
+                if (code.Length == 0 || tigerByCode.ContainsKey(code)) continue;   // skip blank / duplicate codes
+                tigerByCode[code] = new EmployeeCreateDto
                 {
                     EmpCode = code,
                     Name = ((t.FnameE ?? "") + " " + (t.LnameE ?? "")).Trim(),
                     IdentificationId = string.IsNullOrWhiteSpace(t.IdentityID) ? null : t.IdentityID.Trim(),
                     Birthday = t.BirthDate?.ToString("yyyy-MM-dd"),
                     Gender = t.SexID == 1 ? "male" : t.SexID == 2 ? "female" : null
-                });
+                };
             }
 
-            return (missing, seen.Count, odooActiveCodes.Count);
+            // ── Odoo side: active hr.employee (id, ssnid, name) ──
+            var json = await rpc.SearchReadAsync("hr.employee",
+                new object?[] { new object?[] { "active", "=", true } },
+                new[] { "ssnid", "name" });
+
+            var odooActiveCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var toArchive = new List<OdooEmpRef>();
+            foreach (var e in json.EnumerateArray())
+            {
+                var code = OdooRpcClient.Str(e, "ssnid").Trim();
+                if (code.Length == 0) continue;             // blank ssnid → can't match either way, leave alone
+                odooActiveCodes.Add(code);
+
+                // Active in Odoo but not in Tiger's active set → archive candidate.
+                if (!tigerByCode.ContainsKey(code))
+                    toArchive.Add(new OdooEmpRef
+                    {
+                        OdooId = e.GetProperty("id").GetInt32(),
+                        EmpCode = code,
+                        Name = OdooRpcClient.Str(e, "name")
+                    });
+            }
+
+            // ── Create direction: active in Tiger, not active in Odoo ──
+            var toCreate = tigerByCode
+                .Where(kv => !odooActiveCodes.Contains(kv.Key))
+                .Select(kv => kv.Value)
+                .ToList();
+
+            return (toCreate, toArchive, tigerByCode.Count, odooActiveCodes.Count);
         }
     }
 }

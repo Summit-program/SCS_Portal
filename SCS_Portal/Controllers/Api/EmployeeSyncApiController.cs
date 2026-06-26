@@ -22,12 +22,12 @@ namespace SCS_Portal.Controllers.Api
             _service = service;
         }
 
-        // GET api/employee-sync/preview — active Tiger employees missing from Odoo hr.employee (read-only).
+        // GET api/employee-sync/preview — both directions: to create + to archive (read-only).
         [HttpGet("preview")]
-        public async Task<IActionResult> Preview() => Json(await _service.GetMissingEmployeesAsync());
+        public async Task<IActionResult> Preview() => Json(await _service.GetSyncPreviewAsync());
 
-        // POST api/employee-sync/create-missing — recompute + create the missing employees on Odoo (one-shot).
-        [HttpPost("create-missing")]
-        public async Task<IActionResult> CreateMissing() => Json(await _service.CreateMissingEmployeesAsync());
+        // POST api/employee-sync/synchronize — recompute + create missing and archive stale on Odoo (one-shot).
+        [HttpPost("synchronize")]
+        public async Task<IActionResult> Synchronize() => Json(await _service.SynchronizeAsync());
     }
 }

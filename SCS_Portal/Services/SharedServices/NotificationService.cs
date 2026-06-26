@@ -104,8 +104,9 @@ namespace SCS_Portal.Services.SharedServices
             return result;
         }
 
-        public List<NotificationEmailDto> BuildResponsibleEmails()
+        public List<NotificationEmailDto> BuildResponsibleEmails(string baseUrl)
         {
+            var portalUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://s1.scseira.com" : baseUrl.TrimEnd('/');
             var counts = GetGlobalCounts();
 
             // notification_code -> display name (active only)
@@ -150,16 +151,50 @@ namespace SCS_Portal.Services.SharedServices
 
                 var fullName = $"{info.FnameE} {info.LnameE}".Trim();
                 var total = items.Sum(x => x.count);
-                var lines = string.Join("", items.Select(x => $"<li><b>{x.count}</b> — {x.name}</li>"));
+
+                // Task cards: blue left-accent bar, name, and a red count pill — highest first.
+                var rows = string.Join("", items.Select(x => $@"
+                    <tr><td style=""padding:5px 0;"">
+                      <table width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""border:1px solid #ececec;border-left:4px solid #0074a5;border-radius:8px;background:#ffffff;"">
+                        <tr>
+                          <td style=""padding:13px 16px;font-size:15px;font-weight:600;color:#222222;"">{x.name}</td>
+                          <td align=""right"" style=""padding:13px 16px;white-space:nowrap;"">
+                            <span style=""display:inline-block;min-width:24px;padding:5px 12px;background:#c0392b;color:#ffffff;border-radius:16px;font-size:15px;font-weight:700;text-align:center;"">{x.count}</span>
+                          </td>
+                        </tr>
+                      </table>
+                    </td></tr>"));
+
+                var body = $@"
+                    <p style=""font-size:15px;color:#555555;margin:0 0 18px;"">คุณมีรายการที่รอการดำเนินการ กรุณาตรวจสอบและดำเนินการตามรายละเอียดด้านล่าง</p>
+
+                    <table width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""margin:0 0 22px;"">
+                      <tr><td align=""center"" style=""background:#fff5f5;border:1px solid #f3c6c6;border-radius:14px;padding:24px 18px;"">
+                        <div style=""font-size:46px;font-weight:800;color:#c0392b;line-height:1;"">{total}</div>
+                        <div style=""font-size:14px;color:#a85454;margin-top:8px;letter-spacing:.3px;"">รายการที่รอการดำเนินการของคุณ</div>
+                      </td></tr>
+                    </table>
+
+                    <table width=""100%"" cellpadding=""0"" cellspacing=""0"">{rows}</table>
+
+                    <table width=""100%"" cellpadding=""0"" cellspacing=""0"">
+                      <tr><td align=""center"" style=""padding:26px 0 6px;"">
+                        <table cellpadding=""0"" cellspacing=""0""><tr>
+                          <td style=""border-radius:8px;background:#0074a5;box-shadow:0 2px 6px rgba(0,116,165,.3);"">
+                            <a href=""{portalUrl}"" style=""display:inline-block;padding:14px 36px;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;"">เข้าสู่ระบบเพื่อดำเนินการ &rarr;</a>
+                          </td>
+                        </tr></table>
+                      </td></tr>
+                    </table>
+
+                    <p style=""font-size:13px;color:#999999;text-align:center;margin:16px 0 0;"">กรุณาเข้าสู่ระบบเพื่อดำเนินการโดยเร็ว · ขอบคุณค่ะ</p>";
 
                 result.Add(new NotificationEmailDto
                 {
                     Email = info.Email!,
                     Name = fullName,
-                    Subject = $"You have {total} pending item(s) — S1-Digitalize",
-                    Body = $"You have <b>{total}</b> pending item(s) waiting for your action:"
-                         + $"<ul>{lines}</ul>"
-                         + "Please log in to S1-Digitalize to review.",
+                    Subject = $"คุณมี {total} รายการที่รอดำเนินการ — S1-Digitalize",
+                    Body = body,
                     Notifications = items.Select(x => x.name).ToList()
                 });
             }

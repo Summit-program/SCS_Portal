@@ -63,6 +63,22 @@ namespace SCS_Portal.Services.Odoo
                 }
             });
 
+        // Writes values onto existing records (e.g. archive = { ["active"] = false }). Returns true.
+        public Task<JsonElement> WriteAsync(string model, IEnumerable<int> ids, IDictionary<string, object?> values)
+            => CallKwAsync(new
+            {
+                jsonrpc = "2.0",
+                method = "call",
+                id = 1,
+                @params = new
+                {
+                    model,
+                    method = "write",
+                    args = new object[] { ids.ToArray(), values },
+                    kwargs = new { }
+                }
+            });
+
         public Task<JsonElement> ReadGroupAsync(string model, object?[] domain, string[] fields, string[] groupby)
             => CallKwAsync(new
             {

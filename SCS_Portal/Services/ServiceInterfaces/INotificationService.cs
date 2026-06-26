@@ -17,6 +17,7 @@ namespace SCS_Portal.Services.ServiceInterfaces
 
         // System-wide email list: each notification that has active responsibles and a global
         // count > 0, with its recipients' emails resolved from PNT_PersonDetail.
-        List<NotificationEmailDto> BuildResponsibleEmails();
+        // baseUrl ("scheme://host" from the dispatch request) builds the email's portal link.
+        List<NotificationEmailDto> BuildResponsibleEmails(string baseUrl);
     }
 }

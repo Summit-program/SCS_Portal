@@ -271,7 +271,8 @@ namespace SCS_Portal.Controllers
         // person, greeting them by name, aggregating all their pending notifications.
         protected (int recipients, int sent, List<string> failed) DispatchResponsibleEmails()
         {
-            var emails = NotificationService.BuildResponsibleEmails();
+            var baseUrl = $"{Request.Scheme}://{Request.Host}";
+            var emails = NotificationService.BuildResponsibleEmails(baseUrl);
             int sent = 0;
             var failed = new List<string>();
 

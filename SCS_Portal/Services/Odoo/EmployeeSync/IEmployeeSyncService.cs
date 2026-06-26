@@ -2,10 +2,11 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
 {
     public interface IEmployeeSyncService
     {
-        // Preview: active Tiger employees with no active Odoo hr.employee (matched on PersonCode == ssnid).
-        Task<MissingEmployeesResult> GetMissingEmployeesAsync();
+        // Preview (read-only): both sync directions — to create (active in Tiger, missing from Odoo)
+        // and to archive (active in Odoo, not active in Tiger). Matched on PersonCode == ssnid.
+        Task<EmployeeSyncPreview> GetSyncPreviewAsync();
 
-        // One-shot: recompute the missing list and create each on Odoo hr.employee.
-        Task<CreateMissingResult> CreateMissingEmployeesAsync();
+        // One-shot: recompute both directions and apply them — create missing + archive stale on Odoo.
+        Task<SyncResult> SynchronizeAsync();
     }
 }
