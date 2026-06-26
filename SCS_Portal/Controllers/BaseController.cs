@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
+using SCS_Portal.Helpers;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Models.Shared;
 using SCS_Portal.Services.ServiceInterfaces;
@@ -165,7 +166,7 @@ namespace SCS_Portal.Controllers
             {
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
-                ViewData["dept"] = employee.Department.deptName;
+                ViewData["dept"] = DeptCodeHelper.Strip(employee.Department.deptCode);   // Cmb2Code, digits stripped -> "IT"
                 ViewData["position"] = employee.Employee.PositionID;
                 ViewData["group"] = employee.Employee.GroupCode;
 
