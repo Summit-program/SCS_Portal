@@ -52,18 +52,12 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
                 ArchiveAttempted = toArchive.Count
             };
 
+            var odooDeptByShort = await LoadOdooDeptMapAsync(rpc);
+
             // ── Create: active in Tiger, missing/inactive in Odoo ──
             foreach (var emp in toCreate)
             {
-                var values = new Dictionary<string, object?>
-                {
-                    ["name"] = emp.Name,
-                    ["ssnid"] = emp.EmpCode,
-                    ["company_id"] = 1
-                };
-                if (emp.IdentificationId != null) values["identification_id"] = emp.IdentificationId;
-                if (emp.Birthday != null) values["birthday"] = emp.Birthday;
-                if (emp.Gender != null) values["gender"] = emp.Gender;
+                var values = BuildEmployeeCreateValues(emp, odooDeptByShort);
 
                 try
                 {
@@ -98,6 +92,41 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
             }
 
             return result;
+        }
+
+        // Odoo hr.department short-name (x_studio_short_name) → id. Matched against the stripped Tiger
+        // Cmb2Code (e.g. "IT"). Shared by the real sync and the preview so both resolve department_id identically.
+        private async Task<Dictionary<string, int>> LoadOdooDeptMapAsync(OdooRpcClient rpc)
+        {
+            var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var deptJson = await rpc.SearchReadAsync("hr.department",
+                new object?[] { },
+                new[] { "x_studio_short_name" });
+            foreach (var d in deptJson.EnumerateArray())
+            {
+                var sn = OdooRpcClient.Str(d, "x_studio_short_name").Trim();
+                if (sn.Length == 0) continue;
+                var id = d.GetProperty("id").GetInt32();
+                if (!map.ContainsKey(sn)) map[sn] = id;
+            }
+            return map;
+        }
+
+        // The exact hr.employee create payload sent to Odoo (the `args[0]` object). department_id is omitted
+        // when the employee's dept short-code has no matching Odoo department.
+        private static Dictionary<string, object?> BuildEmployeeCreateValues(EmployeeCreateDto emp, IReadOnlyDictionary<string, int> odooDeptByShort)
+        {
+            var values = new Dictionary<string, object?>
+            {
+                ["name"] = emp.Name,
+                ["ssnid"] = emp.EmpCode,
+                ["company_id"] = 1
+            };
+            if (emp.IdentificationId != null) values["identification_id"] = emp.IdentificationId;
+            if (emp.Birthday != null) values["birthday"] = emp.Birthday;
+            if (emp.Gender != null) values["gender"] = emp.Gender;
+            if (emp.DeptCode != null && odooDeptByShort.TryGetValue(emp.DeptCode, out var deptId)) values["department_id"] = deptId;
+            return values;
         }
     }
 }

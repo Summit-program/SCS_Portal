@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Helpers;
 
 namespace SCS_Portal.Services.Odoo.EmployeeSync
 {
@@ -11,6 +12,12 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
         public string? IdentificationId { get; set; }      // -> identification_id
         public string? Birthday { get; set; }              // -> birthday (yyyy-MM-dd)
         public string? Gender { get; set; }                // -> gender ("male" / "female")
+        public string? DeptCode { get; set; }              // -> department_id (matched on Odoo hr.department.x_studio_short_name), stripped short code e.g. "IT"
+
+        // Populated by the preview only: the full JSON-RPC envelope (jsonrpc/method/id/params) that synchronize
+        // would POST to /web/dataset/call_kw to create this employee, with department_id already resolved.
+        // Null on the synchronize path.
+        public object? OdooCreateRequest { get; set; }
     }
 
     // An active Odoo hr.employee whose emp code is NOT in Tiger's active set — i.e. one we will archive.
@@ -39,6 +46,12 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
             await rpc.AuthenticateAsync(_config["Odoo:Db"]!, _config["Odoo:Username"]!, _config["Odoo:Password"]!);
             var (toCreate, toArchive, tigerCount, odooCount) = await ComputeSyncAsync(rpc);
 
+            // Attach the full JSON-RPC create envelope to each row (department_id resolved) so the preview shows
+            // precisely what synchronize would POST. Uses the same helpers/builder as SynchronizeAsync — no drift.
+            var odooDeptByShort = await LoadOdooDeptMapAsync(rpc);
+            foreach (var emp in toCreate)
+                emp.OdooCreateRequest = OdooRpcClient.BuildCreateRequest("hr.employee", BuildEmployeeCreateValues(emp, odooDeptByShort));
+
             return new EmployeeSyncPreview
             {
                 TigerActiveCount = tigerCount,
@@ -55,10 +68,12 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
         private async Task<(List<EmployeeCreateDto> toCreate, List<OdooEmpRef> toArchive, int tigerCount, int odooCount)> ComputeSyncAsync(OdooRpcClient rpc)
         {
             // ── Tiger side: active employees (excluding Directors, Cmb3ID=4) ──
-            var tigerList = await _tiger.PNT_Person
-                .AsNoTracking()
-                .Where(p => p.ChkDeletePerson && p.ResignStatus && p.Cmb3ID != 4)
-                .Select(p => new { p.PersonCode, p.FnameE, p.LnameE, p.IdentityID, p.BirthDate, p.SexID })
+            var tigerList = await (
+                from p in _tiger.PNT_Person.AsNoTracking()
+                where p.ChkDeletePerson && p.ResignStatus && p.Cmb3ID != 4
+                join d in _tiger.PNM_Dept on p.deptID equals d.deptID into dj
+                from d in dj.DefaultIfEmpty()
+                select new { p.PersonCode, p.FnameE, p.LnameE, p.IdentityID, p.BirthDate, p.SexID, DeptCode = d.deptCode })
                 .ToListAsync();
 
             var tigerByCode = new Dictionary<string, EmployeeCreateDto>(StringComparer.OrdinalIgnoreCase);
@@ -66,13 +81,15 @@ namespace SCS_Portal.Services.Odoo.EmployeeSync
             {
                 var code = (t.PersonCode ?? "").Trim();
                 if (code.Length == 0 || tigerByCode.ContainsKey(code)) continue;   // skip blank / duplicate codes
+                var deptShort = DeptCodeHelper.Strip(t.DeptCode);
                 tigerByCode[code] = new EmployeeCreateDto
                 {
                     EmpCode = code,
                     Name = ((t.FnameE ?? "") + " " + (t.LnameE ?? "")).Trim(),
                     IdentificationId = string.IsNullOrWhiteSpace(t.IdentityID) ? null : t.IdentityID.Trim(),
                     Birthday = t.BirthDate?.ToString("yyyy-MM-dd"),
-                    Gender = t.SexID == 1 ? "male" : t.SexID == 2 ? "female" : null
+                    Gender = t.SexID == 1 ? "male" : t.SexID == 2 ? "female" : null,
+                    DeptCode = deptShort.Length == 0 ? null : deptShort
                 };
             }
 
