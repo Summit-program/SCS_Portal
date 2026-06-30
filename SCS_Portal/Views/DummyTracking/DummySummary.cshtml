@@ -162,6 +162,10 @@
 
 @section Scripts {
 <script>
+// Only Leader/Supervisor/Manager (DummyChecker role, via Dummy.Approve permission) may
+// check/approve records. Server-set flag — the Check button is hidden for everyone else.
+const CAN_CHECK = @((ViewData["isDummyChecker"] as bool? ?? false).ToString().ToLower());
+
 // ──────────────────────────────────────────────────────────────────────
 // No-fetch-on-load gate (page-level only — does NOT touch the shared lib).
 // The shared <datatable-server> lib auto-calls its API once on page load.
@@ -202,9 +206,9 @@ function renderPendingRow(r) {
         <td>${esc(r.adjuster_name)}</td>
         <td>${esc(r.operator_name)}</td>
         <td>
-            <button type="button" class="btn btn-warning action-btn" title="Check" onclick="openApproveModal(${r.dummy_tracking_id})"><i class="bi bi-clipboard-check"></i></button>
-            <a href="/DummyTracking/DummyRecord?id=${r.dummy_tracking_id}" class="btn btn-primary action-btn ms-1" title="Edit"><i class="bi bi-pencil-square"></i></a>
-            <button type="button" class="btn btn-danger action-btn ms-1" title="Delete" onclick="deleteRecord(${r.dummy_tracking_id})"><i class="bi bi-trash"></i></button>
+            ${CAN_CHECK ? `<button type="button" class="btn btn-warning action-btn me-1" title="Check" onclick="openApproveModal(${r.dummy_tracking_id})"><i class="bi bi-clipboard-check"></i></button>` : ''}
+            <a href="/DummyTracking/DummyRecord?id=${r.dummy_tracking_id}" class="btn btn-primary action-btn" title="Edit"><i class="bi bi-pencil-square"></i></a>
+            <button type="button" class="btn btn-danger action-btn ms-1" title="Delete" data-part="${esc(r.part)}" data-machine="${esc(r.machine)}" onclick="deleteRecord(${r.dummy_tracking_id}, this)"><i class="bi bi-trash"></i></button>
         </td>`;
 }
 
@@ -227,7 +231,7 @@ function renderApprovedRow(r) {
 }
 
 function openApproveModal(id) { DummySummary.approve.open(id); }
-function deleteRecord(id) { DummySummary.actions.deleteRecord(id); }
+function deleteRecord(id, btn) { DummySummary.actions.deleteRecord(id, btn); }
 function setTab(tab) { DummySummary.actions.setTab(tab); }
 function applyFilters() { DummySummary.actions.applyFilters(); }
 function exportExcel() { DummySummary.actions.exportExcel(); }
@@ -240,7 +244,8 @@ const DummySummary = {
     state: {
         tab: 'pending',
         approvingId: null,
-        approveResult: null
+        approveResult: null,
+        applied: false   // true once the user has loaded data this session -> restore data on return
     },
 
     util: {
@@ -256,7 +261,8 @@ const DummySummary = {
                 tab: DummySummary.state.tab,
                 fromDate: document.getElementById('filterFromDate').value,
                 toDate: document.getElementById('filterToDate').value,
-                workCenter: document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value
+                workCenter: document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value,
+                applied: DummySummary.state.applied
             }));
         },
         loadFilters() {
@@ -268,6 +274,7 @@ const DummySummary = {
                 if (f.fromDate) document.getElementById('filterFromDate').value = f.fromDate;
                 if (f.toDate) document.getElementById('filterToDate').value = f.toDate;
                 if (f.workCenter) SearchPicker.setValue('filterWorkCenter', f.workCenter);
+                DummySummary.state.applied = !!f.applied;
             } catch {}
         },
         resultHtml(row) {
@@ -292,6 +299,40 @@ const DummySummary = {
             if (tbody.querySelector('td[colspan="100"]')) {
                 cards.innerHTML = '<div class="text-center py-4 text-muted">No records found</div>';
             }
+        },
+        // Empty a server-side datatable's rendered rows/cards (the shared lib has no public clear()).
+        clearTableDisplay(tableId) {
+            const tbody = document.getElementById(tableId + '-body');
+            const cards = document.getElementById(tableId + '-cards');
+            if (tbody) tbody.innerHTML = '';
+            if (cards) cards.innerHTML = '';
+        },
+        // Keep the left sidebar's Dummy Tracking badge (the GLOBAL pending count, rendered
+        // server-side at page load) in sync after approve/reject/delete, so it no longer goes
+        // stale until a full page reload. We only touch the shared layout's DOM here — page-side.
+        // อัปเดตเลขแจ้งเตือนที่เมนูซ้ายเอง ไม่ต้องรีเฟรชหน้า (ไม่ได้แก้ไฟล์ layout กลาง)
+        updateSidebarBadge(count) {
+            const link = document.querySelector('a[href$="/DummyTracking/DummySummary"]');
+            if (!link) return;
+            const apply = (scope, beforeEl) => {
+                if (!scope) return;
+                let badge = scope.querySelector('span.badge.text-bg-danger');
+                if (count > 0) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'badge text-bg-danger px-2';
+                        scope.insertBefore(badge, beforeEl || null);
+                    }
+                    badge.textContent = count;
+                } else if (badge) {
+                    badge.remove();
+                }
+            };
+            // Summary item badge (inside the menu-item link)
+            apply(link.querySelector('span.ps-2'), null);
+            // Dummy Tracking module header badge (same module wrapper); insert before the chevron if created
+            const moduleSpan = link.closest('ul.components')?.querySelector('li.dd-btn span.ps-2');
+            apply(moduleSpan, moduleSpan?.querySelector('i.bi-chevron-down'));
         }
     },
 
@@ -303,7 +344,9 @@ const DummySummary = {
             document.getElementById('pendingTableWrapper').style.display = tab === 'pending' ? '' : 'none';
             document.getElementById('approvedTableWrapper').style.display = tab === 'approved' ? '' : 'none';
             DummySummary.util.saveFilters();
-            if (reload) {
+            // Switching tabs only refetches when filters have already been applied (valid dates).
+            // It is NOT an "apply" itself — nothing loads until the user presses Apply Filters.
+            if (reload && DummySummary.state.applied) {
                 const btn = document.getElementById('applyFiltersBtn');
                 if (btn) btnLoad.start(btn);
                 if (tab === 'pending') {
@@ -326,8 +369,10 @@ const DummySummary = {
         },
 
         applyFilters() {
+            if (!DummySummary.actions.validateDates()) return;
             const btn = document.getElementById('applyFiltersBtn');
             if (btn) btnLoad.start(btn);
+            DummySummary.state.applied = true;
             DummySummary.util.saveFilters();
             if (DummySummary.state.tab === 'pending') {
                 pendingTable_reload(DummySummary.actions.filterParams('pending'));
@@ -337,7 +382,21 @@ const DummySummary = {
             DummySummary.actions.fetchTabCounts();
         },
 
+        // From/To dates are required to apply or export (matches ScrapChecker) — stops a blank
+        // filter from pulling the entire table. First visit starts blank, so the user must pick dates.
+        // Work Center stays optional: blank = all work centers.
+        validateDates() {
+            const from = document.getElementById('filterFromDate').value;
+            const to = document.getElementById('filterToDate').value;
+            if (!from || !to) {
+                Swal.fire({ icon: 'warning', title: 'Date Required', text: 'Please select both From Date and To Date before applying or exporting.' });
+                return false;
+            }
+            return true;
+        },
+
         exportExcel() {
+            if (!DummySummary.actions.validateDates()) return;
             const fromDate = document.getElementById('filterFromDate').value;
             const toDate = document.getElementById('filterToDate').value;
             const workCenter = document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value;
@@ -348,10 +407,15 @@ const DummySummary = {
             window.location.href = '/DummyTracking/ExportDummyTracking?' + params.toString();
         },
 
-        async deleteRecord(id) {
+        async deleteRecord(id, btn) {
+            // part/machine come from the button's data-* attributes (kept out of the inline
+            // onclick so an apostrophe in the value can't break the handler). Label only.
+            const part = btn?.dataset.part || '';
+            const machine = btn?.dataset.machine || '';
+            const label = [part, machine].filter(Boolean).join(' / ');
             const confirmed = await Swal.fire({
                 title: 'Delete Record',
-                text: `Delete Record #${id}?`,
+                text: label ? `Delete record #${id} (${label})?` : `Delete record #${id}?`,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#dc3545',
@@ -360,25 +424,37 @@ const DummySummary = {
             });
             if (!confirmed.isConfirmed) return;
 
-            const form = new FormData();
-            form.append('__RequestVerificationToken', DummySummary.util.token());
-            form.append('id', id);
-            const resp = await fetch('/DummyTracking/DeleteDummyTracking', { method: 'POST', body: form });
-            const data = await resp.json();
-            if (data.success) {
-                pendingTable_reload(DummySummary.actions.filterParams('pending'));
-                DummySummary.actions.fetchTabCounts();
-            } else {
-                Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Failed to delete record.' });
+            try {
+                const form = new FormData();
+                form.append('__RequestVerificationToken', DummySummary.util.token());
+                form.append('id', id);
+                const resp = await fetch('/DummyTracking/DeleteDummyTracking', { method: 'POST', body: form });
+                const data = await resp.json();
+                if (data.success) {
+                    pendingTable_reload(DummySummary.actions.filterParams('pending'));
+                    DummySummary.actions.fetchTabCounts();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Failed to delete record.' });
+                }
+            } catch {
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Could not delete the record — please check your connection and try again.' });
             }
         },
 
         clearFilters() {
             document.getElementById('filterFromDate').value = '';
             document.getElementById('filterToDate').value = '';
+            document.getElementById('filterFromDate').removeAttribute('max');
+            document.getElementById('filterToDate').removeAttribute('min');
             SearchPicker.clear('filterWorkCenter');
+            DummySummary.state.applied = false;
             sessionStorage.removeItem('dummySummaryFilters');
-            DummySummary.actions.applyFilters();
+            // Empty both tables + reset tab badges (match ScrapChecker). Nothing reloads until the
+            // user enters dates and presses Apply again.
+            DummySummary.util.clearTableDisplay('pendingTable');
+            DummySummary.util.clearTableDisplay('approvedTable');
+            document.getElementById('pendingBadge').textContent = '0';
+            document.getElementById('approvedBadge').textContent = '0';
         },
 
         async fetchTabCounts() {
@@ -394,6 +470,7 @@ const DummySummary = {
                 const data = await resp.json();
                 document.getElementById('pendingBadge').textContent = data.pending ?? 0;
                 document.getElementById('approvedBadge').textContent = data.approved ?? 0;
+                DummySummary.util.updateSidebarBadge(data.globalPending ?? 0);
             } catch {}
         }
     },
@@ -497,7 +574,9 @@ const DummySummary = {
         },
 
         async reject() {
-            await DummySummary.approve._submit(false, false, document.getElementById('approveRejectBtn'));
+            // Preserve the inspection result the checker picked; default to Fail if none was selected.
+            const result = DummySummary.state.approveResult === null ? false : DummySummary.state.approveResult;
+            await DummySummary.approve._submit(false, result, document.getElementById('approveRejectBtn'));
         },
 
         async _submit(approved, result, btn) {
@@ -527,6 +606,11 @@ const DummySummary = {
                 } else {
                     Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'An error occurred.' });
                 }
+            } catch {
+                // Dropped connection or a non-JSON server error — show it instead of failing silently
+                // (mobile app: connections drop). Mirrors deleteRecord's handling.
+                DummySummary.approve._modal?.hide();
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Could not submit — please check your connection and try again.' });
             } finally {
                 btnLoad.stop(btn);
             }
@@ -537,13 +621,27 @@ const DummySummary = {
         const applyBtn = document.getElementById('applyFiltersBtn');
         window.pendingTable_onComplete = () => { btnLoad.stop(applyBtn); DummySummary.util.clearStaleCards('pendingTable'); };
         window.approvedTable_onComplete = () => { btnLoad.stop(applyBtn); DummySummary.util.clearStaleCards('approvedTable'); };
+
+        // Keep the From/To date range coherent: To can't be before From, and vice-versa (matches ScrapChecker).
+        const fromEl = document.getElementById('filterFromDate');
+        const toEl = document.getElementById('filterToDate');
+        fromEl.addEventListener('change', () => {
+            toEl.min = fromEl.value;
+            if (toEl.value && fromEl.value && toEl.value < fromEl.value) toEl.value = fromEl.value;
+        });
+        toEl.addEventListener('change', () => {
+            fromEl.max = toEl.value;
+            if (fromEl.value && toEl.value && fromEl.value > toEl.value) fromEl.value = toEl.value;
+        });
+
+        // Restore whatever the user last left this session. First-ever visit stays blank —
+        // dates are required to Apply, so the user picks them explicitly.
         DummySummary.util.loadFilters();
-        const today = new Date().toISOString().split('T')[0];
-        if (!document.getElementById('filterFromDate').value) document.getElementById('filterFromDate').value = today;
-        if (!document.getElementById('filterToDate').value) document.getElementById('filterToDate').value = today;
         DummySummary.actions.setTab(DummySummary.state.tab, false);
         // Initial auto-loads are done & suppressed — allow real datatable calls now.
         if (window.DummyDatatableGate) window.DummyDatatableGate.open();
+        // If filters were already applied earlier this session (always with valid dates now), restore the DATA.
+        if (DummySummary.state.applied && fromEl.value && toEl.value) DummySummary.actions.applyFilters();
     }
 };
 

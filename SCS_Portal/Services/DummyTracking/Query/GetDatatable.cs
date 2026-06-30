@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Models.Enums;
+using System.Globalization;
 
 namespace SCS_Portal.Services.DummyTracking
 {
@@ -52,10 +53,10 @@ namespace SCS_Portal.Services.DummyTracking
             {
             var query = _s1context.TrnDummyTracking.AsNoTracking().AsQueryable();
 
-            if (!string.IsNullOrEmpty(p.FromDate) && DateTime.TryParse(p.FromDate, out var from))
+            if (!string.IsNullOrEmpty(p.FromDate) && DateTime.TryParse(p.FromDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var from))
                 query = query.Where(t => t.dummy_tracking_date >= from);
 
-            if (!string.IsNullOrEmpty(p.ToDate) && DateTime.TryParse(p.ToDate, out var to))
+            if (!string.IsNullOrEmpty(p.ToDate) && DateTime.TryParse(p.ToDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var to))
                 query = query.Where(t => t.dummy_tracking_date < to.AddDays(1));
 
             if (p.WorkCenterId.HasValue)
@@ -73,7 +74,16 @@ namespace SCS_Portal.Services.DummyTracking
 
             var total = await query.CountAsync();
 
-            var sortCol = string.IsNullOrEmpty(p.SortCol) ? "dummy_tracking_id" : p.SortCol;
+            // p.SortCol is client-supplied; an unknown name crashes EF.Property. Whitelist the real sortable
+            // columns and fall back to the default — same safe behavior as the shared DataTableService.
+            var allowedSortCols = new HashSet<string>
+            {
+                "dummy_tracking_id", "dummy_tracking_date", "dummy_tracking_part",
+                "dummy_tracking_lot", "dummy_tracking_qty", "dummy_tracking_status", "dummy_tracking_result"
+            };
+            var sortCol = !string.IsNullOrEmpty(p.SortCol) && allowedSortCols.Contains(p.SortCol)
+                ? p.SortCol
+                : "dummy_tracking_id";
             query = (p.SortDir ?? "desc").ToLower() == "asc"
                 ? query.OrderBy(t => EF.Property<object>(t, sortCol))
                 : query.OrderByDescending(t => EF.Property<object>(t, sortCol));

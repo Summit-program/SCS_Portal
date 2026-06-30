@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace SCS_Portal.Services.DummyTracking
 {
@@ -9,10 +10,10 @@ namespace SCS_Portal.Services.DummyTracking
         {
             var baseQuery = _s1context.TrnDummyTracking.AsNoTracking().AsQueryable();
 
-            if (!string.IsNullOrEmpty(p.FromDate) && DateTime.TryParse(p.FromDate, out var from))
+            if (!string.IsNullOrEmpty(p.FromDate) && DateTime.TryParse(p.FromDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var from))
                 baseQuery = baseQuery.Where(t => t.dummy_tracking_date >= from);
 
-            if (!string.IsNullOrEmpty(p.ToDate) && DateTime.TryParse(p.ToDate, out var to))
+            if (!string.IsNullOrEmpty(p.ToDate) && DateTime.TryParse(p.ToDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var to))
                 baseQuery = baseQuery.Where(t => t.dummy_tracking_date < to.AddDays(1));
 
             if (p.WorkCenterId.HasValue)
@@ -86,7 +87,7 @@ namespace SCS_Portal.Services.DummyTracking
                     else ws.Cell(rowIdx, 7).Value = "";
                     ws.Cell(rowIdx, 8).Value = ResolveName(r.AdjusterId);
                     ws.Cell(rowIdx, 9).Value = ResolveName(r.OperatorId);
-                    ws.Cell(rowIdx, 10).Value = r.Status == "approved" ? (r.Result ? "Pass" : "Fail") : "-";
+                    ws.Cell(rowIdx, 10).Value = r.Status == "pending" ? "-" : (r.Result ? "Pass" : "Fail");
                     ws.Cell(rowIdx, 11).Value = r.Status;
                     ws.Cell(rowIdx, 12).Value = r.ApprovedBy != null ? ResolveName(r.ApprovedBy) : "";
                     ws.Cell(rowIdx, 13).Value = r.Remark ?? "";

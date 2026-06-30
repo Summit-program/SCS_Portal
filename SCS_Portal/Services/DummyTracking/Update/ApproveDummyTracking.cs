@@ -17,10 +17,15 @@ namespace SCS_Portal.Services.DummyTracking
                 if (record.dummy_tracking_status != "pending")
                     return (false, "This record has already been processed.");
 
+                // A checker may not approve/reject a record they created themselves — even if they
+                // are a Leader/Supervisor/Manager. Someone else must check it.
+                if (record.dummy_tracking_adjuster_id == leaderEmployeeId)
+                    return (false, "You cannot approve a record that you created yourself.");
+
                 var leaderName = await GetEmployeeNameAsync(leaderEmployeeId);
 
                 record.dummy_tracking_status = approved ? "approved" : "rejected";
-                record.dummy_tracking_result = approved ? result : false;
+                record.dummy_tracking_result = result;   // keep the real Pass/Fail the checker picked, even on reject
                 record.dummy_tracking_approved_by = leaderEmployeeId;
                 record.dummy_tracking_approved_on = DateTime.Now;
                 record.modified_by = leaderName;

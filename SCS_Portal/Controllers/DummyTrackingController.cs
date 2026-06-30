@@ -26,6 +26,7 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             ViewBag.WorkCenters = GetWorkCenterItems();
+            ViewData["isDummyChecker"] = HasPermission("Dummy.Approve");
             return View();
         }
 
@@ -52,6 +53,8 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(209_715_200)]                                  // 200 MB — allow several large phone photos
+        [RequestFormLimits(MultipartBodyLengthLimit = 209_715_200)]
         public async Task<IActionResult> CreateDummyTracking([FromForm] CreateDummyTrackingRequest request)
         {
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
@@ -63,6 +66,8 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(209_715_200)]                                  // 200 MB — allow several large phone photos
+        [RequestFormLimits(MultipartBodyLengthLimit = 209_715_200)]
         public async Task<IActionResult> UpdateDummyTracking([FromForm] UpdateDummyTrackingRequest request)
         {
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
@@ -79,6 +84,8 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
+            if (!HasPermission("Dummy.Approve"))
+                return Json(new { success = false, message = "You do not have permission to approve dummy records." });
             var (success, message) = await _service.ApproveAsync(id, approved, result, employeeId);
             return Json(new { success, message });
         }

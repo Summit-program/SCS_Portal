@@ -47,18 +47,25 @@ namespace SCS_Portal.Services.DummyTracking
                 record.modified_by = adjusterName;
                 record.modified_date = DateTime.Now;
 
-                if (request.image1 != null && request.image1.Length > 0)
-                    record.dummy_tracking_image1 = await SavePhotoAsync(request.image1);
-                if (request.image2 != null && request.image2.Length > 0)
-                    record.dummy_tracking_image2 = await SavePhotoAsync(request.image2);
-                if (request.image3 != null && request.image3.Length > 0)
-                    record.dummy_tracking_image3 = await SavePhotoAsync(request.image3);
-                if (request.image4 != null && request.image4.Length > 0)
-                    record.dummy_tracking_image4 = await SavePhotoAsync(request.image4);
-                if (request.image5 != null && request.image5.Length > 0)
-                    record.dummy_tracking_image5 = await SavePhotoAsync(request.image5);
-                if (request.image6 != null && request.image6.Length > 0)
-                    record.dummy_tracking_image6 = await SavePhotoAsync(request.image6);
+                // Read uploads into memory sequentially (IFormFile streams can't be read concurrently), then encode in
+                // parallel. A null result means "no new photo" for that slot, so the existing image is kept.
+                var imageBytes = new[]
+                {
+                    await ReadUploadAsync(request.image1),
+                    await ReadUploadAsync(request.image2),
+                    await ReadUploadAsync(request.image3),
+                    await ReadUploadAsync(request.image4),
+                    await ReadUploadAsync(request.image5),
+                    await ReadUploadAsync(request.image6)
+                };
+                var updatedPaths = await Task.WhenAll(imageBytes.Select(SavePhotoAsync));
+                // For each replaced slot, delete the old file from disk before swapping in the new path.
+                if (updatedPaths[0] != null) { DeleteDummyImage(record.dummy_tracking_image1); record.dummy_tracking_image1 = updatedPaths[0]; }
+                if (updatedPaths[1] != null) { DeleteDummyImage(record.dummy_tracking_image2); record.dummy_tracking_image2 = updatedPaths[1]; }
+                if (updatedPaths[2] != null) { DeleteDummyImage(record.dummy_tracking_image3); record.dummy_tracking_image3 = updatedPaths[2]; }
+                if (updatedPaths[3] != null) { DeleteDummyImage(record.dummy_tracking_image4); record.dummy_tracking_image4 = updatedPaths[3]; }
+                if (updatedPaths[4] != null) { DeleteDummyImage(record.dummy_tracking_image5); record.dummy_tracking_image5 = updatedPaths[4]; }
+                if (updatedPaths[5] != null) { DeleteDummyImage(record.dummy_tracking_image6); record.dummy_tracking_image6 = updatedPaths[5]; }
 
                 var existingReasons = _s1context.TrnDummyReason
                     .Where(r => r.dummy_tracking_id == record.dummy_tracking_id);

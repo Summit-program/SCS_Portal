@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Services.DummyTracking;
+using System.Globalization;
 
 namespace SCS_Portal.Controllers.Api
 {
@@ -33,10 +34,10 @@ namespace SCS_Portal.Controllers.Api
         {
             var query = _s1context.TrnDummyTracking.AsNoTracking().AsQueryable();
 
-            if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, out var from))
+            if (!string.IsNullOrEmpty(fromDate) && DateTime.TryParse(fromDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var from))
                 query = query.Where(t => t.dummy_tracking_date >= from);
 
-            if (!string.IsNullOrEmpty(toDate) && DateTime.TryParse(toDate, out var to))
+            if (!string.IsNullOrEmpty(toDate) && DateTime.TryParse(toDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var to))
                 query = query.Where(t => t.dummy_tracking_date < to.AddDays(1));
 
             if (workCenterId.HasValue)
@@ -46,7 +47,11 @@ namespace SCS_Portal.Controllers.Api
                 .CountAsync(t => t.dummy_tracking_status == "pending");
             var approved = await query
                 .CountAsync(t => t.dummy_tracking_status == "approved" || t.dummy_tracking_status == "rejected");
-            return Json(new { pending, approved });
+            // Global (unfiltered) pending count — mirrors NotificationService.DummyPendingNoti so the
+            // sidebar badge can be refreshed client-side after approve/reject/delete without a page reload.
+            var globalPending = await _s1context.TrnDummyTracking.AsNoTracking()
+                .CountAsync(t => t.dummy_tracking_status == "pending");
+            return Json(new { pending, approved, globalPending });
         }
 
         [HttpGet("record/{id}")]

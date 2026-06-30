@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Models.DummyTracking;
 
 namespace SCS_Portal.Services.DummyTracking
@@ -28,22 +27,22 @@ namespace SCS_Portal.Services.DummyTracking
             {
                 var now = DateTime.Now;
 
-                var cutoff = now.AddMinutes(-4);
-                var isDuplicate = await _s1context.TrnDummyTracking
-                    .AnyAsync(t => t.map_work_center_id == request.map_work_center_id
-                                && t.dummy_tracking_adjuster_id == adjusterEmployeeId
-                                && t.dummy_tracking_date >= cutoff);
-                if (isDuplicate)
-                    return (false, "Duplicate record: the same machine and adjuster have a record within the last 4 minutes.");
-
                 var adjusterName = await GetEmployeeNameAsync(adjusterEmployeeId);
 
-                var image1Path = await SavePhotoAsync(request.image1!);
-                var image2Path = await SavePhotoAsync(request.image2!);
-                var image3Path = await SavePhotoAsync(request.image3!);
-                var image4Path = await SavePhotoAsync(request.image4!);
-                var image5Path = await SavePhotoAsync(request.image5!);
-                var image6Path = await SavePhotoAsync(request.image6!);
+                // Read uploads into memory sequentially (IFormFile streams share one request buffer and can't be read
+                // concurrently), then encode the 6 photos in parallel — WebP encoding is the slow, CPU-heavy part.
+                var imageBytes = new[]
+                {
+                    await ReadUploadAsync(request.image1),
+                    await ReadUploadAsync(request.image2),
+                    await ReadUploadAsync(request.image3),
+                    await ReadUploadAsync(request.image4),
+                    await ReadUploadAsync(request.image5),
+                    await ReadUploadAsync(request.image6)
+                };
+                var imagePaths = await Task.WhenAll(imageBytes.Select(SavePhotoAsync));
+                var (image1Path, image2Path, image3Path, image4Path, image5Path, image6Path) =
+                    (imagePaths[0], imagePaths[1], imagePaths[2], imagePaths[3], imagePaths[4], imagePaths[5]);
 
                 var tracking = new TrnDummyTrackingModel
                 {

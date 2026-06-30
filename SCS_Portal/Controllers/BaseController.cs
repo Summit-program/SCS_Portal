@@ -63,6 +63,11 @@ namespace SCS_Portal.Controllers
                         pos => pos.PositionID == p.PositionID
                             && (pos.PositionNameE == AppConstants.Positions.Leader
                              || pos.PositionNameE == AppConstants.Positions.Manager
+                             || pos.PositionNameE == AppConstants.Positions.Supervisor)),
+                    IsDummyChecker = _tigercontext.PNM_Position.Any(
+                        pos => pos.PositionID == p.PositionID
+                            && (pos.PositionNameE == AppConstants.Positions.Leader
+                             || pos.PositionNameE == AppConstants.Positions.Manager
                              || pos.PositionNameE == AppConstants.Positions.Supervisor))
                 })
                 .FirstOrDefault();
@@ -80,6 +85,16 @@ namespace SCS_Portal.Controllers
             if (userInfo.IsGA)           roleIds.Add(AppConstants.RoleIds.GA);
             if (userInfo.IsApprover)     roleIds.Add(AppConstants.RoleIds.Approver);
             if (userInfo.IsScrapChecker) roleIds.Add(AppConstants.RoleIds.ScrapChecker);
+
+            // DummyChecker resolves by role_name so a differing seeded role_id can't silently break it
+            if (userInfo.IsDummyChecker)
+            {
+                var dummyCheckerRoleId = _s1context.MasRole
+                    .Where(r => r.role_name == AppConstants.RoleNames.DummyChecker && r.role_isactive)
+                    .Select(r => r.role_id)
+                    .FirstOrDefault();
+                if (dummyCheckerRoleId != 0) roleIds.Add(dummyCheckerRoleId);
+            }
 
             // Hit 3 (S1): role permission codes (grants only) for all applicable roles
             var rolePerms = roleIds.Count > 0

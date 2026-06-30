@@ -15,7 +15,15 @@ namespace SCS_Portal.Services.DummyTracking
                     return (false, "Record not found.");
 
                 if (record.dummy_tracking_status != "pending")
-                    return (false, "Cannot delete a record that has already been approved.");
+                    return (false, "Cannot delete a record that has already been approved or rejected.");
+
+                // Remove the photos from disk so deleted records don't leave orphaned files behind.
+                DeleteDummyImage(record.dummy_tracking_image1);
+                DeleteDummyImage(record.dummy_tracking_image2);
+                DeleteDummyImage(record.dummy_tracking_image3);
+                DeleteDummyImage(record.dummy_tracking_image4);
+                DeleteDummyImage(record.dummy_tracking_image5);
+                DeleteDummyImage(record.dummy_tracking_image6);
 
                 var reasons = _s1context.TrnDummyReason
                     .Where(r => r.dummy_tracking_id == id);
