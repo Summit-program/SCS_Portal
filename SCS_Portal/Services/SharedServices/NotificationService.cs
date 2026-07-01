@@ -168,6 +168,7 @@ namespace SCS_Portal.Services.SharedServices
             var infoByPerson = (from p in _tigercontext.PNT_Person
                                 join d in _tigercontext.PNT_PersonDetail on p.PersonID equals d.PersonID
                                 where personIds.Contains(p.PersonID) && d.Email != null && d.Email != ""
+                                      && d.Email.ToLower().Contains("scseira")   // company addresses only — skip external/personal
                                 select new { p.PersonID, p.FnameE, p.LnameE, d.Email })
                                .ToList()
                                .GroupBy(x => x.PersonID)

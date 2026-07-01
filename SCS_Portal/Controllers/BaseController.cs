@@ -242,12 +242,9 @@ namespace SCS_Portal.Controllers
                 .OrderBy(m => m.menu_module_sort_order)
                 .Include(m => m.MenuItems)
                 .AsEnumerable()
-                .Select(m => new SidebarModuleVM
+                .Select(m =>
                 {
-                    Label     = m.menu_module_label,
-                    Icon      = m.menu_module_icon,
-                    NotiCount = GetNoti(m.menu_module_notification),
-                    Items = m.MenuItems
+                    var items = m.MenuItems
                         .Where(i => HasPermission(i.menu_item_permission_code) && !IsMenuItemBlocked(i.menu_item_id))
                         .OrderBy(i => i.menu_item_sort_order)
                         .Select(i => new SidebarItemVM
@@ -257,7 +254,22 @@ namespace SCS_Portal.Controllers
                             Action     = i.menu_item_view,
                             Icon       = i.menu_item_icon,
                             NotiCount  = GetNoti(i.menu_item_notification)
-                        }).ToList()
+                        }).ToList();
+
+                    // Module badge = auto-sum of its visible items' counts (no aggregate logic/assignment
+                    // needed). The assigned menu_module_notification is only a fallback: it's used when
+                    // the items sum to 0, so legacy modules that relied on a standalone aggregate key
+                    // (with no per-item badges) keep working instead of dropping to 0.
+                    var itemSum = items.Sum(i => i.NotiCount);
+                    return new SidebarModuleVM
+                    {
+                        Label = m.menu_module_label,
+                        Icon  = m.menu_module_icon,
+                        Items = items,
+                        NotiCount = (itemSum > 0 || string.IsNullOrEmpty(m.menu_module_notification))
+                            ? itemSum
+                            : GetNoti(m.menu_module_notification)
+                    };
                 })
                 .Where(m => m.Items.Any())
                 .ToList();
@@ -344,7 +356,23 @@ namespace SCS_Portal.Controllers
             }
 
             message.Subject = subject + " | " +systemName;
-            string htmlBody = string.Format(@"<!DOCTYPE html>
+            message.Body = BuildEmailHtml(dear, content);
+            message.IsBodyHtml = true;
+
+            SmtpClient smtp = new SmtpClient();
+            smtp.Host = smtpHost;
+            smtp.Port = smtpPort;
+            smtp.EnableSsl = true;
+            smtp.UseDefaultCredentials = false;
+            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
+            smtp.Send(message);
+        }
+
+        // Branded email shell used by SendEmail (and by preview endpoints so they render identically).
+        //   {0} = dear (recipient greeting)   {1} = content (HTML body)
+        protected string BuildEmailHtml(string dear, string content)
+        {
+            return string.Format(@"<!DOCTYPE html>
         <html>
         <head>
         <style>
@@ -412,16 +440,6 @@ namespace SCS_Portal.Controllers
             </table>
         </body>
         </html>", dear, content);
-            message.Body = htmlBody;
-            message.IsBodyHtml = true;
-
-            SmtpClient smtp = new SmtpClient();
-            smtp.Host = smtpHost;
-            smtp.Port = smtpPort;
-            smtp.EnableSsl = true;
-            smtp.UseDefaultCredentials = false;
-            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
-            smtp.Send(message);
         }
 
         //protected void SentMailLink(string dear, string email, string cc, string subject, string contant, string link, string textlink, string filename)

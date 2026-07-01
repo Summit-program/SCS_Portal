@@ -1,0 +1,449 @@
+@addTagHelper *, SCS_Portal
+
+<style>
+    #sheModal .modal-header { background: #1f6fb2; color: #fff; }
+    #sheModal .modal-header .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+    #sheModal .she-section { color: #1f6fb2; font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; border-bottom: 2px solid #eef2f6; padding-bottom: .4rem; margin: 1.25rem 0 .85rem; }
+    #sheModal .she-section:first-of-type { margin-top: .25rem; }
+    #sheModal .sk { font-size: .72rem; text-transform: uppercase; color: #9aa5b1; }
+    #sheModal .sv { font-weight: 500; }
+    #sheModal .she-ddlabel { font-size: 1rem; font-weight: 600; color: #2c3e50; margin-bottom: .35rem; }
+</style>
+
+<h4 class="fw-bold mb-3">Visitor SHE <span class="text-muted fs-6">— Safety</span></h4>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-sm-6 col-lg-4">
+                <label class="form-label fw-semibold small mb-1">Visit Date range</label>
+                <div class="input-group input-group-sm">
+                    <input type="date" class="form-control" id="she-date-from">
+                    <span class="input-group-text px-2">—</span>
+                    <input type="date" class="form-control" id="she-date-to">
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-4">
+                <label class="form-label fw-semibold small mb-1">Search</label>
+                <input type="text" class="form-control form-control-sm" id="she-search" placeholder="Company / dept / responsible">
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
+                <button class="btn btn-sm btn-primary flex-fill" id="she-apply"><i class="bi bi-search me-1"></i>ค้นหา</button>
+                <button class="btn btn-sm btn-outline-secondary flex-fill" id="she-clear"><i class="bi bi-x-circle me-1"></i>ล้าง</button>
+            </div>
+        </div>
+    </div>
+</div>
+@Html.AntiForgeryToken()
+
+<ul class="nav nav-tabs mb-3" id="sheTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#she-open" type="button">Open <span class="badge bg-warning text-dark" id="badge-open">0</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#she-closed" type="button">Closed <span class="badge bg-success" id="badge-closed">0</span></button></li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="she-open" role="tabpanel">
+        <datatable-server id="sheOpenTable" api-url="/VisitorRequest/ClosureDatatable"
+                          api-params='{"jobStatus":"open","safetyView":true}'
+                          columns="Date:visit_date, Dept:dept_code, Company:company, Responsible:responsible_person, People:num_people, Safety, Actions"
+                          row-template="renderSheRow" page-size="10" enable-search="false"></datatable-server>
+    </div>
+    <div class="tab-pane fade" id="she-closed" role="tabpanel">
+        <datatable-server id="sheClosedTable" api-url="/VisitorRequest/ClosureDatatable"
+                          api-params='{"jobStatus":"closed","safetyView":true}'
+                          columns="Date:visit_date, Dept:dept_code, Company:company, Responsible:responsible_person, People:num_people, Safety, Actions"
+                          row-template="renderSheRow" page-size="10" enable-search="false"></datatable-server>
+    </div>
+</div>
+
+<!-- SHE Modal -->
+<div class="modal fade" id="sheModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="sheTitle">Safety Review</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="sheBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary px-4 d-none" id="she-edit"><i class="bi bi-pencil me-1"></i>แก้ไข</button>
+                <button type="button" class="btn btn-primary px-4" id="she-save">บันทึก</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const VisitorSHE = {
+            urls: {
+                table:    '/VisitorRequest/ClosureDatatable',
+                detail:   '@Url.Action("GetVisitorDetail", "VisitorRequest")',
+                safety:   '@Url.Action("SetSafety", "VisitorRequest")',
+                safetyC:  '@Url.Action("CloseSafety", "VisitorRequest")',
+                dropdown: '@Url.Action("SheDropdown", "VisitorRequest")',
+                saveShe:  '@Url.Action("SaveVisitorSHE", "VisitorRequest")'
+            },
+            tabs: ['open', 'closed'],
+            tableId: { open: 'sheOpenTable', closed: 'sheClosedTable' },
+            dd: null,   // cascading dropdown tree (groups + items)
+
+            util: {
+                esc(s) { return (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); },
+                token() { return document.querySelector('input[name="__RequestVerificationToken"]').value; },
+                search() { return document.getElementById('she-search').value.trim(); },
+                dateFrom() { return document.getElementById('she-date-from').value; },
+                dateTo() { return document.getElementById('she-date-to').value; },
+                safetyBadge(item) {
+                    return item.safety_related
+                        ? (item.safety_closed ? '<span class="badge bg-success">closed</span>' : '<span class="badge bg-warning text-dark">open</span>')
+                        : '<span class="badge bg-light text-muted border">n/a</span>';
+                }
+            },
+
+            // Cascading dropdowns built from VisitorSHE.dd (MasDropdownGroup/Item).
+            // A leaf group (no child group) renders as checkboxes; others as <select>.
+            cascade: {
+                groups() { return VisitorSHE.dd?.groups || []; },
+                items()  { return VisitorSHE.dd?.items  || []; },
+                topGroup()         { return VisitorSHE.cascade.groups().find(g => g.parent_group_id == null); },
+                childGroup(gid)    { return VisitorSHE.cascade.groups().find(g => g.parent_group_id === gid); },
+                itemsOf(gid, pid)  {
+                    return VisitorSHE.cascade.items().filter(i => i.group_id === gid
+                        && (pid == null ? i.parent_item_id == null : i.parent_item_id === pid));
+                },
+                itemValue(id) { const it = VisitorSHE.cascade.items().find(i => i.id === id); return it ? it.value : null; },
+
+                render() {
+                    const host = document.getElementById('she-cascade');
+                    if (!host) return;
+                    host.innerHTML = '';
+                    if (!VisitorSHE.cascade.groups().length) {
+                        host.innerHTML = '<div class="text-muted small">No SHE form configured.</div>';
+                        return;
+                    }
+                    const top = VisitorSHE.cascade.topGroup();
+                    if (top) VisitorSHE.cascade.level(host, top, null);
+                },
+
+                level(host, group, parentItemId) {
+                    const u = VisitorSHE.util;
+                    const opts = VisitorSHE.cascade.itemsOf(group.id, parentItemId);
+                    if (!opts.length) return;
+
+                    const wrap = document.createElement('div');
+                    wrap.className = 'mb-3 she-level';
+                    wrap.innerHTML = `<div class="she-ddlabel">${u.esc(group.name)}</div>`;
+
+                    if (group.is_leaf) {
+                        wrap.insertAdjacentHTML('beforeend', opts.map(o =>
+                            `<div class="form-check"><input class="form-check-input" type="checkbox" id="dd-chk-${o.id}" value="${o.id}">
+                             <label class="form-check-label" for="dd-chk-${o.id}">${u.esc(o.label)}</label></div>`).join(''));
+                        host.appendChild(wrap);
+                    } else {
+                        const sel = document.createElement('select');
+                        sel.className = 'form-select form-select-sm';
+                        sel.innerHTML = `<option value="">-- เลือก --</option>` +
+                            opts.map(o => `<option value="${o.id}">${u.esc(o.label)}</option>`).join('');
+                        sel.addEventListener('change', () => {
+                            while (wrap.nextSibling) wrap.parentNode.removeChild(wrap.nextSibling);   // drop deeper levels
+                            const child = VisitorSHE.cascade.childGroup(group.id);
+                            if (child && sel.value) VisitorSHE.cascade.level(host, child, parseInt(sel.value, 10));
+                            // free-text when "อื่นๆ" (value 'other') is picked
+                            if (sel.value && VisitorSHE.cascade.itemValue(parseInt(sel.value, 10)) === 'other') {
+                                host.insertAdjacentHTML('beforeend',
+                                    `<div class="mb-3 she-level"><div class="she-ddlabel">ระบุ (อื่นๆ)</div>
+                                     <input type="text" id="she-work-other" class="form-control form-control-sm" maxlength="150"></div>`);
+                            }
+                        });
+                        wrap.appendChild(sel);
+                        host.appendChild(wrap);
+                    }
+                },
+
+                // read the rendered cascade into the flat TrnVisitorSHE shape
+                collect() {
+                    const host = document.getElementById('she-cascade');
+                    const out = {
+                        visitor_request_id: VisitorSHE.current ? VisitorSHE.current.visitor_request_id : 0,
+                        is_related: null, is_used_to_work: null, work_type: null, work_type_other: null,
+                        chk_equipment_brought: false, chk_cert_height: false, chk_health_check: false, chk_cert_crane: false
+                    };
+                    if (!host) return out;
+                    host.querySelectorAll('select').forEach(sel => {
+                        if (!sel.value) return;
+                        const v = VisitorSHE.cascade.itemValue(parseInt(sel.value, 10));
+                        if (v === 'related' || v === 'not_related') out.is_related = (v === 'related');
+                        else if (v === 'ever' || v === 'never')     out.is_used_to_work = (v === 'ever');
+                        else if (v)                                 out.work_type = v;
+                    });
+                    if (out.work_type === 'other') {
+                        const t = document.getElementById('she-work-other');
+                        out.work_type_other = t ? t.value.trim() : null;
+                    }
+                    const cmap = { equipment_brought:'chk_equipment_brought', cert_height:'chk_cert_height', health_check_1yr:'chk_health_check', cert_crane:'chk_cert_crane' };
+                    host.querySelectorAll('input[type=checkbox]:checked').forEach(cb => {
+                        const v = VisitorSHE.cascade.itemValue(parseInt(cb.value, 10));
+                        if (cmap[v]) out[cmap[v]] = true;
+                    });
+                    return out;
+                },
+
+                // drive the cascade from a saved TrnVisitorSHE row
+                prefill(she) {
+                    if (!she) return;
+                    const host = document.getElementById('she-cascade');
+                    const pick = (val) => {
+                        if (val == null || val === '') return;
+                        const selects = host.querySelectorAll('select');
+                        const sel = selects[selects.length - 1];
+                        if (!sel) return;
+                        const opt = [...sel.options].find(o => o.value && VisitorSHE.cascade.itemValue(parseInt(o.value, 10)) === val);
+                        if (opt) { sel.value = opt.value; sel.dispatchEvent(new Event('change')); }
+                    };
+                    if (she.is_related != null)      pick(she.is_related ? 'related' : 'not_related');
+                    if (she.is_used_to_work != null) pick(she.is_used_to_work ? 'ever' : 'never');
+                    if (she.work_type)               pick(she.work_type);
+                    if (she.work_type === 'other') {
+                        const t = document.getElementById('she-work-other');
+                        if (t) t.value = she.work_type_other || '';
+                    }
+                    const cmap = { chk_equipment_brought:'equipment_brought', chk_cert_height:'cert_height', chk_health_check:'health_check_1yr', chk_cert_crane:'cert_crane' };
+                    Object.entries(cmap).forEach(([k, val]) => {
+                        if (she[k]) {
+                            const cb = [...host.querySelectorAll('input[type=checkbox]')].find(c => VisitorSHE.cascade.itemValue(parseInt(c.value, 10)) === val);
+                            if (cb) cb.checked = true;
+                        }
+                    });
+                }
+            },
+
+            renderRow(item) {
+                const u = VisitorSHE.util;
+                return `<td>${u.esc(item.visit_date)}</td>
+                        <td>${u.esc(item.dept_code)}</td>
+                        <td>${u.esc(item.company)}</td>
+                        <td>${u.esc(item.responsible_person)}</td>
+                        <td>${item.num_people}</td>
+                        <td>${u.safetyBadge(item)}</td>
+                        <td><button class="border-0 bg-transparent p-0" onclick="VisitorSHE.open(${item.visitor_request_id})"><i class="bi bi-box-arrow-in-right text-primary"></i></button></td>`;
+            },
+
+            open(id) {
+                $.ajax({
+                    url: VisitorSHE.urls.detail, type: 'GET', data: { id },
+                    success: res => {
+                        if (!res.success) { Swal.fire({ icon:'error', title:'Error', text:res.message }); return; }
+                        document.getElementById('sheTitle').textContent = `Safety Review #${res.detail.visitor_request_id}`;
+                        VisitorSHE.current = res.detail;
+                        document.getElementById('sheBody').innerHTML = VisitorSHE.body(res.detail);
+                        VisitorSHE.bind(res.detail);
+                        VisitorSHE.cascade.render();
+                        VisitorSHE.cascade.prefill(res.detail.she);
+
+                        // already closed → lock the form; an Edit button toggles editing back on
+                        const locked = !!res.detail.safety_closed;
+                        VisitorSHE.setEditable(!locked);
+                        document.getElementById('she-edit').classList.toggle('d-none', !locked);
+
+                        new bootstrap.Modal(document.getElementById('sheModal')).show();
+                    },
+                    error: () => Swal.fire({ icon:'error', title:'Error', text:'Please contact IT Admin' })
+                });
+            },
+
+            body(d) {
+                const u = VisitorSHE.util;
+
+                const summary = `
+                    <div class="she-section">Request Detail</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6"><span class="sk">Company</span><div class="sv">${u.esc(d.company)}</div></div>
+                        <div class="col-md-3"><span class="sk">Dept</span><div class="sv">${u.esc(d.dept_code)}</div></div>
+                        <div class="col-md-3"><span class="sk">People</span><div class="sv">${d.num_people}</div></div>
+                        <div class="col-md-3"><span class="sk">Visit date</span><div class="sv">${u.esc(d.visit_date)}</div></div>
+                        <div class="col-md-3"><span class="sk">Time</span><div class="sv">${u.esc(d.time_in)} - ${u.esc(d.time_out)}</div></div>
+                        <div class="col-md-6"><span class="sk">Responsible</span><div class="sv">${u.esc(d.responsible_person)}</div></div>
+                        <div class="col-md-6"><span class="sk">Requester</span><div class="sv">${u.esc(d.requester_name)}</div></div>
+                        <div class="col-md-6"><span class="sk">Enters production</span><div class="sv">${d.enters_production ? 'Yes' : 'No'}</div></div>
+                        <div class="col-md-12"><span class="sk">Purpose</span><div class="sv">${u.esc(d.purpose)}</div></div>
+                    </div>`;
+
+                const visitors = (d.visitors && d.visitors.length) ? `
+                    <div class="she-section">Visitors (${d.visitors.length})</div>
+                    <div class="table-responsive mb-2"><table class="table table-sm">
+                        <thead><tr><th style="width:40px">#</th><th>Name</th><th>Position</th></tr></thead>
+                        <tbody>${d.visitors.map((v, i) => `<tr><td>${i + 1}</td><td>${u.esc(v.name)}</td><td>${u.esc(v.position) || '-'}</td></tr>`).join('')}</tbody>
+                    </table></div>` : '';
+
+                const materials = (d.has_material_takeout && d.materials && d.materials.length) ? `
+                    <div class="she-section">Material</div>
+                    <div class="table-responsive mb-2"><table class="table table-sm">
+                        <thead><tr><th>Item</th><th>Model</th><th class="text-center">Qty</th><th class="text-center">ขาเข้า/ออก</th></tr></thead>
+                        <tbody>${d.materials.map(m => {
+                            const dir = m.direction === 'in' ? '<span class="badge bg-info">เข้า</span>' : '<span class="badge bg-warning text-dark">ออก</span>';
+                            return `<tr><td>${u.esc(m.name)}</td><td>${u.esc(m.model) || '-'}</td><td class="text-center">${m.qty}</td><td class="text-center">${dir}</td></tr>`;
+                        }).join('')}</tbody>
+                    </table></div>` : '';
+
+                const checklist = `
+                    <div class="she-section">SHE Checklist</div>
+                    <div id="she-cascade"></div>`;
+
+                const safety = `
+                    <div class="she-section">Safety</div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="sf-closed" ${d.safety_closed ? 'checked' : ''}>
+                        <label class="form-check-label fw-semibold" for="sf-closed">ปิดงานความปลอดภัย (Safety closed)</label>
+                    </div>
+                    <textarea class="form-control form-control-sm mb-2" id="sf-note" rows="2" maxlength="255" placeholder="Safety actions taken (e.g. work permit, training)">${u.esc(d.safety_actions_note)}</textarea>`;
+
+                return summary + visitors + materials + checklist + safety;
+            },
+
+            bind(d) { /* no inline handlers — the footer Save commits everything */ },
+
+            // lock (read-only) or unlock all modal fields + the Save button
+            setEditable(on) {
+                document.querySelectorAll('#sheBody select, #sheBody input, #sheBody textarea').forEach(el => el.disabled = !on);
+                document.getElementById('she-save').disabled = !on;
+            },
+
+            // Footer Save — commits the safety toggle/note AND the SHE checklist in one click.
+            saveAll() {
+                const d = VisitorSHE.current;
+                if (!d) return;
+                const btn = document.getElementById('she-save');
+                btnLoad.start(btn);
+                (async () => {
+                    try {
+                        const she = VisitorSHE.cascade.collect();
+                        const related = she.is_related === true;   // top dropdown (เกี่ยวข้อง) drives safety_related
+                        const closed = document.getElementById('sf-closed').checked;
+
+                        const r1 = await VisitorSHE.postOne(VisitorSHE.urls.safety, {
+                            id: d.visitor_request_id,
+                            safetyRelated: related,
+                            actionsNote: document.getElementById('sf-note').value.trim(),
+                            safetyClosed: closed
+                        });
+                        if (!r1.success) throw new Error(r1.message || 'Save failed');
+
+                        const r2 = await VisitorSHE.postOne(VisitorSHE.urls.saveShe, { payload: JSON.stringify(she) });
+                        if (!r2.success) throw new Error(r2.message || 'Save failed');
+
+                        bootstrap.Modal.getInstance(document.getElementById('sheModal'))?.hide();
+                        Swal.fire({ icon:'success', title:'บันทึกแล้ว', timer:900, showConfirmButton:false }).then(() => VisitorSHE.reloadAll());
+                    } catch (e) {
+                        btnLoad.stop(btn);
+                        Swal.fire({ icon:'error', title:'ผิดพลาด', text: e.message, confirmButtonColor:'#d33' });
+                    }
+                })();
+            },
+
+            postOne(url, data) {
+                const fd = new FormData();
+                Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+                fd.append('__RequestVerificationToken', VisitorSHE.util.token());
+                return new Promise((resolve, reject) => {
+                    $.ajax({ url, type: 'POST', data: fd, processData: false, contentType: false,
+                        success: resolve, error: () => reject(new Error('Please contact IT Admin')) });
+                });
+            },
+
+            post(url, data, opts = {}) {
+                const fd = new FormData();
+                Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+                fd.append('__RequestVerificationToken', VisitorSHE.util.token());
+                $.ajax({
+                    url, type: 'POST', data: fd, processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            if (opts.keepOpen) {
+                                Swal.fire({ icon:'success', title:'Saved', text:res.message, timer:900, showConfirmButton:false });
+                                VisitorSHE.refresh(data.id);
+                                VisitorSHE.reloadAll();
+                            } else {
+                                bootstrap.Modal.getInstance(document.getElementById('sheModal'))?.hide();
+                                Swal.fire({ icon:'success', title:'Saved', text:res.message, timer:1000, showConfirmButton:false })
+                                    .then(() => VisitorSHE.reloadAll());
+                            }
+                        } else {
+                            Swal.fire({ icon:'error', title:'Error', text:res.message, confirmButtonColor:'#d33' });
+                        }
+                    },
+                    error: () => Swal.fire({ icon:'error', title:'Error', text:'Please contact IT Admin', confirmButtonColor:'#d33' })
+                });
+            },
+
+            // re-fetch the request and re-render the modal body without reopening the modal
+            refresh(id) {
+                $.ajax({
+                    url: VisitorSHE.urls.detail, type: 'GET', data: { id },
+                    success: res => {
+                        if (!res.success) return;
+                        VisitorSHE.current = res.detail;
+                        document.getElementById('sheBody').innerHTML = VisitorSHE.body(res.detail);
+                        VisitorSHE.bind(res.detail);
+                        VisitorSHE.cascade.render();
+                        VisitorSHE.cascade.prefill(res.detail.she);
+                    }
+                });
+            },
+
+            reloadAll() {
+                const dateFrom = VisitorSHE.util.dateFrom();
+                const dateTo = VisitorSHE.util.dateTo();
+                if (dateFrom && dateTo && dateFrom > dateTo) {
+                    Swal.fire({ icon:'warning', title:'วันที่ถึงต้องไม่ก่อนวันที่จาก', confirmButtonColor:'#3085d6' });
+                    return;
+                }
+                const search = VisitorSHE.util.search();
+                VisitorSHE.tabs.forEach(s => window[`${VisitorSHE.tableId[s]}_reload`]?.({ jobStatus: s, safetyView: true, search, dateFrom, dateTo }));
+                VisitorSHE.fetchBadges();
+            },
+
+            fetchBadges() {
+                const search = encodeURIComponent(VisitorSHE.util.search());
+                const df = encodeURIComponent(VisitorSHE.util.dateFrom());
+                const dt = encodeURIComponent(VisitorSHE.util.dateTo());
+                VisitorSHE.tabs.forEach(s => {
+                    fetch(`${VisitorSHE.urls.table}?jobStatus=${s}&safetyView=true&search=${search}&dateFrom=${df}&dateTo=${dt}&pageSize=1`)
+                        .then(r => r.json())
+                        .then(res => { document.getElementById(`badge-${s}`).textContent = res.totalCount ?? 0; })
+                        .catch(() => {});
+                });
+            },
+
+            clearFilter() {
+                document.getElementById('she-date-from').value = '';
+                document.getElementById('she-date-to').value = '';
+                document.getElementById('she-search').value = '';
+                VisitorSHE.reloadAll();
+            },
+
+            init() {
+                // tables auto-load; the filter section (date range + search) reloads them, and badges load on open
+                document.getElementById('she-apply').addEventListener('click', () => VisitorSHE.reloadAll());
+                document.getElementById('she-clear').addEventListener('click', () => VisitorSHE.clearFilter());
+                ['she-date-from', 'she-date-to', 'she-search'].forEach(fid =>
+                    document.getElementById(fid).addEventListener('keydown', e => { if (e.key === 'Enter') VisitorSHE.reloadAll(); }));
+                document.getElementById('she-save').addEventListener('click', () => VisitorSHE.saveAll());
+                VisitorSHE.fetchBadges();
+                document.getElementById('she-edit').addEventListener('click', () => {
+                    VisitorSHE.setEditable(true);
+                    document.getElementById('she-edit').classList.add('d-none');
+                });
+
+                // preload the cascading SHE dropdown tree once (needed by the modal, not the table)
+                fetch(VisitorSHE.urls.dropdown)
+                    .then(r => r.json())
+                    .then(t => { VisitorSHE.dd = t; })
+                    .catch(() => {});
+            }
+        };
+
+        function renderSheRow(item) { return VisitorSHE.renderRow(item); }
+        document.addEventListener('DOMContentLoaded', () => VisitorSHE.init());
+    </script>
+}

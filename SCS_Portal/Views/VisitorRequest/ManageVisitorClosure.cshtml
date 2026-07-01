@@ -1,0 +1,431 @@
+@addTagHelper *, SCS_Portal
+
+<style>
+    #closeModal .modal-header { background: #1f6fb2; color: #fff; }
+    #closeModal .modal-header .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+    #closeModal .cl-section { color: #1f6fb2; font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; border-bottom: 2px solid #eef2f6; padding-bottom: .4rem; margin: 1.25rem 0 .85rem; }
+    #closeModal .cl-section:first-of-type { margin-top: .25rem; }
+    #closeModal .ck { font-size: .72rem; text-transform: uppercase; color: #9aa5b1; }
+    #closeModal .cv { font-weight: 500; }
+    .cl-step { font-size: .8rem; }
+    .cl-step .bi { font-size: .9rem; }
+</style>
+
+<h4 class="fw-bold mb-3">Visitor Closure <span class="text-muted fs-6">— Job Closure</span></h4>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-sm-6 col-lg-4">
+                <label class="form-label fw-semibold small mb-1">Visit Date range</label>
+                <div class="input-group input-group-sm">
+                    <input type="date" class="form-control" id="cl-date-from">
+                    <span class="input-group-text px-2">—</span>
+                    <input type="date" class="form-control" id="cl-date-to">
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-4">
+                <label class="form-label fw-semibold small mb-1">Search</label>
+                <input type="text" class="form-control form-control-sm" id="cl-search" placeholder="Company / dept / responsible">
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
+                <button class="btn btn-sm btn-primary flex-fill" id="cl-apply"><i class="bi bi-search me-1"></i>Search</button>
+                <button class="btn btn-sm btn-outline-secondary flex-fill" id="cl-clear"><i class="bi bi-x-circle me-1"></i>Clear</button>
+            </div>
+        </div>
+    </div>
+</div>
+@Html.AntiForgeryToken()
+
+<ul class="nav nav-tabs mb-3" id="closeTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#c-open" type="button">Open <span class="badge bg-warning text-dark" id="badge-open">0</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#c-closed" type="button">Closed <span class="badge bg-success" id="badge-closed">0</span></button></li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="c-open" role="tabpanel">
+        <datatable-server id="openTable" api-url="/VisitorRequest/ClosureDatatable"
+                          api-params='{"jobStatus":"open"}'
+                          columns="Date:visit_date, Dept:dept_code, Company:company, Responsible:responsible_person, People:num_people, Arrival, Safety, Material, Job, Actions"
+                          row-template="renderClosureRow" page-size="10" enable-search="false"></datatable-server>
+    </div>
+    <div class="tab-pane fade" id="c-closed" role="tabpanel">
+        <datatable-server id="closedTable" api-url="/VisitorRequest/ClosureDatatable"
+                          api-params='{"jobStatus":"closed"}'
+                          columns="Date:visit_date, Dept:dept_code, Company:company, Responsible:responsible_person, People:num_people, Arrival, Safety, Material, Job, Actions"
+                          row-template="renderClosureRow" page-size="10" enable-search="false"></datatable-server>
+    </div>
+</div>
+
+<!-- Closure Modal -->
+<div class="modal fade" id="closeModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="closeTitle">Job Closure</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="closeBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary px-4" id="close-save">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const VisitorClosure = {
+            urls: {
+                table:    '/VisitorRequest/ClosureDatatable',
+                detail:   '@Url.Action("GetVisitorDetail", "VisitorRequest")',
+                visit:    '@Url.Action("CloseVisit", "VisitorRequest")',
+                matgate:  '@Url.Action("SetMaterialGate", "VisitorRequest")',
+                material: '@Url.Action("CloseMaterialReturn", "VisitorRequest")'
+            },
+            tabs: ['open', 'closed'],
+            tableId: { open: 'openTable', closed: 'closedTable' },
+
+            util: {
+                esc(s) { return (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); },
+                token() { return document.querySelector('input[name="__RequestVerificationToken"]').value; },
+                search() { return document.getElementById('cl-search').value.trim(); },
+                dateFrom() { return document.getElementById('cl-date-from').value; },
+                dateTo() { return document.getElementById('cl-date-to').value; },
+                yn(ok, okText, noText) {
+                    return ok ? `<span class="badge bg-success">${okText}</span>` : `<span class="badge bg-secondary">${noText}</span>`;
+                },
+                arrivalBadge(s) {
+                    if (s === 'arrived') return '<span class="badge bg-success">arrived</span>';
+                    if (s === 'no_show') return '<span class="badge bg-danger">no-show</span>';
+                    return '<span class="badge bg-warning text-dark">pending</span>';
+                }
+            },
+
+            renderRow(item) {
+                const u = VisitorClosure.util;
+                const safety = item.safety_related
+                    ? (item.safety_closed ? '<span class="badge bg-success">closed</span>' : '<span class="badge bg-warning text-dark">open</span>')
+                    : '<span class="badge bg-light text-muted border">n/a</span>';
+                const material = item.has_material
+                    ? (item.material_returned_closed ? '<span class="badge bg-success">returned</span>' : '<span class="badge bg-warning text-dark">pending</span>')
+                    : '<span class="badge bg-light text-muted border">n/a</span>';
+                const job = item.job_closed ? '<span class="badge bg-success">CLOSED</span>' : '<span class="badge bg-secondary">OPEN</span>';
+                return `<td>${u.esc(item.visit_date)}</td>
+                        <td>${u.esc(item.dept_code)}</td>
+                        <td>${u.esc(item.company)}</td>
+                        <td>${u.esc(item.responsible_person)}</td>
+                        <td>${item.num_people}</td>
+                        <td>${u.arrivalBadge(item.arrival_status)}</td>
+                        <td>${safety}</td>
+                        <td>${material}</td>
+                        <td>${job}</td>
+                        <td><button class="border-0 bg-transparent p-0" onclick="VisitorClosure.open(${item.visitor_request_id})"><i class="bi bi-box-arrow-in-right text-primary"></i></button></td>`;
+            },
+
+            open(id) {
+                $.ajax({
+                    url: VisitorClosure.urls.detail, type: 'GET', data: { id },
+                    success: res => {
+                        if (!res.success) { Swal.fire({ icon:'error', title:'Error', text:res.message }); return; }
+                        VisitorClosure.current = res.detail;
+                        const closed = !!res.detail.job_status;   // Closed tab → read-only detail, no Save
+                        document.getElementById('closeTitle').textContent = `Job Closure #${res.detail.visitor_request_id}`;
+                        document.getElementById('closeBody').innerHTML = closed ? VisitorClosure.bodyView(res.detail) : VisitorClosure.body(res.detail);
+                        document.getElementById('close-save').style.display = closed ? 'none' : '';
+                        if (!closed) VisitorClosure.bind(res.detail);
+                        new bootstrap.Modal(document.getElementById('closeModal')).show();
+                    },
+                    error: () => Swal.fire({ icon:'error', title:'Error', text:'Please contact IT Admin' })
+                });
+            },
+
+            body(d) {
+                const u = VisitorClosure.util;
+
+                const hasOut      = (d.materials || []).some(m => m.direction === 'out');
+                const visitClosed = !!d.close_outcome;
+                const safetyOk    = !d.safety_related || d.safety_closed;
+                const materialOk  = !hasOut || d.material_returned_closed;
+                const step = (ok, label) => `<div class="cl-step"><i class="bi ${ok ? 'bi-check-circle-fill text-success' : 'bi-circle text-muted'}"></i> ${label}</div>`;
+
+                const banner = `
+                    <div class="alert ${d.job_status ? 'alert-success' : 'alert-secondary'} py-2 mb-3">
+                        <div class="fw-semibold mb-1">Job status: ${d.job_status ? 'CLOSED' : 'OPEN'}</div>
+                        ${step(visitClosed, 'Visit closed')}
+                        ${step(safetyOk, d.safety_related ? 'Safety closed' : 'Safety — not applicable')}
+                        ${step(materialOk, hasOut ? 'Material returned & closed' : 'Material — not applicable')}
+                    </div>`;
+
+                const dash = s => u.esc(s) || '-';
+                const yn = b => b ? 'Yes' : 'No';
+                const stBadge = s => s === 'match' ? '<span class="badge bg-success">match</span>'
+                    : s === 'mismatch' ? '<span class="badge bg-danger">mismatch</span>' : '-';
+
+                const summary = `
+                    <div class="cl-section">Request Detail</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6"><span class="ck">Company</span><div class="cv">${dash(d.company)}</div></div>
+                        <div class="col-md-3"><span class="ck">Dept</span><div class="cv">${dash(d.dept_code)}</div></div>
+                        <div class="col-md-3"><span class="ck">People</span><div class="cv">${d.num_people}</div></div>
+                        <div class="col-md-3"><span class="ck">Visit date</span><div class="cv">${dash(d.visit_date)}</div></div>
+                        <div class="col-md-3"><span class="ck">Time</span><div class="cv">${u.esc(d.time_in)} - ${u.esc(d.time_out)}</div></div>
+                        <div class="col-md-6"><span class="ck">Responsible</span><div class="cv">${dash(d.responsible_person)}</div></div>
+                        <div class="col-md-6"><span class="ck">Requester</span><div class="cv">${dash(d.requester_name)}</div></div>
+                        <div class="col-md-3"><span class="ck">Enters production</span><div class="cv">${yn(d.enters_production)}</div></div>
+                        <div class="col-md-3"><span class="ck">Status</span><div class="cv">${dash(d.status)}</div></div>
+                        <div class="col-md-6"><span class="ck">Approved by</span><div class="cv">${dash(d.approved_by)}</div></div>
+                        <div class="col-md-12"><span class="ck">Purpose</span><div class="cv">${dash(d.purpose)}</div></div>
+                    </div>
+
+                    <div class="cl-section">Arrival</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4"><span class="ck">Status</span><div class="cv">${u.arrivalBadge(d.arrival_status)}</div></div>
+                        <div class="col-md-8"><span class="ck">Note</span><div class="cv">${dash(d.arrival_note)}</div></div>
+                    </div>
+
+                    <div class="cl-section">Safety</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4"><span class="ck">Safety-related</span><div class="cv">${yn(d.safety_related)}</div></div>
+                        <div class="col-md-4"><span class="ck">Closed</span><div class="cv">${yn(d.safety_closed)}</div></div>
+                        <div class="col-md-12"><span class="ck">Actions note</span><div class="cv">${dash(d.safety_actions_note)}</div></div>
+                    </div>
+
+                    ${(d.visitors && d.visitors.length) ? `
+                    <div class="cl-section">Visitors (${d.visitors.length})</div>
+                    <div class="table-responsive mb-2"><table class="table table-sm">
+                        <thead><tr><th style="width:40px">#</th><th>Name</th><th>Position</th></tr></thead>
+                        <tbody>${d.visitors.map((v, i) => `<tr><td>${i + 1}</td><td>${u.esc(v.name)}</td><td>${u.esc(v.position) || '-'}</td></tr>`).join('')}</tbody>
+                    </table></div>` : ''}
+
+                    ${(d.has_material_takeout && d.materials && d.materials.length) ? `
+                    <div class="cl-section">Material (all)</div>
+                    <div class="table-responsive mb-2"><table class="table table-sm align-middle">
+                        <thead><tr><th>Item</th><th>Model</th><th class="text-center">Qty</th><th class="text-center">Dir</th><th class="text-center">Out check</th><th>Out note</th><th class="text-center">Return</th><th>Expected</th></tr></thead>
+                        <tbody>${d.materials.map(m => {
+                            const dir = m.direction === 'in' ? '<span class="badge bg-info">IN</span>' : '<span class="badge bg-warning text-dark">OUT</span>';
+                            const ret = m.is_returned ? '<span class="badge bg-success">returned</span>' : '<span class="badge bg-secondary">out</span>';
+                            return `<tr><td>${u.esc(m.name)}</td><td>${u.esc(m.model) || '-'}</td><td class="text-center">${m.qty}</td><td class="text-center">${dir}</td><td class="text-center">${stBadge(m.out_status)}</td><td>${u.esc(m.out_note) || '-'}</td><td class="text-center">${ret}</td><td>${u.esc(m.expected_return_date) || '-'}</td></tr>`;
+                        }).join('')}</tbody>
+                    </table></div>` : ''}`;
+
+                // 1) Close visit (User)
+                const oc = d.close_outcome || '';
+                const radio = (val, label) => `<div class="form-check"><input class="form-check-input" type="radio" name="oc" id="oc-${val}" value="${val}" ${oc===val?'checked':''}><label class="form-check-label" for="oc-${val}">${label}</label></div>`;
+                const visit = `
+                    <div class="cl-section">1) Close Visit (User)</div>
+                    ${visitClosed ? `<div class="small text-muted mb-2">Currently: <b>${u.esc(oc)}</b>${d.closed_by ? ' · by ' + u.esc(d.closed_by) : ''}</div>` : ''}
+                    <div class="d-flex gap-4 mb-2">
+                        ${radio('as_scheduled','As scheduled')}
+                        ${radio('partial','Partial')}
+                        ${radio('cancelled','Cancelled')}
+                    </div>
+                    <div class="small text-muted mb-2">For a partial visit, record the detail (delay / incomplete) as the arrival note on the Security screen.</div>`;
+
+                // 2) Material return (User) — only when out-material exists
+                let material = '';
+                if (hasOut) {
+                    const mg = d.material_gate_status || '';
+                    const rows = (d.materials || []).filter(m => m.direction === 'out').map(m => {
+                        const ret = m.is_returned ? '<span class="badge bg-success">returned</span>' : '<span class="badge bg-secondary">out</span>';
+                        return `<tr><td>${u.esc(m.name)}</td><td class="text-center">${m.qty}</td><td>${u.esc(m.expected_return_date)||'-'}</td><td class="text-center">${ret}</td></tr>`;
+                    }).join('');
+                    material = `
+                        <div class="cl-section">2) Material Return (User)</div>
+                        <div class="table-responsive mb-2"><table class="table table-sm"><thead><tr><th>Item</th><th class="text-center">Qty</th><th>Expected return</th><th class="text-center">Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+                        <div class="small text-muted mb-1">Return check</div>
+                        <div class="d-flex gap-4 mb-2">
+                            <div class="form-check"><input class="form-check-input" type="radio" name="mg" id="mg-match" value="match" ${mg==='match'?'checked':''}><label class="form-check-label" for="mg-match">Match</label></div>
+                            <div class="form-check"><input class="form-check-input" type="radio" name="mg" id="mg-mismatch" value="mismatch" ${mg==='mismatch'?'checked':''}><label class="form-check-label" for="mg-mismatch">Mismatch</label></div>
+                        </div>
+                        <input type="text" class="form-control form-control-sm mb-2" id="mg-note" maxlength="255" placeholder="Required if mismatch" value="${u.esc(d.material_gate_note)}">
+                        ${d.material_returned_closed
+                            ? '<div class="small text-success"><i class="bi bi-check-circle-fill"></i> All material returned & closed.</div>'
+                            : '<div class="small text-muted">Saving the return check marks all items returned &amp; closes the material take-out.</div>'}`;
+                }
+
+                return banner + summary + visit + material;
+            },
+
+            // Read-only full detail (Closed tab) — no editing.
+            bodyView(d) {
+                const u = VisitorClosure.util;
+                const dash = s => u.esc(s) || '-';
+                const yn = b => b ? 'Yes' : 'No';
+                const stBadge = s => s === 'match' ? '<span class="badge bg-success">match</span>'
+                    : s === 'mismatch' ? '<span class="badge bg-danger">mismatch</span>' : '-';
+
+                const banner = '<div class="alert alert-success py-2 mb-3"><div class="fw-semibold">Job status: CLOSED</div></div>';
+
+                const summary = `
+                    <div class="cl-section">Summary</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6"><span class="ck">Company</span><div class="cv">${dash(d.company)}</div></div>
+                        <div class="col-md-3"><span class="ck">Dept</span><div class="cv">${dash(d.dept_code)}</div></div>
+                        <div class="col-md-3"><span class="ck">People</span><div class="cv">${d.num_people}</div></div>
+                        <div class="col-md-6"><span class="ck">Visit date</span><div class="cv">${dash(d.visit_date)}</div></div>
+                        <div class="col-md-6"><span class="ck">Time</span><div class="cv">${u.esc(d.time_in)} - ${u.esc(d.time_out)}</div></div>
+                        <div class="col-md-6"><span class="ck">Responsible</span><div class="cv">${dash(d.responsible_person)}</div></div>
+                        <div class="col-md-6"><span class="ck">Requester</span><div class="cv">${dash(d.requester_name)}</div></div>
+                        <div class="col-md-12"><span class="ck">Purpose</span><div class="cv">${dash(d.purpose)}</div></div>
+                    </div>`;
+
+                const arrival = `
+                    <div class="cl-section">Arrival</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4"><span class="ck">Status</span><div class="cv">${u.arrivalBadge(d.arrival_status)}</div></div>
+                        <div class="col-md-8"><span class="ck">Note</span><div class="cv">${dash(d.arrival_note)}</div></div>
+                    </div>`;
+
+                const visit = `
+                    <div class="cl-section">Visit Closure</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6"><span class="ck">Outcome</span><div class="cv">${dash(d.close_outcome)}</div></div>
+                        <div class="col-md-6"><span class="ck">Closed by</span><div class="cv">${dash(d.closed_by)}</div></div>
+                    </div>`;
+
+                const safety = `
+                    <div class="cl-section">Safety</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4"><span class="ck">Safety-related</span><div class="cv">${yn(d.safety_related)}</div></div>
+                        <div class="col-md-4"><span class="ck">Closed</span><div class="cv">${yn(d.safety_closed)}</div></div>
+                        <div class="col-md-12"><span class="ck">Actions note</span><div class="cv">${dash(d.safety_actions_note)}</div></div>
+                    </div>`;
+
+                let material = '';
+                if (d.has_material_takeout) {
+                    const rows = (d.materials || []).map(m => {
+                        const dir = m.direction === 'in' ? '<span class="badge bg-info">IN</span>' : '<span class="badge bg-warning text-dark">OUT</span>';
+                        const ret = m.is_returned ? '<span class="badge bg-success">returned</span>' : '<span class="badge bg-secondary">out</span>';
+                        return `<tr>
+                                    <td>${u.esc(m.name)}</td>
+                                    <td>${u.esc(m.model)||'-'}</td>
+                                    <td class="text-center">${m.qty}</td>
+                                    <td class="text-center">${dir}</td>
+                                    <td class="text-center">${stBadge(m.out_status)}</td>
+                                    <td>${u.esc(m.out_note)||'-'}</td>
+                                    <td class="text-center">${ret}</td>
+                                    <td>${u.esc(m.expected_return_date)||'-'}</td>
+                                </tr>`;
+                    }).join('');
+                    material = `
+                        <div class="cl-section">Materials</div>
+                        <div class="table-responsive mb-2"><table class="table table-sm align-middle">
+                            <thead><tr><th>Item</th><th>Model</th><th class="text-center">Qty</th><th class="text-center">Dir</th><th class="text-center">Out check</th><th>Out note</th><th class="text-center">Return</th><th>Expected return</th></tr></thead>
+                            <tbody>${rows}</tbody></table></div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-4"><span class="ck">Return check</span><div class="cv">${stBadge(d.material_gate_status)}</div></div>
+                            <div class="col-md-8"><span class="ck">Return note</span><div class="cv">${dash(d.material_gate_note)}</div></div>
+                        </div>`;
+                }
+
+                let visitors = '';
+                if ((d.visitors || []).length) {
+                    const rows = d.visitors.map(v => `<tr><td>${u.esc(v.name)}</td><td>${u.esc(v.position)||'-'}</td></tr>`).join('');
+                    visitors = `
+                        <div class="cl-section">Visitors</div>
+                        <div class="table-responsive mb-2"><table class="table table-sm"><thead><tr><th>Name</th><th>Position</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+                }
+
+                return banner + summary + arrival + visit + safety + material + visitors;
+            },
+
+            bind(d) { /* no per-section handlers — footer Save commits everything */ },
+
+            // Single Save (footer) — commits visit outcome + material return check in one go.
+            saveAll() {
+                const d = VisitorClosure.current;
+                if (!d) return;
+                const tasks = [];
+
+                const ocSel = document.querySelector('input[name="oc"]:checked');
+                if (ocSel) tasks.push({ url: VisitorClosure.urls.visit, data: { id: d.visitor_request_id, outcome: ocSel.value } });
+
+                const hasOut = (d.materials || []).some(m => m.direction === 'out');
+                if (hasOut) {
+                    const mgSel = document.querySelector('input[name="mg"]:checked');
+                    if (mgSel) {
+                        const note = document.getElementById('mg-note').value.trim();
+                        if (mgSel.value === 'mismatch' && !note) { Swal.fire({ icon:'warning', title:'Note required for mismatch (Return check)', confirmButtonColor:'#3085d6' }); return; }
+                        tasks.push({ url: VisitorClosure.urls.matgate, data: { id: d.visitor_request_id, status: mgSel.value, note } });
+                        // any status closes the take-out: mark all items returned + close
+                        if (!d.material_returned_closed)
+                            tasks.push({ url: VisitorClosure.urls.material, data: { id: d.visitor_request_id } });
+                    }
+                }
+
+                if (!tasks.length) { Swal.fire({ icon:'warning', title:'Nothing to save', confirmButtonColor:'#3085d6' }); return; }
+
+                const btn = document.getElementById('close-save');
+                btnLoad.start(btn);
+                (async () => {
+                    try {
+                        for (const t of tasks) {
+                            const res = await VisitorClosure.postOne(t.url, t.data);
+                            if (!res.success) throw new Error(res.message || 'Save failed');
+                        }
+                        bootstrap.Modal.getInstance(document.getElementById('closeModal'))?.hide();
+                        Swal.fire({ icon:'success', title:'Saved', timer:900, showConfirmButton:false }).then(() => VisitorClosure.reloadAll());
+                    } catch (e) {
+                        btnLoad.stop(btn);
+                        Swal.fire({ icon:'error', title:'Error', text: e.message, confirmButtonColor:'#d33' });
+                    }
+                })();
+            },
+
+            postOne(url, data) {
+                const fd = new FormData();
+                Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+                fd.append('__RequestVerificationToken', VisitorClosure.util.token());
+                return new Promise((resolve, reject) => {
+                    $.ajax({ url, type: 'POST', data: fd, processData: false, contentType: false,
+                        success: resolve, error: () => reject(new Error('Please contact IT Admin')) });
+                });
+            },
+
+            reloadAll() {
+                const dateFrom = VisitorClosure.util.dateFrom();
+                const dateTo = VisitorClosure.util.dateTo();
+                if (dateFrom && dateTo && dateFrom > dateTo) {
+                    Swal.fire({ icon:'warning', title:'วันที่ถึงต้องไม่ก่อนวันที่จาก', confirmButtonColor:'#3085d6' });
+                    return;
+                }
+                const search = VisitorClosure.util.search();
+                VisitorClosure.tabs.forEach(s => window[`${VisitorClosure.tableId[s]}_reload`]?.({ jobStatus: s, search, dateFrom, dateTo }));
+                VisitorClosure.fetchBadges();
+            },
+
+            clearFilter() {
+                document.getElementById('cl-date-from').value = '';
+                document.getElementById('cl-date-to').value = '';
+                document.getElementById('cl-search').value = '';
+                VisitorClosure.reloadAll();
+            },
+
+            fetchBadges() {
+                const search = encodeURIComponent(VisitorClosure.util.search());
+                const df = encodeURIComponent(VisitorClosure.util.dateFrom());
+                const dt = encodeURIComponent(VisitorClosure.util.dateTo());
+                VisitorClosure.tabs.forEach(s => {
+                    fetch(`${VisitorClosure.urls.table}?jobStatus=${s}&search=${search}&dateFrom=${df}&dateTo=${dt}&pageSize=1`)
+                        .then(r => r.json())
+                        .then(res => { document.getElementById(`badge-${s}`).textContent = res.totalCount ?? 0; })
+                        .catch(() => {});
+                });
+            },
+
+            init() {
+                // tables auto-load; the filter section (date range + search) reloads them, and badges load on open
+                document.getElementById('cl-apply').addEventListener('click', () => VisitorClosure.reloadAll());
+                document.getElementById('cl-clear').addEventListener('click', () => VisitorClosure.clearFilter());
+                ['cl-date-from', 'cl-date-to', 'cl-search'].forEach(fid =>
+                    document.getElementById(fid).addEventListener('keydown', e => { if (e.key === 'Enter') VisitorClosure.reloadAll(); }));
+                document.getElementById('close-save').addEventListener('click', () => VisitorClosure.saveAll());
+                VisitorClosure.fetchBadges();
+            }
+        };
+
+        function renderClosureRow(item) { return VisitorClosure.renderRow(item); }
+        document.addEventListener('DOMContentLoaded', () => VisitorClosure.init());
+    </script>
+}

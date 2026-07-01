@@ -37,7 +37,6 @@
                             <th style="width:32px"></th>
                             <th>Label</th>
                             <th>Icon</th>
-                            <th>Notification Key</th>
                             <th>Active</th>
                             <th style="width:72px"></th>
                         </tr>
@@ -51,7 +50,6 @@
                                 </td>
                                 <td>@m.menu_module_label</td>
                                 <td><i class="@m.menu_module_icon"></i> <small class="text-muted ms-1">@m.menu_module_icon</small></td>
-                                <td><small class="text-muted">@m.menu_module_notification</small></td>
                                 <td>
                                     @if (m.menu_module_isactive)
                                     {
@@ -167,10 +165,6 @@
                 <input type="text" class="form-control" name="menu_module_icon" id="create-module-icon" required placeholder="e.g. bi bi-door-open-fill">
             </div>
         </div>
-        <div class="mb-3">
-            <label class="form-label">Notification Key</label>
-            <input type="text" class="form-control" name="menu_module_notification" placeholder="e.g. pendingNoti">
-        </div>
     </form>
 </data-modal>
 
@@ -189,16 +183,12 @@
                 <input type="text" class="form-control" name="menu_module_icon" id="edit-module-icon" required>
             </div>
         </div>
-        <div class="row mb-3">
-            <div class="col">
-                <label class="form-label">Sort Order <span class="text-danger">*</span></label>
-                <input type="number" class="form-control" name="menu_module_sort_order" id="edit-module-sort" required>
-            </div>
-            <div class="col">
-                <label class="form-label">Notification Key</label>
-                <input type="text" class="form-control" name="menu_module_notification" id="edit-module-noti">
-            </div>
+        <div class="mb-3">
+            <label class="form-label">Sort Order <span class="text-danger">*</span></label>
+            <input type="number" class="form-control" name="menu_module_sort_order" id="edit-module-sort" required>
         </div>
+        @* module notification key is hidden but preserved on save (do not touch the DB value) *@
+        <input type="hidden" name="menu_module_notification" id="edit-module-noti">
         <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="menu_module_isactive" id="edit-module-active" value="true">
             <label class="form-check-label" for="edit-module-active">Active</label>
@@ -255,7 +245,13 @@
             </div>
             <div class="col">
                 <label class="form-label">Notification Key</label>
-                <input type="text" class="form-control" name="menu_item_notification" placeholder="e.g. pendingBookingNoti">
+                <select class="form-select" name="menu_item_notification">
+                    <option value="">— none —</option>
+                    @foreach (var n in Model.Notifications)
+                    {
+                        <option value="@n.notification_code">@n.notification_code — @n.notification_name</option>
+                    }
+                </select>
             </div>
         </div>
     </form>
@@ -310,7 +306,13 @@
             </div>
             <div class="col">
                 <label class="form-label">Notification Key</label>
-                <input type="text" class="form-control" name="menu_item_notification" id="edit-item-noti">
+                <select class="form-select" name="menu_item_notification" id="edit-item-noti">
+                    <option value="">— none —</option>
+                    @foreach (var n in Model.Notifications)
+                    {
+                        <option value="@n.notification_code">@n.notification_code — @n.notification_name</option>
+                    }
+                </select>
             </div>
         </div>
     </form>
