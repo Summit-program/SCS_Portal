@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -166,6 +166,7 @@ namespace SCS_Portal.Controllers
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
                 ViewData["dept"] = employee.Department.deptName;
+                ViewData["deptCode"] = employee.Department.deptCode;
                 ViewData["position"] = employee.Employee.PositionID;
                 ViewData["group"] = employee.Employee.GroupCode;
 
@@ -241,6 +242,58 @@ namespace SCS_Portal.Controllers
                 })
                 .Where(m => m.Items.Any())
                 .ToList();
+
+            var budgetModule = modules.FirstOrDefault(m => m.Label?.Trim() == "Budget Control");
+            if (budgetModule != null)
+            {
+                var orderedItems = new List<SidebarItemVM>();
+                
+                var deptCode = ViewData["deptCode"] as string;
+                var dept = ViewData["dept"] as string;
+                var isAccounting = (deptCode != null && deptCode.StartsWith("02AF")) || dept == "บัญชีและการเงิน";
+
+                // 1. Summary (Top) - Accounting & Finance only
+                if (isAccounting)
+                {
+                    var summaryItem = budgetModule.Items.FirstOrDefault(i => i.Action == "Summary");
+                    if (summaryItem != null) orderedItems.Add(summaryItem);
+                }
+                
+                // 2. Expenses (Middle)
+                var expensesItem = budgetModule.Items.FirstOrDefault(i => i.Action == "Expense" || i.Action == "Expenses");
+                if (expensesItem != null)
+                {
+                    if (expensesItem.Action == "Expense")
+                    {
+                        expensesItem.Action = "Expenses";
+                    }
+                    orderedItems.Add(expensesItem);
+                }
+                
+                // 3. Account Setup (Bottom) - Accounting & Finance only
+                if (isAccounting)
+                {
+                    var acSetupItem = budgetModule.Items.FirstOrDefault(i =>
+                        i.Action == "GLManagent" || i.Action == "AccountCodeManage");
+                    if (acSetupItem != null)
+                    {
+                        acSetupItem.Action = "AccountCodeManage";
+                        orderedItems.Add(acSetupItem);
+                    }
+                    else
+                    {
+                        orderedItems.Add(new SidebarItemVM
+                        {
+                            Label      = "Account Setup",
+                            Controller = "BudgetControl",
+                            Action     = "AccountCodeManage",
+                            Icon       = "bi bi-gear"
+                        });
+                    }
+                }
+                
+                budgetModule.Items = orderedItems;
+            }
 
             ViewData["SidebarMenu"] = modules;
         }

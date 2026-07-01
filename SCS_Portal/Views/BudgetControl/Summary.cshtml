@@ -1,0 +1,535 @@
+@{
+    ViewData["Title"] = "Summary — Budget Control";
+    var currentYear  = DateTime.Now.Year;
+    var currentMonth = DateTime.Now.Month;
+}
+
+<style>
+    #content { min-width: 0; }
+
+    /* ── Page Header ── */
+    .ac-page-breadcrumb {
+        font-size: 0.80rem; color: #9aabb8; margin-bottom: 4px;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .ac-page-breadcrumb .bc-sep    { color: #d1d9e0; }
+    .ac-page-breadcrumb .bc-active { color: #2563eb; font-weight: 600; }
+
+    /* ── Main Card ── */
+    .ac-card {
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 2px 12px rgba(0,0,0,.07);
+        border: 1px solid #e5eaf2;
+        overflow: hidden;
+    }
+
+    /* ── Card Header ── */
+    .ac-card-header {
+        padding: 20px 24px 16px;
+        border-bottom: 1px solid #eef1f5;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .ac-card-title {
+        font-size: 1.15rem; font-weight: 700; color: #1a2942; margin: 0 0 5px;
+        letter-spacing: -.01em;
+    }
+    .ac-card-sub {
+        font-size: 0.78rem; color: #6b7a8f; margin: 0;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .ac-badge-count {
+        font-size: 0.74rem; font-weight: 700; padding: 2px 9px;
+        background: #eff6ff; color: #2563eb; border-radius: 20px;
+        border: 1px solid #bfdbfe;
+    }
+
+    /* ── Period Pill Selects ── */
+    .period-pill-wrap {
+        display: inline-flex; align-items: center;
+        border: 1px solid #d1d9e0; border-radius: 10px;
+        background: #f7f9fb; overflow: hidden;
+        transition: border-color .15s, box-shadow .15s;
+    }
+    .period-pill-wrap:focus-within {
+        border-color: #4f8ef7; box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+    }
+    .period-pill-icon {
+        padding: 0 8px 0 10px; color: #9aabb8; font-size: 0.82rem;
+        pointer-events: none; display: flex; align-items: center;
+    }
+    .period-select {
+        border: none; background: transparent; outline: none; cursor: pointer;
+        font-size: 0.83rem; font-weight: 600; color: #1a2942;
+        padding: 5px 8px 5px 0;
+        appearance: auto;
+    }
+    .period-select:first-of-type { border-right: 1px solid #e5eaf0; padding-right: 10px; margin-right: 2px; }
+
+    /* ── Action Bar ── */
+    .tbl-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn-export-excel {
+        font-size: 0.82rem; font-weight: 700; padding: 6px 18px;
+        background: #16a34a; color: #fff; border: none; border-radius: 8px;
+        display: flex; align-items: center; gap: 6px;
+        transition: background .15s, box-shadow .15s; cursor: pointer;
+        box-shadow: 0 1px 4px rgba(22,163,74,.25);
+    }
+    .btn-export-excel:hover { background: #15803d; box-shadow: 0 2px 8px rgba(22,163,74,.35); color: #fff; }
+    .btn-export-excel .bi { font-size: 0.90rem; }
+
+    .btn-sync-gl {
+        font-size: 0.82rem; font-weight: 700; padding: 6px 16px;
+        background: #fff; color: #374151;
+        border: 1px solid #d1d9e0; border-radius: 8px;
+        display: flex; align-items: center; gap: 6px;
+        transition: background .15s, border-color .15s; cursor: pointer;
+    }
+    .btn-sync-gl:hover { background: #f3f4f6; border-color: #9ca3af; }
+    .btn-sync-gl .bi { font-size: 0.90rem; }
+    .btn-sync-gl.syncing .bi { animation: spin .8s linear infinite; }
+    @@keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Table ── */
+    #accountCodeTable { border-collapse: collapse; font-size: 0.83rem; width: 100%; }
+
+    #accountCodeTable thead tr th {
+        background: #f8fafc; color: #6b7a8f; font-weight: 600; font-size: 0.75rem;
+        letter-spacing: .03em; text-transform: uppercase;
+        white-space: nowrap; padding: 10px 13px;
+        border-bottom: 2px solid #e5eaf0; border-right: 1px solid #edf1f5;
+        position: sticky; top: 0; z-index: 2;
+    }
+    #accountCodeTable thead th:last-child { border-right: none; }
+
+    #accountCodeTable tbody tr td {
+        padding: 11px 13px; vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f3f6fa;
+    }
+    #accountCodeTable tbody tr td:last-child { border-right: none; }
+    #accountCodeTable tbody tr:hover td { background: #f8faff; }
+    #accountCodeTable tbody tr:last-child td { border-bottom: none; }
+
+    .td-account { font-weight: 700; color: #1a2942; font-size: 0.84rem; letter-spacing: .01em; }
+    .td-desc-en { font-weight: 500; color: #1a2942; line-height: 1.35; }
+    .td-desc-th { font-size: 0.73rem; color: #9aabb8; line-height: 1.35; margin-top: 2px; }
+
+    .val-zero      { color: #c1cbda; }
+    .val-over      { color: #dc2626; font-weight: 600; }
+    .val-ok        { color: #16a34a; font-weight: 600; }
+    .val-budgetrev { color: #2563eb; font-weight: 600; }
+
+    .pct-badge {
+        font-size: 0.75rem; font-weight: 600; color: #6b7a8f;
+        display: inline-block; min-width: 36px; text-align: center;
+    }
+    .pct-over { color: #dc2626; }
+    .pct-ok   { color: #16a34a; }
+
+    /* ── Total Footer Row ── */
+    #accountCodeTfoot tr td {
+        background: #f4f7fb; font-weight: 700; color: #1a2942;
+        border-top: 2px solid #dce3ed; padding: 11px 13px;
+        font-size: 0.84rem;
+    }
+
+    .name-loading { color: #c1cbda; font-style: italic; font-size: 0.78rem; }
+
+    /* ── Search Pill ── */
+    .search-pill-wrap {
+        display: inline-flex; align-items: center;
+        border: 1px solid #d1d9e0; border-radius: 10px;
+        background: #f7f9fb; overflow: hidden;
+        transition: border-color .15s, box-shadow .15s;
+        padding-right: 8px;
+    }
+    .search-pill-wrap:focus-within {
+        border-color: #4f8ef7; box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+    }
+    .search-pill-icon {
+        padding: 0 8px 0 10px; color: #9aabb8; font-size: 0.82rem;
+        pointer-events: none; display: flex; align-items: center;
+    }
+    .search-input {
+        border: none; background: transparent; outline: none;
+        font-size: 0.83rem; font-weight: 600; color: #1a2942;
+        padding: 5px 0;
+        width: 140px;
+        transition: width .2s ease;
+    }
+    .search-input:focus {
+        width: 180px;
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+        <div class="ac-page-breadcrumb">
+            <span>Budget Control</span>
+            <span class="bc-sep">›</span>
+            <span class="bc-active">Summary</span>
+        </div>
+        <h4 class="mb-0 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
+            <i class="bi bi-upc-scan me-2" style="color:#2563eb; font-size:1.2rem;"></i>Summary
+        </h4>
+    </div>
+</div>
+
+<div class="ac-card">
+
+    <div class="ac-card-header">
+        <div>
+            <div class="ac-card-title">Summary Compare Budget and Actual Expenses</div>
+            <div class="ac-card-sub">
+                <span id="hdrCount" class="ac-badge-count">—</span>
+                <span>accounts registered</span>
+            </div>
+        </div>
+        <div class="tbl-actions" id="tableActions" style="display:none">
+            <div class="search-pill-wrap">
+                <span class="search-pill-icon"><i class="bi bi-search"></i></span>
+                <input type="text" id="txtSearchAccount" class="search-input" placeholder="Search Account..." onkeyup="AccountCode.report.onSearchChange()">
+            </div>
+            <div class="period-pill-wrap">
+                <span class="period-pill-icon"><i class="bi bi-calendar3"></i></span>
+                <select id="fMonth" class="period-select" onchange="AccountCode.report.onPeriodChange()">
+                    <option value="0">Total</option>
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        if (m == currentMonth) { <option value="@m" selected>@(new System.Globalization.CultureInfo("en-US").DateTimeFormat.GetAbbreviatedMonthName(m))</option> }
+                        else { <option value="@m">@(new System.Globalization.CultureInfo("en-US").DateTimeFormat.GetAbbreviatedMonthName(m))</option> }
+                    }
+                </select>
+                <select id="fYear" class="period-select" onchange="AccountCode.report.onPeriodChange()">
+                    @for (int y = currentYear + 1; y >= currentYear - 3; y--)
+                    {
+                        if (y == currentYear) { <option value="@y" selected>@y</option> }
+                        else { <option value="@y">@y</option> }
+                    }
+                </select>
+            </div>
+            <button class="btn-sync-gl" id="btnSyncOdoo" onclick="AccountCode.report.syncOdooNames()">
+                <i class="bi bi-arrow-repeat"></i>Sync Odoo
+            </button>
+            <button class="btn-export-excel" id="btnExportExcel" onclick="AccountCode.report.exportExcel()">
+                <i class="bi bi-download"></i>Export Excel
+            </button>
+        </div>
+    </div>
+
+    <div id="loadingState" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-2 text-muted mb-0">Loading account codes…</p>
+    </div>
+
+    <div id="emptyState" class="text-center py-5 text-muted" style="display:none">
+        <i class="bi bi-inbox fs-1 mb-3 d-block opacity-25"></i>
+        <p class="mb-0">No account codes found.</p>
+    </div>
+
+    <div id="tableWrap" style="display:none">
+        <div class="table-responsive" style="max-height: 72vh; overflow: auto;">
+            <table class="table mb-0" id="accountCodeTable">
+                <thead>
+                    <tr>
+                        <th class="text-center" style="width: 88px;">Account Code</th>
+                        <th style="min-width: 210px;">Description</th>
+                        <th id="thBudget" class="text-end" style="min-width: 110px;">Budget</th>
+                        <th id="thBudgetRev" class="text-end th-budgetrev" style="min-width: 110px;">Budget Rev.</th>
+                        <th id="thBgtVsRev" class="text-end" style="min-width: 100px;">Bgt vs Rev</th>
+                        <th class="text-center" style="min-width: 46px;">%</th>
+                        <th id="thActual" class="text-end" style="min-width: 110px;">Actual</th>
+                        <th id="thBgtVsAct" class="text-end" style="min-width: 100px;">Bgt vs Act</th>
+                        <th class="text-center" style="min-width: 46px;">%</th>
+                        <th id="thBgtRevVsAct" class="text-end" style="min-width: 110px;">Bgt rev. vs Act</th>
+                        <th class="text-center" style="min-width: 46px;">%</th>
+                    </tr>
+                </thead>
+                <tbody id="accountCodeTbody"></tbody>
+                <tfoot id="accountCodeTfoot"></tfoot>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+const AccountCode = {
+    state: {
+        rows: [], totals: null,
+        year: @currentYear, month: @currentMonth
+    },
+
+    util: {
+        esc(s) {
+            return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        },
+        num(d) {
+            const n = +d || 0;
+            if (n === 0) return '<span class="val-zero">0.00</span>';
+            return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+        },
+        numRaw(d) {
+            return (+d || 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+        },
+        pct(pct) {
+            const n = +pct || 0;
+            const cls = n === 0 ? '' : (n > 100 ? 'pct-over' : 'pct-ok');
+            return `<span class="pct-badge ${cls}">${n}%</span>`;
+        },
+        diffNum(val) {
+            const n = +val || 0;
+            if (n === 0) return '<span class="val-zero">0.00</span>';
+            return `<span class="${n < 0 ? 'val-over' : 'val-ok'}">${n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
+        }
+    },
+
+    render: {
+        rowHtml(r) {
+            const u = AccountCode.util;
+            return `<tr data-code="${u.esc(r.accountCode)}">
+                <td class="td-account text-center">${u.esc(r.accountCode)}</td>
+                <td>
+                    <div class="td-desc-en name-loading" id="nameEn_${u.esc(r.accountCode)}">Loading…</div>
+                    <div class="td-desc-th name-loading" id="nameTh_${u.esc(r.accountCode)}"></div>
+                </td>
+                <td class="text-end">${u.num(r.budget)}</td>
+                <td class="text-end"><span class="val-budgetrev">${u.numRaw(r.budgetRev)}</span></td>
+                <td class="text-end">${u.diffNum(r.bgtVsRev)}</td>
+                <td class="text-center">${u.pct(r.bgtVsRevPct)}</td>
+                <td class="text-end">${u.num(r.actual)}</td>
+                <td class="text-end">${u.diffNum(r.bgtVsAct)}</td>
+                <td class="text-center">${u.pct(r.bgtVsActPct)}</td>
+                <td class="text-end">${u.diffNum(r.bgtRevVsAct)}</td>
+                <td class="text-center">${u.pct(r.bgtRevVsActPct)}</td>
+            </tr>`;
+        },
+
+        totalsHtml(t) {
+            const u = AccountCode.util;
+            return `<tr>
+                <td></td>
+                <td class="fw-bold">Total</td>
+                <td class="text-end fw-bold">${u.numRaw(t.totalBudget)}</td>
+                <td class="text-end fw-bold val-budgetrev">${u.numRaw(t.totalBudgetRev)}</td>
+                <td class="text-end">${u.diffNum(t.totalBgtVsRev)}</td>
+                <td class="text-center">${u.pct(t.totalBgtVsRevPct)}</td>
+                <td class="text-end fw-bold">${u.numRaw(t.totalActual)}</td>
+                <td class="text-end">${u.diffNum(t.totalBgtVsAct)}</td>
+                <td class="text-center">${u.pct(t.totalBgtVsActPct)}</td>
+                <td class="text-end">${u.diffNum(t.totalBgtRevVsAct)}</td>
+                <td class="text-center">${u.pct(t.totalBgtRevVsActPct)}</td>
+            </tr>`;
+        },
+
+        table(data) {
+            if (!data || !data.rows || data.rows.length === 0) {
+                document.getElementById('loadingState').style.display = 'none';
+                document.getElementById('emptyState').style.display = '';
+                return;
+            }
+            AccountCode.state.rows = data.rows;
+            AccountCode.state.totals = data;
+
+            // Dynamically update column headers based on selected month (Total/Month Mode)
+            const month = AccountCode.state.month;
+            const isTotal = month === 0;
+            document.getElementById('thBudget').textContent = isTotal ? 'Total Budget' : 'Budget';
+            document.getElementById('thBudgetRev').textContent = isTotal ? 'Total Budget Rev.' : 'Budget Rev.';
+            document.getElementById('thBgtVsRev').textContent = isTotal ? 'Total Bgt vs Total Rev' : 'Bgt vs Rev';
+            document.getElementById('thActual').textContent = isTotal ? 'Total Actual' : 'Actual';
+            document.getElementById('thBgtVsAct').textContent = isTotal ? 'Total Bgt vs Total Act' : 'Bgt vs Act';
+            document.getElementById('thBgtRevVsAct').textContent = isTotal ? 'Total Bgt rev. vs Total Act' : 'Bgt rev. vs Act';
+
+            document.getElementById('hdrCount').textContent = data.rows.length;
+            document.getElementById('accountCodeTbody').innerHTML = data.rows.map(r => AccountCode.render.rowHtml(r)).join('');
+            document.getElementById('accountCodeTfoot').innerHTML = AccountCode.render.totalsHtml(data);
+            document.getElementById('loadingState').style.display = 'none';
+            document.getElementById('tableWrap').style.display = '';
+            AccountCode.report.loadDescriptions(data.rows.map(r => r.accountCode));
+            AccountCode.report.onSearchChange();
+        }
+    },
+
+    report: {
+        async load() {
+            try {
+                document.getElementById('loadingState').style.display = '';
+                document.getElementById('tableWrap').style.display = 'none';
+                document.getElementById('emptyState').style.display = 'none';
+
+                const year  = AccountCode.state.year;
+                const month = AccountCode.state.month;
+
+                const resp = await fetch(`/api/budget/account-codes?year=${year}&month=${month}`);
+                const data = await resp.json();
+                AccountCode.render.table(data);
+                document.getElementById('tableActions').style.display = '';
+            } catch (err) {
+                document.getElementById('loadingState').style.display = 'none';
+                document.getElementById('emptyState').style.display = '';
+                console.error(err);
+            }
+        },
+
+        onPeriodChange() {
+            AccountCode.state.month = +document.getElementById('fMonth').value;
+            AccountCode.state.year  = +document.getElementById('fYear').value;
+            AccountCode.report.load();
+        },
+
+        onSearchChange() {
+            const query = (document.getElementById('txtSearchAccount')?.value || '').toLowerCase().trim();
+            const tbody = document.getElementById('accountCodeTbody');
+            if (!tbody) return;
+            const rows = tbody.querySelectorAll('tr');
+            let visibleCount = 0;
+            rows.forEach(tr => {
+                const code = tr.getAttribute('data-code') || '';
+                const nameEnEl = tr.querySelector('.td-desc-en');
+                const nameThEl = tr.querySelector('.td-desc-th');
+                const nameEn = nameEnEl ? nameEnEl.textContent : '';
+                const nameTh = nameThEl ? nameThEl.textContent : '';
+                
+                const match = code.toLowerCase().includes(query) ||
+                              nameEn.toLowerCase().includes(query) ||
+                              nameTh.toLowerCase().includes(query);
+                              
+                tr.style.display = match ? '' : 'none';
+                if (match) visibleCount++;
+            });
+            
+            const totalCount = AccountCode.state.rows.length;
+            document.getElementById('hdrCount').textContent = query ? `${visibleCount} / ${totalCount}` : totalCount;
+        },
+
+        async loadDescriptions(codes) {
+            const missingCodes = [];
+            const results = {};
+
+            for (const code of codes) {
+                const name = sessionStorage.getItem(`GlDescEn_${code}`);
+                const nameTh = sessionStorage.getItem(`GlDescTh_${code}`);
+                if (name !== null && nameTh !== null) {
+                    results[code] = { name, nameTh };
+                } else {
+                    missingCodes.push(code);
+                }
+            }
+
+            if (missingCodes.length > 0) {
+                try {
+                    const resp = await fetch('/api/budget/account-descriptions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(missingCodes)
+                    });
+                    if (resp.ok) {
+                        const batchData = await resp.json();
+                        for (const code of missingCodes) {
+                            const desc = batchData[code] || { name: code, nameTh: '' };
+                            const name = desc.name || code;
+                            const nameTh = desc.nameTh || '';
+                            sessionStorage.setItem(`GlDescEn_${code}`, name);
+                            sessionStorage.setItem(`GlDescTh_${code}`, nameTh);
+                            results[code] = { name, nameTh };
+                        }
+                    }
+                } catch (err) {
+                    console.error("Failed to batch fetch account descriptions:", err);
+                }
+            }
+
+            for (const code of codes) {
+                const desc = results[code] || { name: code, nameTh: '' };
+                const enEl = document.getElementById(`nameEn_${code}`);
+                const thEl = document.getElementById(`nameTh_${code}`);
+
+                if (enEl) {
+                    enEl.classList.remove('name-loading');
+                    enEl.className = 'td-desc-en';
+                    enEl.textContent = desc.name;
+                }
+                if (thEl) {
+                    thEl.classList.remove('name-loading');
+                    thEl.className = 'td-desc-th';
+                    thEl.textContent = desc.nameTh;
+                }
+            }
+            AccountCode.report.onSearchChange();
+        },
+
+        async syncOdooNames() {
+            const btn = document.getElementById('btnSyncOdoo');
+            if (!btn) return;
+            btn.classList.add('syncing');
+            btn.disabled = true;
+            const orig = btn.innerHTML;
+            btn.innerHTML = `<i class="bi bi-arrow-repeat"></i>Syncing…`;
+
+            try {
+                const codes = AccountCode.state.rows.map(r => r.accountCode);
+                if (codes.length > 0) {
+                    const resp = await fetch('/api/budget/account-descriptions?forceRefresh=true', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(codes)
+                    });
+                    if (resp.ok) {
+                        const batchData = await resp.json();
+                        for (const code of codes) {
+                            const desc = batchData[code] || { name: code, nameTh: '' };
+                            const name = desc.name || code;
+                            const nameTh = desc.nameTh || '';
+                            sessionStorage.setItem(`GlDescEn_${code}`, name);
+                            sessionStorage.setItem(`GlDescTh_${code}`, nameTh);
+                            
+                            // Immediately update DOM
+                            const enEl = document.getElementById(`nameEn_${code}`);
+                            const thEl = document.getElementById(`nameTh_${code}`);
+                            if (enEl) { enEl.textContent = name; }
+                            if (thEl) { thEl.textContent = nameTh; }
+                        }
+                        AccountCode.report.onSearchChange();
+                    }
+                }
+            } catch (err) {
+                alert('Connection error during sync');
+            } finally {
+                btn.classList.remove('syncing');
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        },
+
+        exportExcel() {
+            const rows = AccountCode.state.rows;
+            const t    = AccountCode.state.totals;
+            if (!rows || rows.length === 0) return;
+            const esc = v => `"${String(v??'').replace(/"/g,'""')}"`;
+            const n   = v => (+v||0).toFixed(2);
+            const hdrs = ['Account','Description','Budget','Budget Rev.','Bgt vs Rev','%','Actual','Bgt vs Act','%','Bgt rev. vs Act','%'];
+            const lines = [hdrs.map(esc).join(',')];
+            rows.forEach(r => {
+                const nameEn = sessionStorage.getItem(`GlDescEn_${r.accountCode}`) || r.accountCode;
+                lines.push([r.accountCode, nameEn, n(r.budget), n(r.budgetRev), n(r.bgtVsRev), r.bgtVsRevPct+'%', n(r.actual), n(r.bgtVsAct), r.bgtVsActPct+'%', n(r.bgtRevVsAct), r.bgtRevVsActPct+'%'].map(esc).join(','));
+            });
+            lines.push(['','Total', n(t.totalBudget), n(t.totalBudgetRev), n(t.totalBgtVsRev), t.totalBgtVsRevPct+'%', n(t.totalActual), n(t.totalBgtVsAct), t.totalBgtVsActPct+'%', n(t.totalBgtRevVsAct), t.totalBgtRevVsActPct+'%'].map(esc).join(','));
+            const blob = new Blob(['\uFEFF'+lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
+            const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `Account_Codes_${AccountCode.state.year}_${String(AccountCode.state.month).padStart(2,'0')}.csv` });
+            a.click(); URL.revokeObjectURL(a.href);
+        }
+    },
+
+    init() {
+        AccountCode.report.load();
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => AccountCode.init());
+</script>

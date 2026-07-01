@@ -1,0 +1,1099 @@
+@{
+    ViewData["Title"] = "Expenses — Budget Control";
+    var currentYear = DateTime.Now.Year;
+    var currentMonth = DateTime.Now.Month;
+    var userDeptName = ViewData["dept"] as string ?? "";
+    var userDeptCode = ViewData["deptCode"] as string ?? "";
+    var isAccounting = userDeptCode.StartsWith("02AF") || userDeptName == "บัญชีและการเงิน";
+}
+
+<style>
+    #content { min-width: 0; }
+
+    .exp-page-breadcrumb {
+        font-size: 0.80rem;
+        color: #9aabb8;
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .exp-page-breadcrumb .bc-sep { color: #d1d9e0; }
+    .exp-page-breadcrumb .bc-active { color: #2563eb; font-weight: 600; }
+
+    .exp-card {
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 2px 12px rgba(0,0,0,.07);
+        border: 1px solid #e5eaf2;
+        overflow: hidden;
+    }
+
+    .exp-card-header {
+        padding: 20px 24px 16px;
+        border-bottom: 1px solid #eef1f5;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .exp-card-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #1a2942;
+        margin: 0 0 5px;
+        letter-spacing: -.01em;
+    }
+
+    .exp-card-sub {
+        font-size: 0.78rem;
+        color: #6b7a8f;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0;
+    }
+
+    .exp-card-sub .sub-sep {
+        margin: 0 6px;
+        color: #c1cbda;
+    }
+
+    .exp-card-sub .sync-dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #22c55e;
+        margin-right: 5px;
+        vertical-align: middle;
+        box-shadow: 0 0 0 2px rgba(34,197,94,.2);
+    }
+
+    .period-pill-wrap {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid #d1d9e0;
+        border-radius: 10px;
+        background: #f7f9fb;
+        overflow: hidden;
+        transition: border-color .15s, box-shadow .15s;
+    }
+
+    .period-pill-wrap:focus-within {
+        border-color: #4f8ef7;
+        box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+    }
+
+    .period-pill-icon {
+        padding: 0 8px 0 10px;
+        color: #9aabb8;
+        font-size: 0.82rem;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+    }
+
+    .period-select {
+        border: none;
+        background: transparent;
+        outline: none;
+        cursor: pointer;
+        font-size: 0.83rem;
+        font-weight: 600;
+        color: #1a2942;
+        padding: 5px 8px 5px 0;
+        appearance: auto;
+    }
+
+    .period-select:first-of-type {
+        border-right: 1px solid #e5eaf0;
+        padding-right: 10px;
+        margin-right: 2px;
+    }
+
+    .tbl-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .btn-revise {
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 6px 16px;
+        background: #fff;
+        color: #374151;
+        border: 1px solid #d1d9e0;
+        border-radius: 8px;
+        transition: background .15s, border-color .15s;
+        cursor: pointer;
+    }
+
+    .btn-revise:hover {
+        background: #f3f4f6;
+        border-color: #9ca3af;
+    }
+
+    .btn-export-excel {
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 6px 18px;
+        background: #16a34a;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: background .15s, box-shadow .15s;
+        cursor: pointer;
+        box-shadow: 0 1px 4px rgba(22,163,74,.25);
+    }
+
+    .btn-export-excel:hover {
+        background: #15803d;
+        box-shadow: 0 2px 8px rgba(22,163,74,.35);
+        color: #fff;
+    }
+
+    .btn-export-excel .bi { font-size: 0.90rem; }
+
+    .btn-freeze {
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 6px 18px;
+        background: #d97706;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: background .15s, box-shadow .15s;
+        cursor: pointer;
+        box-shadow: 0 1px 4px rgba(217,119,6,.30);
+    }
+
+    .btn-freeze:hover {
+        background: #b45309;
+        box-shadow: 0 2px 8px rgba(217,119,6,.40);
+        color: #fff;
+    }
+
+    .btn-freeze .bi { font-size: 0.90rem; }
+
+    .btn-sync-gl {
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 6px 16px;
+        background: #fff;
+        color: #374151;
+        border: 1px solid #d1d9e0;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: background .15s, border-color .15s;
+        cursor: pointer;
+    }
+
+    .btn-sync-gl:hover {
+        background: #f3f4f6;
+        border-color: #9ca3af;
+    }
+
+    .btn-sync-gl .bi { font-size: 0.90rem; }
+    .btn-sync-gl.syncing .bi { animation: spin .8s linear infinite; }
+
+    @@keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    #expensesTable {
+        border-collapse: collapse;
+        font-size: 0.83rem;
+        width: 100%;
+    }
+
+    #expensesTable thead tr th {
+        background: #f8fafc;
+        color: #6b7a8f;
+        font-weight: 600;
+        font-size: 0.75rem;
+        letter-spacing: .03em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        padding: 10px 13px;
+        border-bottom: 2px solid #e5eaf0;
+        border-right: 1px solid #edf1f5;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+
+    #expensesTable thead th.th-budgetrev {
+        color: #2563eb;
+        font-weight: 700;
+    }
+
+    #expensesTable thead th:last-child { border-right: none; }
+
+    #expensesTable tbody tr td {
+        padding: 11px 13px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        border-right: 1px solid #f3f6fa;
+    }
+
+    #expensesTable tbody tr td:last-child { border-right: none; }
+    #expensesTable tbody tr:hover td { background: #f8faff; }
+    #expensesTable tbody tr:last-child td { border-bottom: none; }
+
+    .td-account {
+        font-weight: 700;
+        color: #1a2942;
+        font-size: 0.84rem;
+        letter-spacing: .01em;
+    }
+
+    .td-desc-en {
+        font-weight: 500;
+        color: #1a2942;
+        line-height: 1.35;
+    }
+
+    .td-desc-th {
+        font-size: 0.73rem;
+        color: #9aabb8;
+        line-height: 1.35;
+        margin-top: 2px;
+    }
+
+    .val-zero { color: #c1cbda; }
+    .val-over { color: #dc2626; font-weight: 600; }
+    .val-ok { color: #16a34a; font-weight: 600; }
+    .val-budgetrev { color: #2563eb; font-weight: 600; }
+
+    .pct-badge {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #6b7a8f;
+        display: inline-block;
+        min-width: 36px;
+        text-align: center;
+    }
+
+    .pct-over { color: #dc2626; }
+    .pct-ok { color: #16a34a; }
+
+    #expensesTfoot tr td {
+        background: #f4f7fb;
+        font-weight: 700;
+        color: #1a2942;
+        border-top: 2px solid #dce3ed;
+        padding: 11px 13px;
+        font-size: 0.84rem;
+    }
+
+    .comment-cell {
+        min-width: 160px;
+        max-width: 240px;
+        cursor: text;
+    }
+
+    .comment-display {
+        min-height: 20px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        padding: 3px 5px;
+        border-radius: 5px;
+        border: 1px solid transparent;
+        font-size: 0.80rem;
+        transition: border-color .12s, background .12s;
+    }
+
+    .comment-display:hover {
+        border-color: #2563eb;
+        background: #edf4ff;
+    }
+
+    .comment-display.empty {
+        color: #c1cbda;
+        font-style: italic;
+    }
+
+    .comment-textarea {
+        width: 100%;
+        min-height: 52px;
+        font-size: 0.80rem;
+        resize: vertical;
+        border: 1px solid #2563eb;
+        border-radius: 5px;
+        padding: 4px 6px;
+        outline: none;
+    }
+
+    .saving-spinner {
+        display: none;
+        width: 13px;
+        height: 13px;
+    }
+
+    .exp-info-footer {
+        padding: 10px 24px;
+        background: #fffbeb;
+        border-top: 1px solid #fde68a;
+        border-radius: 0 0 14px 14px;
+        font-size: 0.79rem;
+        color: #92400e;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .dept-badge {
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 6px 14px;
+        background: #eff6ff;
+        color: #1e40af;
+        border: 1px solid #bfdbfe;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+        <div class="exp-page-breadcrumb">
+            <span>Budget Control</span>
+            <span class="bc-sep">›</span>
+            <span class="bc-active">Expenses</span>
+        </div>
+        <h4 class="mb-0 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
+            <i class="bi bi-folder2-open me-2" style="color:#2563eb; font-size:1.2rem;"></i>Expenses
+        </h4>
+    </div>
+</div>
+
+<div class="exp-card">
+    <div class="exp-card-header">
+        <div>
+            <div class="exp-card-title">
+                Compare Budget and Actual Expenses of <span id="hdrYear">@currentYear</span>
+            </div>
+            <div class="exp-card-sub">
+                <span id="hdrDept">—</span>
+                <span class="sub-sep">·</span>
+                <span id="hdrMonthLabel">—</span>
+                <span class="sub-sep">·</span>
+                Unit: Baht
+                <span class="sub-sep">·</span>
+                <span class="sync-dot"></span><span id="hdrSync">Loading…</span>
+            </div>
+        </div>
+
+        <div class="tbl-actions" id="tableActions" style="display:none">
+            @if (isAccounting)
+            {
+                var depts = ViewData["deptList"] as IEnumerable<SCS_Portal.Models.TigerEHR.PNM_DeptModel>
+                    ?? Enumerable.Empty<SCS_Portal.Models.TigerEHR.PNM_DeptModel>();
+
+                <select id="fDept" class="period-select" onchange="BudgetExpenses.report.load()">
+                    @foreach (var d in depts)
+                    {
+                        if (d.deptCode == userDeptCode)
+                        {
+                            <option value="@d.deptCode" selected>@d.deptName</option>
+                        }
+                        else
+                        {
+                            <option value="@d.deptCode">@d.deptName</option>
+                        }
+                    }
+                </select>
+            }
+            else
+            {
+                <span class="dept-badge">@userDeptName</span>
+            }
+
+            <div class="period-pill-wrap">
+                <span class="period-pill-icon"><i class="bi bi-calendar3"></i></span>
+                <select id="fMonth" class="period-select" onchange="BudgetExpenses.report.onPeriodChange()">
+                    <option value="0">Full Year</option>
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        if (m == currentMonth)
+                        {
+                            <option value="@m" selected>@(new System.Globalization.CultureInfo("en-US").DateTimeFormat.GetAbbreviatedMonthName(m))</option>
+                        }
+                        else
+                        {
+                            <option value="@m">@(new System.Globalization.CultureInfo("en-US").DateTimeFormat.GetAbbreviatedMonthName(m))</option>
+                        }
+                    }
+                </select>
+                <select id="fYear" class="period-select" onchange="BudgetExpenses.report.onPeriodChange()">
+                    @for (int y = currentYear + 1; y >= currentYear - 3; y--)
+                    {
+                        if (y == currentYear)
+                        {
+                            <option value="@y" selected>@y</option>
+                        }
+                        else
+                        {
+                            <option value="@y">@y</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <button class="btn-revise" id="btnRevise" onclick="BudgetExpenses.report.toggleRevise()">Edit / Revise</button>
+
+            <button class="btn btn-sm btn-success px-3" id="btnSaveRevise" onclick="BudgetExpenses.report.saveRevisions()" style="display:none">
+                <i class="bi bi-check-circle me-1"></i>Save
+            </button>
+
+            <button class="btn btn-sm btn-outline-danger px-3" id="btnCancelRevise" onclick="BudgetExpenses.report.cancelRevise()" style="display:none">
+                <i class="bi bi-x-circle me-1"></i>Cancel
+            </button>
+
+            @if (isAccounting)
+            {
+                <button class="btn-sync-gl" id="btnSyncGl" onclick="BudgetExpenses.report.syncGlAccounts()" style="display:none">
+                    <i class="bi bi-arrow-repeat"></i>Sync GL
+                </button>
+
+                <button class="btn-freeze" id="btnFreeze" onclick="BudgetExpenses.report.freezeMonth()" style="display:none">
+                    <i class="bi bi-lock-fill"></i>Freeze
+                </button>
+            }
+
+            <button class="btn-export-excel" id="btnExportExcel" onclick="BudgetExpenses.report.exportExcel()">
+                <i class="bi bi-download"></i>Export Excel
+            </button>
+        </div>
+    </div>
+
+    <div id="loadingState" class="text-center py-5" style="display:none">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-2 text-muted mb-0">Loading expense data…</p>
+    </div>
+
+    <div id="emptyState" class="text-center py-5 text-muted" style="display:none">
+        <i class="bi bi-inbox fs-1 mb-3 d-block opacity-25"></i>
+        <p class="mb-0">No expense records found for the selected period.</p>
+    </div>
+
+    <div id="tableWrap" style="display:none">
+        <div class="table-responsive" style="max-height: 68vh; overflow: auto;">
+            <table class="table mb-0" id="expensesTable">
+                <thead>
+                    <tr>
+                        <th style="width:88px">Account Code</th>
+                        <th style="min-width:210px">Description</th>
+                        <th class="text-end" style="min-width:110px">Budget</th>
+                        <th class="text-end th-budgetrev" style="min-width:110px">Budget Rev.</th>
+                        <th class="text-end" style="min-width:100px">Bgt vs Rev</th>
+                        <th class="text-center" style="min-width:46px">%</th>
+                        <th class="text-end" style="min-width:110px">Actual</th>
+                        <th class="text-end" style="min-width:100px">Bgt vs Act</th>
+                        <th class="text-center" style="min-width:46px">%</th>
+                        <th class="text-end" style="min-width:110px">Bgt rev. vs Act</th>
+                        <th class="text-center" style="min-width:46px">%</th>
+                        <th style="min-width:160px">Comment</th>
+                    </tr>
+                </thead>
+                <tbody id="expensesTbody"></tbody>
+                <tfoot id="expensesTfoot"></tfoot>
+            </table>
+        </div>
+
+        <div class="exp-info-footer" id="expInfoFooter" style="display:none">
+            <i class="bi bi-info-circle-fill"></i>
+            <span id="footerMsg"></span>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+    <script>
+        const USER_DEPT_CODE = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(userDeptCode));
+        const USER_DEPT_NAME = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(userDeptName));
+        const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
+        const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+        const BudgetExpenses = {
+            state: {
+                rows: [],
+                totals: null,
+                year: @currentYear,
+                month: @currentMonth,
+                isRevising: false,
+                viewMode: 'grid',
+                token: document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    ?? document.querySelector('meta[name="antiforgery-token"]')?.content
+                    ?? ''
+            },
+
+            util: {
+                esc(s) {
+                    return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+                },
+
+                num(d) {
+                    const n = +d || 0;
+                    if (n === 0) return '<span class="val-zero">0.00</span>';
+                    return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                },
+
+                numRaw(d) {
+                    return (+d || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                },
+
+                pct(pct) {
+                    const n = +pct || 0;
+                    const cls = n === 0 ? '' : (n > 100 ? 'pct-over' : 'pct-ok');
+                    return `<span class="pct-badge ${cls}">${n}%</span>`;
+                },
+
+                diffNum(val) {
+                    const n = +val || 0;
+                    if (n === 0) return '<span class="val-zero">0.00</span>';
+                    return `<span class="${n < 0 ? 'val-over' : 'val-ok'}">${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
+                }
+            },
+
+            render: {
+                rowHtml(r) {
+                    const u = BudgetExpenses.util;
+
+                    const commentHtml = r.isFrozen
+                        ? `<span class="comment-display${!r.comment ? ' empty' : ''}">${u.esc(r.comment || '–')}</span>`
+                        : `<div class="comment-cell" onclick="BudgetExpenses.comment.startEdit(this,${r.expenseId})">
+                               <span class="comment-display${!r.comment ? ' empty' : ''}" id="cmtDisplay_${r.expenseId}">${u.esc(r.comment || 'Click to add…')}</span>
+                               <div id="cmtSpinner_${r.expenseId}" style="display:none!important" class="d-flex align-items-center gap-1 mt-1">
+                                   <div class="spinner-border saving-spinner text-primary" role="status"></div>
+                                   <small class="text-muted">Saving…</small>
+                               </div>
+                           </div>`;
+
+                    return `<tr data-expense-id="${r.expenseId}">
+                        <td class="td-account">${u.esc(r.accountCode)}</td>
+                        <td>
+                            <div class="td-desc-en" id="desc_en_${u.esc(r.accountCode)}">${u.esc(r.accountDescription || r.accountCode)}</div>
+                            <div class="td-desc-th" id="desc_th_${u.esc(r.accountCode)}">${u.esc(r.accountDescriptionTh || '')}</div>
+                        </td>
+                        <td class="text-end">${u.num(r.budget)}</td>
+                        <td class="text-end" id="rev_td_${r.expenseId}"><span class="val-budgetrev">${u.numRaw(r.budgetRev)}</span></td>
+                        <td class="text-end">${u.diffNum(r.bgtVsRev)}</td>
+                        <td class="text-center">${u.pct(r.bgtVsRevPct)}</td>
+                        <td class="text-end">${u.num(r.actual)}</td>
+                        <td class="text-end">${u.diffNum(r.bgtVsAct)}</td>
+                        <td class="text-center">${u.pct(r.bgtVsActPct)}</td>
+                        <td class="text-end">${u.diffNum(r.bgtRevVsAct)}</td>
+                        <td class="text-center">${u.pct(r.bgtRevVsActPct)}</td>
+                        <td>${commentHtml}</td>
+                    </tr>`;
+                },
+
+                totalsHtml(t) {
+                    const u = BudgetExpenses.util;
+
+                    return `<tr>
+                        <td colspan="2" class="fw-bold">Total</td>
+                        <td class="text-end fw-bold">${u.numRaw(t.totalBudget)}</td>
+                        <td class="text-end fw-bold val-budgetrev">${u.numRaw(t.totalBudgetRev)}</td>
+                        <td class="text-end">${u.diffNum(t.totalBgtVsRev)}</td>
+                        <td class="text-center">${u.pct(t.totalBgtVsRevPct)}</td>
+                        <td class="text-end fw-bold">${u.numRaw(t.totalActual)}</td>
+                        <td class="text-end">${u.diffNum(t.totalBgtVsAct)}</td>
+                        <td class="text-center">${u.pct(t.totalBgtVsActPct)}</td>
+                        <td class="text-end">${u.diffNum(t.totalBgtRevVsAct)}</td>
+                        <td class="text-center">${u.pct(t.totalBgtRevVsActPct)}</td>
+                        <td></td>
+                    </tr>`;
+                },
+
+                table(data) {
+                    BudgetExpenses.state.rows = data.rows ?? [];
+                    BudgetExpenses.state.totals = data;
+
+                    if (!data.rows || data.rows.length === 0) {
+                        BudgetExpenses.ui.show('empty');
+                        return;
+                    }
+
+                    document.getElementById('expensesTbody').innerHTML = data.rows.map(r => BudgetExpenses.render.rowHtml(r)).join('');
+                    document.getElementById('expensesTfoot').innerHTML = BudgetExpenses.render.totalsHtml(data);
+
+                    BudgetExpenses.ui.show('table');
+
+                    document.getElementById('expensesTbody')
+                        .querySelectorAll('[data-bs-toggle="tooltip"]')
+                        .forEach(el => new bootstrap.Tooltip(el, { html: true }));
+                }
+            },
+
+            report: {
+                async load() {
+                    BudgetExpenses.ui.show('loading');
+
+                    const year = BudgetExpenses.state.year;
+                    const month = BudgetExpenses.state.month;
+
+                    document.getElementById('hdrYear').textContent = year;
+                    document.getElementById('hdrMonthLabel').textContent = month === 0
+                        ? `Full Year ${year}`
+                        : `${MONTH_NAMES[month - 1]} ${year}`;
+                    document.getElementById('hdrSync').textContent = 'Syncing…';
+
+                    try {
+                        const dept = IS_ACCOUNTING
+                            ? (document.getElementById('fDept')?.value ?? '')
+                            : USER_DEPT_CODE;
+
+                        const resp = await fetch(`/api/budget/expenses-table?Year=${year}&Month=${month}&DeptCode=${encodeURIComponent(dept)}`);
+                        const data = await resp.json();
+
+                        const hdrDept = document.getElementById('hdrDept');
+
+                        if (hdrDept) {
+                            if (IS_ACCOUNTING) {
+                                const sel = document.getElementById('fDept');
+                                hdrDept.textContent = sel ? sel.options[sel.selectedIndex].text : '';
+                            } else {
+                                hdrDept.textContent = USER_DEPT_NAME;
+                            }
+                        }
+
+                        document.getElementById('hdrSync').textContent = `Actuals synced from Odoo · ${new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+
+                        BudgetExpenses.render.table(data);
+                        BudgetExpenses.report.loadDescriptions(data.rows ?? []);
+
+                        if (data.rows && data.rows.length > 0) {
+                            const anyUnfrozen = data.rows.some(r => !r.isFrozen);
+
+                            document.getElementById('tableActions').style.display = '';
+                            document.getElementById('btnRevise').style.display = anyUnfrozen ? '' : 'none';
+                            document.getElementById('btnExportExcel').style.display = '';
+
+                            if (document.getElementById('btnFreeze')) {
+                                document.getElementById('btnFreeze').style.display = anyUnfrozen ? '' : 'none';
+                            }
+
+                            if (document.getElementById('btnSyncGl')) {
+                                document.getElementById('btnSyncGl').style.display = '';
+                            }
+
+                            const role = IS_ACCOUNTING ? 'บัญชีและการเงิน' : 'Department Head';
+
+                            document.getElementById('footerMsg').innerHTML = IS_ACCOUNTING
+                                ? `You are viewing as <strong>${role}</strong> — full access including Freeze.`
+                                : `You are viewing as <strong>${role}</strong> — read-only access to your department's budget. Editing &amp; revisions are available to Finance / Accounting.`;
+
+                            document.getElementById('expInfoFooter').style.display = '';
+                        } else {
+                            document.getElementById('tableActions').style.display = '';
+                            document.getElementById('btnRevise').style.display = 'none';
+                            document.getElementById('btnExportExcel').style.display = 'none';
+
+                            if (document.getElementById('btnFreeze')) {
+                                document.getElementById('btnFreeze').style.display = 'none';
+                            }
+
+                            if (document.getElementById('btnSyncGl')) {
+                                document.getElementById('btnSyncGl').style.display = 'none';
+                            }
+
+                            document.getElementById('expInfoFooter').style.display = 'none';
+                        }
+                    } catch (err) {
+                        BudgetExpenses.ui.show('empty');
+                        console.error(err);
+                    }
+                },
+
+                onPeriodChange() {
+                    BudgetExpenses.state.month = +document.getElementById('fMonth').value;
+                    BudgetExpenses.state.year = +document.getElementById('fYear').value;
+
+                    const m = BudgetExpenses.state.month;
+
+                    document.getElementById('hdrMonthLabel').textContent = m === 0
+                        ? `Full Year ${BudgetExpenses.state.year}`
+                        : `${MONTH_NAMES[m - 1]} ${BudgetExpenses.state.year}`;
+
+                    BudgetExpenses.report.load();
+                },
+
+                toggleRevise() {
+                    BudgetExpenses.state.isRevising = true;
+
+                    document.getElementById('btnRevise').style.display = 'none';
+                    document.getElementById('btnSaveRevise').style.display = '';
+                    document.getElementById('btnCancelRevise').style.display = '';
+                    document.getElementById('fMonth').disabled = true;
+                    document.getElementById('fYear').disabled = true;
+
+                    if (document.getElementById('btnFreeze')) {
+                        document.getElementById('btnFreeze').style.display = 'none';
+                    }
+
+                    BudgetExpenses.state.rows.forEach(r => {
+                        if ((r.deptCode === USER_DEPT_CODE || IS_ACCOUNTING) && !r.isFrozen) {
+                            const td = document.getElementById(`rev_td_${r.expenseId}`);
+
+                            if (td) {
+                                td.innerHTML = `<input type="number" class="form-control form-control-sm text-end input-revise" data-id="${r.expenseId}" value="${r.budgetRev}" step="0.01" style="min-width:90px">`;
+                            }
+                        }
+                    });
+                },
+
+                cancelRevise() {
+                    BudgetExpenses.state.isRevising = false;
+
+                    document.getElementById('btnRevise').style.display = '';
+                    document.getElementById('btnSaveRevise').style.display = 'none';
+                    document.getElementById('btnCancelRevise').style.display = 'none';
+                    document.getElementById('fMonth').disabled = false;
+                    document.getElementById('fYear').disabled = false;
+
+                    if (document.getElementById('btnFreeze')) {
+                        document.getElementById('btnFreeze').style.display = '';
+                    }
+
+                    BudgetExpenses.render.table(BudgetExpenses.state.totals);
+                },
+
+                async saveRevisions() {
+                    const inputs = document.querySelectorAll('.input-revise');
+                    const revisions = {};
+
+                    inputs.forEach(inp => {
+                        revisions[inp.dataset.id] = parseFloat(inp.value) || 0;
+                    });
+
+                    if (Object.keys(revisions).length === 0) {
+                        BudgetExpenses.report.cancelRevise();
+                        return;
+                    }
+
+                    const btn = document.getElementById('btnSaveRevise');
+                    const orig = btn.innerHTML;
+
+                    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Saving...`;
+                    btn.disabled = true;
+
+                    try {
+                        const resp = await fetch('/api/budget/save-revisions', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': BudgetExpenses.state.token
+                            },
+                            body: JSON.stringify({ Revisions: revisions })
+                        });
+
+                        const res = await resp.json();
+
+                        if (res.success) {
+                            BudgetExpenses.state.isRevising = false;
+                            document.getElementById('btnRevise').style.display = '';
+                            document.getElementById('btnSaveRevise').style.display = 'none';
+                            document.getElementById('btnCancelRevise').style.display = 'none';
+                            document.getElementById('fMonth').disabled = false;
+                            document.getElementById('fYear').disabled = false;
+
+                            await BudgetExpenses.report.load();
+                        } else {
+                            alert('Error: ' + res.message);
+                        }
+                    } catch {
+                        alert('Connection error');
+                    } finally {
+                        btn.innerHTML = orig;
+                        btn.disabled = false;
+                    }
+                },
+
+                async syncGlAccounts() {
+                    const btn = document.getElementById('btnSyncGl');
+
+                    if (!btn) return;
+
+                    btn.classList.add('syncing');
+                    btn.disabled = true;
+
+                    const orig = btn.innerHTML;
+
+                    btn.innerHTML = `<i class="bi bi-arrow-repeat"></i>Syncing…`;
+
+                    try {
+                        const resp = await fetch('/api/odoo/sync-gl-accounts', {
+                            method: 'POST',
+                            headers: {
+                                'RequestVerificationToken': BudgetExpenses.state.token
+                            }
+                        });
+
+                        const res = await resp.json();
+
+                        if (res.success) {
+                            await BudgetExpenses.report.load();
+                        } else {
+                            alert('Sync failed: ' + res.message);
+                        }
+                    } catch {
+                        alert('Connection error during sync.');
+                    } finally {
+                        btn.classList.remove('syncing');
+                        btn.disabled = false;
+                        btn.innerHTML = orig;
+                    }
+                },
+
+                async freezeMonth() {
+                    if (!confirm(`Freeze budget for ${BudgetExpenses.state.year}-${BudgetExpenses.state.month}?\nThis action cannot be undone.`)) return;
+
+                    const btn = document.getElementById('btnFreeze');
+                    const orig = btn.innerHTML;
+
+                    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Freezing...`;
+                    btn.disabled = true;
+
+                    try {
+                        const resp = await fetch('/api/budget/freeze', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': BudgetExpenses.state.token
+                            },
+                            body: JSON.stringify({
+                                Year: BudgetExpenses.state.year,
+                                Month: BudgetExpenses.state.month
+                            })
+                        });
+
+                        const res = await resp.json();
+
+                        if (res.success) {
+                            alert('Month frozen successfully.');
+                            await BudgetExpenses.report.load();
+                        } else {
+                            alert('Error: ' + res.message);
+                        }
+                    } catch {
+                        alert('Connection error');
+                    } finally {
+                        btn.innerHTML = orig;
+                        btn.disabled = false;
+                    }
+                },
+
+                async loadDescriptions(rows) {
+                    const codes = [...new Set(rows.map(r => r.accountCode).filter(Boolean))];
+
+                    if (codes.length === 0) return;
+
+                    try {
+                        const query = codes
+                            .map(code => `codes=${encodeURIComponent(code)}`)
+                            .join('&');
+
+                        const resp = await fetch(`/api/odoo/account-names?${query}`);
+
+                        if (!resp.ok) throw new Error();
+
+                        const json = await resp.json();
+
+                        for (const code of codes) {
+                            const item = json[code];
+
+                            document.querySelectorAll(`#desc_en_${CSS.escape(code)}`).forEach(el => {
+                                el.textContent = item?.name ?? code;
+                            });
+
+                            document.querySelectorAll(`#desc_th_${CSS.escape(code)}`).forEach(el => {
+                                el.textContent = item?.nameTh ?? '';
+                            });
+                        }
+                    } catch {
+                        for (const code of codes) {
+                            document.querySelectorAll(`#desc_en_${CSS.escape(code)}`).forEach(el => {
+                                el.textContent = code;
+                            });
+                        }
+                    }
+                },
+
+                exportExcel() {
+                    const rows = BudgetExpenses.state.rows;
+                    const t = BudgetExpenses.state.totals;
+
+                    if (!rows || rows.length === 0) return;
+
+                    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                    const n = v => (+v || 0).toFixed(2);
+                    const hdrs = ['Account', 'Description', 'Budget', 'Budget Rev.', 'Bgt vs Rev', '%', 'Actual', 'Bgt vs Act', '%', 'Bgt rev. vs Act', '%', 'Comment'];
+                    const lines = [hdrs.map(esc).join(',')];
+
+                    rows.forEach(r => {
+                        lines.push([
+                            r.accountCode,
+                            r.accountDescription ?? r.accountCode,
+                            n(r.budget),
+                            n(r.budgetRev),
+                            n(r.bgtVsRev),
+                            r.bgtVsRevPct + '%',
+                            n(r.actual),
+                            n(r.bgtVsAct),
+                            r.bgtVsActPct + '%',
+                            n(r.bgtRevVsAct),
+                            r.bgtRevVsActPct + '%',
+                            r.comment ?? ''
+                        ].map(esc).join(','));
+                    });
+
+                    lines.push([
+                        'Total',
+                        '',
+                        n(t.totalBudget),
+                        n(t.totalBudgetRev),
+                        n(t.totalBgtVsRev),
+                        t.totalBgtVsRevPct + '%',
+                        n(t.totalActual),
+                        n(t.totalBgtVsAct),
+                        t.totalBgtVsActPct + '%',
+                        n(t.totalBgtRevVsAct),
+                        t.totalBgtRevVsActPct + '%',
+                        ''
+                    ].map(esc).join(','));
+
+                    const blob = new Blob(['﻿' + lines.join('\r\n')], {
+                        type: 'text/csv;charset=utf-8'
+                    });
+
+                    const a = Object.assign(document.createElement('a'), {
+                        href: URL.createObjectURL(blob),
+                        download: `Expenses_${BudgetExpenses.state.year}_${String(BudgetExpenses.state.month).padStart(2, '0')}.csv`
+                    });
+
+                    a.click();
+                    URL.revokeObjectURL(a.href);
+                }
+            },
+
+            comment: {
+                startEdit(cell, expenseId) {
+                    if (cell.querySelector('.comment-textarea')) return;
+
+                    const displayEl = cell.querySelector('.comment-display');
+                    const currentVal = displayEl?.classList.contains('empty') ? '' : (displayEl?.textContent.trim() ?? '');
+                    const ta = document.createElement('textarea');
+
+                    ta.className = 'comment-textarea form-control form-control-sm';
+                    ta.value = currentVal === 'Click to add…' ? '' : (currentVal ?? '');
+                    ta.dataset.origVal = ta.value;
+
+                    displayEl.style.display = 'none';
+                    cell.appendChild(ta);
+                    ta.focus();
+
+                    ta.addEventListener('blur', () => BudgetExpenses.comment.save(cell, expenseId, ta));
+                    ta.addEventListener('keydown', e => {
+                        if (e.key === 'Escape') {
+                            ta.value = ta.dataset.origVal;
+                            ta.blur();
+                        }
+                    });
+                },
+
+                async save(cell, expenseId, ta) {
+                    const newVal = ta.value.trim();
+                    const origVal = ta.dataset.origVal ?? '';
+                    const displayEl = cell.querySelector('.comment-display');
+
+                    ta.remove();
+                    displayEl.style.display = '';
+
+                    if (newVal === origVal) return;
+
+                    const spinner = document.getElementById(`cmtSpinner_${expenseId}`);
+
+                    if (spinner) {
+                        spinner.style.display = '';
+                    }
+
+                    try {
+                        const resp = await fetch('/api/budget/save-remark', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': BudgetExpenses.state.token
+                            },
+                            body: JSON.stringify({
+                                expenseId,
+                                remark: newVal || null
+                            })
+                        });
+
+                        const json = await resp.json();
+
+                        if (json.success) {
+                            displayEl.textContent = newVal || 'Click to add…';
+
+                            if (!newVal) {
+                                displayEl.classList.add('empty');
+                            } else {
+                                displayEl.classList.remove('empty');
+                            }
+
+                            const row = BudgetExpenses.state.rows.find(r => r.expenseId === expenseId);
+
+                            if (row) {
+                                row.comment = newVal || null;
+                            }
+                        } else {
+                            displayEl.textContent = origVal || 'Click to add…';
+                            alert('Failed to save comment: ' + json.message);
+                        }
+                    } catch {
+                        displayEl.textContent = origVal || 'Click to add…';
+                    } finally {
+                        if (spinner) {
+                            spinner.style.display = 'none';
+                        }
+                    }
+                }
+            },
+
+            ui: {
+                show(state) {
+                    document.getElementById('loadingState').style.display = state === 'loading' ? '' : 'none';
+                    document.getElementById('emptyState').style.display = state === 'empty' ? '' : 'none';
+                    document.getElementById('tableWrap').style.display = state === 'table' ? '' : 'none';
+                }
+            },
+
+            init() {
+                BudgetExpenses.report.load();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => BudgetExpenses.init());
+    </script>
+}

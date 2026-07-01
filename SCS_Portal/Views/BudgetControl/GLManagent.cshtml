@@ -1,0 +1,642 @@
+@{
+    ViewData["Title"] = "Account Setup — Budget Control";
+}
+
+<style>
+    #content { min-width: 0; }
+
+    /* ── Page Header ── */
+    .ac-page-breadcrumb {
+        font-size: 0.80rem; color: #9aabb8; margin-bottom: 4px;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .ac-page-breadcrumb .bc-sep    { color: #d1d9e0; }
+    .ac-page-breadcrumb .bc-active { color: #2563eb; font-weight: 600; }
+
+    /* ── Main Card ── */
+    .ac-card {
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 2px 12px rgba(0,0,0,.07);
+        border: 1px solid #e5eaf2;
+        overflow: hidden;
+    }
+
+    /* ── Card Header ── */
+    .ac-card-header {
+        padding: 20px 24px 16px;
+        border-bottom: 1px solid #eef1f5;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .ac-card-title {
+        font-size: 1.15rem; font-weight: 700; color: #1a2942; margin: 0 0 5px;
+        letter-spacing: -.01em;
+    }
+    .ac-card-sub {
+        font-size: 0.78rem; color: #6b7a8f; margin: 0;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .ac-badge-count {
+        font-size: 0.74rem; font-weight: 700; padding: 2px 9px;
+        background: #eff6ff; color: #2563eb; border-radius: 20px;
+        border: 1px solid #bfdbfe;
+    }
+
+    /* ── Search Pill ── */
+    .search-pill-wrap {
+        display: inline-flex; align-items: center;
+        border: 1px solid #d1d9e0; border-radius: 10px;
+        background: #f7f9fb; overflow: hidden;
+        transition: border-color .15s, box-shadow .15s;
+        padding-right: 8px;
+    }
+    .search-pill-wrap:focus-within {
+        border-color: #4f8ef7; box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+    }
+    .search-pill-icon {
+        padding: 0 8px 0 10px; color: #9aabb8; font-size: 0.82rem;
+        pointer-events: none; display: flex; align-items: center;
+    }
+    .search-input {
+        border: none; background: transparent; outline: none;
+        font-size: 0.83rem; font-weight: 600; color: #1a2942;
+        padding: 5px 0;
+        width: 140px;
+        transition: width .2s ease;
+    }
+    .search-input:focus {
+        width: 180px;
+    }
+
+    /* ── Status Pill Select ── */
+    .status-pill-wrap {
+        display: inline-flex; align-items: center;
+        border: 1px solid #d1d9e0; border-radius: 10px;
+        background: #f7f9fb; overflow: hidden;
+        transition: border-color .15s, box-shadow .15s;
+        padding-right: 8px;
+    }
+    .status-pill-wrap:focus-within {
+        border-color: #4f8ef7; box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+    }
+    .status-pill-icon {
+        padding: 0 8px 0 10px; color: #9aabb8; font-size: 0.82rem;
+        pointer-events: none; display: flex; align-items: center;
+    }
+    .status-select {
+        border: none; background: transparent; outline: none; cursor: pointer;
+        font-size: 0.83rem; font-weight: 600; color: #1a2942;
+        padding: 5px 0;
+        appearance: auto;
+    }
+
+    /* ── Action Bar ── */
+    .tbl-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn-add-new {
+        font-size: 0.82rem; font-weight: 700; padding: 6px 18px;
+        background: #2563eb; color: #fff; border: none; border-radius: 8px;
+        display: flex; align-items: center; gap: 6px;
+        transition: background .15s, box-shadow .15s; cursor: pointer;
+        box-shadow: 0 1px 4px rgba(37,99,235,.25);
+    }
+    .btn-add-new:hover { background: #1d4ed8; box-shadow: 0 2px 8px rgba(37,99,235,.35); color: #fff; }
+
+    .btn-edit {
+        padding: 4px 8px; font-size: 0.80rem; border-radius: 6px;
+    }
+    .btn-delete {
+        padding: 4px 8px; font-size: 0.80rem; border-radius: 6px;
+    }
+
+    /* ── Table ── */
+    #mappingTable { border-collapse: collapse; font-size: 0.83rem; width: 100%; }
+
+    #mappingTable thead tr th {
+        background: #f8fafc; color: #6b7a8f; font-weight: 600; font-size: 0.75rem;
+        letter-spacing: .03em; text-transform: uppercase;
+        white-space: nowrap; padding: 10px 13px;
+        border-bottom: 2px solid #e5eaf0; border-right: 1px solid #edf1f5;
+        position: sticky; top: 0; z-index: 2;
+    }
+    #mappingTable thead th:last-child { border-right: none; }
+
+    #mappingTable tbody tr td {
+        padding: 11px 13px; vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f3f6fa;
+    }
+    #mappingTable tbody tr td:last-child { border-right: none; }
+    #mappingTable tbody tr:hover td { background: #f8faff; }
+    #mappingTable tbody tr:last-child td { border-bottom: none; }
+
+    .td-account { font-weight: 700; color: #1a2942; font-size: 0.84rem; letter-spacing: .01em; }
+    .td-desc-en { font-weight: 500; color: #1a2942; line-height: 1.35; }
+    .td-desc-th { font-size: 0.73rem; color: #9aabb8; line-height: 1.35; margin-top: 2px; }
+    .td-audit { font-size: 0.70rem; color: #9aabb8; line-height: 1.25; }
+
+    .name-loading { color: #c1cbda; font-style: italic; font-size: 0.78rem; }
+    .badge-status-active {
+        background-color: #d1fae5; color: #065f46; font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 12px;
+    }
+    .badge-status-inactive {
+        background-color: #f3f4f6; color: #374151; font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 12px;
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+        <div class="ac-page-breadcrumb">
+            <span>Budget Control</span>
+            <span class="bc-sep">›</span>
+            <span class="bc-active">Account Setup</span>
+        </div>
+        <h4 class="mb-0 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
+            <i class="bi bi-gear me-2" style="color:#2563eb; font-size:1.2rem;"></i>Account Setup
+        </h4>
+    </div>
+</div>
+
+<div class="ac-card">
+    <div class="ac-card-header">
+        <div>
+            <div class="ac-card-title">GL Account Code Master List</div>
+            <div class="ac-card-sub">
+                <span id="hdrCount" class="ac-badge-count">—</span>
+                <span>accounts registered</span>
+            </div>
+        </div>
+        <div class="tbl-actions">
+            <div class="search-pill-wrap">
+                <span class="search-pill-icon"><i class="bi bi-search"></i></span>
+                <input type="text" id="txtSearchMapping" class="search-input" placeholder="Search Mapping..." onkeyup="MappingManage.report.onSearchChange()">
+            </div>
+            <div class="status-pill-wrap">
+                <span class="status-pill-icon"><i class="bi bi-funnel"></i></span>
+                <select id="selStatusFilter" class="status-select" onchange="MappingManage.report.onSearchChange()">
+                    <option value="">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">InActive</option>
+                </select>
+            </div>
+            <button class="btn-add-new" onclick="MappingManage.modal.showCreate()">
+                <i class="bi bi-plus-lg"></i>Add New Mapping
+            </button>
+        </div>
+    </div>
+
+    <div id="loadingState" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-2 text-muted mb-0">Loading account mappings…</p>
+    </div>
+
+    <div id="emptyState" class="text-center py-5 text-muted" style="display:none">
+        <i class="bi bi-inbox fs-1 mb-3 d-block opacity-25"></i>
+        <p class="mb-0">No account mappings found.</p>
+    </div>
+
+    <div id="tableWrap" style="display:none">
+        <div class="table-responsive" style="max-height: 72vh; overflow: auto;">
+            <table class="table mb-0" id="mappingTable">
+                <thead>
+                    <tr>
+                        <th class="text-center" style="width: 120px;">Account Code</th>
+                        <th style="min-width: 300px;">Account Description</th>
+                        <th class="text-center" style="width: 120px;">Status</th>
+                        <th class="text-center" style="width: 150px; z-index: 3;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="mappingTbody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Form -->
+<div class="modal fade" id="mappingModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="mappingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px;">
+            <div class="modal-header bg-light border-bottom-0 pb-0" style="border-top-left-radius: 14px; border-top-right-radius: 14px;">
+                <h5 class="modal-title fw-bold" id="mappingModalLabel" style="color: #1a2942;">Add New Mapping</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="frmMapping" onsubmit="MappingManage.modal.submit(event)">
+                <input type="hidden" id="hdnMapGlDeptId" value="">
+                <div class="modal-body pt-3">
+                    <div class="mb-3">
+                        <label for="txtAccountCode" class="form-label small fw-bold text-muted">Account Code</label>
+                        <input type="text" class="form-control form-control-sm rounded-3" id="txtAccountCode" placeholder="e.g. 74800" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="selDept" class="form-label small fw-bold text-muted">Department</label>
+                        <select class="form-select form-select-sm rounded-3" id="selDept" required>
+                            <option value="">-- Select Department --</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <div class="form-check form-switch pt-1">
+                            <input class="form-check-input" type="checkbox" role="switch" id="chkIsActive" checked>
+                            <label class="form-check-label small fw-bold text-muted" for="chkIsActive">Active Status</label>
+                        </div>
+                        <p class="text-muted mb-0" style="font-size: 0.73rem;">InActive account codes will be hidden from the Summary page.</p>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-sm btn-outline-secondary px-3 rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary px-4 rounded-3" id="btnSubmitMapping">Save Mapping</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const MappingManage = {
+    state: {
+        rows: [],
+        departments: []
+    },
+
+    util: {
+        esc(s) {
+            return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        },
+        formatDate(d) {
+            if (!d) return '-';
+            try {
+                const date = new Date(d);
+                if (isNaN(date)) return '-';
+                return date.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            } catch { return '-'; }
+        }
+    },
+
+    render: {
+        rowHtml(r) {
+            const u = MappingManage.util;
+            const statusBadge = r.isActive 
+                ? `<span class="badge-status-active"><i class="bi bi-check-circle-fill me-1"></i>Active</span>`
+                : `<span class="badge-status-inactive"><i class="bi bi-x-circle-fill me-1"></i>Inactive</span>`;
+
+            const activeToggleBtn = r.isActive
+                ? `<button class="btn btn-sm btn-outline-secondary me-1 btn-edit" title="Inactivate this account code for all departments" onclick="MappingManage.report.toggleCodeActive('${r.accountCode}', false)">
+                       <i class="bi bi-eye-slash-fill"></i>
+                   </button>`
+                : `<button class="btn btn-sm btn-outline-success me-1 btn-edit" title="Activate this account code for all departments" onclick="MappingManage.report.toggleCodeActive('${r.accountCode}', true)">
+                       <i class="bi bi-eye-fill"></i>
+                   </button>`;
+
+            return `<tr data-id="${r.mapGlDeptId}" data-code="${u.esc(r.accountCode)}">
+                <td class="td-account text-center">${u.esc(r.accountCode)}</td>
+                <td>
+                    <div class="td-desc-en name-loading" id="nameEn_${u.esc(r.accountCode)}">Loading…</div>
+                    <div class="td-desc-th name-loading" id="nameTh_${u.esc(r.accountCode)}"></div>
+                </td>
+                <td class="text-center">${statusBadge}</td>
+                <td class="text-center">
+                    <div class="d-flex justify-content-center">
+                        ${activeToggleBtn}
+                        <button class="btn btn-sm btn-outline-primary me-1 btn-edit" title="Edit this mapping" onclick="MappingManage.modal.showEdit(${r.mapGlDeptId})">
+                            <i class="bi bi-pencil-fill"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger btn-delete" title="Delete this mapping" onclick="MappingManage.report.deleteMapping(${r.mapGlDeptId})">
+                            <i class="bi bi-trash-fill"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+        },
+
+        table(rows) {
+            MappingManage.state.rows = rows;
+
+            // Determine if any mapping for each account code is active
+            const codeStatus = {};
+            for (const r of rows) {
+                if (codeStatus[r.accountCode] === undefined) {
+                    codeStatus[r.accountCode] = false;
+                }
+                if (r.isActive) {
+                    codeStatus[r.accountCode] = true;
+                }
+            }
+
+            // Group by unique accountCode
+            const uniqueRows = [];
+            const seenCodes = new Set();
+            for (const r of rows) {
+                if (!seenCodes.has(r.accountCode)) {
+                    seenCodes.add(r.accountCode);
+                    const groupedRow = { ...r, isActive: codeStatus[r.accountCode] };
+                    uniqueRows.push(groupedRow);
+                }
+            }
+            MappingManage.state.uniqueRows = uniqueRows;
+            
+            const totalCount = uniqueRows.length;
+            const activeCount = uniqueRows.filter(r => r.isActive).length;
+            MappingManage.state.totalCount = totalCount;
+            MappingManage.state.activeCount = activeCount;
+
+            if (!uniqueRows || uniqueRows.length === 0) {
+                document.getElementById('loadingState').style.display = 'none';
+                document.getElementById('emptyState').style.display = '';
+                document.getElementById('tableWrap').style.display = 'none';
+                return;
+            }
+            document.getElementById('mappingTbody').innerHTML = uniqueRows.map(r => MappingManage.render.rowHtml(r)).join('');
+            document.getElementById('loadingState').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('tableWrap').style.display = '';
+            
+            // Trigger loading account descriptions
+            MappingManage.report.loadDescriptions(uniqueRows.map(r => r.accountCode));
+            
+            // Update the badge count and filter rows
+            MappingManage.report.onSearchChange();
+        }
+    },
+
+    report: {
+        async load() {
+            try {
+                document.getElementById('loadingState').style.display = '';
+                document.getElementById('tableWrap').style.display = 'none';
+                document.getElementById('emptyState').style.display = 'none';
+
+                const resp = await fetch('/api/budget/manage/accounts');
+                if (!resp.ok) {
+                    if (resp.status === 403 || resp.status === 401) {
+                        alert('Unauthorized. Only Accounting & Finance department has access.');
+                        return;
+                    }
+                    throw new Error('Failed to fetch mappings');
+                }
+                const data = await resp.json();
+                MappingManage.render.table(data);
+                MappingManage.report.onSearchChange();
+            } catch (err) {
+                document.getElementById('loadingState').style.display = 'none';
+                document.getElementById('emptyState').style.display = '';
+                console.error(err);
+            }
+        },
+
+        async loadDepartments() {
+            try {
+                const resp = await fetch('/api/budget/manage/departments');
+                if (resp.ok) {
+                    const data = await resp.json();
+                    MappingManage.state.departments = data;
+                    
+                    const select = document.getElementById('selDept');
+                    select.innerHTML = '<option value="">-- Select Department --</option>';
+                    data.forEach(d => {
+                        const opt = document.createElement('option');
+                        opt.value = d.deptCode;
+                        opt.textContent = `${d.deptCode} - ${d.deptName}`;
+                        select.appendChild(opt);
+                    });
+                }
+            } catch (err) {
+                console.error('Failed to load departments:', err);
+            }
+        },
+
+        onSearchChange() {
+            const query = (document.getElementById('txtSearchMapping')?.value || '').toLowerCase().trim();
+            const statusFilter = document.getElementById('selStatusFilter')?.value || '';
+            const tbody = document.getElementById('mappingTbody');
+            if (!tbody) return;
+            const rows = tbody.querySelectorAll('tr');
+            let visibleCount = 0;
+            rows.forEach(tr => {
+                const code = tr.getAttribute('data-code') || '';
+                const nameEnEl = tr.querySelector('.td-desc-en');
+                const nameThEl = tr.querySelector('.td-desc-th');
+                const nameEn = nameEnEl ? nameEnEl.textContent : '';
+                const nameTh = nameThEl ? nameThEl.textContent : '';
+                
+                // Get row's active status from the state
+                const rowId = parseInt(tr.getAttribute('data-id'));
+                const mappedRow = MappingManage.state.uniqueRows?.find(ur => ur.mapGlDeptId === rowId);
+                const isRowActive = mappedRow ? mappedRow.isActive : false;
+                
+                const matchQuery = code.toLowerCase().includes(query) ||
+                                   nameEn.toLowerCase().includes(query) ||
+                                   nameTh.toLowerCase().includes(query);
+                                   
+                let matchStatus = true;
+                if (statusFilter === 'active') {
+                    matchStatus = isRowActive === true;
+                } else if (statusFilter === 'inactive') {
+                    matchStatus = isRowActive === false;
+                }
+                
+                const show = matchQuery && matchStatus;
+                tr.style.display = show ? '' : 'none';
+                if (show) visibleCount++;
+            });
+            
+            const totalCount = MappingManage.state.totalCount || 0;
+            const activeCount = MappingManage.state.activeCount || 0;
+            
+            if (query || statusFilter) {
+                // Show visibleCount / activeCount (e.g. 8 / 170)
+                document.getElementById('hdrCount').textContent = `${visibleCount} / ${activeCount}`;
+            } else {
+                // Show activeCount / totalCount (e.g. 170 / 175)
+                document.getElementById('hdrCount').textContent = `${activeCount} / ${totalCount}`;
+            }
+        },
+
+        async loadDescriptions(codes) {
+            const uniqueCodes = [...new Set(codes.filter(Boolean))];
+            const missingCodes = [];
+            const results = {};
+
+            for (const code of uniqueCodes) {
+                const name = sessionStorage.getItem(`GlDescEn_${code}`);
+                const nameTh = sessionStorage.getItem(`GlDescTh_${code}`);
+                if (name !== null && nameTh !== null) {
+                    results[code] = { name, nameTh };
+                } else {
+                    missingCodes.push(code);
+                }
+            }
+
+            if (missingCodes.length > 0) {
+                try {
+                    const resp = await fetch('/api/budget/account-descriptions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(missingCodes)
+                    });
+                    if (resp.ok) {
+                        const batchData = await resp.json();
+                        for (const code of missingCodes) {
+                            const desc = batchData[code] || { name: code, nameTh: '' };
+                            const name = desc.name || code;
+                            const nameTh = desc.nameTh || '';
+                            sessionStorage.setItem(`GlDescEn_${code}`, name);
+                            sessionStorage.setItem(`GlDescTh_${code}`, nameTh);
+                            results[code] = { name, nameTh };
+                        }
+                    }
+                } catch (err) {
+                    console.error("Failed to batch fetch account descriptions:", err);
+                }
+            }
+
+            for (const code of uniqueCodes) {
+                const desc = results[code] || { name: code, nameTh: '' };
+                const enEl = document.getElementById(`nameEn_${code}`);
+                const thEl = document.getElementById(`nameTh_${code}`);
+
+                if (enEl) {
+                    enEl.classList.remove('name-loading');
+                    enEl.className = 'td-desc-en';
+                    enEl.textContent = desc.name;
+                }
+                if (thEl) {
+                    thEl.classList.remove('name-loading');
+                    thEl.className = 'td-desc-th';
+                    thEl.textContent = desc.nameTh;
+                }
+            }
+            MappingManage.report.onSearchChange();
+        },
+
+        async toggleCodeActive(accountCode, isActive) {
+            const statusText = isActive ? 'Active' : 'Inactive';
+            if (!confirm(`Are you sure you want to make Account Code ${accountCode} ${statusText} for all departments?\n(InActive codes are hidden from Summary)`)) return;
+
+            try {
+                const resp = await fetch('/api/budget/manage/toggle-active', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ AccountCode: accountCode, IsActive: isActive })
+                });
+                const res = await resp.json();
+                if (res.success) {
+                    MappingManage.report.load();
+                } else {
+                    alert('Error: ' + res.message);
+                }
+            } catch (err) {
+                alert('Connection error');
+            }
+        },
+
+        async deleteMapping(id) {
+            if (!confirm('Are you sure you want to delete this account code mapping?\nThis will completely remove the relationship.')) return;
+
+            try {
+                const resp = await fetch('/api/budget/manage/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ MapGlDeptId: id })
+                });
+                const res = await resp.json();
+                if (res.success) {
+                    MappingManage.report.load();
+                } else {
+                    alert('Error: ' + res.message);
+                }
+            } catch (err) {
+                alert('Connection error');
+            }
+        }
+    },
+
+    modal: {
+        _bootstrapModal: null,
+
+        getBootstrapModal() {
+            if (!MappingManage.modal._bootstrapModal) {
+                MappingManage.modal._bootstrapModal = new bootstrap.Modal(document.getElementById('mappingModal'));
+            }
+            return MappingManage.modal._bootstrapModal;
+        },
+
+        showCreate() {
+            document.getElementById('mappingModalLabel').textContent = 'Add New Mapping';
+            document.getElementById('hdnMapGlDeptId').value = '';
+            document.getElementById('txtAccountCode').value = '';
+            document.getElementById('selDept').value = '';
+            document.getElementById('chkIsActive').checked = true;
+            document.getElementById('txtAccountCode').disabled = false;
+            
+            MappingManage.modal.getBootstrapModal().show();
+        },
+
+        showEdit(id) {
+            const row = MappingManage.state.rows.find(r => r.mapGlDeptId === id);
+            if (!row) return;
+
+            document.getElementById('mappingModalLabel').textContent = 'Edit Mapping';
+            document.getElementById('hdnMapGlDeptId').value = row.mapGlDeptId;
+            document.getElementById('txtAccountCode').value = row.accountCode;
+            document.getElementById('selDept').value = row.deptCmb2Code || '';
+            document.getElementById('chkIsActive').checked = row.isActive;
+            document.getElementById('txtAccountCode').disabled = false; // keep editable
+
+            MappingManage.modal.getBootstrapModal().show();
+        },
+
+        async submit(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnSubmitMapping');
+            const orig = btn.innerHTML;
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Saving...`;
+            btn.disabled = true;
+
+            const id = document.getElementById('hdnMapGlDeptId').value;
+            const accountCode = document.getElementById('txtAccountCode').value.trim();
+            const deptCmb2Code = document.getElementById('selDept').value;
+            const isActive = document.getElementById('chkIsActive').checked;
+
+            const isEdit = !!id;
+            const url = isEdit ? '/api/budget/manage/update' : '/api/budget/manage/create';
+            const payload = {
+                AccountCode: accountCode,
+                DeptCmb2Code: deptCmb2Code,
+                IsActive: isActive
+            };
+            if (isEdit) {
+                payload.MapGlDeptId = parseInt(id);
+            }
+
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const res = await resp.json();
+                if (res.success) {
+                    MappingManage.modal.getBootstrapModal().hide();
+                    MappingManage.report.load();
+                } else {
+                    alert('Error: ' + res.message);
+                }
+            } catch (err) {
+                alert('Connection error');
+            } finally {
+                btn.innerHTML = orig;
+                btn.disabled = false;
+            }
+        }
+    },
+
+    init() {
+        MappingManage.report.load();
+        MappingManage.report.loadDepartments();
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => MappingManage.init());
+</script>
