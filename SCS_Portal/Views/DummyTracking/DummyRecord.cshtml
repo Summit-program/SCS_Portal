@@ -32,7 +32,13 @@
 
     <!-- QR Scan -->
     <div class="page-card">
-        <div class="section-title"><i class="bi bi-qr-code-scan me-2"></i>QR Scan</div>
+        <div class="section-title d-flex align-items-center justify-content-between">
+            <span><i class="bi bi-qr-code-scan me-2"></i>QR Scan</span>
+            <label class="cam-check-label mb-0" style="font-weight:400" id="noQrLabel">
+                <input type="checkbox" class="form-check-input" id="noQrCheck" onchange="toggleNoQr(this.checked)">
+                No QR Code
+            </label>
+        </div>
         <div class="qr-box mb-3" id="qrTrigger" onclick="openScanner()">
             <i class="bi bi-qr-code-scan" style="font-size:2rem;color:#0d6efd"></i>
             <div class="mt-2" style="font-size:14px;color:#6c757d">Tap to scan QR Code</div>
@@ -124,7 +130,8 @@ const DummyRecord = {
     state: {
         editId: @(editId.HasValue ? editId.Value.ToString() : "null"),
         qrScanner: null,
-        qty: null
+        qty: null,
+        manualMode: false   // true = "No QR Code" ticked: user keys Part/Lot/Qty in manually
     },
 
     util: {
@@ -249,6 +256,29 @@ const DummyRecord = {
             document.getElementById('qrTrigger').style.display = 'block';
         },
 
+        // "No QR Code" checkbox: swap between scan mode (readonly, filled by QR)
+        // and manual mode (user types Part/Lot/Qty). Fields are cleared on every
+        // switch so scanned and typed data can never mix.
+        toggleNoQr(checked) {
+            DummyRecord.state.manualMode = checked;
+            DummyRecord.state.qty = null;
+            const part = document.getElementById('partInput');
+            const lot  = document.getElementById('lotInput');
+            const qty  = document.getElementById('qtyInput');
+            if (checked) {
+                DummyRecord.actions.closeScanner();                       // stop camera if running
+                document.getElementById('qrTrigger').style.display = 'none';
+                [part, lot, qty].forEach(el => { el.readOnly = false; el.classList.remove('readonly-field'); el.value = ''; });
+                part.placeholder = 'Part'; lot.placeholder = 'Lot';
+                qty.type = 'number'; qty.min = '1'; qty.placeholder = 'pcs';
+                part.focus();
+            } else {
+                document.getElementById('qrTrigger').style.display = 'block';
+                [part, lot, qty].forEach(el => { el.readOnly = true; el.classList.add('readonly-field'); el.value = ''; el.placeholder = '-'; });
+                qty.type = 'text';
+            }
+        },
+
         setZoom(value) {
             if (!DummyRecord.state.qrScanner) return;
             try {
@@ -283,7 +313,18 @@ const DummyRecord = {
         },
 
         async save() {
-            if (!document.getElementById('partInput').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please scan the QR code before saving.' }); return; }
+            if (DummyRecord.state.manualMode) {
+                // Manual mode: all 3 fields typed in, qty must be a whole number > 0
+                const part = document.getElementById('partInput').value.trim();
+                const lot  = document.getElementById('lotInput').value.trim();
+                const qtyVal = Math.round(parseFloat(document.getElementById('qtyInput').value));
+                if (!part || !lot || !(qtyVal > 0)) {
+                    Swal.fire({ icon: 'warning', title: 'Required', text: 'Please fill in Part, Lot and Qty (Qty must be more than 0).' });
+                    return;
+                }
+                DummyRecord.state.qty = qtyVal;
+            }
+            else if (!document.getElementById('partInput').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please scan the QR code before saving.' }); return; }
             if (!document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select a Work Center.' }); return; }
             if (!document.getElementById('operatorPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select an Operator.' }); return; }
 
@@ -417,6 +458,7 @@ const DummyRecord = {
                 saveSection.classList.remove('d-flex');
                 saveSection.classList.add('d-none');
                 document.getElementById('qrTrigger').style.display = 'none';
+                document.getElementById('noQrLabel').style.display = 'none';
                 document.getElementById('remarkSection').querySelector('textarea').disabled = true;
                 ['workCenterPicker', 'operatorPicker'].forEach(id =>
                     document.getElementById(id).querySelector('input[type="text"]').disabled = true
@@ -445,6 +487,7 @@ const DummyRecord = {
 
 function openScanner() { DummyRecord.actions.openScanner(); }
 function closeScanner() { DummyRecord.actions.closeScanner(); }
+function toggleNoQr(checked) { DummyRecord.actions.toggleNoQr(checked); }
 function setZoom(val) { DummyRecord.actions.setZoom(val); }
 function takePhoto(idx) { DummyRecord.actions.takePhoto(idx); }
 function onPhotoChange(el, idx) { DummyRecord.actions.onPhotoChange(el, idx); }
