@@ -20,8 +20,10 @@ namespace SCS_Portal.Services.VisitorRequest
                 entry.visitor_request_safety_related      = safetyRelated;
                 entry.visitor_request_safety_actions_note = string.IsNullOrWhiteSpace(actionsNote) ? null : actionsNote.Trim();
 
-                // close flag only applies when safety-related; otherwise it is meaningless.
-                if (safetyRelated && safetyClosed)
+                // Honor the "Safety closed" checkbox regardless of related/not-related:
+                // the SHE Open/Closed tabs key off safety_closed alone, so a not-related
+                // request must still be closable by ticking the box.
+                if (safetyClosed)
                 {
                     entry.visitor_request_safety_closed      = true;
                     entry.visitor_request_safety_closed_by   = name;
@@ -29,7 +31,9 @@ namespace SCS_Portal.Services.VisitorRequest
                 }
                 else
                 {
-                    entry.visitor_request_safety_closed = false;
+                    entry.visitor_request_safety_closed      = false;
+                    entry.visitor_request_safety_closed_by   = null;   // clear stale close info on reopen
+                    entry.visitor_request_safety_closed_time = null;
                 }
 
                 entry.modified_by   = name;

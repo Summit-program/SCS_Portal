@@ -3,17 +3,43 @@
     var sidebarMenu = ViewData["SidebarMenu"] as List<SCS_Portal.Models.Shared.SidebarModuleVM>
                       ?? new List<SCS_Portal.Models.Shared.SidebarModuleVM>();
 
+    // one card per module → links to the module's first page
+    var modules = sidebarMenu.Where(m => m.Items.Any()).ToList();
+
     string[] palette = { "#017e84", "#714B67", "#4CAF50", "#9C27B0", "#FF9800", "#607D8B", "#E91E63", "#2196F3", "#333" };
 }
 
 <style>
+    /* Paint the WHOLE content area (launcher only) so there's no white anywhere,
+       including behind the footer. Scoped via :has() so other pages are untouched. */
+    #content:has(.launcher) {
+        background:
+            radial-gradient(1100px 480px at 12% -10%, rgba(25,166,206,.16), transparent 60%),
+            radial-gradient(900px 520px at 105% 115%, rgba(11,36,71,.14), transparent 55%),
+            linear-gradient(135deg, #dbe4ee 0%, #c7d5e6 55%, #b9cbe0 100%) !important;
+    }
+    /* Footer is a child of #content — making it transparent lets the same backdrop
+       show through, so it blends seamlessly (no gap, no seam). */
+    #content:has(.launcher) .footer {
+        background: transparent;
+        color: #0b2447;
+        border-top: 1px solid rgba(11, 36, 71, .12);
+    }
+
+    .launcher { padding-top: .5rem; padding-bottom: 40px; }
+    .launcher .launcher-head h5 { color: #0b2447; }
+
     .module-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-        gap: 16px;
-        padding: 10px 0;
+        grid-template-columns: repeat(auto-fill, 170px);
+        justify-content: center;
+        gap: 20px;
+        padding: 24px 0;
+        max-width: 1120px;
+        margin: 0 auto;
     }
     .module-card {
+        position: relative;
         background: #fff;
         border: 1px solid #e0e0e0;
         border-radius: 10px;
@@ -45,19 +71,14 @@
         color: #fff;
     }
     .module-card .module-name {
-        font-size: 0.85rem;
+        font-size: 0.9rem;
         font-weight: 600;
         line-height: 1.2;
     }
-    .section-title {
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #6c757d;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin: 24px 0 8px;
-        padding-bottom: 6px;
-        border-bottom: 1px solid #e0e0e0;
+    .module-card .module-noti {
+        position: absolute;
+        top: 10px;
+        right: 12px;
     }
     .search-box {
         max-width: 400px;
@@ -65,36 +86,39 @@
     }
 </style>
 
-<div class="d-flex justify-content-between align-items-center mb-2">
+<div class="launcher">
+<div class="launcher-head d-flex justify-content-between align-items-center mb-3">
     <h5 class="mb-0 fw-bold">Apps</h5>
     <div class="search-box">
         <search-picker id="appSearch"
                        name="_app_search"
-                       placeholder="Search apps..."
-                       none-text="— Search apps —"
+                       placeholder="Search pages..."
+                       none-text="— Search pages —"
                        items="@(sidebarMenu.SelectMany(m => m.Items.Select(i => new SelectListItem { Text = i.Label, Value = Url.Action(i.Action, i.Controller), Group = new SelectListGroup { Name = m.Label } })))"></search-picker>
     </div>
 </div>
 
-@{ int colorIdx = 0; }
-@foreach (var module in sidebarMenu)
-{
-    var color = palette[colorIdx % palette.Length];
-    colorIdx++;
+<div class="module-grid">
+    @{ int colorIdx = 0; }
+    @foreach (var module in modules)
+    {
+        var color = palette[colorIdx % palette.Length];
+        colorIdx++;
+        var first = module.Items.First();   // module's first page (items are pre-sorted)
 
-    <div class="section-title">@module.Label</div>
-    <div class="module-grid">
-        @foreach (var item in module.Items)
-        {
-            <a class="module-card" asp-controller="@item.Controller" asp-action="@item.Action">
-                <div class="module-icon" style="background: @color;">
-                    <i class="@(item.Icon ?? module.Icon)"></i>
-                </div>
-                <div class="module-name">@item.Label</div>
-            </a>
-        }
-    </div>
-}
+        <a class="module-card" asp-controller="@first.Controller" asp-action="@first.Action">
+            @if (module.NotiCount > 0)
+            {
+                <span class="badge rounded-pill text-bg-danger module-noti">@module.NotiCount</span>
+            }
+            <div class="module-icon" style="background: @color;">
+                <i class="@module.Icon"></i>
+            </div>
+            <div class="module-name">@module.Label</div>
+        </a>
+    }
+</div>
+</div>
 
 @section Scripts {
     <script>
