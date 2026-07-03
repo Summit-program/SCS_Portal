@@ -40,15 +40,28 @@ namespace SCS_Portal.Services.VisitorRequest
         }
 
         // §6.7 — a job is CLOSED only when every part that applies to it is done:
-        //   arrival actioned  AND  visit closed  AND  (not safety-related OR safety closed)  AND  (no material OR material returned & closed)
-        private static void RecomputeJobStatus(TrnVisitorRequestModel e)
+        //   arrival actioned  AND  visit closed  AND  safety reviewed & closed
+        //   AND  (no OUT material OR returned & closed)  AND  (no IN material OR every IN item checked by the requester)
+        // Safety reviews EVERY request (related or not), so closure always requires an explicit safety close —
+        // consistent with the SHE Open/Closed tabs and the Safety-pending badge, which both key off safety_closed.
+        private void RecomputeJobStatus(TrnVisitorRequestModel e)
         {
             bool arrivalDone = !string.IsNullOrEmpty(e.visitor_request_arrival_status)
                                && e.visitor_request_arrival_status != "pending";
             bool visitClosed = !string.IsNullOrEmpty(e.visitor_request_close_outcome);
-            bool safetyOk    = !e.visitor_request_safety_related || e.visitor_request_safety_closed;
-            bool materialOk  = !e.visitor_request_has_material_takeout || e.visitor_request_material_returned_closed;
-            e.visitor_request_job_status = arrivalDone && visitClosed && safetyOk && materialOk;
+            bool safetyOk    = e.visitor_request_safety_closed;
+
+            // Tracking query → reflects any material changes made earlier in the same unit of work.
+            var mats = _s1context.TrnVisitorMaterial
+                .Where(m => m.visitor_request_id == e.visitor_request_id)
+                .ToList();
+            bool hasOut = mats.Any(m => m.visitor_material_direction == "out");
+            bool hasIn  = mats.Any(m => m.visitor_material_direction == "in");
+            bool outOk  = !hasOut || e.visitor_request_material_returned_closed;
+            bool inOk   = !hasIn  || mats.Where(m => m.visitor_material_direction == "in")
+                                         .All(m => !string.IsNullOrEmpty(m.visitor_material_out_status));
+
+            e.visitor_request_job_status = arrivalDone && visitClosed && safetyOk && outOk && inOk;
         }
     }
 }

@@ -287,6 +287,10 @@ namespace SCS_Portal.Controllers
             // Home controller manages its own auth (Login/Logout/etc.)
             if (ctrl == "Home") return;
 
+            // Public by direct link: hidden from the menu (still permission-gated in the sidebar),
+            // but anyone holding the URL may open it — no login/permission check here.
+            if (ctrl == "VisitorRequest" && action == "ManageVisitorSecurity") return;
+
             var item = _s1context.MasMenuItem.AsNoTracking().FirstOrDefault(
                 i => i.menu_item_controller == ctrl && i.menu_item_view == action);
 

@@ -45,13 +45,13 @@
     <div class="tab-pane fade show active" id="she-open" role="tabpanel">
         <datatable-server id="sheOpenTable" api-url="/VisitorRequest/ClosureDatatable"
                           api-params='{"jobStatus":"open","safetyView":true}'
-                          columns="Date:visit_date, Dept:dept_code, Company:company, Responsible:responsible_person, People:num_people, Safety, Actions"
+                          columns="Date:visit_date, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Safety, Actions"
                           row-template="renderSheRow" page-size="10" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="she-closed" role="tabpanel">
         <datatable-server id="sheClosedTable" api-url="/VisitorRequest/ClosureDatatable"
                           api-params='{"jobStatus":"closed","safetyView":true}'
-                          columns="Date:visit_date, Dept:dept_code, Company:company, Responsible:responsible_person, People:num_people, Safety, Actions"
+                          columns="Date:visit_date, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Safety, Actions"
                           row-template="renderSheRow" page-size="10" enable-search="false"></datatable-server>
     </div>
 </div>
@@ -97,7 +97,7 @@
                 safetyBadge(item) {
                     return item.safety_related
                         ? (item.safety_closed ? '<span class="badge bg-success">closed</span>' : '<span class="badge bg-warning text-dark">open</span>')
-                        : '<span class="badge bg-light text-muted border">n/a</span>';
+                        : '<span class="text-muted">-</span>';
                 }
             },
 
@@ -220,11 +220,12 @@
 
             renderRow(item) {
                 const u = VisitorSHE.util;
+                const purp = u.esc(item.purpose);
                 return `<td>${u.esc(item.visit_date)}</td>
                         <td>${u.esc(item.dept_code)}</td>
                         <td>${u.esc(item.company)}</td>
+                        <td><span class="d-inline-block text-truncate align-middle" style="max-width:200px" title="${purp}">${purp || '-'}</span></td>
                         <td>${u.esc(item.responsible_person)}</td>
-                        <td>${item.num_people}</td>
                         <td>${u.safetyBadge(item)}</td>
                         <td><button class="border-0 bg-transparent p-0" onclick="VisitorSHE.open(${item.visitor_request_id})"><i class="bi bi-box-arrow-in-right text-primary"></i></button></td>`;
             },

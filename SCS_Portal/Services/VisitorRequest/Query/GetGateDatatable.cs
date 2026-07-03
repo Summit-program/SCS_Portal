@@ -19,6 +19,7 @@ namespace SCS_Portal.Services.VisitorRequest
         public int visitor_request_id { get; set; }
         public string dept_code { get; set; } = "";
         public string company { get; set; } = "";
+        public string purpose { get; set; } = "";
         public string visit_date { get; set; } = "";
         public string time_range { get; set; } = "";
         public string responsible_person { get; set; } = "";
@@ -73,6 +74,7 @@ namespace SCS_Portal.Services.VisitorRequest
                     visitor_request_id = r.visitor_request_id,
                     dept_code          = r.visitor_request_dept_code,
                     company            = r.visitor_request_company,
+                    purpose            = r.visitor_request_purpose ?? "",
                     visit_date         = FormatDate(r.visitor_request_visit_date),
                     time_range         = $"{FormatTime(r.visitor_request_time_in)} - {FormatTime(r.visitor_request_time_out)}",
                     responsible_person = r.visitor_request_responsible_person,

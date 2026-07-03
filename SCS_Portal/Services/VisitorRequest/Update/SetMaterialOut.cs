@@ -54,6 +54,8 @@ namespace SCS_Portal.Services.VisitorRequest
                     row.modified_date = now;
                 }
 
+                // Incoming-material checks gate job closure (§6.7), so re-evaluate after saving.
+                RecomputeJobStatus(entry);
                 await _s1context.SaveChangesAsync();
                 return (true, "Material out check saved.");
             }

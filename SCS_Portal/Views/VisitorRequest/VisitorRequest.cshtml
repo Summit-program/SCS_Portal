@@ -341,6 +341,18 @@
                             <button type="button" class="btn btn-outline-danger btn-sm m-remove"><i class="bi bi-trash"></i></button>
                         </div>`;
                     row.querySelector('.m-remove').addEventListener('click', () => row.remove());
+
+                    // Expected return only applies to items taken OUT — hide (and clear) it when direction = In.
+                    const dir = row.querySelector('.m-direction');
+                    const ret = row.querySelector('.m-return');
+                    const syncReturn = () => {
+                        const isIn = dir.value === 'in';
+                        ret.classList.toggle('d-none', isIn);
+                        if (isIn) ret.value = '';
+                    };
+                    dir.addEventListener('change', syncReturn);
+                    syncReturn();
+
                     wrap.appendChild(row);
                 },
                 // returns { materials: [...], files: [{index, file}] }

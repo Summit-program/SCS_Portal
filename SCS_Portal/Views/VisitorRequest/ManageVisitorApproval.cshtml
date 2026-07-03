@@ -21,14 +21,6 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">Manage Visitor Approval</h4>
-    <div class="d-flex gap-2">
-        <a href="@Url.Action("RetroactiveReport", "VisitorRequest")" class="btn btn-outline-danger btn-sm">
-            <i class="bi bi-clock-history me-1"></i> Retroactive Report
-        </a>
-        <button type="button" class="btn btn-outline-primary btn-sm" id="btn-digest">
-            <i class="bi bi-megaphone me-1"></i> Run Digest
-        </button>
-    </div>
 </div>
 @Html.AntiForgeryToken()
 
@@ -80,7 +72,7 @@
         <datatable-server id="pendingTable"
                           api-url="/VisitorRequest/VisitorApprovalDatatable"
                           api-params='{"status":"pending"}'
-                          columns="ID:visitor_request_id, Dept:dept_code, Company:company, Date:visit_date,Time:time_range, Responsible:responsible_person, Requester:requester_name, People:num_people, Actions"
+                          columns="Dept:dept_code, Company:company, Purpose:purpose, Date:visit_date, Time:time_range, Responsible:responsible_person, Requester:requester_name, People:num_people, Actions"
                           row-template="renderPendingRow"
                           page-size="10" enable-search="false">
         </datatable-server>
@@ -90,7 +82,7 @@
         <datatable-server id="approvedTable"
                           api-url="/VisitorRequest/VisitorApprovalDatatable"
                           api-params='{"status":"approved"}'
-                          columns="ID:visitor_request_id, Dept:dept_code, Company:company, Date:visit_date,Time:time_range, Responsible:responsible_person, Requester:requester_name, People:num_people, Approved By:approved_by, Actions"
+                          columns="Dept:dept_code, Company:company, Purpose:purpose, Date:visit_date, Time:time_range, Responsible:responsible_person, Requester:requester_name, People:num_people, Approved By:approved_by, Actions"
                           row-template="renderApprovedRow"
                           page-size="10" enable-search="false">
         </datatable-server>
@@ -100,7 +92,7 @@
         <datatable-server id="rejectedTable"
                           api-url="/VisitorRequest/VisitorApprovalDatatable"
                           api-params='{"status":"rejected"}'
-                          columns="ID:visitor_request_id, Dept:dept_code, Company:company, Date:visit_date,Responsible:responsible_person, Requester:requester_name, Rejected By:approved_by, Actions"
+                          columns="Dept:dept_code, Company:company, Purpose:purpose, Date:visit_date, Responsible:responsible_person, Requester:requester_name, Rejected By:approved_by, Actions"
                           row-template="renderRejectedRow"
                           page-size="10" enable-search="false">
         </datatable-server>
@@ -110,7 +102,7 @@
         <datatable-server id="cancelledTable"
                           api-url="/VisitorRequest/VisitorApprovalDatatable"
                           api-params='{"status":"cancelled"}'
-                          columns="ID:visitor_request_id, Dept:dept_code, Company:company, Date:visit_date,Responsible:responsible_person, Requester:requester_name, Actions"
+                          columns="Dept:dept_code, Company:company, Purpose:purpose, Date:visit_date, Responsible:responsible_person, Requester:requester_name, Actions"
                           row-template="renderCancelledRow"
                           page-size="10" enable-search="false">
         </datatable-server>
@@ -131,37 +123,6 @@
     </div>
 </div>
 
-<!-- Digest Runner Modal -->
-<div class="modal fade" id="digestModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header" style="background:#1f6fb2;color:#fff;">
-                <h5 class="modal-title">Daily Digest Runner</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1) grayscale(1) brightness(2);"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row g-2 align-items-end mb-3">
-                    <div class="col-auto">
-                        <label class="form-label mb-1">Date</label>
-                        <input type="date" id="dg-date" class="form-control form-control-sm">
-                    </div>
-                    <div class="col-auto">
-                        <label class="form-label mb-1">Mode</label>
-                        <select id="dg-mode" class="form-select form-select-sm">
-                            <option value="preview" selected>Preview (nothing sent)</option>
-                            <option value="send">Send (dry-run + mark notified)</option>
-                        </select>
-                    </div>
-                    <div class="col-auto">
-                        <button id="dg-run" class="btn btn-primary btn-sm px-3">Run</button>
-                    </div>
-                </div>
-                <div id="dg-result"></div>
-            </div>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <script>
         const VisitorApproval = {
@@ -172,7 +133,6 @@
                 reject:  '@Url.Action("RejectVisitorRequest", "VisitorRequest")',
                 cancel:  '@Url.Action("CancelVisitorRequest", "VisitorRequest")',
                 editPage: '@Url.Action("VisitorRequest", "VisitorRequest")',
-                runDigest: '@Url.Action("RunDigest", "VisitorRequest")',
                 gaComment: '@Url.Action("SaveGaComment", "VisitorRequest")'
             },
 
@@ -183,6 +143,8 @@
                         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
                 },
                 token() { return document.querySelector('input[name="__RequestVerificationToken"]').value; },
+                // truncated purpose cell — ellipsis by width, full text on hover
+                pcell(s) { const t = VisitorApproval.util.esc(s); return `<td><span class="d-inline-block text-truncate align-middle" style="max-width:200px" title="${t}">${t || '-'}</span></td>`; },
                 statusBadge(s) {
                     const map = { pending: 'warning text-dark', approved: 'success', rejected: 'danger', cancelled: 'secondary' };
                     return `<span class="badge bg-${map[s] || 'secondary'}">${VisitorApproval.util.esc(s)}</span>`;
@@ -195,9 +157,9 @@
             render: {
                 base(item) {
                     const u = VisitorApproval.util;
-                    return `<td>${item.visitor_request_id}</td>
-                            <td>${u.esc(item.dept_code)}</td>
+                    return `<td>${u.esc(item.dept_code)}</td>
                             <td>${u.esc(item.company)}</td>
+                            ${u.pcell(item.purpose)}
                             <td>${u.esc(item.visit_date)}</td>`;
                 },
                 pending(item) {
@@ -310,23 +272,25 @@
                         <div class="vd-card">
                             <div class="vd-section">GA Comment</div>
                             <textarea class="form-control form-control-sm mb-2" id="vr-ga-comment" rows="2" maxlength="500" placeholder="Internal note (GA) — does not affect job closure">${u.esc(d.ga_comment)}</textarea>
-                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="VisitorApproval.saveGaComment(${d.visitor_request_id})"><i class="bi bi-save me-1"></i>Save comment</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="VisitorApproval.saveGaComment(${d.visitor_request_id}, this)"><i class="bi bi-save me-1"></i>Save comment</button>
                         </div>
                         <div class="vd-help">Approver: HR Manager or GA Officer</div>`;
                 }
             },
 
-            saveGaComment(id) {
+            saveGaComment(id, btn) {
+                if (btn) btnLoad.start(btn);
+                const done = () => { if (btn) btnLoad.stop(btn); };
                 const fd = new FormData();
                 fd.append('id', id);
                 fd.append('comment', document.getElementById('vr-ga-comment').value);
                 fd.append('__RequestVerificationToken', VisitorApproval.util.token());
                 $.ajax({
                     url: VisitorApproval.urls.gaComment, type: 'POST', data: fd, processData: false, contentType: false,
-                    success: res => res.success
+                    success: res => { done(); res.success
                         ? Swal.fire({ icon: 'success', title: 'Comment saved', timer: 900, showConfirmButton: false })
-                        : Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' }),
-                    error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' })
+                        : Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' }); },
+                    error: () => { done(); Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' }); }
                 });
             },
 
@@ -348,7 +312,7 @@
                         if (d.status === 'pending') {
                             footer.innerHTML = modBtns + `
                                 <button type="button" class="btn btn-primary px-4" onclick="VisitorApproval.approve(${id})">Approve</button>
-                                <button type="button" class="btn btn-outline-danger px-4" onclick="VisitorApproval.reject(${id})">Reject</button>`;
+                                <button type="button" class="btn btn-danger px-4" onclick="VisitorApproval.reject(${id})">Reject</button>`;
                         } else {
                             footer.innerHTML = modBtns + `<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>`;
                         }
@@ -359,6 +323,11 @@
             },
 
             post(url, data, okTitle) {
+                // lock every footer button while the action runs — prevents a second approve/reject/cancel click
+                const footer = document.getElementById('detailFooter');
+                const btns = footer ? [...footer.querySelectorAll('button')] : [];
+                btns.forEach(b => btnLoad.start(b));
+
                 const fd = new FormData();
                 Object.entries(data).forEach(([k, v]) => fd.append(k, v));
                 fd.append('__RequestVerificationToken', VisitorApproval.util.token());
@@ -370,10 +339,14 @@
                             Swal.fire({ icon: 'success', title: okTitle, text: res.message, timer: 1000, showConfirmButton: false })
                                 .then(() => location.reload());
                         } else {
+                            btns.forEach(b => btnLoad.stop(b));
                             Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
                         }
                     },
-                    error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' })
+                    error: () => {
+                        btns.forEach(b => btnLoad.stop(b));
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
+                    }
                 });
             },
 
@@ -408,36 +381,6 @@
                     icon: 'warning', title: 'Cancel this request?', text: 'The request will be moved to Cancelled.',
                     showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Cancel Request', cancelButtonText: 'Back'
                 }).then(r => { if (r.isConfirmed) VisitorApproval.post(VisitorApproval.urls.cancel, { id }, 'Cancelled'); });
-            },
-
-            digest: {
-                open() {
-                    document.getElementById('dg-date').value = new Date().toISOString().slice(0, 10);
-                    document.getElementById('dg-result').innerHTML = '';
-                    new bootstrap.Modal(document.getElementById('digestModal')).show();
-                },
-                run() {
-                    const u = VisitorApproval.util;
-                    const date = document.getElementById('dg-date').value;
-                    const preview = document.getElementById('dg-mode').value === 'preview';
-                    const btn = document.getElementById('dg-run');
-                    btnLoad.start(btn);
-                    fetch(`${VisitorApproval.urls.runDigest}?date=${date}&preview=${preview}`)
-                        .then(r => r.json())
-                        .then(res => {
-                            btnLoad.stop(btn);
-                            let html = `<div class="alert alert-info py-2 mb-3"><b>${u.esc(res.message)}</b> — ${res.requestCount} request(s)${res.supplementary ? ' · supplementary' : ''}</div>`;
-                            res.groups.forEach(g => {
-                                html += `<div class="mb-3">
-                                            <div class="fw-semibold mb-1">${u.esc(g.key)} <span class="text-muted">(${u.esc(g.variant)})</span> — <span class="${g.sent ? 'text-success' : 'text-secondary'}">${u.esc(g.status)}</span></div>
-                                            <pre class="border rounded p-2 bg-light mb-0" style="white-space:pre-wrap;font-size:.85rem;">${u.esc(g.text)}</pre>
-                                         </div>`;
-                            });
-                            document.getElementById('dg-result').innerHTML = html;
-                            if (!preview) VisitorApproval.reloadAll();
-                        })
-                        .catch(() => { btnLoad.stop(btn); Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to run digest', confirmButtonColor: '#d33' }); });
-                }
             },
 
             tabs: {
@@ -475,8 +418,6 @@
             init() {
                 VisitorApproval.tabs.init();
                 VisitorApproval.fetchBadges();
-                document.getElementById('btn-digest').addEventListener('click', () => VisitorApproval.digest.open());
-                document.getElementById('dg-run').addEventListener('click', () => VisitorApproval.digest.run());
                 document.getElementById('va-apply').addEventListener('click', () => VisitorApproval.reloadAll());
                 ['va-date-from', 'va-date-to'].forEach(fid =>
                     document.getElementById(fid).addEventListener('keydown', e => { if (e.key === 'Enter') VisitorApproval.reloadAll(); }));

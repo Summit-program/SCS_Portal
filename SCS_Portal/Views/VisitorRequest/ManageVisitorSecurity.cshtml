@@ -42,19 +42,19 @@
     <div class="tab-pane fade show active" id="g-pending" role="tabpanel">
         <datatable-server id="pendingTable" api-url="/VisitorRequest/GateDatatable"
                           api-params='{"arrivalStatus":"pending","date":"@today"}'
-                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วันที่:visit_date, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
+                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วัตถุประสงค์:purpose, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
                           row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="g-arrived" role="tabpanel">
         <datatable-server id="arrivedTable" api-url="/VisitorRequest/GateDatatable"
                           api-params='{"arrivalStatus":"arrived","date":"@today"}'
-                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วันที่:visit_date, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
+                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วัตถุประสงค์:purpose, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
                           row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="g-noshow" role="tabpanel">
         <datatable-server id="noshowTable" api-url="/VisitorRequest/GateDatatable"
                           api-params='{"arrivalStatus":"no_show","date":"@today"}'
-                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วันที่:visit_date, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
+                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วัตถุประสงค์:purpose, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
                           row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
     </div>
 </div>
@@ -96,10 +96,11 @@
 
             renderRow(item) {
                 const u = VisitorGate.util;
+                const purp = u.esc(item.purpose);
                 return `<td>${u.esc(item.time_range)}</td>
                         <td>${u.esc(item.dept_code)}</td>
                         <td>${u.esc(item.company)}</td>
-                        <td>${u.esc(item.visit_date)}</td>
+                        <td><span class="d-inline-block text-truncate align-middle" style="max-width:200px" title="${purp}">${purp || '-'}</span></td>
                         <td>${u.esc(item.responsible_person)}</td>
                         <td>${item.num_people}</td>
                         <td>${item.has_material ? '<span class="badge bg-secondary">วัสดุ</span>' : '-'}</td>
@@ -141,12 +142,13 @@
                     <input type="text" class="form-control form-control-sm mb-2" id="arr-note" maxlength="150" placeholder="หมายเหตุ (เช่น มาสาย / ไม่ครบ)" value="${u.esc(d.arrival_note)}">`;
 
                 let material = '';
-                if (d.has_material_takeout) {
-                    const mats = d.materials || [];
-
+                // Security only checks OUTGOING material. Incoming (direction 'in') is checked by
+                // the requester on the MyVisitor page, so it's not shown here.
+                const outMats = (d.materials || []).filter(m => m.direction === 'out');
+                if (outMats.length) {
                     // 2) Material OUT check — per item (match/mismatch + note)
-                    const outRows = mats.map(m => {
-                        const dir = m.direction === 'in' ? '<span class="badge bg-info">เข้า</span>' : '<span class="badge bg-warning text-dark">ออก</span>';
+                    const outRows = outMats.map(m => {
+                        const dir = '<span class="badge bg-warning text-dark">ออก</span>';
                         const thumb = m.image ? `<img src="/${u.esc(m.image)}" class="gthumb" onclick="window.open('/${u.esc(m.image)}','_blank')">` : '-';
                         const st = m.out_status || '';
                         const done = m.checked_out_datetime ? `<div class="small text-success"><i class="bi bi-check-circle-fill"></i> ${u.esc(m.checked_out_datetime)}</div>` : '';
@@ -252,6 +254,15 @@
 
                 // tab counts load on open (default today range) even though the tables stay filter-first
                 VisitorGate.fetchBadges();
+
+                // Auto-refresh every 15 minutes while the page stays open, so the guard always sees
+                // the latest approvals without reloading. Silent (no popup) and only when a date range
+                // is active — otherwise there's nothing loaded to refresh.
+                setInterval(() => {
+                    if (document.querySelector('.modal.show')) return;   // don't reload under an open check-in modal
+                    const from = VisitorGate.util.dateFrom(), to = VisitorGate.util.dateTo();
+                    if (from && to && from <= to) VisitorGate.reloadAll();
+                }, 15 * 60 * 1000);
             }
         };
 

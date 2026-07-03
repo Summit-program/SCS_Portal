@@ -13,6 +13,9 @@ namespace SCS_Portal.Controllers
         private readonly IDigestService _digestService;
         private readonly IDropdownService _dropdownService;
 
+        // Public ManageVisitorSecurity has no login; the guard's actions are stamped with this identity.
+        private const string SecurityGuardIdentity = "Security guard";
+
         public VisitorRequestController(ApplicationDBContext tigercontext, IConfiguration config, S1DigitalizeDBContext s1context, IVisitorRequestService visitorService, IDigestService digestService, IDropdownService dropdownService)
             : base(config, tigercontext, s1context)
         {
@@ -20,6 +23,20 @@ namespace SCS_Portal.Controllers
             _digestService = digestService;
             _dropdownService = dropdownService;
         }
+
+        // Endpoint-level authorization for staff-only AJAX actions. OnActionExecuting only gates page
+        // navigations (menu items), not these POST endpoints — so a staff action mirrors the permission of
+        // its management page here. Returns true when the page is public/permissionless or the user holds it.
+        private bool CanAccessPage(string view)
+        {
+            var code = _s1context.MasMenuItem
+                .Where(i => i.menu_item_controller == "VisitorRequest" && i.menu_item_view == view)
+                .Select(i => i.menu_item_permission_code)
+                .FirstOrDefault();
+            return HasPermission(code);   // HasPermission(null) == true
+        }
+
+        private static readonly object _noPerm = new { success = false, message = "You don't have permission for this action." };
 
         // SHE cascading dropdown tree (groups + items) for the Visitor Request project.
         public IActionResult SheDropdown() => Json(_dropdownService.GetTree("Visitor Request"));
@@ -59,9 +76,12 @@ namespace SCS_Portal.Controllers
         }
 
         // ---- VisitorSecurity (Security gate: arrival + material gate) ----
+        // Public by direct link: hidden from the menu for anyone without the permission,
+        // but reachable by URL with no login/permission check (see BaseController.OnActionExecuting).
         public IActionResult ManageVisitorSecurity()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            if (SetLoginNameInViewData())
+                ViewData["HideNavbar"] = true;   // not logged in → render standalone (no app-bar chrome)
             return View();
         }
 
@@ -202,6 +222,7 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please login again." });
+            if (!CanAccessPage("ManageVisitorApproval")) return Json(_noPerm);
 
             var (success, message) = await _visitorService.ApproveAsync(id, employeeId);
 
@@ -257,6 +278,7 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please login again." });
+            if (!CanAccessPage("ManageVisitorApproval")) return Json(_noPerm);
 
             var (success, message) = await _visitorService.RejectAsync(id, reason, employeeId);
 
@@ -285,6 +307,7 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please login again." });
+            if (!CanAccessPage("ManageVisitorApproval")) return Json(_noPerm);
 
             var (success, message) = await _visitorService.SaveGaCommentAsync(id, comment, employeeId);
             return Json(new { success, message });
@@ -299,9 +322,9 @@ namespace SCS_Portal.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SetArrival(int id, string status, string? note)
         {
+            // ManageVisitorSecurity is public (the guard uses it without logging in) — fall back to a fixed identity.
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId))
-                return Json(new { success = false, message = "Session expired. Please login again." });
+            if (string.IsNullOrEmpty(employeeId)) employeeId = SecurityGuardIdentity;
 
             var (success, message) = await _visitorService.SetArrivalAsync(id, status, note, employeeId);
             return Json(new { success, message });
@@ -323,9 +346,9 @@ namespace SCS_Portal.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SetMaterialOut(int id, string items)
         {
+            // Shared with the public ManageVisitorSecurity page — fall back to a fixed identity when not logged in.
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId))
-                return Json(new { success = false, message = "Session expired. Please login again." });
+            if (string.IsNullOrEmpty(employeeId)) employeeId = SecurityGuardIdentity;
 
             List<MaterialOutCheckItem>? list;
             try
@@ -378,6 +401,7 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please login again." });
+            if (!CanAccessPage("ManageVisitorSHE")) return Json(_noPerm);
 
             var (success, message) = await _visitorService.SetSafetyAsync(id, safetyRelated, actionsNote, safetyClosed, employeeId);
             return Json(new { success, message });
@@ -390,6 +414,7 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please login again." });
+            if (!CanAccessPage("ManageVisitorSHE")) return Json(_noPerm);
 
             var payloadJson = Request.Form["payload"].ToString();
             if (string.IsNullOrWhiteSpace(payloadJson))
@@ -419,6 +444,7 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please login again." });
+            if (!CanAccessPage("ManageVisitorSHE")) return Json(_noPerm);
 
             var (success, message) = await _visitorService.CloseSafetyAsync(id, employeeId);
             return Json(new { success, message });

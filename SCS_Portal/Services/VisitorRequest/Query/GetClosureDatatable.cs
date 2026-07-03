@@ -23,6 +23,7 @@ namespace SCS_Portal.Services.VisitorRequest
         public int visitor_request_id { get; set; }
         public string dept_code { get; set; } = "";
         public string company { get; set; } = "";
+        public string purpose { get; set; } = "";
         public string visit_date { get; set; } = "";
         public string time { get; set; } = "";
         public string responsible_person { get; set; } = "";
@@ -32,6 +33,7 @@ namespace SCS_Portal.Services.VisitorRequest
         public bool safety_closed { get; set; }
         public bool has_material { get; set; }
         public bool material_returned_closed { get; set; }
+        public bool material_ok { get; set; }   // material fully handled: out returned+closed AND every in-item checked
         public string? close_outcome { get; set; }
         public bool job_closed { get; set; }
         public string status { get; set; } = "";
@@ -107,13 +109,32 @@ namespace SCS_Portal.Services.VisitorRequest
             var result = _dataTableService.Query(query, p.page, p.pageSize,
                 p.sortCol ?? "visitor_request_visit_date", p.sortDir ?? "desc");
 
+            // Material direction/check state for this page, in one query (out uses the request-level
+            // returned flag; in uses each item's out_status set by the requester's incoming check).
+            var pageIds = result.Data.Select(r => r.visitor_request_id).ToList();
+            var matByReq = _s1context.TrnVisitorMaterial
+                .Where(m => pageIds.Contains(m.visitor_request_id))
+                .Select(m => new { m.visitor_request_id, dir = m.visitor_material_direction, st = m.visitor_material_out_status })
+                .ToList()
+                .GroupBy(m => m.visitor_request_id)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
             return new ClosureDatatableResponse
             {
-                data = result.Data.Select(r => new ClosureRow
+                data = result.Data.Select(r =>
                 {
+                    var mats   = matByReq.GetValueOrDefault(r.visitor_request_id) ?? new();
+                    bool hasOut = mats.Any(m => m.dir == "out");
+                    bool hasIn  = mats.Any(m => m.dir == "in");
+                    bool outOk  = !hasOut || r.visitor_request_material_returned_closed;
+                    bool inOk   = !hasIn  || mats.Where(m => m.dir == "in").All(m => !string.IsNullOrEmpty(m.st));
+                    bool matOk  = !r.visitor_request_has_material_takeout || (outOk && inOk);
+                    return new ClosureRow
+                    {
                     visitor_request_id = r.visitor_request_id,
                     dept_code          = r.visitor_request_dept_code,
                     company            = r.visitor_request_company,
+                    purpose            = r.visitor_request_purpose ?? "",
                     visit_date         = FormatDate(r.visitor_request_visit_date),
                     time               = r.visitor_request_time_in.ToString(@"hh\:mm") + " - " + r.visitor_request_time_out.ToString(@"hh\:mm"),
                     responsible_person = r.visitor_request_responsible_person,
@@ -123,6 +144,7 @@ namespace SCS_Portal.Services.VisitorRequest
                     safety_closed      = r.visitor_request_safety_closed,
                     has_material       = r.visitor_request_has_material_takeout,
                     material_returned_closed = r.visitor_request_material_returned_closed,
+                    material_ok        = matOk,
                     close_outcome      = r.visitor_request_close_outcome,
                     job_closed         = r.visitor_request_job_status,
                     status             = r.visitor_request_status,
@@ -131,6 +153,7 @@ namespace SCS_Portal.Services.VisitorRequest
                         ? r.visitor_request_approved_datetime.Value.ToString("dd MMM yy HH:mm", System.Globalization.CultureInfo.InvariantCulture)
                         : null,
                     reject_reason      = r.visitor_request_reject_reason
+                    };
                 }).ToList(),
                 TotalCount = result.TotalCount,
                 TotalPages = result.TotalPages,

@@ -46,13 +46,13 @@
     <div class="tab-pane fade show active" id="c-open" role="tabpanel">
         <datatable-server id="openTable" api-url="/VisitorRequest/ClosureDatatable"
                           api-params='{"jobStatus":"open"}'
-                          columns="Date:visit_date, Dept:dept_code, Company:company, Responsible:responsible_person, People:num_people, Arrival, Safety, Material, Job, Actions"
+                          columns="Date:visit_date, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Arrival, Safety, Material, Job, Actions"
                           row-template="renderClosureRow" page-size="10" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="c-closed" role="tabpanel">
         <datatable-server id="closedTable" api-url="/VisitorRequest/ClosureDatatable"
                           api-params='{"jobStatus":"closed"}'
-                          columns="Date:visit_date, Dept:dept_code, Company:company, Responsible:responsible_person, People:num_people, Arrival, Safety, Material, Job, Actions"
+                          columns="Date:visit_date, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Arrival, Safety, Material, Job, Actions"
                           row-template="renderClosureRow" page-size="10" enable-search="false"></datatable-server>
     </div>
 </div>
@@ -104,18 +104,21 @@
 
             renderRow(item) {
                 const u = VisitorClosure.util;
-                const safety = item.safety_related
-                    ? (item.safety_closed ? '<span class="badge bg-success">closed</span>' : '<span class="badge bg-warning text-dark">open</span>')
-                    : '<span class="badge bg-light text-muted border">n/a</span>';
+                // Safety reviews EVERY request (to decide related or not), so the status keys off
+                // safety_closed only — open until the reviewer closes it, matching the SHE page's tabs.
+                const safety = item.safety_closed
+                    ? '<span class="badge bg-success">closed</span>'
+                    : '<span class="badge bg-warning text-dark">open</span>';
                 const material = item.has_material
-                    ? (item.material_returned_closed ? '<span class="badge bg-success">returned</span>' : '<span class="badge bg-warning text-dark">pending</span>')
-                    : '<span class="badge bg-light text-muted border">n/a</span>';
+                    ? (item.material_ok ? '<span class="badge bg-success">done</span>' : '<span class="badge bg-warning text-dark">pending</span>')
+                    : '<span class="text-muted">-</span>';
                 const job = item.job_closed ? '<span class="badge bg-success">CLOSED</span>' : '<span class="badge bg-secondary">OPEN</span>';
+                const purp = u.esc(item.purpose);
                 return `<td>${u.esc(item.visit_date)}</td>
                         <td>${u.esc(item.dept_code)}</td>
                         <td>${u.esc(item.company)}</td>
+                        <td><span class="d-inline-block text-truncate align-middle" style="max-width:200px" title="${purp}">${purp || '-'}</span></td>
                         <td>${u.esc(item.responsible_person)}</td>
-                        <td>${item.num_people}</td>
                         <td>${u.arrivalBadge(item.arrival_status)}</td>
                         <td>${safety}</td>
                         <td>${material}</td>
