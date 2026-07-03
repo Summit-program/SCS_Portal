@@ -37,7 +37,7 @@ namespace SCS_Portal.Services.VisitorRequest
                 string? timing = null;
                 if (status == "approved")
                 {
-                    timing = _digest.ClassifyTiming(entry.visitor_request_visit_date, entry.visitor_request_time_out, now);
+                    timing = _digest.ClassifyTiming(entry.visitor_request_visit_date, entry.visitor_request_time_in, now);
                     entry.visitor_request_timing_type = timing;
                 }
 

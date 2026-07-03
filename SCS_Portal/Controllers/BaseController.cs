@@ -237,41 +237,57 @@ namespace SCS_Portal.Controllers
             // ViewBag values are the same dictionary as ViewData — read notification counts set above
             int GetNoti(string? key) => key != null && ViewData[key] is int v ? v : 0;
 
-            var modules = _s1context.MasMenuModule
+            var allModules = _s1context.MasMenuModule
                 .Where(m => m.menu_module_isactive)
                 .OrderBy(m => m.menu_module_sort_order)
                 .Include(m => m.MenuItems)
                 .AsEnumerable()
-                .Select(m =>
-                {
-                    var items = m.MenuItems
-                        .Where(i => HasPermission(i.menu_item_permission_code) && !IsMenuItemBlocked(i.menu_item_id))
-                        .OrderBy(i => i.menu_item_sort_order)
-                        .Select(i => new SidebarItemVM
-                        {
-                            Label      = i.menu_item_label,
-                            Controller = i.menu_item_controller,
-                            Action     = i.menu_item_view,
-                            Icon       = i.menu_item_icon,
-                            NotiCount  = GetNoti(i.menu_item_notification)
-                        }).ToList();
+                .ToList();
 
-                    // Module badge = auto-sum of its visible items' counts (no aggregate logic/assignment
-                    // needed). The assigned menu_module_notification is only a fallback: it's used when
-                    // the items sum to 0, so legacy modules that relied on a standalone aggregate key
-                    // (with no per-item badges) keep working instead of dropping to 0.
-                    var itemSum = items.Sum(i => i.NotiCount);
-                    return new SidebarModuleVM
+            // A module's permitted, visible items → a leaf VM (badge = sum of item counts).
+            SidebarModuleVM BuildLeaf(MasMenuModuleModel m)
+            {
+                var items = m.MenuItems
+                    .Where(i => HasPermission(i.menu_item_permission_code) && !IsMenuItemBlocked(i.menu_item_id))
+                    .OrderBy(i => i.menu_item_sort_order)
+                    .Select(i => new SidebarItemVM
                     {
-                        Label = m.menu_module_label,
-                        Icon  = m.menu_module_icon,
-                        Items = items,
-                        NotiCount = (itemSum > 0 || string.IsNullOrEmpty(m.menu_module_notification))
-                            ? itemSum
-                            : GetNoti(m.menu_module_notification)
-                    };
+                        Label      = i.menu_item_label,
+                        Controller = i.menu_item_controller,
+                        Action     = i.menu_item_view,
+                        Icon       = i.menu_item_icon,
+                        NotiCount  = GetNoti(i.menu_item_notification)
+                    }).ToList();
+                return new SidebarModuleVM
+                {
+                    Label     = m.menu_module_label,
+                    Icon      = m.menu_module_icon,
+                    Items     = items,
+                    NotiCount = items.Sum(i => i.NotiCount)
+                };
+            }
+
+            // Big modules (no parent) carry their direct items (2-level compatibility) AND any small
+            // modules nested under them. Badge auto-sums direct items + sub-modules; the assigned
+            // menu_module_notification stays a fallback used only when that sum is 0 (legacy aggregates).
+            var modules = allModules
+                .Where(m => m.menu_parent_module_id == null)
+                .Select(big =>
+                {
+                    var bigVm = BuildLeaf(big);
+                    bigVm.SubModules = allModules
+                        .Where(s => s.menu_parent_module_id == big.menu_module_id)
+                        .Select(BuildLeaf)
+                        .Where(s => s.Items.Any())
+                        .ToList();
+
+                    var sum = bigVm.Items.Sum(i => i.NotiCount) + bigVm.SubModules.Sum(s => s.NotiCount);
+                    bigVm.NotiCount = (sum > 0 || string.IsNullOrEmpty(big.menu_module_notification))
+                        ? sum
+                        : GetNoti(big.menu_module_notification);
+                    return bigVm;
                 })
-                .Where(m => m.Items.Any())
+                .Where(m => m.Items.Any() || m.SubModules.Any())
                 .ToList();
 
             ViewData["SidebarMenu"] = modules;

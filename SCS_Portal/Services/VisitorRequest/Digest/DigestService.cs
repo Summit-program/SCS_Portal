@@ -32,7 +32,7 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
         Task<DigestRunResult> RunAsync(DateTime targetDate, bool preview);
 
         // §6.6 — classify a request's timing at approval (normal / urgent_same_day / retroactive).
-        string ClassifyTiming(DateOnly visitDate, TimeSpan timeOut, DateTime now);
+        string ClassifyTiming(DateOnly visitDate, TimeSpan timeStart, DateTime now);
 
         // The daily digest round time (RunTime option) — the same-day cut-off shared by
         // ClassifyTiming and the cancel-notify rule (so there's no separate hardcoded time).
@@ -153,18 +153,18 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
         // §6.6 — classify by visit date/time vs the 07:50 digest round (computed at approval).
         //   visit_date < today                                 -> retroactive     (BR-T2: never LINE)
         //   visit_date > today                                 -> normal          (a future morning digest catches it)
-        //   visit_date == today & the visit window already ended (now > time_out) -> retroactive (too late to notify)
+        //   visit_date == today & the visit has already started (now > time_in) -> retroactive (too late to notify)
         //   visit_date == today & approved by 07:50            -> normal          (this morning's digest catches it)
-        //   visit_date == today & approved after 07:50 (still upcoming/ongoing)   -> urgent_same_day (BR-T1: push now)
+        //   visit_date == today & approved after 07:50 (still upcoming)          -> urgent_same_day (BR-T1: push now)
         // V.1 = single-day scope (decision 8): each request is one visit_date.
-        public string ClassifyTiming(DateOnly visitDate, TimeSpan timeOut, DateTime now)
+        public string ClassifyTiming(DateOnly visitDate, TimeSpan timeStart, DateTime now)
         {
             var today = DateOnly.FromDateTime(now);
             if (visitDate < today) return "retroactive";
             if (visitDate > today) return "normal";
 
-            // visit is today: if the visit window has already ended, notifying is pointless -> retroactive
-            if (now.TimeOfDay > timeOut) return "retroactive";
+            // visit is today: if the visit has already started, notifying is pointless -> retroactive
+            if (now.TimeOfDay > timeStart) return "retroactive";
 
             return now.TimeOfDay <= GetDigestRoundTime() ? "normal" : "urgent_same_day";
         }
@@ -407,9 +407,10 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
                 foreach (var r in grp)
                 {
                     sb.AppendLine($"- บ.{r.visitor_request_company} ({r.visitor_request_num_people} คน) / {r.visitor_request_purpose}");
+                    // time range shows on every variant (managers + security)
+                    sb.AppendLine($"    เวลา {FormatTime(r.visitor_request_time_in)} - {FormatTime(r.visitor_request_time_out)} น.");
                     if (variant == "security")
                     {
-                        sb.AppendLine($"    เวลา {FormatTime(r.visitor_request_time_in)} - {FormatTime(r.visitor_request_time_out)} น.");
                         if (visitorsByReq.TryGetValue(r.visitor_request_id, out var vs) && vs.Count > 0)
                         {
                             sb.AppendLine("    รายชื่อ:");

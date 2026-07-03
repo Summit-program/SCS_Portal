@@ -101,18 +101,45 @@
                 }
             },
 
-            // Cascading dropdowns built from VisitorSHE.dd (MasDropdownGroup/Item).
-            // A leaf group (no child group) renders as checkboxes; others as <select>.
+            // SHE dropdowns built from VisitorSHE.dd (MasDropdownGroup/Item).
+            // Only the TOP group (related/not_related) gates the form: pick a top item that has
+            // descendants ("related") and every other <select> group (ever/never, work type) is
+            // revealed at once — they no longer chain off one another. The leaf checkbox group
+            // (requirements) stays gated by the chosen work type, since each requirement maps to a
+            // specific work type in the data.
             cascade: {
                 groups() { return VisitorSHE.dd?.groups || []; },
                 items()  { return VisitorSHE.dd?.items  || []; },
-                topGroup()         { return VisitorSHE.cascade.groups().find(g => g.parent_group_id == null); },
-                childGroup(gid)    { return VisitorSHE.cascade.groups().find(g => g.parent_group_id === gid); },
+                topGroup()   { return VisitorSHE.cascade.groups().find(g => g.parent_group_id == null); },
+                leafGroup()  { return VisitorSHE.cascade.groups().find(g => g.is_leaf); },
+                // non-top, non-leaf groups = the free-standing selects shown under "related"
+                midGroups()  { return VisitorSHE.cascade.groups().filter(g => g.parent_group_id != null && !g.is_leaf); },
                 itemsOf(gid, pid)  {
                     return VisitorSHE.cascade.items().filter(i => i.group_id === gid
                         && (pid == null ? i.parent_item_id == null : i.parent_item_id === pid));
                 },
-                itemValue(id) { const it = VisitorSHE.cascade.items().find(i => i.id === id); return it ? it.value : null; },
+                allItemsOf(gid) { return VisitorSHE.cascade.items().filter(i => i.group_id === gid); },
+                itemValue(id)   { const it = VisitorSHE.cascade.items().find(i => i.id === id); return it ? it.value : null; },
+                hasChildren(id) { return VisitorSHE.cascade.items().some(i => i.parent_item_id === id); },
+
+                // build a <select> for a group over the supplied items (no chaining — shows all of them)
+                buildSelect(group, opts) {
+                    const u = VisitorSHE.util;
+                    const sel = document.createElement('select');
+                    sel.className = 'form-select form-select-sm';
+                    sel.dataset.groupId = group.id;
+                    sel.innerHTML = `<option value="">-- เลือก --</option>` +
+                        opts.map(o => `<option value="${o.id}">${u.esc(o.label)}</option>`).join('');
+                    return sel;
+                },
+                labeledSelect(group, opts) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'mb-3 she-level';
+                    wrap.innerHTML = `<div class="she-ddlabel">${VisitorSHE.util.esc(group.name)}</div>`;
+                    const sel = VisitorSHE.cascade.buildSelect(group, opts);
+                    wrap.appendChild(sel);
+                    return { wrap, sel };
+                },
 
                 render() {
                     const host = document.getElementById('she-cascade');
@@ -123,41 +150,72 @@
                         return;
                     }
                     const top = VisitorSHE.cascade.topGroup();
-                    if (top) VisitorSHE.cascade.level(host, top, null);
+                    if (!top) return;
+
+                    // top gate select (related / not_related)
+                    const { wrap, sel } = VisitorSHE.cascade.labeledSelect(top, VisitorSHE.cascade.itemsOf(top.id, null));
+                    sel.id = 'dd-top';
+                    sel.addEventListener('change', () =>
+                        VisitorSHE.cascade.rebuildRest(sel.value ? parseInt(sel.value, 10) : null));
+                    host.appendChild(wrap);
+
+                    // the rest of the form renders into this container
+                    const rest = document.createElement('div');
+                    rest.id = 'she-rest';
+                    host.appendChild(rest);
                 },
 
-                level(host, group, parentItemId) {
+                // Reveal (or clear) everything under the top gate based on the picked top item.
+                rebuildRest(topItemId) {
+                    const rest = document.getElementById('she-rest');
+                    if (!rest) return;
+                    rest.innerHTML = '';
+                    // not_related (no descendants) → nothing further
+                    if (topItemId == null || !VisitorSHE.cascade.hasChildren(topItemId)) return;
+
+                    const leaf = VisitorSHE.cascade.leafGroup();
+
+                    // every non-leaf sub-group becomes a free-standing select over ALL its items
+                    VisitorSHE.cascade.midGroups().forEach(group => {
+                        const { wrap, sel } = VisitorSHE.cascade.labeledSelect(group, VisitorSHE.cascade.allItemsOf(group.id));
+                        // only the leaf's parent group (work type) drives the requirement checkboxes
+                        if (leaf && group.id === leaf.parent_group_id) {
+                            sel.addEventListener('change', () =>
+                                VisitorSHE.cascade.renderLeaf(sel.value ? parseInt(sel.value, 10) : null));
+                        }
+                        rest.appendChild(wrap);
+                    });
+
+                    // leaf checkbox group renders here once a work type is picked
+                    const leafHost = document.createElement('div');
+                    leafHost.id = 'she-leaf';
+                    rest.appendChild(leafHost);
+                },
+
+                // Requirement checkboxes for the chosen work type (+ free-text when "อื่นๆ").
+                renderLeaf(parentItemId) {
                     const u = VisitorSHE.util;
-                    const opts = VisitorSHE.cascade.itemsOf(group.id, parentItemId);
-                    if (!opts.length) return;
+                    const leafHost = document.getElementById('she-leaf');
+                    if (!leafHost) return;
+                    leafHost.innerHTML = '';
+                    const leaf = VisitorSHE.cascade.leafGroup();
+                    if (!leaf || parentItemId == null) return;
 
-                    const wrap = document.createElement('div');
-                    wrap.className = 'mb-3 she-level';
-                    wrap.innerHTML = `<div class="she-ddlabel">${u.esc(group.name)}</div>`;
-
-                    if (group.is_leaf) {
-                        wrap.insertAdjacentHTML('beforeend', opts.map(o =>
-                            `<div class="form-check"><input class="form-check-input" type="checkbox" id="dd-chk-${o.id}" value="${o.id}">
-                             <label class="form-check-label" for="dd-chk-${o.id}">${u.esc(o.label)}</label></div>`).join(''));
-                        host.appendChild(wrap);
-                    } else {
-                        const sel = document.createElement('select');
-                        sel.className = 'form-select form-select-sm';
-                        sel.innerHTML = `<option value="">-- เลือก --</option>` +
-                            opts.map(o => `<option value="${o.id}">${u.esc(o.label)}</option>`).join('');
-                        sel.addEventListener('change', () => {
-                            while (wrap.nextSibling) wrap.parentNode.removeChild(wrap.nextSibling);   // drop deeper levels
-                            const child = VisitorSHE.cascade.childGroup(group.id);
-                            if (child && sel.value) VisitorSHE.cascade.level(host, child, parseInt(sel.value, 10));
-                            // free-text when "อื่นๆ" (value 'other') is picked
-                            if (sel.value && VisitorSHE.cascade.itemValue(parseInt(sel.value, 10)) === 'other') {
-                                host.insertAdjacentHTML('beforeend',
-                                    `<div class="mb-3 she-level"><div class="she-ddlabel">ระบุ (อื่นๆ)</div>
-                                     <input type="text" id="she-work-other" class="form-control form-control-sm" maxlength="150"></div>`);
-                            }
-                        });
-                        wrap.appendChild(sel);
-                        host.appendChild(wrap);
+                    const opts = VisitorSHE.cascade.itemsOf(leaf.id, parentItemId);
+                    if (opts.length) {
+                        const wrap = document.createElement('div');
+                        wrap.className = 'mb-3 she-level';
+                        wrap.innerHTML = `<div class="she-ddlabel">${u.esc(leaf.name)}</div>` +
+                            opts.map(o =>
+                                `<div class="form-check"><input class="form-check-input" type="checkbox" id="dd-chk-${o.id}" value="${o.id}">
+                                 <label class="form-check-label" for="dd-chk-${o.id}">${u.esc(o.label)}</label></div>`).join('');
+                        leafHost.appendChild(wrap);
+                    }
+                    // free-text when the picked work type is "อื่นๆ" (value 'other')
+                    if (VisitorSHE.cascade.itemValue(parentItemId) === 'other') {
+                        leafHost.insertAdjacentHTML('beforeend',
+                            `<div class="mb-3 she-level"><div class="she-ddlabel">ระบุ (อื่นๆ)</div>
+                             <input type="text" id="she-work-other" class="form-control form-control-sm" maxlength="150"></div>`);
                     }
                 },
 
@@ -189,21 +247,26 @@
                     return out;
                 },
 
-                // drive the cascade from a saved TrnVisitorSHE row
+                // drive the (flat) form from a saved TrnVisitorSHE row
                 prefill(she) {
                     if (!she) return;
                     const host = document.getElementById('she-cascade');
-                    const pick = (val) => {
+                    // set whichever <select> currently offers the given item value, then fire change
+                    const setSel = (val) => {
                         if (val == null || val === '') return;
-                        const selects = host.querySelectorAll('select');
-                        const sel = selects[selects.length - 1];
+                        const sel = [...host.querySelectorAll('select')].find(s =>
+                            [...s.options].some(o => o.value && VisitorSHE.cascade.itemValue(parseInt(o.value, 10)) === val));
                         if (!sel) return;
                         const opt = [...sel.options].find(o => o.value && VisitorSHE.cascade.itemValue(parseInt(o.value, 10)) === val);
                         if (opt) { sel.value = opt.value; sel.dispatchEvent(new Event('change')); }
                     };
-                    if (she.is_related != null)      pick(she.is_related ? 'related' : 'not_related');
-                    if (she.is_used_to_work != null) pick(she.is_used_to_work ? 'ever' : 'never');
-                    if (she.work_type)               pick(she.work_type);
+
+                    if (she.is_related == null) return;
+                    setSel(she.is_related ? 'related' : 'not_related');   // reveals the rest when related
+                    if (!she.is_related) return;
+
+                    if (she.is_used_to_work != null) setSel(she.is_used_to_work ? 'ever' : 'never');
+                    if (she.work_type)               setSel(she.work_type);   // reveals the requirement checkboxes
                     if (she.work_type === 'other') {
                         const t = document.getElementById('she-work-other');
                         if (t) t.value = she.work_type_other || '';

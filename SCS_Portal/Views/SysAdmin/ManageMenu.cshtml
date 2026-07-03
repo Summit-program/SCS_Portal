@@ -42,41 +42,136 @@
                         </tr>
                     </thead>
                     <tbody id="sortable-modules">
-                        @foreach (var m in Model.Modules)
+                        @{
+                            var subsByParent = Model.Modules.Where(x => x.menu_parent_module_id != null)
+                                .GroupBy(x => x.menu_parent_module_id!.Value)
+                                .ToDictionary(g => g.Key, g => g.OrderBy(x => x.menu_module_sort_order).ToList());
+                            var itemsByModule = Model.Items
+                                .GroupBy(i => i.menu_module_id)
+                                .ToDictionary(g => g.Key, g => g.OrderBy(i => i.menu_item_sort_order).ToList());
+                        }
+                        @foreach (var m in Model.Modules.Where(m => m.menu_parent_module_id == null))
                         {
+                            var mSubs  = subsByParent.TryGetValue(m.menu_module_id, out var sv) ? sv : new List<SCS_Portal.Models.Shared.MasMenuModuleModel>();
+                            var mItems = itemsByModule.TryGetValue(m.menu_module_id, out var iv) ? iv : new List<SCS_Portal.Models.Shared.MasMenuItemModel>();
+                            var mKey   = "mod-" + m.menu_module_id;
+                            var mHasChildren = mSubs.Any() || mItems.Any();
                             <tr data-module-id="@m.menu_module_id">
                                 <td class="drag-handle text-muted ps-2" style="cursor:grab">
                                     <i class="bi bi-grip-vertical"></i>
                                 </td>
-                                <td>@m.menu_module_label</td>
-                                <td><i class="@m.menu_module_icon"></i> <small class="text-muted ms-1">@m.menu_module_icon</small></td>
                                 <td>
-                                    @if (m.menu_module_isactive)
+                                    @if (mHasChildren)
                                     {
-                                        <span class="badge text-bg-success">Active</span>
+                                        <a href="#" class="tree-toggle text-decoration-none text-body fw-medium" data-key="@mKey">
+                                            <i class="bi bi-chevron-right expand-caret small"></i> @m.menu_module_label
+                                            <span class="badge rounded-pill text-bg-light border ms-1">@(mSubs.Count + mItems.Count)</span>
+                                        </a>
                                     }
                                     else
                                     {
-                                        <span class="badge text-bg-secondary">Inactive</span>
+                                        @m.menu_module_label
                                     }
                                 </td>
+                                <td><i class="@m.menu_module_icon"></i> <small class="text-muted ms-1">@m.menu_module_icon</small></td>
+                                <td>@Html.Raw(m.menu_module_isactive ? "<span class=\"badge text-bg-success\">Active</span>" : "<span class=\"badge text-bg-secondary\">Inactive</span>")</td>
                                 <td>
                                     <button class="border-0 bg-transparent p-0 me-2 edit-module-btn"
-                                            data-id="@m.menu_module_id"
-                                            data-label="@m.menu_module_label"
-                                            data-icon="@m.menu_module_icon"
-                                            data-sort="@m.menu_module_sort_order"
-                                            data-noti="@m.menu_module_notification"
-                                            data-active="@m.menu_module_isactive.ToString().ToLower()">
+                                            data-id="@m.menu_module_id" data-label="@m.menu_module_label" data-icon="@m.menu_module_icon"
+                                            data-sort="@m.menu_module_sort_order" data-noti="@m.menu_module_notification"
+                                            data-parent="@m.menu_parent_module_id" data-active="@m.menu_module_isactive.ToString().ToLower()">
                                         <i class="bi bi-pencil-square text-primary"></i>
                                     </button>
-                                    <button class="border-0 bg-transparent p-0 delete-module-btn"
-                                            data-id="@m.menu_module_id"
-                                            data-label="@m.menu_module_label">
+                                    <button class="border-0 bg-transparent p-0 delete-module-btn" data-id="@m.menu_module_id" data-label="@m.menu_module_label">
                                         <i class="bi bi-trash text-danger"></i>
                                     </button>
                                 </td>
                             </tr>
+
+                            @* sub-modules of this module (each expands to its items) *@
+                            @foreach (var sub in mSubs)
+                            {
+                                var subItems = itemsByModule.TryGetValue(sub.menu_module_id, out var siv) ? siv : new List<SCS_Portal.Models.Shared.MasMenuItemModel>();
+                                var subKey   = "sub-" + sub.menu_module_id;
+                                <tr class="tree-row table-light" data-parent="@mKey" style="display:none">
+                                    <td></td>
+                                    <td class="ps-4">
+                                        @if (subItems.Any())
+                                        {
+                                            <a href="#" class="tree-toggle text-decoration-none text-body" data-key="@subKey">
+                                                <i class="bi bi-chevron-right expand-caret small"></i>
+                                                <i class="bi bi-diagram-3 text-muted me-1"></i>@sub.menu_module_label
+                                                <span class="badge rounded-pill text-bg-light border ms-1">@subItems.Count</span>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-diagram-3 text-muted me-1"></i>@sub.menu_module_label
+                                        }
+                                    </td>
+                                    <td><i class="@sub.menu_module_icon"></i> <small class="text-muted ms-1">@sub.menu_module_icon</small></td>
+                                    <td>@Html.Raw(sub.menu_module_isactive ? "<span class=\"badge text-bg-success\">Active</span>" : "<span class=\"badge text-bg-secondary\">Inactive</span>")</td>
+                                    <td>
+                                        <button class="border-0 bg-transparent p-0 me-2 edit-module-btn"
+                                                data-id="@sub.menu_module_id" data-label="@sub.menu_module_label" data-icon="@sub.menu_module_icon"
+                                                data-sort="@sub.menu_module_sort_order" data-noti="@sub.menu_module_notification"
+                                                data-parent="@sub.menu_parent_module_id" data-active="@sub.menu_module_isactive.ToString().ToLower()">
+                                            <i class="bi bi-pencil-square text-primary"></i>
+                                        </button>
+                                        <button class="border-0 bg-transparent p-0 delete-module-btn" data-id="@sub.menu_module_id" data-label="@sub.menu_module_label">
+                                            <i class="bi bi-trash text-danger"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                @foreach (var it in subItems)
+                                {
+                                    <tr class="tree-row" data-parent="@subKey" style="display:none">
+                                        <td></td>
+                                        <td class="ps-5">
+                                            <i class="bi bi-arrow-return-right text-muted me-1"></i>@it.menu_item_label
+                                            <small class="text-muted ms-1">@it.menu_item_controller / @it.menu_item_view</small>
+                                        </td>
+                                        <td><i class="@it.menu_item_icon"></i></td>
+                                        <td><small class="text-muted">@(it.menu_item_permission_code ?? "— public —")</small></td>
+                                        <td>
+                                            <button class="border-0 bg-transparent p-0 me-2 edit-item-btn"
+                                                    data-id="@it.menu_item_id" data-module="@it.menu_module_id" data-label="@it.menu_item_label"
+                                                    data-controller="@it.menu_item_controller" data-view="@it.menu_item_view" data-perm="@it.menu_item_permission_code"
+                                                    data-noti="@it.menu_item_notification" data-icon="@it.menu_item_icon" data-sort="@it.menu_item_sort_order">
+                                                <i class="bi bi-pencil-square text-primary"></i>
+                                            </button>
+                                            <button class="border-0 bg-transparent p-0 delete-item-btn" data-id="@it.menu_item_id" data-label="@it.menu_item_label">
+                                                <i class="bi bi-trash text-danger"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+
+                            @* direct items of this module (a module with no sub-modules opens straight to its items) *@
+                            @foreach (var it in mItems)
+                            {
+                                <tr class="tree-row" data-parent="@mKey" style="display:none">
+                                    <td></td>
+                                    <td class="ps-4">
+                                        <i class="bi bi-arrow-return-right text-muted me-1"></i>@it.menu_item_label
+                                        <small class="text-muted ms-1">@it.menu_item_controller / @it.menu_item_view</small>
+                                    </td>
+                                    <td><i class="@it.menu_item_icon"></i></td>
+                                    <td><small class="text-muted">@(it.menu_item_permission_code ?? "— public —")</small></td>
+                                    <td>
+                                        <button class="border-0 bg-transparent p-0 me-2 edit-item-btn"
+                                                data-id="@it.menu_item_id" data-module="@it.menu_module_id" data-label="@it.menu_item_label"
+                                                data-controller="@it.menu_item_controller" data-view="@it.menu_item_view" data-perm="@it.menu_item_permission_code"
+                                                data-noti="@it.menu_item_notification" data-icon="@it.menu_item_icon" data-sort="@it.menu_item_sort_order">
+                                            <i class="bi bi-pencil-square text-primary"></i>
+                                        </button>
+                                        <button class="border-0 bg-transparent p-0 delete-item-btn" data-id="@it.menu_item_id" data-label="@it.menu_item_label">
+                                            <i class="bi bi-trash text-danger"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
                         }
                     </tbody>
                 </table>
@@ -165,6 +260,17 @@
                 <input type="text" class="form-control" name="menu_module_icon" id="create-module-icon" required placeholder="e.g. bi bi-door-open-fill">
             </div>
         </div>
+        <div class="mb-3">
+            <label class="form-label">Parent module</label>
+            <select class="form-select" name="menu_parent_module_id">
+                <option value="">— None (top-level) —</option>
+                @foreach (var pm in Model.Modules.Where(x => x.menu_parent_module_id == null))
+                {
+                    <option value="@pm.menu_module_id">@pm.menu_module_label</option>
+                }
+            </select>
+            <div class="form-text">Leave blank for a top-level module, or pick a parent to nest this as a small module inside it.</div>
+        </div>
     </form>
 </data-modal>
 
@@ -186,6 +292,17 @@
         <div class="mb-3">
             <label class="form-label">Sort Order <span class="text-danger">*</span></label>
             <input type="number" class="form-control" name="menu_module_sort_order" id="edit-module-sort" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Parent module</label>
+            <select class="form-select" name="menu_parent_module_id" id="edit-module-parent">
+                <option value="">— None (top-level) —</option>
+                @foreach (var pm in Model.Modules.Where(x => x.menu_parent_module_id == null))
+                {
+                    <option value="@pm.menu_module_id">@pm.menu_module_label</option>
+                }
+            </select>
+            <div class="form-text">A top-level module can hold small modules. A module with its own sub-modules can't be nested.</div>
         </div>
         @* module notification key is hidden but preserved on save (do not touch the DB value) *@
         <input type="hidden" name="menu_module_notification" id="edit-module-noti">
@@ -402,6 +519,35 @@
                         ManageMenu.ajax(ManageMenu.data.urls.updateModule, form);
                     });
 
+                    // ── expandable tree (Modules tab): module → sub-module → items ──
+                    function collapseTree(key) {
+                        document.querySelectorAll('.tree-row[data-parent="' + key + '"]').forEach(function (row) {
+                            row.style.display = 'none';
+                            var t = row.querySelector('.tree-toggle');
+                            if (t) {
+                                var c = t.querySelector('.expand-caret');
+                                if (c) { c.classList.add('bi-chevron-right'); c.classList.remove('bi-chevron-down'); }
+                                collapseTree(t.dataset.key);   // recurse so descendants collapse & reset too
+                            }
+                        });
+                    }
+                    document.addEventListener('click', function (e) {
+                        const t = e.target.closest('.tree-toggle');
+                        if (!t) return;
+                        e.preventDefault();
+                        const key = t.dataset.key;
+                        const rows = document.querySelectorAll('.tree-row[data-parent="' + key + '"]');
+                        const caret = t.querySelector('.expand-caret');
+                        const opening = rows.length && rows[0].style.display === 'none';
+                        if (opening) {
+                            rows.forEach(function (r) { r.style.display = ''; });
+                            if (caret) { caret.classList.remove('bi-chevron-right'); caret.classList.add('bi-chevron-down'); }
+                        } else {
+                            collapseTree(key);
+                            if (caret) { caret.classList.add('bi-chevron-right'); caret.classList.remove('bi-chevron-down'); }
+                        }
+                    });
+
                     document.addEventListener('click', e => {
                         const btn = e.target.closest('.edit-module-btn');
                         if (!btn) return;
@@ -412,6 +558,10 @@
                         document.getElementById('edit-module-sort').value  = btn.dataset.sort;
                         document.getElementById('edit-module-noti').value  = btn.dataset.noti || '';
                         document.getElementById('edit-module-active').checked = btn.dataset.active === 'true';
+                        // parent picker: select current parent, and disable this module's own option (can't parent itself)
+                        const parentSel = document.getElementById('edit-module-parent');
+                        parentSel.value = btn.dataset.parent || '';
+                        Array.from(parentSel.options).forEach(o => { o.disabled = (o.value === btn.dataset.id); });
                         new bootstrap.Modal(document.getElementById('editModuleModal')).show();
                     });
 

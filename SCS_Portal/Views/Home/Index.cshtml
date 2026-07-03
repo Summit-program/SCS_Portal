@@ -3,8 +3,10 @@
     var sidebarMenu = ViewData["SidebarMenu"] as List<SCS_Portal.Models.Shared.SidebarModuleVM>
                       ?? new List<SCS_Portal.Models.Shared.SidebarModuleVM>();
 
-    // one card per module → links to the module's first page
-    var modules = sidebarMenu.Where(m => m.Items.Any()).ToList();
+    // one card per big module → its first available page (a direct item, else the first sub-module's first item)
+    Func<SCS_Portal.Models.Shared.SidebarModuleVM, SCS_Portal.Models.Shared.SidebarItemVM> firstItem =
+        m => m.Items.FirstOrDefault() ?? m.SubModules.SelectMany(s => s.Items).FirstOrDefault();
+    var modules = sidebarMenu.Where(m => firstItem(m) != null).ToList();
 
     string[] palette = { "#017e84", "#714B67", "#4CAF50", "#9C27B0", "#FF9800", "#607D8B", "#E91E63", "#2196F3", "#333" };
 }
@@ -94,7 +96,7 @@
                        name="_app_search"
                        placeholder="Search pages..."
                        none-text="— Search pages —"
-                       items="@(sidebarMenu.SelectMany(m => m.Items.Select(i => new SelectListItem { Text = i.Label, Value = Url.Action(i.Action, i.Controller), Group = new SelectListGroup { Name = m.Label } })))"></search-picker>
+                       items="@(sidebarMenu.SelectMany(m => m.Items.Select(i => new SelectListItem { Text = i.Label, Value = Url.Action(i.Action, i.Controller), Group = new SelectListGroup { Name = m.Label } }).Concat(m.SubModules.SelectMany(s => s.Items.Select(i => new SelectListItem { Text = i.Label, Value = Url.Action(i.Action, i.Controller), Group = new SelectListGroup { Name = m.Label + " › " + s.Label } })))))"></search-picker>
     </div>
 </div>
 
@@ -104,7 +106,7 @@
     {
         var color = palette[colorIdx % palette.Length];
         colorIdx++;
-        var first = module.Items.First();   // module's first page (items are pre-sorted)
+        var first = firstItem(module);   // first available page (direct item, else a sub-module's)
 
         <a class="module-card" asp-controller="@first.Controller" asp-action="@first.Action">
             @if (module.NotiCount > 0)

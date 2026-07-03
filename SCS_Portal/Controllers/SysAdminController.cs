@@ -25,12 +25,12 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateModule(string menu_module_label, string menu_module_icon, string? menu_module_notification)
+        public async Task<IActionResult> CreateModule(string menu_module_label, string menu_module_icon, string? menu_module_notification, int? menu_parent_module_id)
         {
             try
             {
                 var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
-                var (success, message) = await _sysAdminService.CreateModuleAsync(menu_module_label, menu_module_icon, menu_module_notification, empId);
+                var (success, message) = await _sysAdminService.CreateModuleAsync(menu_module_label, menu_module_icon, menu_module_notification, menu_parent_module_id, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -38,12 +38,12 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateModule(int menu_module_id, string menu_module_label, string menu_module_icon, int menu_module_sort_order, string? menu_module_notification, bool menu_module_isactive)
+        public async Task<IActionResult> UpdateModule(int menu_module_id, string menu_module_label, string menu_module_icon, int menu_module_sort_order, string? menu_module_notification, bool menu_module_isactive, int? menu_parent_module_id)
         {
             try
             {
                 var empId = HttpContext.Session.GetString(SessionKeys.EmployeeId)!;
-                var (success, message) = await _sysAdminService.UpdateModuleAsync(menu_module_id, menu_module_label, menu_module_icon, menu_module_sort_order, menu_module_notification, menu_module_isactive,empId);
+                var (success, message) = await _sysAdminService.UpdateModuleAsync(menu_module_id, menu_module_label, menu_module_icon, menu_module_sort_order, menu_module_notification, menu_module_isactive, menu_parent_module_id, empId);
                 return Json(new { success, message });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }

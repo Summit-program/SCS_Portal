@@ -115,6 +115,13 @@
                         document.getElementById('gateTitle').textContent = `ตรวจสอบที่ป้อม #${res.detail.visitor_request_id}`;
                         VisitorGate.current = res.detail;
                         document.getElementById('gateBody').innerHTML = VisitorGate.body(res.detail);
+                        // Save is hidden only when there's genuinely nothing to edit: no_show is terminal
+                        // (job closed), and an already-arrived visitor shows Save only if there's an OUT
+                        // material to check (keyed off the same condition that renders the material table).
+                        const arr = res.detail.arrival_status || 'pending';
+                        const hasOutMat = (res.detail.materials || []).some(m => m.direction === 'out');
+                        const noEdit = arr === 'no_show' || (arr === 'arrived' && !hasOutMat);
+                        document.getElementById('gate-save').style.display = noEdit ? 'none' : '';
                         new bootstrap.Modal(document.getElementById('gateModal')).show();
                     },
                     error: () => Swal.fire({ icon:'error', title:'ผิดพลาด', text:'กรุณาติดต่อผู้ดูแลระบบ' })
@@ -133,18 +140,39 @@
                         <div class="col-md-6"><span class="gk">ผู้รับผิดชอบ</span><div class="gv">${u.esc(d.responsible_person)}</div></div>
                     </div>`;
 
-                const arrival = `
-                    <div class="gate-section">1) การมาถึง</div>
-                    <div class="d-flex gap-4 mb-2">
-                        <div class="form-check"><input class="form-check-input" type="radio" name="arr" id="arr-arrived" value="arrived" ${arr==='arrived'?'checked':''}><label class="form-check-label" for="arr-arrived">มาแล้ว</label></div>
-                        <div class="form-check"><input class="form-check-input" type="radio" name="arr" id="arr-noshow" value="no_show" ${arr==='no_show'?'checked':''}><label class="form-check-label" for="arr-noshow">ไม่มา</label></div>
-                    </div>
-                    <input type="text" class="form-control form-control-sm mb-2" id="arr-note" maxlength="150" placeholder="หมายเหตุ (เช่น มาสาย / ไม่ครบ)" value="${u.esc(d.arrival_note)}">`;
+                // Arrival is only decided once, on the "รอดำเนินการ" (pending) tab. Once the visitor has
+                // arrived or was marked no-show it becomes a read-only banner — the arrived tab is for
+                // editing material only, and no_show is terminal (job already closed).
+                let arrival;
+                if (arr === 'arrived') {
+                    arrival = `
+                        <div class="gate-section">1) การมาถึง</div>
+                        <div class="alert alert-success py-2 mb-2 d-flex align-items-center gap-2">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <div>เข้าแล้ว${d.arrival_note ? ` — <span class="fw-normal">${u.esc(d.arrival_note)}</span>` : ''}</div>
+                        </div>`;
+                } else if (arr === 'no_show') {
+                    arrival = `
+                        <div class="gate-section">1) การมาถึง</div>
+                        <div class="alert alert-secondary py-2 mb-2 d-flex align-items-center gap-2">
+                            <i class="bi bi-x-circle-fill"></i>
+                            <div>ไม่มา${d.arrival_note ? ` — <span class="fw-normal">${u.esc(d.arrival_note)}</span>` : ''} · งานถูกปิดแล้ว</div>
+                        </div>`;
+                } else {
+                    arrival = `
+                        <div class="gate-section">1) การมาถึง</div>
+                        <div class="d-flex gap-4 mb-2">
+                            <div class="form-check"><input class="form-check-input" type="radio" name="arr" id="arr-arrived" value="arrived"><label class="form-check-label" for="arr-arrived">มาแล้ว</label></div>
+                            <div class="form-check"><input class="form-check-input" type="radio" name="arr" id="arr-noshow" value="no_show"><label class="form-check-label" for="arr-noshow">ไม่มา</label></div>
+                        </div>
+                        <input type="text" class="form-control form-control-sm mb-2" id="arr-note" maxlength="150" placeholder="หมายเหตุ (เช่น มาสาย / ไม่ครบ)" value="${u.esc(d.arrival_note)}">`;
+                }
 
                 let material = '';
                 // Security only checks OUTGOING material. Incoming (direction 'in') is checked by
-                // the requester on the MyVisitor page, so it's not shown here.
-                const outMats = (d.materials || []).filter(m => m.direction === 'out');
+                // the requester on the MyVisitor page, so it's not shown here. Hidden entirely for
+                // no_show — the visit never happened, so there's nothing to check.
+                const outMats = arr === 'no_show' ? [] : (d.materials || []).filter(m => m.direction === 'out');
                 if (outMats.length) {
                     // 2) Material OUT check — per item (match/mismatch + note)
                     const outRows = outMats.map(m => {
@@ -183,10 +211,14 @@
                 if (!d) return;
                 const tasks = [];
 
+                // Arrival is only writable while still pending; once arrived the radios aren't rendered,
+                // so this simply saves the material check without re-touching arrival.
                 const arrSel = document.querySelector('input[name="arr"]:checked');
                 if (arrSel) tasks.push({ url: VisitorGate.urls.arrival, data: { id: d.visitor_request_id, status: arrSel.value, note: document.getElementById('arr-note').value.trim() } });
 
-                if (d.has_material_takeout) {
+                // Gate on the rendered material table, not has_material_takeout — they can disagree,
+                // and the table is what the user actually sees and edits.
+                if (document.getElementById('mo-tbody')) {
                     const items = [...document.querySelectorAll('#mo-tbody tr[data-mid]')].map(tr => ({
                         material_id: parseInt(tr.dataset.mid, 10),
                         status: tr.querySelector('.mo-status').value,

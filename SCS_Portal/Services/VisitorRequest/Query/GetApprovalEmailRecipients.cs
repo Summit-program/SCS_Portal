@@ -46,18 +46,23 @@ namespace SCS_Portal.Services.VisitorRequest
 
                 if (!string.IsNullOrEmpty(groupName))
                 {
-                    var approverPersonId = _tigercontext.TAM_ApproveGroup.AsNoTracking()
+                    // approvers = person1 + person2 + person3 of the requester's approve group
+                    var group = _tigercontext.TAM_ApproveGroup.AsNoTracking()
                         .Where(g => g.groupcode == groupName)
-                        .Select(g => (decimal?)g.personid1)
+                        .Select(g => new { g.personid1, g.personid2, g.personid3 })
                         .FirstOrDefault();
 
-                    if (approverPersonId != null)
+                    if (group != null)
                     {
-                        var approverEmail = (from d in details
-                                             join p in active on d.PersonID equals (decimal?)p.PersonID
-                                             where d.PersonID == approverPersonId
-                                             select d.Email).FirstOrDefault();
-                        toEmails.Add(approverEmail);
+                        foreach (var approverPersonId in new[] { group.personid1, group.personid2, group.personid3 })
+                        {
+                            if (approverPersonId <= 0) continue;   // unset slot
+                            var approverEmail = (from d in details
+                                                 join p in active on d.PersonID equals (decimal?)p.PersonID
+                                                 where d.PersonID == approverPersonId
+                                                 select d.Email).FirstOrDefault();
+                            toEmails.Add(approverEmail);
+                        }
                     }
                 }
             }
