@@ -1,0 +1,1320 @@
+@{
+    ViewData["Title"] = "Headcount / OT — Budget Control";
+    var currentYear   = DateTime.Now.Year;
+    var currentMonth  = DateTime.Now.Month;
+    var isHr          = (bool)(ViewData["isHr"]         ?? false);
+    var isAccounting  = (bool)(ViewData["isAccounting"] ?? false);
+    var prevMonth     = currentMonth == 1 ? 12 : currentMonth - 1;
+    var prevYear      = currentMonth == 1 ? currentYear - 1 : currentYear;
+}
+
+@Html.AntiForgeryToken()
+
+<style>
+    /* ── Typography & Global reset ───────────────────────────── */
+    #content {
+        min-width: 0;
+    }
+
+    /* ── Card Wrapper ────────────────────────────────────────── */
+    .ot-card {
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 2px 12px rgba(0,0,0,.07);
+        border: 1px solid #e5eaf2;
+        overflow: hidden;
+    }
+    .ot-card-header {
+        padding: 20px 24px 16px;
+        border-bottom: 1px solid #eef1f5;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+    .ot-card-sub {
+        font-size: 13px;
+        color: #8592a6;
+    }
+
+    /* ── Breadcrumb ──────────────────────────────────────────── */
+    .ot-breadcrumb {
+        font-size: 13px;
+        color: #7a8698;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .ot-breadcrumb .bc-sep {
+        color: #7a8698;
+    }
+    .ot-breadcrumb .bc-active {
+        color: #1A3FA0;
+        font-weight: 600;
+    }
+
+    /* ── Dropdowns ───────────────────────────────────────────── */
+    .period-select {
+        appearance: none;
+        padding: 8px 30px 8px 12px;
+        border: 1px solid #d4dbe6;
+        border-radius: 8px;
+        background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" fill="none" stroke="%235b6981" stroke-width="1.4"/></svg>') no-repeat right 11px center;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: #1c2330;
+        cursor: pointer;
+        outline: none;
+    }
+    .period-select:focus {
+        border-color: #1A3FA0;
+    }
+
+    /* ── Tab Buttons ─────────────────────────────────────────── */
+    .ot-tab {
+        padding: 11px 18px;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        border: none;
+        border-bottom: 2.5px solid transparent;
+        background: transparent;
+        color: #8592a6;
+        cursor: pointer;
+        margin-bottom: -1px;
+        transition: all 0.15s ease;
+        outline: none;
+    }
+    .ot-tab:hover {
+        color: #1A3FA0;
+    }
+    .ot-tab.active {
+        border-bottom-color: #1A3FA0;
+        color: #1A3FA0;
+    }
+
+    /* ── Pill Buttons ────────────────────────────────────────── */
+    .ot-pill {
+        padding: 7px 14px;
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        border-radius: 8px;
+        border: 1px solid #d4dbe6;
+        background: #fff;
+        color: #5b6981;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        outline: none;
+    }
+    .ot-pill:hover {
+        border-color: #1A3FA0;
+        color: #1A3FA0;
+    }
+    .ot-pill.active {
+        border-color: #1A3FA0;
+        background: #1A3FA0;
+        color: #fff;
+    }
+    .ot-pill.active:hover {
+        color: #fff;
+    }
+
+    /* ── Action Buttons ──────────────────────────────────────── */
+    .btn-edit-actual {
+        padding: 7px 16px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 8px;
+        border: 1px solid #1A3FA0;
+        background: #fff;
+        color: #1A3FA0;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        outline: none;
+    }
+    .btn-edit-actual:hover {
+        background: rgba(26, 63, 160, 0.05);
+    }
+    .btn-save-actual {
+        padding: 7px 16px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 8px;
+        border: 1px solid #1B7F4B;
+        background: #1B7F4B;
+        color: #fff;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        outline: none;
+    }
+    .btn-save-actual:hover {
+        background: #156139;
+        border-color: #156139;
+    }
+
+    .btn-toggle-all {
+        font-size: 0.76rem; font-weight: 600; padding: 5px 12px;
+        border: none; border-radius: 10px;
+        display: flex; align-items: center; gap: 6px;
+        transition: background .15s, box-shadow .15s, transform .1s; cursor: pointer;
+        background: #f8fafc; color: #475569; border: 1px solid #e5eaf2;
+    }
+    .btn-toggle-all:active { transform: translateY(1px); }
+    .btn-toggle-all:hover { background: #eef2f7; color: #1a2942; }
+
+    /* ── Table Styles ────────────────────────────────────────── */
+    .ot-table-wrap {
+        overflow: hidden;
+    }
+    .ot-table-container {
+        overflow-x: auto;
+        max-height: 68vh;
+        overflow-y: auto;
+    }
+    .ot-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+    }
+    /* ── Department column header (matches OTPlan style) ────── */
+    .ot-table th.th-base {
+        padding: 9px 13px;
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        color: #6b7a8f;
+        background: #fff;
+        text-align: left;
+        position: sticky;
+        left: 0;
+        top: 0;
+        z-index: 3;
+        border-bottom: 1px solid #edf1f5;
+        border-right: 1px solid #f1f5f9;
+        white-space: nowrap;
+        min-width: 170px;
+    }
+    .ot-table th.th-group {
+        padding: 9px 12px;
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: .4px;
+        text-transform: uppercase;
+        color: #fff;
+        text-align: center;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        border-left: 1px solid rgba(255,255,255,.15);
+        white-space: nowrap;
+    }
+    .ot-table th.th-sub {
+        padding: 6px 12px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #1A3FA0;
+        background: #eef2f8;
+        text-align: right;
+        position: sticky;
+        top: 34px;
+        z-index: 2;
+        border-bottom: 1px solid #dbe3ef;
+        white-space: nowrap;
+    }
+    .ot-table td.td-cell {
+        padding: 10px 13px;
+        font-size: 13.5px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        border-bottom: 1px solid #f1f5f9;
+        border-right: 1px solid #f3f6fa;
+        color: #2a3446;
+        white-space: nowrap;
+    }
+    .ot-table td.td-cell:last-child { border-right: none; }
+    /* Department name cell (matches OTPlan td-dept style) */
+    .ot-table td.td-name {
+        padding: 10px 13px;
+        font-size: 0.84rem;
+        text-align: left;
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: #fff;
+        color: #1a2942;
+        font-weight: 700;
+        border-bottom: 1px solid #f1f5f9;
+        border-right: 1px solid #f3f6fa;
+        white-space: nowrap;
+        padding-left: 16px;
+    }
+    /* Individual department row: indented like OTPlan */
+    .ot-table tr[data-dept] td.td-name {
+        padding-left: 40px;
+        font-weight: 500;
+    }
+    .ot-table tr:hover td { background: #f8faff; }
+    .ot-table tr:hover td.td-name { background: #f8faff; }
+    /* Group header row (collapsible) — matches OTPlan otp-tr-group */
+    .ot-table tr.tr-group td {
+        background: #f4f7fb !important;
+        color: #1a2942 !important;
+        font-weight: 700 !important;
+        font-size: 0.80rem;
+        padding: 9px 13px 9px 16px !important;
+        text-align: right !important;
+        cursor: pointer;
+        user-select: none;
+    }
+    .ot-table tr.tr-group td.td-name {
+        text-align: left !important;
+        font-size: 0.80rem !important;
+        letter-spacing: 0 !important;
+        text-transform: none !important;
+        padding-left: 16px !important;
+    }
+    .ot-table tr.tr-group:hover td { background: #eef2f7 !important; }
+    .ot-table tr.tr-group .grp-arrow {
+        display: inline-block;
+        width: 14px;
+        margin-right: 8px;
+        transition: transform .15s;
+        color: #2563eb;
+    }
+    .ot-table tr.tr-group.collapsed .grp-arrow {
+        transform: rotate(-90deg);
+    }
+    .ot-table tr.tr-group .grp-count {
+        font-weight: 500;
+        font-size: 0.72rem;
+        color: #9aabb8;
+        text-transform: none;
+        letter-spacing: 0;
+        margin-left: 6px;
+    }
+    /* Subtotal row — matches OTPlan otp-tr-group-total */
+    .ot-table tr.tr-subtotal td {
+        background: #f4f7fb !important;
+        color: #1a2942 !important;
+        font-weight: 700 !important;
+        font-size: 0.80rem;
+        padding: 9px 13px 9px 16px !important;
+        text-align: right !important;
+    }
+    .ot-table tr.tr-subtotal td.td-name {
+        text-align: left !important;
+        padding-left: 24px !important;
+    }
+    /* Grand total row — matches OTPlan otp-tr-grand-total */
+    .ot-table tr.tr-grand td {
+        padding: 10px 13px !important;
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-align: right;
+        color: #fff !important;
+        background: #1A3FA0 !important;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .ot-table tr.tr-grand td.td-name {
+        font-size: 0.84rem;
+        text-align: left !important;
+        padding-left: 16px !important;
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        color: #fff !important;
+        background: #1A3FA0 !important;
+        border-right: 1px solid rgba(255,255,255,.15);
+    }
+
+    /* ── Edit Inputs ─────────────────────────────────────────── */
+    .hc-in {
+        width: 100%;
+        min-width: 62px;
+        text-align: right;
+        font-size: 12px;
+        padding: 5px 7px;
+        border: 1px solid #d4dbe6;
+        border-radius: 6px;
+        background: #fff;
+        color: #1c2330;
+        outline: none;
+        box-sizing: border-box;
+    }
+    .hc-in:focus {
+        border-color: #1A3FA0;
+        box-shadow: 0 0 0 2px rgba(26, 63, 160, 0.1);
+    }
+    .hc-in:disabled {
+        background: #f2f4f7;
+        color: #98a4b6;
+        border-color: #e4e9f0;
+    }
+
+    .frozen-badge {
+        font-size: 11px;
+        color: #8a6d15;
+        background: #fbf3dc;
+        padding: 2px 5px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+</style>
+
+<!-- Page Header (outside card) -->
+<div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <div class="ot-breadcrumb">
+                <span>Budget Control</span>
+                <span class="bc-sep">›</span>
+                <span class="bc-active">Headcount</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+                <div style="width:38px;height:38px;border-radius:9px;background:rgba(26, 63, 160, .1);display:flex;align-items:center;justify-content:center;color:#1A3FA0;font-size:19px">▣</div>
+                <h1 style="margin:0;font-size:24px;font-weight:700;color:#161d2b;letter-spacing:-.3px">Headcount &amp; Manpower Budget</h1>
+            </div>
+        </div>
+    </div>
+
+    <div class="ot-card">
+        <!-- Card Header -->
+        <div class="ot-card-header">
+            <div class="ot-card-sub">Plan · Actual · Changes — แผนกำลังคนและงบชั่วโมงทำงานรายเดือน/สัปดาห์</div>
+
+            <!-- Period + Freeze controls -->
+            <div style="display:flex;align-items:center;gap:10px">
+                <div style="display:flex;flex-direction:column;gap:3px">
+                    <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Period</label>
+                    <div class="d-flex gap-1">
+                        <select id="fMonth" onchange="OTDash.onPeriodChange()" class="period-select" style="min-width:105px">
+                            @for (int m = 1; m <= 12; m++)
+                            {
+                                if (m == currentMonth)
+                                {
+                                    <option value="@m" selected>@(new System.Globalization.CultureInfo("en-US").DateTimeFormat.GetAbbreviatedMonthName(m))</option>
+                                }
+                                else
+                                {
+                                    <option value="@m">@(new System.Globalization.CultureInfo("en-US").DateTimeFormat.GetAbbreviatedMonthName(m))</option>
+                                }
+                            }
+                        </select>
+                        <select id="fYear" onchange="OTDash.onPeriodChange()" class="period-select" style="min-width:90px">
+                            @for (int y = currentYear + 1; y >= currentYear - 2; y--)
+                            {
+                                if (y == currentYear)
+                                {
+                                    <option value="@y" selected>@y</option>
+                                }
+                                else
+                                {
+                                    <option value="@y">@y</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:3px">
+                    <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Revision</label>
+                    <div id="lblRevision" style="padding:8px 12px;border:1px solid #e4e9f0;border-radius:8px;background:#f5f7fa;font-size:13px;font-weight:600;color:#5b6981;white-space:nowrap;min-height:38px;line-height:20px;">Initial</div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:3px">
+                    <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Status</label>
+                    @if (isAccounting)
+                    {
+                        <button id="btnFreezeToggle" onclick="OTDash.toggleFreeze()" style="padding:8px 16px;font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:38px;line-height:20px;outline:none;border:1px solid #bcdcc7;background:#e7f6ec;color:#1B7F4B;">🔓 Open — คลิกเพื่อ Freeze</button>
+                    }
+                    else
+                    {
+                        <div id="lblStatus" style="padding:8px 16px;font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:38px;line-height:20px;border:1px solid #bcdcc7;background:#e7f6ec;color:#1B7F4B;">🔓 Open</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI STRIP -->
+        <div style="padding:18px 24px 0">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+                <div style="background:#fff;border:1px solid #e4e9f0;border-radius:12px;padding:16px 18px">
+                    <div style="font-size:12px;color:#8592a6;font-weight:500">กำลังคนตามแผน (Man)</div>
+                    <div id="kpiManPlan" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
+                    <div id="kpiManAct" style="font-size:11.5px;color:#98a4b6;margin-top:2px">Actual attendance —</div>
+                </div>
+                <div style="background:#fff;border:1px solid #e4e9f0;border-radius:12px;padding:16px 18px">
+                    <div style="font-size:12px;color:#8592a6;font-weight:500">ชั่วโมงทำงาน (Hrs)</div>
+                    <div id="kpiHrsAct" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
+                    <div style="font-size:11.5px;margin-top:2px"><span style="color:#98a4b6">/ plan <span id="kpiHrsPlan">—</span> · </span><span id="kpiHrsPct" style="font-weight:700;">—</span></div>
+                </div>
+                <div style="background:#fff;border:1px solid #e4e9f0;border-radius:12px;padding:16px 18px">
+                    <div style="font-size:12px;color:#8592a6;font-weight:500">งบชั่วโมง (Baht)</div>
+                    <div id="kpiBahtAct" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
+                    <div style="font-size:11.5px;margin-top:2px"><span style="color:#98a4b6">/ plan <span id="kpiBahtPlan">—</span> · </span><span id="kpiBahtPct" style="font-weight:700;">—</span></div>
+                </div>
+                <div id="kpiBahtPctCard" style="background:#1A3FA0;border-radius:12px;padding:16px 18px;color:#fff;transition:background-color 0.2s ease;">
+                    <div style="font-size:12px;color:#c3d1f2;font-weight:500">% per Plan รวม (Baht)</div>
+                    <div id="kpiTotalBahtPct" style="font-size:28px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
+                    <div id="kpiPeriodNote" style="font-size:11.5px;color:#c3d1f2;margin-top:2px">—</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TABS -->
+        <div style="padding:18px 24px 0">
+            <div style="display:flex;align-items:center;gap:6px;border-bottom:1px solid #e4e9f0;margin-bottom:0">
+                <button class="ot-tab active" onclick="OTDash.switchTab('overview')" id="tabOverview">ภาพรวมเดือน</button>
+                <button class="ot-tab" onclick="OTDash.switchTab('weekly')" id="tabWeekly">รายสัปดาห์ · Wk1–4</button>
+                <button class="ot-tab" onclick="OTDash.switchTab('changes')" id="tabChanges">Changes vs เดือนก่อน</button>
+                <span style="flex:1"></span>
+                <button type="button" class="btn-toggle-all" id="btnToggleAll" onclick="OTDash.toggleAllGroups()" style="margin-bottom: 6px;">
+                    <i class="bi bi-arrows-collapse" id="btnToggleAllIcon"></i>
+                    <span id="btnToggleAllText">ย่อทั้งหมด</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- WEEK PILLS (weekly tab only) -->
+        <div id="weeklyPills" style="display:none; align-items:center;gap:8px;padding:14px 24px 2px">
+            <span style="font-size:12px;color:#8592a6;font-weight:500;margin-right:2px">สัปดาห์:</span>
+            <button class="ot-pill active" onclick="OTDash.switchWeek(1)" id="btnWk1">Wk1</button>
+            <button class="ot-pill" onclick="OTDash.switchWeek(2)" id="btnWk2">Wk2</button>
+            <button class="ot-pill" onclick="OTDash.switchWeek(3)" id="btnWk3">Wk3</button>
+            <button class="ot-pill" onclick="OTDash.switchWeek(4)" id="btnWk4">Wk4</button>
+            <span style="flex:1"></span>
+
+            <span id="editHint" style="font-size:12px;font-weight:500;margin-right:12px"></span>
+            @if (isHr)
+            {
+                <button class="btn-edit-actual" id="btnEditActual" onclick="OTDash.toggleEditActual()">
+                    <i class="bi bi-pencil me-1"></i>Edit Actual
+                </button>
+                <button class="btn-save-actual" id="btnSaveActual" style="display:none" onclick="OTDash.saveActual()">
+                    <i class="bi bi-check-circle me-1"></i>Save Actual
+                </button>
+                <button class="btn btn-sm btn-outline-secondary ms-1" id="btnCancelActual" style="display:none; padding:6.5px 16px; font-weight:600; border-radius:8px;" onclick="OTDash.cancelEditActual()">
+                    <i class="bi bi-x-circle me-1"></i>Cancel
+                </button>
+            }
+        </div>
+
+        <!-- TABLE -->
+        <div style="padding:14px 0 4px">
+            <!-- Loading State -->
+            <div id="loadingState" class="text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="text-muted mt-2">Loading dashboard data...</p>
+            </div>
+            <!-- Empty State -->
+            <div id="emptyState" class="text-center py-5 text-muted" style="display:none">
+                <i class="bi bi-inbox fs-1 mb-3 d-block opacity-25"></i>
+                <p>ยังไม่มีข้อมูลกำลังคนสำหรับเดือนนี้</p>
+            </div>
+            <!-- Table Wrap -->
+            <div class="ot-table-wrap" id="tableWrap" style="display:none">
+                <div class="ot-table-container">
+                    <table class="ot-table" id="otTable">
+                        <thead id="otThead"></thead>
+                        <tbody id="otTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+@section Scripts {
+<script>
+    const IS_HR         = @isHr.ToString().ToLower();
+    const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
+    const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const MONTH_SHORT   = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const MONTH_THAI    = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+    // ── Fixed org structure (matches OTPlan.cshtml's DEPT_GROUPS) ──
+    const DEPT_GROUPS = [
+        { key: 'officeAdmin', name: 'Office-Admin', depts: [
+            { code: '09WH', name: 'WH' },
+            { code: '02AF', name: 'AF' },
+            { code: '03HR', name: 'HR' },
+            { code: '04GA', name: 'GA' },
+            { code: '06IT', name: 'IT' },
+            { code: '05SE', name: 'SE' },
+            { code: '07PU', name: 'PU' },
+            { code: '08MK', name: 'MK' },
+        ]},
+        { key: 'officeFactory', name: 'Office-Factory', depts: [
+            { code: '14MN', name: 'MN' },
+            { code: '10PN', name: 'PN' },
+            { code: '13TC', name: 'TC' },
+            { code: '17PD', name: 'PD' },
+            { code: '11EN', name: 'EN' },
+            { code: '12TL', name: 'TL' },
+            { code: '16QA', name: 'QA' },
+            { code: '15QC', name: 'QC' },
+        ]},
+        { key: 'direct', name: 'Direct', depts: [
+            { code: '18FM', name: 'FM' },
+            { code: '19TP', name: 'TP' },
+            { code: '20CT', name: 'CT' },
+            { code: '21FI', name: 'FI' },
+        ]},
+    ];
+    const DEPT_CODE_TO_GROUP = {};
+    DEPT_GROUPS.forEach(g => g.depts.forEach(d => { DEPT_CODE_TO_GROUP[d.code] = g.key; }));
+
+    const OTDash = {
+        state: {
+            year         : @currentYear,
+            month        : @currentMonth,
+            tab          : 'overview', // 'overview', 'weekly', 'changes'
+            week         : 1,          // 1, 2, 3, 4
+            data         : null,
+            isEditActual : false,
+            collapsed    : {},         // { groupKey: true/false }
+            token        : document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? ''
+        },
+
+        async init() {
+            await OTDash.load();
+        },
+
+        // ── Period Selectors ──────────────────────────────────────────────────
+        onPeriodChange() {
+            OTDash.state.month = +document.getElementById('fMonth').value;
+            OTDash.state.year  = +document.getElementById('fYear').value;
+            OTDash.cancelEditActual();
+            OTDash.load();
+        },
+
+        // ── Tabs Switching ────────────────────────────────────────────────────
+        switchTab(tabName) {
+            OTDash.state.tab = tabName;
+            document.querySelectorAll('.ot-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.id === 'tab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+            });
+
+            if (tabName === 'weekly') {
+                document.getElementById('weeklyPills').style.display = 'flex';
+                // Reset to week 1 when opening weekly tab
+                OTDash.state.week = 1;
+                OTDash.updateWeekPillsUI();
+            } else {
+                document.getElementById('weeklyPills').style.display = 'none';
+                OTDash.state.week = (tabName === 'overview') ? 0 : -1;
+            }
+
+            OTDash.cancelEditActual();
+            OTDash.load();
+        },
+
+        switchWeek(wkNum) {
+            if (OTDash.state.isEditActual) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'ต้องการเปลี่ยนสัปดาห์?',
+                    text: 'กรุณาบันทึกหรือยกเลิกการแก้ไข Actual สัปดาห์ปัจจุบันก่อนทำการเปลี่ยนหน้าสัปดาห์',
+                    confirmButtonText: 'ตกลง'
+                });
+                return;
+            }
+            OTDash.state.week = wkNum;
+            OTDash.updateWeekPillsUI();
+            OTDash.load();
+        },
+
+        updateWeekPillsUI() {
+            document.querySelectorAll('.ot-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.id === 'btnWk' + OTDash.state.week);
+            });
+        },
+
+        // ── Group Collapse ────────────────────────────────────────────────────
+        toggleGroup(key) {
+            OTDash.state.collapsed[key] = !OTDash.state.collapsed[key];
+            OTDash.renderTable(OTDash.state.data);
+        },
+
+        toggleAllGroups() {
+            const anyExpanded = DEPT_GROUPS.some(g => !OTDash.state.collapsed[g.key]);
+            DEPT_GROUPS.forEach(g => { OTDash.state.collapsed[g.key] = anyExpanded; });
+            OTDash.renderTable(OTDash.state.data);
+
+            const icon = document.getElementById('btnToggleAllIcon');
+            const text = document.getElementById('btnToggleAllText');
+            if (icon && text) {
+                if (anyExpanded) {
+                    icon.className = 'bi bi-arrows-expand';
+                    text.textContent = 'ขยายทั้งหมด';
+                } else {
+                    icon.className = 'bi bi-arrows-collapse';
+                    text.textContent = 'ย่อทั้งหมด';
+                }
+            }
+        },
+
+        // ── API Fetch ─────────────────────────────────────────────────────────
+        async load() {
+            OTDash.uiShow('loading');
+            try {
+                const resp = await fetch(`/api/ot/table?year=${OTDash.state.year}&month=${OTDash.state.month}&week=${OTDash.state.week}`);
+                if (!resp.ok) throw new Error('API request failed');
+
+                const data = await resp.json();
+                OTDash.state.data = data;
+
+                // Update Week Pill Date Labels
+                if (data.weekConfigs && data.weekConfigs.length > 0) {
+                    data.weekConfigs.forEach(cfg => {
+                        const pillBtn = document.getElementById(`btnWk${cfg.weekNo}`);
+                        if (pillBtn) {
+                            pillBtn.textContent = `Wk${cfg.weekNo} · ${cfg.label || ''}`;
+                        }
+                    });
+                }
+
+                OTDash.renderSummary(data);
+                OTDash.renderHeaderControls(data);
+                OTDash.renderTable(data);
+
+                if (!data.rows || data.rows.length === 0) {
+                    OTDash.uiShow('empty');
+                } else {
+                    OTDash.uiShow('table');
+                }
+            } catch (err) {
+                console.error('Error loading dashboard data:', err);
+                OTDash.uiShow('empty');
+            }
+        },
+
+        uiShow(mode) {
+            document.getElementById('loadingState').style.display = (mode === 'loading') ? 'block' : 'none';
+            document.getElementById('emptyState').style.display = (mode === 'empty') ? 'block' : 'none';
+            document.getElementById('tableWrap').style.display = (mode === 'table') ? 'block' : 'none';
+        },
+
+        // ── Render Top Indicators & Buttons ───────────────────────────────────
+        renderSummary(data) {
+            const hasRows = data.rows && data.rows.length > 0;
+            
+            // Calc total metrics
+            const totalPlanMan   = hasRows ? data.totalPlanMan : 0;
+            const totalActualMan = hasRows ? data.totalActualMan : 0;
+            const totalActualHrs = hasRows ? data.totalActualHours : 0;
+            const totalPlanHrs   = hasRows ? data.totalPlanHours : 0;
+            const totalActualAmt = hasRows ? data.totalActualAmount : 0;
+            const totalPlanAmt   = hasRows ? data.totalPlanAmount : 0;
+
+            const hp = totalPlanHrs > 0 ? Math.round(totalActualHrs / totalPlanHrs * 100) : null;
+            const bp = totalPlanAmt > 0 ? Math.round(totalActualAmt / totalPlanAmt * 100) : null;
+
+            document.getElementById('kpiManPlan').textContent = OTDash.n(totalPlanMan);
+            document.getElementById('kpiManAct').textContent = `Actual attendance ${OTDash.n(totalActualMan)}`;
+
+            document.getElementById('kpiHrsAct').textContent = OTDash.n(totalActualHrs);
+            document.getElementById('kpiHrsPlan').textContent = OTDash.n(totalPlanHrs);
+            const hrsPctSpan = document.getElementById('kpiHrsPct');
+            if (hp === null) {
+                hrsPctSpan.textContent = '–';
+                hrsPctSpan.style.color = '#98a4b6';
+            } else {
+                hrsPctSpan.textContent = hp + '%';
+                hrsPctSpan.style.color = OTDash.pctColor(hp);
+            }
+
+            document.getElementById('kpiBahtAct').textContent = OTDash.n(totalActualAmt);
+            document.getElementById('kpiBahtPlan').textContent = OTDash.n(totalPlanAmt);
+            const bahtPctSpan = document.getElementById('kpiBahtPct');
+            if (bp === null) {
+                bahtPctSpan.textContent = '–';
+                bahtPctSpan.style.color = '#98a4b6';
+            } else {
+                bahtPctSpan.textContent = bp + '%';
+                bahtPctSpan.style.color = OTDash.pctColor(bp);
+            }
+
+            const totalBahtPctDiv = document.getElementById('kpiTotalBahtPct');
+            const pctCard = document.getElementById('kpiBahtPctCard');
+            if (bp === null) {
+                totalBahtPctDiv.textContent = '–';
+                pctCard.style.backgroundColor = '#1A3FA0';
+            } else {
+                totalBahtPctDiv.textContent = bp + '%';
+                // Adjust colors based on percentage
+                if (bp > 100) {
+                    pctCard.style.backgroundColor = '#a21caf'; // purple alert
+                } else if (bp >= 90) {
+                    pctCard.style.backgroundColor = '#1e3a8a'; // strong blue
+                } else {
+                    pctCard.style.backgroundColor = '#1A3FA0'; // main primary
+                }
+            }
+
+            const thaiMonthStr = MONTH_THAI[OTDash.state.month - 1];
+            document.getElementById('kpiPeriodNote').textContent = `${thaiMonthStr} ${OTDash.state.year} · ${data.isFrozen ? 'ปิดงวดแล้ว' : 'กำลังคีย์ Actual'}`;
+        },
+
+        renderHeaderControls(data) {
+            // Revision
+            const hasRev = data.rows && data.rows.some(r => r.hasRevision);
+            document.getElementById('lblRevision').textContent = hasRev ? 'Revision' : 'Initial';
+
+            // Status Freeze toggle
+            const frozen = data.isFrozen;
+            const statusColor = frozen ? '#8a6d15' : '#1B7F4B';
+            const statusBg = frozen ? '#fbf3dc' : '#e7f6ec';
+            const statusBorder = frozen ? '#cdb36b' : '#bcdcc7';
+
+            if (IS_ACCOUNTING) {
+                const btn = document.getElementById('btnFreezeToggle');
+                if (btn) {
+                    btn.textContent = frozen ? '🔒 Frozen — คลิกเพื่อ UnFreeze' : '🔓 Open — คลิกเพื่อ Freeze';
+                    btn.style.color = statusColor;
+                    btn.style.background = statusBg;
+                    btn.style.borderColor = statusBorder;
+                }
+            } else {
+                const lbl = document.getElementById('lblStatus');
+                if (lbl) {
+                    lbl.textContent = frozen ? '🔒 Frozen' : '🔓 Open';
+                    lbl.style.color = statusColor;
+                    lbl.style.background = statusBg;
+                    lbl.style.borderColor = statusBorder;
+                }
+            }
+
+            // Edit Hint & Edit Action Buttons (For weekly tab only)
+            const isWeekly = OTDash.state.tab === 'weekly';
+            if (isWeekly) {
+                const hintEl = document.getElementById('editHint');
+                if (hintEl) {
+                    hintEl.textContent = frozen ? 'ตารางถูกล็อก — UnFreeze เพื่อแก้ไข' : 'คีย์ตัวเลข Actual ในช่องได้เลย · ยอดจะรวมเป็นเดือนอัตโนมัติ';
+                    hintEl.style.color = frozen ? '#b9770d' : '#1B7F4B';
+                }
+
+                const btnEdit = document.getElementById('btnEditActual');
+                if (btnEdit) {
+                    // Hide Edit button if Frozen, show otherwise
+                    btnEdit.style.display = (frozen || !IS_HR) ? 'none' : (OTDash.state.isEditActual ? 'none' : 'inline-block');
+                }
+            }
+        },
+
+        // ── Render Dynamic Table ──────────────────────────────────────────────
+        renderTable(data) {
+            const thead = document.getElementById('otThead');
+            const tbody = document.getElementById('otTbody');
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+
+            const tab = OTDash.state.tab;
+            const frozen = data.isFrozen;
+
+            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '900px' : '760px';
+
+            // 1. Group rows by Department Section (fixed dept list, same as OTPlan)
+            const groups = {};
+            DEPT_GROUPS.forEach(g => { groups[g.key] = []; });
+            groups['other'] = [];
+
+            data.rows.forEach(r => {
+                const key = DEPT_CODE_TO_GROUP[r.deptCode] || 'other';
+                groups[key].push(r);
+            });
+
+            // 2. Generate Tab Header
+            if (tab === 'overview') {
+                thead.innerHTML = `
+                    <tr>
+                        <th class="th-base" rowspan="2">Department</th>
+                        <th class="th-group" colspan="3" style="background:#1A3FA0;">PLAN</th>
+                        <th class="th-group" colspan="3" style="background:#0d2340;">ACTUAL</th>
+                        <th class="th-group" colspan="2" style="background:#3d4a5e;">% per Plan</th>
+                    </tr>
+                    <tr>
+                        <th class="th-sub">Man</th>
+                        <th class="th-sub">Hrs</th>
+                        <th class="th-sub">Baht</th>
+                        <th class="th-sub">Man</th>
+                        <th class="th-sub">Hrs</th>
+                        <th class="th-sub">Baht</th>
+                        <th class="th-sub">Hrs</th>
+                        <th class="th-sub">Baht</th>
+                    </tr>
+                `;
+            } else if (tab === 'weekly') {
+                thead.innerHTML = `
+                    <tr>
+                        <th class="th-base" rowspan="2">Department</th>
+                        <th class="th-group" colspan="4" style="background:#1A3FA0;">PLAN</th>
+                        <th class="th-group" colspan="3" style="background:#0d2340;">ACTUAL (คีย์ได้)</th>
+                        <th class="th-group" colspan="2" style="background:#3d4a5e;">% per Plan</th>
+                    </tr>
+                    <tr>
+                        <th class="th-sub">Man</th>
+                        <th class="th-sub">OT</th>
+                        <th class="th-sub">Hrs</th>
+                        <th class="th-sub">Baht</th>
+                        <th class="th-sub">Man</th>
+                        <th class="th-sub">Hrs</th>
+                        <th class="th-sub">Baht</th>
+                        <th class="th-sub">Hrs</th>
+                        <th class="th-sub">Baht</th>
+                    </tr>
+                `;
+            } else if (tab === 'changes') {
+                thead.innerHTML = `
+                    <tr>
+                        <th class="th-base" rowspan="2">Department</th>
+                        <th class="th-group" colspan="3" style="background:#1A3FA0;">PLAN (เดือนนี้)</th>
+                        <th class="th-group" colspan="4" style="background:#3d4a5e;">Changes จากเดือนก่อน</th>
+                    </tr>
+                    <tr>
+                        <th class="th-sub">Man</th>
+                        <th class="th-sub">Hrs</th>
+                        <th class="th-sub">Baht</th>
+                        <th class="th-sub">Δ Hrs</th>
+                        <th class="th-sub">%</th>
+                        <th class="th-sub">Δ Baht</th>
+                        <th class="th-sub">%</th>
+                    </tr>
+                `;
+            }
+
+            // 3. Render Groups & Rows
+            let tbodyHtml = '';
+            const orderedGroups = [...DEPT_GROUPS, { key: 'other', name: 'Other', depts: [] }];
+
+            orderedGroups.forEach(grpInfo => {
+                const grpKey = grpInfo.key;
+                const grpName = grpInfo.name;
+                const gRows = groups[grpKey] || [];
+                if (grpKey === 'other' && gRows.length === 0) return;
+
+                const deptNameByCode = {};
+                grpInfo.depts.forEach(d => { deptNameByCode[d.code] = d.name; });
+                const displayName = r => deptNameByCode[r.deptCode] || r.deptName;
+
+                const collapsed = !!OTDash.state.collapsed[grpKey];
+                const deptCount = grpKey === 'other' ? gRows.length : grpInfo.depts.length;
+
+                // Group header row (matches OTPlan otp-tr-group style)
+                const spanCol = (tab === 'weekly') ? 10 : (tab === 'changes') ? 8 : 9;
+                tbodyHtml += `
+                    <tr class="tr-group ${collapsed ? 'collapsed' : ''}" onclick="OTDash.toggleGroup('${grpKey}')">
+                        <td class="td-name"><span class="grp-arrow">▾</span>${grpName}<span class="grp-count">(${deptCount} depts)</span></td>
+                        <td colspan="${spanCol - 1}"></td>
+                    </tr>
+                `;
+
+                // Subtotal accumulator variables
+                let subPlanMan = 0, subPlanOtMan = 0, subPlanHrs = 0, subPlanAmt = 0;
+                let subActMan = 0, subActHrs = 0, subActAmt = 0;
+                let subDeltaHrs = 0, subDeltaAmt = 0;
+
+                let rowsToRender = [];
+                if (grpKey !== 'other') {
+                    grpInfo.depts.forEach(d => {
+                        const found = gRows.find(x => x.deptCode === d.code);
+                        if (found) {
+                            rowsToRender.push(found);
+                        } else {
+                            rowsToRender.push({
+                                deptCode: d.code,
+                                deptName: d.name,
+                                planMan: 0, planOtMan: 0, planHours: 0, planAmount: 0,
+                                actualMan: 0, actualHours: 0, actualAmount: 0,
+                                actualHrsPct: null, actualBahtPct: null,
+                                deltaHours: 0, deltaAmount: 0, deltaHrsPct: null, deltaAmtPct: null,
+                                isFrozen: false, otWeekId: null
+                            });
+                        }
+                    });
+                } else {
+                    rowsToRender = gRows;
+                }
+
+                rowsToRender.forEach(r => {
+                    subPlanMan   += (r.planMan   || 0);
+                    subPlanOtMan += (r.planOtMan || 0);
+                    subPlanHrs   += (r.planHours || 0);
+                    subPlanAmt   += (r.planAmount || 0);
+                    subActMan    += (r.actualMan || 0);
+                    subActHrs    += (r.actualHours || 0);
+                    subActAmt    += (r.actualAmount || 0);
+                    subDeltaHrs  += (r.deltaHours || 0);
+                    subDeltaAmt  += (r.deltaAmount || 0);
+
+                    if (collapsed) return;
+
+                    // Row output
+                    if (tab === 'overview') {
+                        const hp = r.actualHrsPct;
+                        const bp = r.actualBahtPct;
+                        tbodyHtml += `
+                            <tr data-dept="${r.deptCode}">
+                                <td class="td-name">${OTDash.esc(displayName(r))} ${r.isFrozen ? '<span class="frozen-badge"><i class="bi bi-lock-fill"></i> Frozen</span>' : ''}</td>
+                                <td class="td-cell">${OTDash.n(r.planMan)}</td>
+                                <td class="td-cell">${OTDash.n(r.planHours)}</td>
+                                <td class="td-cell">${OTDash.n(r.planAmount)}</td>
+                                <td class="td-cell">${OTDash.n(r.actualMan)}</td>
+                                <td class="td-cell">${OTDash.n(r.actualHours)}</td>
+                                <td class="td-cell">${OTDash.n(r.actualAmount)}</td>
+                                <td class="td-cell" style="color:${OTDash.pctColor(hp)}; font-weight:700;">${hp === null || hp === undefined ? '–' : hp + '%'}</td>
+                                <td class="td-cell" style="color:${OTDash.pctColor(bp)}; font-weight:700;">${bp === null || bp === undefined ? '–' : bp + '%'}</td>
+                            </tr>
+                        `;
+                    } else if (tab === 'weekly') {
+                        const hp = r.actualHrsPct;
+                        const bp = r.actualBahtPct;
+                        const editing = OTDash.state.isEditActual && IS_HR && !frozen && !r.isFrozen && r.otWeekId;
+
+                        const manCell = editing 
+                            ? `<input type="number" min="0" class="hc-in inp-act-man" data-id="${r.otWeekId}" value="${r.actualMan || 0}">`
+                            : OTDash.n(r.actualMan);
+                        
+                        const hrsCell = editing 
+                            ? `<input type="number" min="0" class="hc-in inp-act-hrs" data-id="${r.otWeekId}" value="${r.actualHours || 0}">`
+                            : OTDash.n(r.actualHours);
+
+                        const bahtCell = editing 
+                            ? `<input type="number" min="0" step="0.01" class="hc-in inp-act-baht" data-id="${r.otWeekId}" value="${r.actualAmount || 0}">`
+                            : OTDash.n(r.actualAmount);
+
+                        tbodyHtml += `
+                            <tr data-dept="${r.deptCode}">
+                                <td class="td-name">${OTDash.esc(displayName(r))} ${r.isFrozen ? '<span class="frozen-badge"><i class="bi bi-lock-fill"></i> Frozen</span>' : ''}</td>
+                                <td class="td-cell" style="background:#fffbeb;">${OTDash.n(r.planMan)}</td>
+                                <td class="td-cell" style="background:#fffbeb;">${OTDash.n(r.planOtMan)}</td>
+                                <td class="td-cell" style="background:#fffbeb;">${OTDash.n(r.planHours)}</td>
+                                <td class="td-cell" style="background:#fffbeb;">${OTDash.n(r.planAmount)}</td>
+                                <td class="td-cell" style="${editing ? 'padding: 3px 6px;' : ''}">${manCell}</td>
+                                <td class="td-cell" style="${editing ? 'padding: 3px 6px;' : ''}">${hrsCell}</td>
+                                <td class="td-cell" style="${editing ? 'padding: 3px 6px;' : ''}">${bahtCell}</td>
+                                <td class="td-cell" style="color:${OTDash.pctColor(hp)}; font-weight:700;">${hp === null || hp === undefined ? '–' : hp + '%'}</td>
+                                <td class="td-cell" style="color:${OTDash.pctColor(bp)}; font-weight:700;">${bp === null || bp === undefined ? '–' : bp + '%'}</td>
+                            </tr>
+                        `;
+                    } else if (tab === 'changes') {
+                        tbodyHtml += `
+                            <tr data-dept="${r.deptCode}">
+                                <td class="td-name">${OTDash.esc(displayName(r))}</td>
+                                <td class="td-cell">${OTDash.n(r.planMan)}</td>
+                                <td class="td-cell">${OTDash.n(r.planHours)}</td>
+                                <td class="td-cell">${OTDash.n(r.planAmount)}</td>
+                                ${OTDash.renderChangeCell(r.deltaHours, false)}
+                                ${OTDash.renderChangeCell(r.deltaHrsPct, true)}
+                                ${OTDash.renderChangeCell(r.deltaAmount, false)}
+                                ${OTDash.renderChangeCell(r.deltaAmtPct, true)}
+                            </tr>
+                        `;
+                    }
+                });
+
+                // Group subtotal row
+                if (tab === 'overview') {
+                    const subHp = subPlanHrs > 0 ? Math.round(subActHrs / subPlanHrs * 100) : 0;
+                    const subBp = subPlanAmt > 0 ? Math.round(subActAmt / subPlanAmt * 100) : 0;
+                    tbodyHtml += `
+                        <tr class="tr-subtotal">
+                            <td class="td-name">Total</td>
+                            <td class="td-cell">${OTDash.n(subPlanMan)}</td>
+                            <td class="td-cell">${OTDash.n(subPlanHrs)}</td>
+                            <td class="td-cell">${OTDash.n(subPlanAmt)}</td>
+                            <td class="td-cell">${OTDash.n(subActMan)}</td>
+                            <td class="td-cell">${OTDash.n(subActHrs)}</td>
+                            <td class="td-cell">${OTDash.n(subActAmt)}</td>
+                            <td class="td-cell" style="color:${OTDash.pctColor(subHp)};">${subHp}%</td>
+                            <td class="td-cell" style="color:${OTDash.pctColor(subBp)};">${subBp}%</td>
+                        </tr>
+                    `;
+                } else if (tab === 'weekly') {
+                    const subHp = subPlanHrs > 0 ? Math.round(subActHrs / subPlanHrs * 100) : 0;
+                    const subBp = subPlanAmt > 0 ? Math.round(subActAmt / subPlanAmt * 100) : 0;
+                    tbodyHtml += `
+                        <tr class="tr-subtotal">
+                            <td class="td-name">Total</td>
+                            <td class="td-cell">${OTDash.n(subPlanMan)}</td>
+                            <td class="td-cell">${OTDash.n(subPlanOtMan)}</td>
+                            <td class="td-cell">${OTDash.n(subPlanHrs)}</td>
+                            <td class="td-cell">${OTDash.n(subPlanAmt)}</td>
+                            <td class="td-cell">${OTDash.n(subActMan)}</td>
+                            <td class="td-cell">${OTDash.n(subActHrs)}</td>
+                            <td class="td-cell">${OTDash.n(subActAmt)}</td>
+                            <td class="td-cell" style="color:${OTDash.pctColor(subHp)};">${subHp}%</td>
+                            <td class="td-cell" style="color:${OTDash.pctColor(subBp)};">${subBp}%</td>
+                        </tr>
+                    `;
+                } else if (tab === 'changes') {
+                    const prevHrs = subPlanHrs - subDeltaHrs;
+                    const prevAmt = subPlanAmt - subDeltaAmt;
+                    const subDeltaHrsPct = prevHrs > 0 ? Math.round(subDeltaHrs / prevHrs * 100) : 0;
+                    const subDeltaAmtPct = prevAmt > 0 ? Math.round(subDeltaAmt / prevAmt * 100) : 0;
+
+                    tbodyHtml += `
+                        <tr class="tr-subtotal">
+                            <td class="td-name">Total</td>
+                            <td class="td-cell">${OTDash.n(subPlanMan)}</td>
+                            <td class="td-cell">${OTDash.n(subPlanHrs)}</td>
+                            <td class="td-cell">${OTDash.n(subPlanAmt)}</td>
+                            ${OTDash.renderChangeCell(subDeltaHrs, false)}
+                            ${OTDash.renderChangeCell(subDeltaHrsPct, true)}
+                            ${OTDash.renderChangeCell(subDeltaAmt, false)}
+                            ${OTDash.renderChangeCell(subDeltaAmtPct, true)}
+                        </tr>
+                    `;
+                }
+            });
+
+            // 4. Grand Total Row
+            if (tab === 'overview') {
+                const ghp = data.totalPlanHours > 0 ? Math.round(data.totalActualHours / data.totalPlanHours * 100) : 0;
+                const gbp = data.totalPlanAmount > 0 ? Math.round(data.totalActualAmount / data.totalPlanAmount * 100) : 0;
+                tbodyHtml += `
+                    <tr class="tr-grand">
+                        <td class="td-name">Grand Total</td>
+                        <td class="td-cell">${OTDash.n(data.totalPlanMan)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalPlanHours)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalPlanAmount)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalActualMan)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalActualHours)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
+                        <td class="td-cell">${ghp}%</td>
+                        <td class="td-cell">${gbp}%</td>
+                    </tr>
+                `;
+            } else if (tab === 'weekly') {
+                const ghp = data.totalPlanHours > 0 ? Math.round(data.totalActualHours / data.totalPlanHours * 100) : 0;
+                const gbp = data.totalPlanAmount > 0 ? Math.round(data.totalActualAmount / data.totalPlanAmount * 100) : 0;
+                tbodyHtml += `
+                    <tr class="tr-grand">
+                        <td class="td-name">Grand Total</td>
+                        <td class="td-cell">${OTDash.n(data.totalPlanMan)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalPlanOtMan)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalPlanHours)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalPlanAmount)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalActualMan)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalActualHours)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
+                        <td class="td-cell">${ghp}%</td>
+                        <td class="td-cell">${gbp}%</td>
+                    </tr>
+                `;
+            } else if (tab === 'changes') {
+                const gPlanMan = data.totalPlanMan;
+                const gPlanHrs = data.totalPlanHours;
+                const gPlanAmt = data.totalPlanAmount;
+                const gDeltaHrs = data.totalDeltaHours;
+                const gDeltaAmt = data.totalDeltaAmount;
+                const gPrevHrs = gPlanHrs - gDeltaHrs;
+                const gPrevAmt = gPlanAmt - gDeltaAmt;
+                const gDeltaHrsPct = gPrevHrs > 0 ? Math.round(gDeltaHrs / gPrevHrs * 100) : 0;
+                const gDeltaAmtPct = gPrevAmt > 0 ? Math.round(gDeltaAmt / gPrevAmt * 100) : 0;
+
+                tbodyHtml += `
+                    <tr class="tr-grand">
+                        <td class="td-name">Grand Total</td>
+                        <td class="td-cell">${OTDash.n(gPlanMan)}</td>
+                        <td class="td-cell">${OTDash.n(gPlanHrs)}</td>
+                        <td class="td-cell">${OTDash.n(gPlanAmt)}</td>
+                        ${OTDash.renderChangeCell(gDeltaHrs, false)}
+                        ${OTDash.renderChangeCell(gDeltaHrsPct, true)}
+                        ${OTDash.renderChangeCell(gDeltaAmt, false)}
+                        ${OTDash.renderChangeCell(gDeltaAmtPct, true)}
+                    </tr>
+                `;
+            }
+
+            tbody.innerHTML = tbodyHtml;
+        },
+
+        renderChangeCell(val, isPct) {
+            if (val === null || val === undefined || val === 0) {
+                return `<td class="td-cell" style="color:#9aa6b8;">–</td>`;
+            }
+            const up = val > 0;
+            const color = up ? '#C0392B' : '#1B7F4B'; // increase is red (budget consumption), decrease is green (budget saved)
+            const arrow = up ? '▲ ' : '▼ ';
+            const valText = isPct ? Math.abs(val) + '%' : OTDash.n(Math.abs(val));
+            return `<td class="td-cell" style="color:${color}; font-weight:700;">${arrow}${valText}</td>`;
+        },
+
+        // ── Edit Actions (HR Role) ────────────────────────────────────────────
+        toggleEditActual() {
+            OTDash.state.isEditActual = true;
+            document.getElementById('btnEditActual').style.display = 'none';
+            document.getElementById('btnSaveActual').style.display = 'inline-block';
+            document.getElementById('btnCancelActual').style.display = 'inline-block';
+            OTDash.renderTable(OTDash.state.data);
+        },
+
+        cancelEditActual() {
+            OTDash.state.isEditActual = false;
+            const btnEdit = document.getElementById('btnEditActual');
+            if (btnEdit) btnEdit.style.display = (OTDash.state.data?.isFrozen || !IS_HR) ? 'none' : 'inline-block';
+            
+            const btnSave = document.getElementById('btnSaveActual');
+            if (btnSave) btnSave.style.display = 'none';
+
+            const btnCancel = document.getElementById('btnCancelActual');
+            if (btnCancel) btnCancel.style.display = 'none';
+
+            if (OTDash.state.data) {
+                OTDash.renderTable(OTDash.state.data);
+            }
+        },
+
+        async saveActual() {
+            const rows = [];
+            document.querySelectorAll('.inp-act-man').forEach(inp => {
+                const id   = +inp.dataset.id;
+                const hrs  = +document.querySelector(`.inp-act-hrs[data-id="${id}"]`)?.value  || 0;
+                const baht = +document.querySelector(`.inp-act-baht[data-id="${id}"]`)?.value || 0;
+                rows.push({
+                    otWeekId: id,
+                    actualMan: +inp.value || 0,
+                    actualHours: hrs,
+                    actualAmount: baht
+                });
+            });
+
+            if (rows.length === 0) {
+                OTDash.cancelEditActual();
+                return;
+            }
+
+            const btnSave = document.getElementById('btnSaveActual');
+            const originalText = btnSave.innerHTML;
+            btnSave.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Saving…`;
+            btnSave.disabled = true;
+
+            try {
+                const resp = await fetch('/BudgetControl/SaveOtWeekActual', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': OTDash.state.token
+                    },
+                    body: JSON.stringify(rows)
+                });
+                const res = await resp.json();
+                if (res.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'บันทึกสำเร็จ!',
+                        text: 'ข้อมูล Actual ถูกอัปเดตแล้ว',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                    OTDash.cancelEditActual();
+                    await OTDash.load();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
+                }
+            } catch (err) {
+                console.error(err);
+                Swal.fire({ icon: 'error', title: 'การเชื่อมต่อผิดพลาด', text: 'ไม่สามารถบันทึกข้อมูลไปยังเซิร์ฟเวอร์ได้' });
+            } finally {
+                btnSave.innerHTML = originalText;
+                btnSave.disabled = false;
+            }
+        },
+
+        // ── Accounting Role (Freeze / UnFreeze) ───────────────────────────────
+        async toggleFreeze() {
+            if (!IS_ACCOUNTING) return;
+            const frozen = OTDash.state.data?.isFrozen;
+            if (frozen) {
+                const conf = await Swal.fire({
+                    icon: 'info',
+                    title: 'UnFreeze งบกำลังคน?',
+                    text: 'คุณแน่ใจหรือไม่ว่าต้องการปลดล็อกข้อมูลเพื่อให้ HR สามารถแก้ไขได้อีกครั้ง?',
+                    showCancelButton: true,
+                    confirmButtonColor: '#1A3FA0',
+                    confirmButtonText: 'UnFreeze',
+                    cancelButtonText: 'ยกเลิก'
+                });
+                if (!conf.isConfirmed) return;
+                await OTDash.submitFreezeToggle('/BudgetControl/UnfreezeOt', 'ปลดล็อกข้อมูลเรียบร้อยแล้ว');
+            } else {
+                const conf = await Swal.fire({
+                    icon: 'warning',
+                    title: 'Freeze งบกำลังคน?',
+                    text: `ล็อกข้อมูลสำหรับเดือน ${MONTH_THAI[OTDash.state.month - 1]} ${OTDash.state.year} หรือไม่?`,
+                    showCancelButton: true,
+                    confirmButtonColor: '#b45309',
+                    confirmButtonText: 'Freeze',
+                    cancelButtonText: 'ยกเลิก'
+                });
+                if (!conf.isConfirmed) return;
+                await OTDash.submitFreezeToggle('/BudgetControl/FreezeOt', 'ล็อกข้อมูลเรียบร้อยแล้ว');
+            }
+        },
+
+        async submitFreezeToggle(url, msg) {
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': OTDash.state.token
+                    },
+                    body: JSON.stringify({ year: OTDash.state.year, month: OTDash.state.month })
+                });
+                const res = await resp.json();
+                if (res.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'สำเร็จ!',
+                        text: msg,
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                    await OTDash.load();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
+                }
+            } catch (err) {
+                console.error(err);
+                Swal.fire({ icon: 'error', title: 'การเชื่อมต่อผิดพลาด', text: 'ไม่สามารถสื่อสารกับเซิร์ฟเวอร์ได้' });
+            }
+        },
+
+        // ── Helper functions ──────────────────────────────────────────────────
+        pctColor(p) {
+            if (p === null || p === undefined || isNaN(p)) return '#9aa6b8';
+            if (p >= 90 && p <= 110) return '#1B7F4B'; // green (near budget target)
+            if ((p >= 75 && p < 90) || (p > 110 && p <= 125)) return '#B9770D'; // orange
+            return '#C0392B'; // red
+        },
+
+        n(v) {
+            if (v === null || v === undefined) return '–';
+            const num = Number(v);
+            if (isNaN(num) || num === 0) return '–';
+            return num.toLocaleString('en-US', {
+                minimumFractionDigits: num % 1 === 0 ? 0 : 2,
+                maximumFractionDigits: 2
+            });
+        },
+
+        esc(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => OTDash.init());
+</script>
+}

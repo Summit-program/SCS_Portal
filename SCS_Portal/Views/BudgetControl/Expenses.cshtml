@@ -799,7 +799,7 @@
                     btn.disabled = true;
 
                     try {
-                        const resp = await fetch('/api/budget/save-revisions', {
+                        const resp = await fetch('/BudgetControl/SaveRevisions', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -876,7 +876,7 @@
                     btn.disabled = true;
 
                     try {
-                        const resp = await fetch('/api/budget/freeze', {
+                        const resp = await fetch('/BudgetControl/FreezeExpenseMonth', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -1039,7 +1039,7 @@
                     }
 
                     try {
-                        const resp = await fetch('/api/budget/save-remark', {
+                        const resp = await fetch('/BudgetControl/SaveRemark', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',

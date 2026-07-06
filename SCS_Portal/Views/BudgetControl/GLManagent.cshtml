@@ -515,7 +515,7 @@ const MappingManage = {
             if (!confirm(`Are you sure you want to make Account Code ${accountCode} ${statusText} for all departments?\n(InActive codes are hidden from Summary)`)) return;
 
             try {
-                const resp = await fetch('/api/budget/manage/toggle-active', {
+                const resp = await fetch('/BudgetControl/ToggleAccountCodeActive', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ AccountCode: accountCode, IsActive: isActive })
@@ -535,7 +535,7 @@ const MappingManage = {
             if (!confirm('Are you sure you want to delete this account code mapping?\nThis will completely remove the relationship.')) return;
 
             try {
-                const resp = await fetch('/api/budget/manage/delete', {
+                const resp = await fetch('/BudgetControl/DeleteMapping', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ MapGlDeptId: id })
@@ -600,7 +600,7 @@ const MappingManage = {
             const isActive = document.getElementById('chkIsActive').checked;
 
             const isEdit = !!id;
-            const url = isEdit ? '/api/budget/manage/update' : '/api/budget/manage/create';
+            const url = isEdit ? '/BudgetControl/UpdateMapping' : '/BudgetControl/CreateMapping';
             const payload = {
                 AccountCode: accountCode,
                 DeptCmb2Code: deptCmb2Code,

@@ -66,5 +66,319 @@ namespace SCS_Portal.Controllers
             }
             return View("GLManagent");
         }
+
+        public async Task<IActionResult> OTPlan()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            var deptCode = ViewData["deptCode"] as string;
+            var dept     = ViewData["dept"]     as string;
+            var isHr         = !string.IsNullOrEmpty(deptCode) && deptCode.StartsWith("03HR");
+            var isAccounting = (!string.IsNullOrEmpty(deptCode) && deptCode.StartsWith("02AF"))
+                             || dept == "บัญชีและการเงิน";
+
+            if (!isHr && !isAccounting)
+            {
+                return RedirectToAction("Index", "Home");
+            }
+
+            var deptList = await _tigercontext.PNM_Dept
+                .AsNoTracking()
+                .OrderBy(x => x.deptName)
+                .ToListAsync();
+
+            ViewData["isHr"]         = isHr;
+            ViewData["isAccounting"] = isAccounting;
+            ViewData["deptList"]     = deptList;
+            return View();
+        }
+
+        public IActionResult OTDashboard()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            var deptCode = ViewData["deptCode"] as string;
+            var dept     = ViewData["dept"]     as string;
+            var isHr          = !string.IsNullOrEmpty(deptCode) && deptCode.StartsWith("03HR");
+            var isAccounting  = (!string.IsNullOrEmpty(deptCode) && deptCode.StartsWith("02AF"))
+                             || dept == "บัญชีและการเงิน";
+
+            if (!isHr && !isAccounting)
+            {
+                return RedirectToAction("Index", "Home");
+            }
+
+            ViewData["isHr"]         = isHr;
+            ViewData["isAccounting"] = isAccounting;
+            return View();
+        }
+
+        // ── Expenses CRUD (moved from BudgetControlApiController per README: CRUD stays in the MVC controller) ──
+
+        // POST /BudgetControl/SaveRemark
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveRemark([FromBody] SaveRemarkRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            var (success, message) = await _budgetControlService.SaveRemarkAsync(req.ExpenseId, req.Remark, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/SaveRevisions
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveRevisions([FromBody] SaveRevisionsRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            var (success, message) = await _budgetControlService.SaveRevisionsAsync(req.Revisions, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/FreezeExpenseMonth
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> FreezeExpenseMonth([FromBody] FreezeMonthRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            var (success, message) = await _budgetControlService.FreezeMonthAsync(req.Year, req.Month, employeeId);
+            return Json(new { success, message });
+        }
+
+        // ── Manage Account Codes CRUD (moved from BudgetControlApiController) ──
+
+        // POST /BudgetControl/ToggleAccountCodeActive
+        [HttpPost]
+        public async Task<IActionResult> ToggleAccountCodeActive([FromBody] ToggleActiveRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied." });
+
+            var (success, message) = await _budgetControlService.ToggleAccountCodeActiveAsync(req.AccountCode, req.IsActive, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/CreateMapping
+        [HttpPost]
+        public async Task<IActionResult> CreateMapping([FromBody] ManageMappingRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied." });
+
+            var (success, message) = await _budgetControlService.CreateGlDeptMappingAsync(req.AccountCode, req.DeptCmb2Code, req.IsActive, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/UpdateMapping
+        [HttpPost]
+        public async Task<IActionResult> UpdateMapping([FromBody] ManageMappingRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied." });
+
+            if (!req.MapGlDeptId.HasValue)
+                return Json(new { success = false, message = "Mapping ID is required." });
+
+            var (success, message) = await _budgetControlService.UpdateGlDeptMappingAsync(req.MapGlDeptId.Value, req.AccountCode, req.DeptCmb2Code, req.IsActive, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/DeleteMapping
+        [HttpPost]
+        public async Task<IActionResult> DeleteMapping([FromBody] DeleteMappingRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied." });
+
+            var (success, message) = await _budgetControlService.DeleteGlDeptMappingAsync(req.MapGlDeptId, employeeId);
+            return Json(new { success, message });
+        }
+
+        // ── OT Dashboard CRUD (moved from OtApiController) ──
+
+        // POST /BudgetControl/SaveOtWeekActual
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveOtWeekActual([FromBody] List<OtActualSaveRow> rows)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR only." });
+
+            var (success, message) = await _budgetControlService.SaveOtWeekActualAsync(rows, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/FreezeOt
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> FreezeOt([FromBody] OtFreezeRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            var (success, message) = await _budgetControlService.FreezeOtAsync(req, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/UnfreezeOt
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UnfreezeOt([FromBody] OtFreezeRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            var (success, message) = await _budgetControlService.UnFreezeOtAsync(req, employeeId);
+            return Json(new { success, message });
+        }
+
+        // ── OT Plan CRUD (moved from OtApiController — currently unused by any view) ──
+
+        // POST /BudgetControl/SaveOtPlan
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveOtPlan([FromBody] OtSavePlanRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR only." });
+
+            var (success, message) = await _budgetControlService.SaveOtPlanAsync(
+                req.Year, req.Month, req.DeptCode, req.Rows, employeeId);
+
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/SaveOtMonthActual
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveOtMonthActual([FromBody] OtMonthActualSaveRow row)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR only." });
+
+            var (success, message) = await _budgetControlService.SaveOtMonthActualAsync(row, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/ReviseOtPlan
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReviseOtPlan([FromBody] OtReviseRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR only." });
+
+            var (success, message) = await _budgetControlService.ReviseOtPlanAsync(req, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/SaveOtPlanRevision
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveOtPlanRevision([FromBody] OtPlanRevisionSaveRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR only." });
+
+            var (success, message) = await _budgetControlService.SavePlanRevisionAsync(req, employeeId);
+            return Json(new { success, message });
+        }
+    }
+
+    public class OtSavePlanRequest
+    {
+        public int    Year    { get; set; }
+        public int    Month   { get; set; }
+        public string DeptCode { get; set; } = string.Empty;
+        public List<OtPlanSaveRow> Rows { get; set; } = new();
+    }
+
+    public class ToggleActiveRequest
+    {
+        public string AccountCode { get; set; } = string.Empty;
+        public bool IsActive { get; set; }
+    }
+
+    public class ManageMappingRequest
+    {
+        public int? MapGlDeptId { get; set; }
+        public string AccountCode { get; set; } = string.Empty;
+        public string DeptCmb2Code { get; set; } = string.Empty;
+        public bool IsActive { get; set; }
+    }
+
+    public class DeleteMappingRequest
+    {
+        public int MapGlDeptId { get; set; }
+    }
+
+    public class SaveRemarkRequest
+    {
+        public int     ExpenseId { get; set; }
+        public string? Remark    { get; set; }
+    }
+
+    public class SaveRevisionsRequest
+    {
+        public Dictionary<int, decimal> Revisions { get; set; } = new();
+    }
+
+    public class FreezeMonthRequest
+    {
+        public int Year  { get; set; }
+        public int Month { get; set; }
     }
 }
