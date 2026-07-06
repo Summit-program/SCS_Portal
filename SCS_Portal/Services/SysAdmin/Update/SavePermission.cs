@@ -1,3 +1,4 @@
+using SCS_Portal.Models.Permission;
 using SCS_Portal.Constants;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -21,7 +22,7 @@ namespace SCS_Portal.Services.SysAdmin
             }
             else
             {
-                _s1context.MasPermission.Add(new Models.Shared.MasPermissionModel
+                _s1context.MasPermission.Add(new Models.Permission.MasPermissionModel
                 {
                     permission_code = permCode,
                     permission_name = permName,

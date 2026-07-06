@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using SCS_Portal.Models.Shared;
+using SCS_Portal.Models.Permission;
 
 namespace SCS_Portal.Services.BudgetControl
 {

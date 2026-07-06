@@ -1,3 +1,4 @@
+using SCS_Portal.Models.Permission;
 using SCS_Portal.Models.Base;
 using System.ComponentModel.DataAnnotations;
 

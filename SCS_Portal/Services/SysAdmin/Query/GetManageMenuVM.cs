@@ -19,6 +19,10 @@ namespace SCS_Portal.Services.SysAdmin
                     .ToList(),
                 Permissions = _s1context.MasPermission
                     .Where(p => p.permission_isactive)
+                    .ToList(),
+                Notifications = _s1context.MasNotification
+                    .Where(n => n.notification_is_active)
+                    .OrderBy(n => n.notification_code)
                     .ToList()
             };
         }

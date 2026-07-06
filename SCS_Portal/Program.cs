@@ -26,7 +26,7 @@ builder.Services.AddDbContext<ApplicationDBContext>(options =>
 builder.Services.AddDbContext<S1DigitalizeDBContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("S1Digitalize")));
 
-builder.Services.AddProjectServices();
+builder.Services.AddProjectServices(builder.Configuration);
 builder.Services.AddScoped<ApiKeyAuthFilter>();
 builder.Services.AddHttpClient("Odoo", c =>
 {

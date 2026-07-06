@@ -26,6 +26,13 @@ namespace SCS_Portal.Constants
             public const int ScrapChecker = 4;
         }
 
+        // Derived roles resolved by role_name instead of a hard-coded role_id,
+        // so a differing seeded id across environments can't silently break them.
+        public static class RoleNames
+        {
+            public const string DummyChecker = "DummyChecker";
+        }
+
         public static class CacheKeys
         {
             public const string TigerHRDeptMap = "TigerHR_NameDeptMap";

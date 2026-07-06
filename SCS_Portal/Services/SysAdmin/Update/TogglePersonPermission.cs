@@ -1,3 +1,4 @@
+using SCS_Portal.Models.Permission;
 using SCS_Portal.Constants;
 using SCS_Portal.Models.Shared;
 

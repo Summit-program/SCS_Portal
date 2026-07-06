@@ -1,0 +1,273 @@
+@addTagHelper *, SCS_Portal
+@using SCS_Portal.Models.Shared
+@model IEnumerable<SCS_Portal.Models.Shared.MasNotificationModel>
+@{
+    var perms = ViewBag.Perms as List<MasPermissionModel> ?? new List<MasPermissionModel>();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Notifications</h4>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createNotiModal">
+        <i class="bi bi-plus-circle me-1"></i> Add
+    </button>
+</div>
+
+<div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+    <div class="input-group input-group-sm" style="width:260px;">
+        <input type="text" class="form-control" placeholder="Search code / name..." id="filter-name">
+        <span class="btn btn-dark"><i class="bi bi-search"></i></span>
+    </div>
+</div>
+
+<datatable id="manageNotiTable" page-size="10">
+    <dt-thead>
+        <tr>
+            <dt-th col="1" sortable="true">#</dt-th>
+            <dt-th col="2" sortable="true">Code</dt-th>
+            <dt-th col="2" sortable="true">Name</dt-th>
+            <dt-th col="3" sortable="true">Logic (controller.action)</dt-th>
+            <dt-th col="1" sortable="true">Order</dt-th>
+            <dt-th col="1" sortable="true">Perm</dt-th>
+            <dt-th col="1">Active</dt-th>
+            <dt-th col="1">Edit</dt-th>
+            <dt-th col="1">Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.notification_id</td>
+                <td><code>@item.notification_code</code></td>
+                <td>@item.notification_name</td>
+                <td><code>@item.notification_controller.@item.notification_action</code></td>
+                <td>@item.notification_order</td>
+                <td style="white-space:pre-line">@(string.IsNullOrEmpty(item.permission_code) ? "—" : item.permission_code)</td>
+                <td>
+                    @if (item.notification_is_active)
+                    {
+                        <span class="badge text-bg-success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-secondary">Off</span>
+                    }
+                </td>
+                <td>
+                    <button class="border-0 bg-transparent p-0 edit-noti-btn"
+                            data-id="@item.notification_id"
+                            data-code="@item.notification_code"
+                            data-name="@item.notification_name"
+                            data-controller="@item.notification_controller"
+                            data-action="@item.notification_action"
+                            data-order="@item.notification_order"
+                            data-perm="@item.permission_code"
+                            data-active="@item.notification_is_active.ToString().ToLower()">
+                        <i class="bi bi-pencil-square text-primary"></i>
+                    </button>
+                </td>
+                <td>
+                    <button class="border-0 bg-transparent p-0 delete-noti-btn"
+                            data-id="@item.notification_id"
+                            data-name="@item.notification_code">
+                        <i class="bi bi-trash text-danger"></i>
+                    </button>
+                </td>
+            </tr>
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="createNotiModal" title="Add Notification" size="modal-md" mode="create">
+    <form id="createNotiForm">
+        @Html.AntiForgeryToken()
+        <div class="mb-3">
+            <label class="form-label">Code <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="notification_code" id="create-code" required placeholder="e.g. scrapPendingNoti">
+            <div class="form-text">The ViewData key the sidebar reads + the menu's <code>menu_item_notification</code>.</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="notification_name" id="create-name" required placeholder="Notification name">
+        </div>
+        <div class="row g-2">
+            <div class="col-7 mb-3">
+                <label class="form-label">Controller <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="create-controller" required placeholder="e.g. CarBooking">
+                <div class="form-text">Class <code>{Controller}NotiLogic</code>.</div>
+            </div>
+            <div class="col-5 mb-3">
+                <label class="form-label">Order</label>
+                <input type="number" class="form-control" id="create-order" value="0">
+                <div class="form-text">Aggregates: 100.</div>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Action <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="create-action" required placeholder="e.g. CarApproval">
+            <div class="form-text">Public method <code>int Action(NotiContext, IReadOnlyDictionary&lt;string,int&gt;)</code> on that class.</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Permission</label>
+            <textarea class="form-control" id="create-perm" rows="3" placeholder="One permission code per line (any-of). Leave blank for everyone."></textarea>
+            <div class="form-text">One per line · any-of · blank = everyone</div>
+        </div>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="create-active" checked>
+            <label class="form-check-label" for="create-active">Active</label>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editNotiModal" title="Edit Notification" size="modal-md" mode="update">
+    <form id="editNotiForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="edit-id">
+        <div class="mb-3">
+            <label class="form-label">Code</label>
+            <input type="text" class="form-control" id="edit-code" readonly disabled>
+            <div class="form-text">Code is the stable key and can't be changed.</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="edit-name" required>
+        </div>
+        <div class="row g-2">
+            <div class="col-7 mb-3">
+                <label class="form-label">Controller <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="edit-controller" required>
+            </div>
+            <div class="col-5 mb-3">
+                <label class="form-label">Order</label>
+                <input type="number" class="form-control" id="edit-order" value="0">
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Action <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="edit-action" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Permission</label>
+            <textarea class="form-control" id="edit-perm" rows="3" placeholder="One permission code per line (any-of). Leave blank for everyone."></textarea>
+            <div class="form-text">One per line · any-of · blank = everyone</div>
+        </div>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="edit-active">
+            <label class="form-check-label" for="edit-active">Active</label>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const ManageNoti = {
+            urls: {
+                create: '@Url.Action("CreateNotification", "Notification")',
+                update: '@Url.Action("UpdateNotification", "Notification")',
+                delete: '@Url.Action("DeleteNotification", "Notification")'
+            },
+            token() { return document.querySelector('#createNotiForm input[name="__RequestVerificationToken"]').value; },
+            post(url, fd, okTitle) {
+                fd.append('__RequestVerificationToken', this.token());
+                $.ajax({
+                    url, type: 'POST', data: fd, processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: okTitle, text: res.message, timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                        }
+                    },
+                    error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' })
+                });
+            },
+
+            filter: {
+                init() { document.getElementById('filter-name').addEventListener('input', () => this.apply()); },
+                apply() {
+                    const q = document.getElementById('filter-name').value.toLowerCase();
+                    manageNotiTable_filter(row =>
+                        !q || (row.cells[1]?.textContent || '').toLowerCase().includes(q)
+                           || (row.cells[2]?.textContent || '').toLowerCase().includes(q));
+                }
+            },
+
+            create: {
+                init() { document.getElementById('createNotiModalSaveBtn').addEventListener('click', () => this.submit()); },
+                submit() {
+                    const form = document.getElementById('createNotiForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const fd = new FormData();
+                    fd.append('notification_code', document.getElementById('create-code').value.trim());
+                    fd.append('notification_name', document.getElementById('create-name').value.trim());
+                    fd.append('notification_controller', document.getElementById('create-controller').value.trim());
+                    fd.append('notification_action', document.getElementById('create-action').value.trim());
+                    fd.append('notification_order', document.getElementById('create-order').value || '0');
+                    fd.append('permission_code', document.getElementById('create-perm').value);
+                    fd.append('notification_is_active', document.getElementById('create-active').checked);
+                    ManageNoti.post(ManageNoti.urls.create, fd, 'Success!');
+                }
+            },
+
+            edit: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-noti-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('editNotiModalSaveBtn').addEventListener('click', () => this.submit());
+                },
+                open(btn) {
+                    document.getElementById('edit-id').value = btn.dataset.id;
+                    document.getElementById('edit-code').value = btn.dataset.code || '';
+                    document.getElementById('edit-name').value = btn.dataset.name || '';
+                    document.getElementById('edit-controller').value = btn.dataset.controller || '';
+                    document.getElementById('edit-action').value = btn.dataset.action || '';
+                    document.getElementById('edit-order').value = btn.dataset.order || '0';
+                    document.getElementById('edit-perm').value = btn.dataset.perm || '';
+                    document.getElementById('edit-active').checked = btn.dataset.active === 'true';
+                    new bootstrap.Modal(document.getElementById('editNotiModal')).show();
+                },
+                submit() {
+                    const form = document.getElementById('editNotiForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const fd = new FormData();
+                    fd.append('notification_id', document.getElementById('edit-id').value);
+                    fd.append('notification_name', document.getElementById('edit-name').value.trim());
+                    fd.append('notification_controller', document.getElementById('edit-controller').value.trim());
+                    fd.append('notification_action', document.getElementById('edit-action').value.trim());
+                    fd.append('notification_order', document.getElementById('edit-order').value || '0');
+                    fd.append('permission_code', document.getElementById('edit-perm').value);
+                    fd.append('notification_is_active', document.getElementById('edit-active').checked);
+                    ManageNoti.post(ManageNoti.urls.update, fd, 'Success!');
+                }
+            },
+
+            delete: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-noti-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.name);
+                    });
+                },
+                confirm(id, name) {
+                    Swal.fire({
+                        title: 'Confirm delete?', text: `Delete "${name}"?`, icon: 'warning',
+                        showCancelButton: true, confirmButtonColor: '#d33', cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Yes, delete!', cancelButtonText: 'Cancel'
+                    }).then(r => {
+                        if (r.isConfirmed) {
+                            const fd = new FormData();
+                            fd.append('notification_id', id);
+                            ManageNoti.post(ManageNoti.urls.delete, fd, 'Deleted!');
+                        }
+                    });
+                }
+            },
+
+            init() { this.filter.init(); this.create.init(); this.edit.init(); this.delete.init(); }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageNoti.init());
+    </script>
+}

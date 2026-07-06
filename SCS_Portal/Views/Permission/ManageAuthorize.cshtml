@@ -1,0 +1,323 @@
+@addTagHelper *, SCS_Portal
+@model SCS_Portal.Models.Shared.ManageAuthorizeVM
+
+@Html.AntiForgeryToken()
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Authorization</h4>
+    <button class="btn btn-primary btn-sm" id="addBtn" data-bs-toggle="modal" data-bs-target="#addAuthorizeModal">
+        <i class="bi bi-plus-circle me-1"></i> Add
+    </button>
+</div>
+
+<div class="d-flex justify-content-end mb-3">
+    <div class="col-auto">
+        <select class="form-select form-select-sm" id="filter-role">
+            <option value="">-- All Roles --</option>
+            @foreach (var r in Model.Roles)
+            {
+                <option value="@r.role_id">@r.role_name</option>
+            }
+        </select>
+    </div>
+    <div class="col-3 ms-2">
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control" placeholder="Search name / code..." id="filter-search">
+            <span class="btn btn-dark"><i class="bi bi-search"></i></span>
+        </div>
+    </div>
+</div>
+
+<datatable id="authorizeTable" page-size="15">
+    <dt-thead>
+        <tr>
+            <dt-th col="2" sortable="true">Emp Code</dt-th>
+            <dt-th col="3" sortable="true">Name</dt-th>
+            <dt-th col="2" sortable="true">Role</dt-th>
+            <dt-th col="2" sortable="true">Email</dt-th>
+            <dt-th col="2" sortable="true">Email Group</dt-th>
+            <dt-th col="1">Active</dt-th>
+            <dt-th col="1">Edit</dt-th>
+            <dt-th col="1">Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @foreach (var row in Model.Rows)
+        {
+            <tr data-role="@row.RoleId">
+                <td>@row.PersonCode</td>
+                <td>@row.EmployeeName</td>
+                <td>
+                    @if (!string.IsNullOrEmpty(row.RoleName))
+                    {
+                        <span class="badge text-bg-primary">@row.RoleName</span>
+                    }
+                </td>
+                <td><small>@row.Email</small></td>
+                <td><small>@row.EmailGroup</small></td>
+                <td>
+                    @if (row.IsActive)
+                    {
+                        <span class="badge text-bg-success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-secondary">Inactive</span>
+                    }
+                </td>
+                <td>
+                    <button class="border-0 bg-transparent p-0 edit-auth-btn"
+                            data-person-code="@row.PersonCode"
+                            data-name="@row.EmployeeName"
+                            data-role-id="@row.RoleId"
+                            data-email="@row.Email"
+                            data-email-group="@row.EmailGroup"
+                            data-active="@row.IsActive.ToString().ToLower()">
+                        <i class="bi bi-pencil-square text-primary"></i>
+                    </button>
+                </td>
+                <td>
+                    <button class="border-0 bg-transparent p-0 delete-auth-btn"
+                            data-person-id="@row.PersonID"
+                            data-name="@row.EmployeeName">
+                        <i class="bi bi-trash text-danger"></i>
+                    </button>
+                </td>
+            </tr>
+        }
+    </dt-tbody>
+</datatable>
+
+@* ── Add Modal (with employee search) ───────────────────────── *@
+<data-modal id="addAuthorizeModal" title="Add Authorization" size="modal-md" mode="create" save-button-id="addAuthBtn">
+    <form id="addAuthorizeForm">
+        @Html.AntiForgeryToken()
+        <div class="mb-3">
+            <label class="form-label">Employee Code / Name <span class="text-danger">*</span></label>
+            <div class="input-group">
+                <input type="text" class="form-control" id="add-search-input" placeholder="Type code or name...">
+                <button class="btn btn-outline-secondary" type="button" id="add-search-btn">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+            <div id="add-search-results" class="list-group mt-1" style="display:none; max-height:180px; overflow-y:auto;"></div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Selected Employee</label>
+            <input type="text" class="form-control" id="add-selected-name" readonly placeholder="— none selected —">
+            <input type="hidden" name="person_code" id="add-person-code">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Role <span class="text-danger">*</span></label>
+            <select class="form-select" name="role_id" id="add-role" required>
+                <option value="">-- Select Role --</option>
+                @foreach (var r in Model.Roles)
+                {
+                    <option value="@r.role_id">@r.role_name</option>
+                }
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Email <small class="text-muted">(for notifications)</small></label>
+            <input type="email" class="form-control" name="email" id="add-email" placeholder="employee@company.com">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Email Group <small class="text-muted">(group/distribution list)</small></label>
+            <input type="text" class="form-control" name="email_group" id="add-email-group" placeholder="group@company.com">
+        </div>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="is_active" id="add-active" value="true" checked>
+            <label class="form-check-label" for="add-active">Active</label>
+        </div>
+    </form>
+</data-modal>
+
+@* ── Edit Modal (no search, employee locked) ─────────────────── *@
+<data-modal id="editAuthorizeModal" title="Edit Authorization" size="modal-md" mode="update" save-button-id="editAuthBtn">
+    <form id="editAuthorizeForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="person_code" id="edit-person-code">
+        <div class="mb-3">
+            <label class="form-label">Employee</label>
+            <input type="text" class="form-control" id="edit-selected-name" readonly>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Role <span class="text-danger">*</span></label>
+            <select class="form-select" name="role_id" id="edit-role" required>
+                <option value="">-- Select Role --</option>
+                @foreach (var r in Model.Roles)
+                {
+                    <option value="@r.role_id">@r.role_name</option>
+                }
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Email <small class="text-muted">(for notifications)</small></label>
+            <input type="email" class="form-control" name="email" id="edit-email" placeholder="employee@company.com">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Email Group <small class="text-muted">(group/distribution list)</small></label>
+            <input type="text" class="form-control" name="email_group" id="edit-email-group" placeholder="group@company.com">
+        </div>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="is_active" id="edit-active" value="true">
+            <label class="form-check-label" for="edit-active">Active</label>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const ManageAuth = {
+            data: {
+                urls: {
+                    search: '@Url.Action("SearchEmployee", "Permission")',
+                    save:   '@Url.Action("SaveAuthorize", "Permission")',
+                    delete: '@Url.Action("DeleteAuthorize", "Permission")'
+                }
+            },
+
+            filter: {
+                init: function () {
+                    document.getElementById('filter-role').addEventListener('change', () => this.apply());
+                    document.getElementById('filter-search').addEventListener('input', () => this.apply());
+                },
+                apply: function () {
+                    const role = document.getElementById('filter-role').value;
+                    const q = document.getElementById('filter-search').value.toLowerCase();
+                    authorizeTable_filter(function (row) {
+                        const roleMatch = !role || row.getAttribute('data-role') === role;
+                        const qMatch = !q ||
+                            (row.cells[0]?.textContent || '').toLowerCase().includes(q) ||
+                            (row.cells[1]?.textContent || '').toLowerCase().includes(q);
+                        return roleMatch && qMatch;
+                    });
+                }
+            },
+
+            add: {
+                init: function () {
+                    document.getElementById('add-search-btn').addEventListener('click', () => this.runSearch());
+                    document.getElementById('add-search-input').addEventListener('keydown', e => {
+                        if (e.key === 'Enter') { e.preventDefault(); this.runSearch(); }
+                    });
+
+                    document.getElementById('addAuthBtn').addEventListener('click', () => {
+                        const form = document.getElementById('addAuthorizeForm');
+                        if (!document.getElementById('add-person-code').value) {
+                            Swal.fire({ icon: 'warning', title: 'Select an employee first' }); return;
+                        }
+                        if (!form.checkValidity()) { form.reportValidity(); return; }
+                        ManageAuth.submit(form);
+                    });
+                },
+                runSearch: function () {
+                    const q = document.getElementById('add-search-input').value.trim();
+                    if (q.length < 2) return;
+                    $.getJSON(ManageAuth.data.urls.search, { q }, results => {
+                        const list = document.getElementById('add-search-results');
+                        list.innerHTML = '';
+                        if (!results.length) {
+                            list.innerHTML = '<div class="list-group-item text-muted small">No results</div>';
+                        } else {
+                            results.forEach(r => {
+                                const item = document.createElement('button');
+                                item.type = 'button';
+                                item.className = 'list-group-item list-group-item-action small';
+                                item.textContent = `${r.personCode} — ${r.name}`;
+                                item.addEventListener('click', () => {
+                                    document.getElementById('add-selected-name').value = `${r.personCode} — ${r.name}`;
+                                    document.getElementById('add-person-code').value = r.personCode;
+                                    list.style.display = 'none';
+                                });
+                                list.appendChild(item);
+                            });
+                        }
+                        list.style.display = 'block';
+                    });
+                }
+            },
+
+            edit: {
+                init: function () {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-auth-btn');
+                        if (!btn) return;
+                        document.getElementById('edit-person-code').value = btn.dataset.personCode;
+                        document.getElementById('edit-selected-name').value = `${btn.dataset.personCode} — ${btn.dataset.name}`;
+                        document.getElementById('edit-role').value = btn.dataset.roleId || '';
+                        document.getElementById('edit-email').value = btn.dataset.email || '';
+                        document.getElementById('edit-email-group').value = btn.dataset.emailGroup || '';
+                        document.getElementById('edit-active').checked = btn.dataset.active === 'true';
+                        new bootstrap.Modal(document.getElementById('editAuthorizeModal')).show();
+                    });
+
+                    document.getElementById('editAuthBtn').addEventListener('click', () => {
+                        const form = document.getElementById('editAuthorizeForm');
+                        if (!form.checkValidity()) { form.reportValidity(); return; }
+                        ManageAuth.submit(form);
+                    });
+                }
+            },
+
+            submit: function (form) {
+                $.ajax({
+                    url: ManageAuth.data.urls.save, type: 'POST',
+                    data: new FormData(form), processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            bootstrap.Modal.getInstance(form.closest('.modal')).hide();
+                            Swal.fire({ icon: 'success', title: 'Saved!', text: res.message, timer: 1200, showConfirmButton: false })
+                                .then(() => location.reload());
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
+                    },
+                    error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' })
+                });
+            },
+
+            delete: {
+                init: function () {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-auth-btn');
+                        if (!btn) return;
+                        Swal.fire({
+                            title: 'Remove authorization?',
+                            text: `Remove role from "${btn.dataset.name}"?`,
+                            icon: 'warning', showCancelButton: true,
+                            confirmButtonColor: '#d33', confirmButtonText: 'Yes, remove'
+                        }).then(r => {
+                            if (!r.isConfirmed) return;
+                            const fd = new FormData();
+                            fd.append('person_id', btn.dataset.personId);
+                            fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+                            $.ajax({
+                                url: ManageAuth.data.urls.delete, type: 'POST',
+                                data: fd, processData: false, contentType: false,
+                                success: res => {
+                                    if (res.success) {
+                                        Swal.fire({ icon: 'success', title: 'Removed!', text: res.message, timer: 1200, showConfirmButton: false })
+                                            .then(() => location.reload());
+                                    } else {
+                                        Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                                    }
+                                },
+                                error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' })
+                            });
+                        });
+                    });
+                }
+            },
+
+            init: function () {
+                this.filter.init();
+                this.add.init();
+                this.edit.init();
+                this.delete.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageAuth.init());
+    </script>
+}

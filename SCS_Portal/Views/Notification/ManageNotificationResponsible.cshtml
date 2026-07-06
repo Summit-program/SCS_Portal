@@ -1,0 +1,335 @@
+@addTagHelper *, SCS_Portal
+@using SCS_Portal.Models.Shared
+@using Microsoft.AspNetCore.Mvc.Rendering
+@inject IConfiguration Configuration
+@model IEnumerable<SCS_Portal.Services.Notification.Manage.NotificationResponsibleRowVM>
+@{
+    var notifications = ViewBag.Notifications as List<MasNotificationModel> ?? new List<MasNotificationModel>();
+    var deptResponsibles = ViewBag.DeptResponsibles as List<SCS_Portal.Services.Notification.Manage.NotificationDeptResponsibleRowVM> ?? new();
+    var depts = ViewBag.Depts as List<DeptOptionVM> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Notification Responsibles</h4>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-success" id="btn-test-dispatch">
+            <i class="bi bi-envelope-paper me-1"></i> Test Send Email
+        </button>
+        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addDeptRespModal">
+            <i class="bi bi-building-add me-1"></i> Add Department
+        </button>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addRespModal">
+            <i class="bi bi-person-plus me-1"></i> Add Responsible
+        </button>
+    </div>
+</div>
+
+<h6 class="text-muted text-uppercase fw-semibold mb-2">By Person</h6>
+
+<div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+    <div class="input-group input-group-sm" style="width:280px;">
+        <input type="text" class="form-control" placeholder="Search notification / name..." id="filter-name">
+        <span class="btn btn-dark"><i class="bi bi-search"></i></span>
+    </div>
+</div>
+
+<datatable id="manageRespTable" page-size="10">
+    <dt-thead>
+        <tr>
+            <dt-th col="3" sortable="true">Notification</dt-th>
+            <dt-th col="2" sortable="true">Code</dt-th>
+            <dt-th col="2" sortable="true">Person</dt-th>
+            <dt-th col="3" sortable="true">Email</dt-th>
+            <dt-th col="1">Remove</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @foreach (var r in Model)
+        {
+            <tr>
+                <td>@r.notification_name</td>
+                <td><code>@r.notification_code</code></td>
+                <td>@r.person_code — @r.person_name</td>
+                <td>@(string.IsNullOrEmpty(r.email) ? "—" : r.email)</td>
+                <td>
+                    <button class="border-0 bg-transparent p-0 remove-resp-btn"
+                            data-id="@r.notification_responsible_id"
+                            data-name="@r.person_name">
+                        <i class="bi bi-trash text-danger"></i>
+                    </button>
+                </td>
+            </tr>
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="addRespModal" title="Add Responsible" size="modal-md" mode="create">
+    <form id="addRespForm">
+        @Html.AntiForgeryToken()
+        <div class="mb-3">
+            <label class="form-label">Notification <span class="text-danger">*</span></label>
+            <select class="form-select" id="resp-noti" required>
+                <option value="">-- Select notification --</option>
+                @foreach (var n in notifications)
+                {
+                    <option value="@n.notification_code">@n.notification_name (@n.notification_code)</option>
+                }
+            </select>
+        </div>
+        <div class="mb-2">
+            <label class="form-label">Person <span class="text-danger">*</span></label>
+            <div class="position-relative">
+                <input type="text" class="form-control" id="resp-search" autocomplete="off" placeholder="Type name or employee code...">
+                <div id="resp-results" class="list-group position-absolute w-100"
+                     style="display:none; max-height:200px; overflow-y:auto; z-index:1056;"></div>
+            </div>
+            <input type="hidden" id="resp-person-id">
+            <div id="resp-selected" class="form-text text-success" style="display:none;"></div>
+        </div>
+    </form>
+</data-modal>
+
+@* ── By Department ─────────────────────────────────────────────── *@
+<h6 class="text-muted text-uppercase fw-semibold mt-4 mb-2">By Department</h6>
+<p class="text-muted small mb-2">
+    Every active employee in the department who has an email on file receives the notification.
+    Members are resolved live at send time.
+</p>
+
+<datatable id="manageDeptRespTable" page-size="10">
+    <dt-thead>
+        <tr>
+            <dt-th col="4" sortable="true">Notification</dt-th>
+            <dt-th col="3" sortable="true">Code</dt-th>
+            <dt-th col="3" sortable="true">Department</dt-th>
+            <dt-th col="1">Recipients</dt-th>
+            <dt-th col="1">Remove</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @foreach (var r in deptResponsibles)
+        {
+            <tr>
+                <td>@r.notification_name</td>
+                <td><code>@r.notification_code</code></td>
+                <td><code>@r.dept_display</code></td>
+                <td><span class="badge text-bg-secondary">@r.recipient_count</span></td>
+                <td>
+                    <button class="border-0 bg-transparent p-0 remove-deptresp-btn"
+                            data-id="@r.notification_responsible_dept_id"
+                            data-name="@r.dept_display">
+                        <i class="bi bi-trash text-danger"></i>
+                    </button>
+                </td>
+            </tr>
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="addDeptRespModal" title="Add Department" size="modal-md" mode="create">
+    <form id="addDeptRespForm">
+        @Html.AntiForgeryToken()
+        <div class="mb-3">
+            <label class="form-label">Notification <span class="text-danger">*</span></label>
+            <select class="form-select" id="deptresp-noti" required>
+                <option value="">-- Select notification --</option>
+                @foreach (var n in notifications)
+                {
+                    <option value="@n.notification_code">@n.notification_name (@n.notification_code)</option>
+                }
+            </select>
+        </div>
+        <div class="mb-2">
+            <label class="form-label">Department <span class="text-danger">*</span></label>
+            <search-picker id="deptresp-dept"
+                           name="_deptresp_dept"
+                           none-text="Select department..."
+                           placeholder="Search department..."
+                           items="@(depts.Select(d => new SelectListItem($"{d.DeptDisplay} — {d.DeptName}", d.Cmb2Code)))"></search-picker>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const ManageResp = {
+            urls: {
+                add: '@Url.Action("AddResponsible", "Notification")',
+                remove: '@Url.Action("RemoveResponsible", "Notification")',
+                search: '@Url.Action("SearchEmployee", "Notification")',
+                addDept: '@Url.Action("AddDeptResponsible", "Notification")',
+                removeDept: '@Url.Action("RemoveDeptResponsible", "Notification")'
+            },
+            token() { return document.querySelector('#addRespForm input[name="__RequestVerificationToken"]').value; },
+            post(url, fd, okTitle) {
+                fd.append('__RequestVerificationToken', this.token());
+                $.ajax({
+                    url, type: 'POST', data: fd, processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: okTitle, text: res.message, timer: 1000, showConfirmButton: false }).then(() => location.reload());
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                        }
+                    },
+                    error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' })
+                });
+            },
+
+            filter: {
+                init() { document.getElementById('filter-name').addEventListener('input', () => this.apply()); },
+                apply() {
+                    const q = document.getElementById('filter-name').value.toLowerCase();
+                    manageRespTable_filter(row =>
+                        !q || (row.textContent || '').toLowerCase().includes(q));
+                }
+            },
+
+            search: {
+                timer: null,
+                init() {
+                    const input = document.getElementById('resp-search');
+                    input.addEventListener('input', () => {
+                        clearTimeout(this.timer);
+                        ManageResp.search.clearSelection();
+                        this.timer = setTimeout(() => this.run(input.value.trim()), 250);
+                    });
+                    document.addEventListener('click', e => {
+                        if (!e.target.closest('#resp-search') && !e.target.closest('#resp-results'))
+                            document.getElementById('resp-results').style.display = 'none';
+                    });
+                },
+                run(q) {
+                    const box = document.getElementById('resp-results');
+                    if (q.length < 1) { box.style.display = 'none'; return; }
+                    $.getJSON(ManageResp.urls.search, { q }, list => {
+                        box.innerHTML = '';
+                        if (!list.length) {
+                            box.innerHTML = '<div class="list-group-item text-muted small">No employees found</div>';
+                        } else {
+                            list.forEach(p => {
+                                const a = document.createElement('button');
+                                a.type = 'button';
+                                a.className = 'list-group-item list-group-item-action';
+                                a.textContent = `${p.personCode} — ${p.name}`;
+                                a.addEventListener('click', () => ManageResp.search.select(p));
+                                box.appendChild(a);
+                            });
+                        }
+                        box.style.display = 'block';
+                    });
+                },
+                select(p) {
+                    document.getElementById('resp-person-id').value = p.personID;
+                    document.getElementById('resp-search').value = `${p.personCode} — ${p.name}`;
+                    document.getElementById('resp-results').style.display = 'none';
+                    const sel = document.getElementById('resp-selected');
+                    sel.textContent = `Selected: ${p.personCode} — ${p.name}`;
+                    sel.style.display = 'block';
+                },
+                clearSelection() {
+                    document.getElementById('resp-person-id').value = '';
+                    document.getElementById('resp-selected').style.display = 'none';
+                }
+            },
+
+            add: {
+                init() { document.getElementById('addRespModalSaveBtn').addEventListener('click', () => this.submit()); },
+                submit() {
+                    const code = document.getElementById('resp-noti').value;
+                    const personId = document.getElementById('resp-person-id').value;
+                    if (!code) { Swal.fire({ icon: 'warning', title: 'Select a notification', confirmButtonColor: '#3085d6' }); return; }
+                    if (!personId) { Swal.fire({ icon: 'warning', title: 'Select an employee', confirmButtonColor: '#3085d6' }); return; }
+                    const fd = new FormData();
+                    fd.append('notification_code', code);
+                    fd.append('personID', personId);
+                    ManageResp.post(ManageResp.urls.add, fd, 'Success!');
+                }
+            },
+
+            remove: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.remove-resp-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.name);
+                    });
+                },
+                confirm(id, name) {
+                    Swal.fire({
+                        title: 'Confirm delete?', text: `Remove responsible "${name}"?`, icon: 'warning',
+                        showCancelButton: true, confirmButtonColor: '#d33', cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Yes, delete!', cancelButtonText: 'Cancel'
+                    }).then(r => {
+                        if (r.isConfirmed) {
+                            const fd = new FormData();
+                            fd.append('notification_responsible_id', id);
+                            ManageResp.post(ManageResp.urls.remove, fd, 'Deleted!');
+                        }
+                    });
+                }
+            },
+
+            test: {
+                init() { document.getElementById('btn-test-dispatch').addEventListener('click', () => this.run()); },
+                run() {
+                    Swal.fire({ title: 'Sending test emails...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    // Hits the real external endpoint n8n uses, with the API key.
+                    fetch('/api/notification/dispatch', {
+                        method: 'POST',
+                        headers: { 'X-Api-Key': '@Configuration["ApiKeys:N8n"]' }
+                    })
+                    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+                    .then(res => {
+                        const failed = (res.failed && res.failed.length) ? `<br>Failed: ${res.failed.join(', ')}` : '';
+                        Swal.fire({
+                            icon: res.sent > 0 ? 'success' : 'info',
+                            title: 'Done',
+                            html: `People to notify: <b>${res.recipients}</b><br>Emails sent: <b>${res.sent}</b>${failed}`
+                        });
+                    })
+                    .catch(err => Swal.fire({ icon: 'error', title: 'Error', text: 'Dispatch failed (' + err + ')', confirmButtonColor: '#d33' }));
+                }
+            },
+
+            deptAdd: {
+                init() { document.getElementById('addDeptRespModalSaveBtn').addEventListener('click', () => this.submit()); },
+                submit() {
+                    const code = document.getElementById('deptresp-noti').value;
+                    const cmb2code = document.querySelector('#deptresp-dept input[type="hidden"]').value;
+                    if (!code) { Swal.fire({ icon: 'warning', title: 'Select a notification', confirmButtonColor: '#3085d6' }); return; }
+                    if (!cmb2code) { Swal.fire({ icon: 'warning', title: 'Select a department', confirmButtonColor: '#3085d6' }); return; }
+                    const fd = new FormData();
+                    fd.append('notification_code', code);
+                    fd.append('cmb2code', cmb2code);
+                    ManageResp.post(ManageResp.urls.addDept, fd, 'Success!');
+                }
+            },
+
+            deptRemove: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.remove-deptresp-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.name);
+                    });
+                },
+                confirm(id, name) {
+                    Swal.fire({
+                        title: 'Confirm delete?', text: `Remove department "${name}"?`, icon: 'warning',
+                        showCancelButton: true, confirmButtonColor: '#d33', cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Yes, delete!', cancelButtonText: 'Cancel'
+                    }).then(r => {
+                        if (r.isConfirmed) {
+                            const fd = new FormData();
+                            fd.append('notification_responsible_dept_id', id);
+                            ManageResp.post(ManageResp.urls.removeDept, fd, 'Deleted!');
+                        }
+                    });
+                }
+            },
+
+            init() { this.filter.init(); this.search.init(); this.add.init(); this.remove.init(); this.test.init(); this.deptAdd.init(); this.deptRemove.init(); }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageResp.init());
+    </script>
+}

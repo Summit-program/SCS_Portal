@@ -8,6 +8,7 @@ namespace SCS_Portal.Models.Shared
     {
         [Key]
         public int menu_module_id { get; set; }
+        public int? menu_parent_module_id { get; set; }   // NULL = top-level (big) module; set = small module nested under that big module
         public string menu_module_label { get; set; } = string.Empty;
         public string menu_module_icon { get; set; } = string.Empty;
         public int menu_module_sort_order { get; set; }
