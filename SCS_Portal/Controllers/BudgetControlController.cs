@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
+using SCS_Portal.Models.Shared;
 using SCS_Portal.Services.BudgetControl;
 
 namespace SCS_Portal.Controllers
@@ -18,6 +20,34 @@ namespace SCS_Portal.Controllers
             _config = config;
             _s1context = s1context;
             _budgetControlService = budgetControlService;
+        }
+
+        // Keeps MasPersonPermission in sync with the current employee's dept every time
+        // they hit a Budget Control page, so the generic permission-based sidebar/menu
+        // filtering in BaseController (unmodified, runs on every page) shows/hides these
+        // items correctly everywhere afterwards — not only while inside this module.
+        public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (!string.IsNullOrWhiteSpace(employeeId))
+                await _budgetControlService.SyncPersonBudgetPermissionsAsync(employeeId);
+
+            await base.OnActionExecutionAsync(context, next);
+        }
+
+        // Visibility is governed by menu_item_permission_code (synced above); this only
+        // reorders the already-permission-filtered items into the desired display order.
+        protected override void CustomizeSidebar(List<SidebarModuleVM> modules)
+        {
+            var budgetModule = modules.FirstOrDefault(m => m.Label?.Trim() == "Budget Control");
+            if (budgetModule == null) return;
+
+            var desiredOrder = new[] { "Summary", "Expenses", "AccountCodeManage", "OTPlan", "OTDashboard" };
+            budgetModule.Items = desiredOrder
+                .Select(action => budgetModule.Items.FirstOrDefault(i => i.Action == action))
+                .Where(i => i != null)
+                .Select(i => i!)
+                .ToList();
         }
 
         public IActionResult Summary()

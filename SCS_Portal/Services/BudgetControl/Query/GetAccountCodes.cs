@@ -38,25 +38,30 @@ namespace SCS_Portal.Services.BudgetControl
                          && e.expense_isactive);
 
             if (month > 0)
-            {
                 expenseQuery = expenseQuery.Where(e => e.expense_month == month);
-            }
 
+            // 2a. Load expenses — no correlated subquery for revisions
             var expenses = await expenseQuery
                 .Select(e => new
                 {
                     e.expense_id,
                     AccountCode = e.MapGlDept != null ? e.MapGlDept.account_code : string.Empty,
                     e.expense_plan,
-                    e.expense_actual,
-                    BudgetRevValue = _s1context.TrnExpenseVersion
-                        .Where(v => v.expense_id == e.expense_id
-                                 && v.expense_version_iscurrent
-                                 && v.expense_version_type == "Revision")
-                        .Select(v => (decimal?)v.expense_version_plan)
-                        .FirstOrDefault()
+                    e.expense_actual
                 })
                 .ToListAsync();
+
+            // 2b. Load all current revisions in a single batch query (replaces per-row correlated subquery)
+            var expenseIds = expenses.Select(e => e.expense_id).ToList();
+            var revisionDict = expenseIds.Count > 0
+                ? await _s1context.TrnExpenseVersion
+                    .AsNoTracking()
+                    .Where(v => expenseIds.Contains(v.expense_id)
+                             && v.expense_version_iscurrent
+                             && v.expense_version_type == "Revision")
+                    .Select(v => new { v.expense_id, v.expense_version_plan })
+                    .ToDictionaryAsync(v => v.expense_id, v => (decimal?)v.expense_version_plan)
+                : new Dictionary<int, decimal?>();
 
             // 3. Group expenses by AccountCode
             var expensesByCode = expenses
@@ -78,9 +83,12 @@ namespace SCS_Portal.Services.BudgetControl
                     {
                         budget += e.expense_plan;
                         actual += e.expense_actual;
-                        if (e.BudgetRevValue.HasValue)
+
+                        // Look up revision from the pre-fetched dictionary (O(1) instead of per-row DB call)
+                        var revValue = revisionDict.TryGetValue(e.expense_id, out var r) ? r : null;
+                        if (revValue.HasValue)
                         {
-                            budgetRev += e.BudgetRevValue.Value;
+                            budgetRev += revValue.Value;
                             hasRevision = true;
                         }
                         else
@@ -119,16 +127,16 @@ namespace SCS_Portal.Services.BudgetControl
 
             return new ExpensesTableResponse
             {
-                Rows              = rows,
-                TotalBudget       = totalBudget,
-                TotalBudgetRev    = totalBudgetRev,
-                TotalBgtVsRev     = totalBudget    - totalBudgetRev,
-                TotalBgtVsRevPct  = totalBudget    != 0 ? Math.Round(totalBudgetRev / totalBudget    * 100, 0) : 0m,
-                TotalActual       = totalActual,
-                TotalBgtVsAct     = totalBudget    - totalActual,
-                TotalBgtVsActPct  = totalBudget    != 0 ? Math.Round(totalActual    / totalBudget    * 100, 0) : 0m,
-                TotalBgtRevVsAct  = totalBudgetRev - totalActual,
-                TotalBgtRevVsActPct = totalBudgetRev != 0 ? Math.Round(totalActual  / totalBudgetRev * 100, 0) : 0m,
+                Rows                = rows,
+                TotalBudget         = totalBudget,
+                TotalBudgetRev      = totalBudgetRev,
+                TotalBgtVsRev       = totalBudget    - totalBudgetRev,
+                TotalBgtVsRevPct    = totalBudget    != 0 ? Math.Round(totalBudgetRev / totalBudget    * 100, 0) : 0m,
+                TotalActual         = totalActual,
+                TotalBgtVsAct       = totalBudget    - totalActual,
+                TotalBgtVsActPct    = totalBudget    != 0 ? Math.Round(totalActual    / totalBudget    * 100, 0) : 0m,
+                TotalBgtRevVsAct    = totalBudgetRev - totalActual,
+                TotalBgtRevVsActPct = totalBudgetRev != 0 ? Math.Round(totalActual    / totalBudgetRev * 100, 0) : 0m,
             };
         }
     }

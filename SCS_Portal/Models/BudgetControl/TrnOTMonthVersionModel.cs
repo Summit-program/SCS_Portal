@@ -1,0 +1,38 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using SCS_Portal.Models.Base;
+
+namespace SCS_Portal.Models.BudgetControl
+{
+    [Table("TrnOTMonthVersion")]
+    public class TrnOTMonthVersionModel : BaseModel
+    {
+        [Key]
+        public int ot_month_version_id { get; set; }
+
+        /// FK → TrnOTMonth
+        public int ot_month_id { get; set; }
+
+        public int? ot_month_version_no { get; set; }
+
+        /// "Initial" | "Revision"
+        public string? ot_month_version_type { get; set; }
+
+        // ── Revised Plan Values ───────────────────────────────────────────────
+        public int? ot_month_version_plan_man { get; set; }
+        public int? ot_month_version_plan_manplan { get; set; }
+        public int? ot_month_version_plan_hours { get; set; }
+        public decimal? ot_month_version_plan_amount { get; set; }
+
+        public string? ot_month_version_remark { get; set; }
+
+        /// True = this is the current active revision.
+        public bool? ot_month_version_iscurrent { get; set; }
+
+        public bool? ot_month_version_isactive { get; set; }
+
+        // ── Navigation ────────────────────────────────────────────────────────
+        [ForeignKey(nameof(ot_month_id))]
+        public TrnOTMonthModel? Month { get; set; }
+    }
+}

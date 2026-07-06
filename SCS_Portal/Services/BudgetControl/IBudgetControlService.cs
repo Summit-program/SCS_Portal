@@ -63,6 +63,9 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(string? DeptCode, string? DeptName)> GetPersonDeptCodeAsync(string employeeId);
         Task<bool> IsAccountingUserAsync(string employeeId);
         Task<bool> IsHrUserAsync(string employeeId);
+
+        // ── Sidebar/menu permission sync (keeps MasPersonPermission in sync with dept) ──
+        Task SyncPersonBudgetPermissionsAsync(string employeeId);
     }
 
     // ── DTOs for Manage Account Codes ────────────────────────────────────────────

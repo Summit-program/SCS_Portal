@@ -8,5 +8,12 @@ namespace SCS_Portal.Data
         public DbSet<TrnExpensesModel>        TrnExpenses        { get; set; }
         public DbSet<TrnExpenseVersionModel>  TrnExpenseVersion  { get; set; }
         public DbSet<MasMapGlDeptModel>       MasMapGlDept       { get; set; }
+
+        // ── OT ────────────────────────────────────────────────────────────────
+        public DbSet<TrnOTMonthModel>        TrnOTMonth        { get; set; }
+        public DbSet<TrnOTMonthVersionModel> TrnOTMonthVersion { get; set; }
+        public DbSet<TrnOTWeekModel>         TrnOTWeek         { get; set; }
+        public DbSet<TrnOTWeekVersionModel>  TrnOTWeekVersion  { get; set; }
+        public DbSet<MasMapOtDeptGroupModel> MasMapOtDeptGroup { get; set; }
     }
 }
