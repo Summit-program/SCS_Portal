@@ -182,7 +182,7 @@ namespace SCS_Portal.Controllers
                 return false;
             }
             else
-            {
+            {   
                 return true;
             }
         }

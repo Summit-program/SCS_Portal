@@ -68,12 +68,12 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.UseHttpsRedirection();
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(@"D:\S1_Images"),
-    RequestPath = "/Images"
-});
+//app.UseHttpsRedirection();
+//app.UseStaticFiles(new StaticFileOptions
+//{
+//    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(@"D:\S1_Images"),
+//    RequestPath = "/Images"
+//});
 
 app.UseStaticFiles();
 app.UseRouting();
