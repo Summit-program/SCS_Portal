@@ -35,31 +35,10 @@ namespace SCS_Portal.Controllers
             await base.OnActionExecutionAsync(context, next);
         }
 
-        // Visibility is governed by menu_item_permission_code (synced above); this only
-        // reorders the already-permission-filtered items into the desired display order.
-        protected override void CustomizeSidebar(List<SidebarModuleVM> modules)
-        {
-            var budgetModule = modules.FirstOrDefault(m => m.Label?.Trim() == "Budget Control");
-            if (budgetModule == null) return;
-
-            var desiredOrder = new[] { "Summary", "Expenses", "AccountCodeManage", "OTPlan", "OTDashboard" };
-            budgetModule.Items = desiredOrder
-                .Select(action => budgetModule.Items.FirstOrDefault(i => i.Action == action))
-                .Where(i => i != null)
-                .Select(i => i!)
-                .ToList();
-        }
-
         public IActionResult Summary()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var deptCode = ViewData["deptCode"] as string;
-            var dept = ViewData["dept"] as string;
-            if ((string.IsNullOrEmpty(deptCode) || !deptCode.StartsWith("02AF")) && dept != "บัญชีและการเงิน")
-            {
-                return RedirectToAction("Index", "Home");
-            }
             return View();
         }
 
@@ -95,12 +74,6 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var deptCode = ViewData["deptCode"] as string;
-            var dept = ViewData["dept"] as string;
-            if ((string.IsNullOrEmpty(deptCode) || !deptCode.StartsWith("02AF")) && dept != "บัญชีและการเงิน")
-            {
-                return RedirectToAction("Index", "Home");
-            }
             return View("GLManagent");
         }
 
@@ -110,8 +83,8 @@ namespace SCS_Portal.Controllers
 
             var deptCode = ViewData["deptCode"] as string;
             var dept     = ViewData["dept"]     as string;
-            var isHr         = !string.IsNullOrEmpty(deptCode) && deptCode.StartsWith("03HR");
-            var isAccounting = (!string.IsNullOrEmpty(deptCode) && deptCode.StartsWith("02AF"))
+            var isHr         = !string.IsNullOrEmpty(deptCode) && deptCode.Contains("HR");
+            var isAccounting = (!string.IsNullOrEmpty(deptCode) && deptCode.Contains("AF"))
                              || dept == "บัญชีและการเงิน";
 
             if (!isHr && !isAccounting)
@@ -136,8 +109,8 @@ namespace SCS_Portal.Controllers
 
             var deptCode = ViewData["deptCode"] as string;
             var dept     = ViewData["dept"]     as string;
-            var isHr          = !string.IsNullOrEmpty(deptCode) && deptCode.StartsWith("03HR");
-            var isAccounting  = (!string.IsNullOrEmpty(deptCode) && deptCode.StartsWith("02AF"))
+            var isHr          = !string.IsNullOrEmpty(deptCode) && deptCode.Contains("HR");
+            var isAccounting  = (!string.IsNullOrEmpty(deptCode) && deptCode.Contains("AF"))
                              || dept == "บัญชีและการเงิน";
 
             if (!isHr && !isAccounting)
