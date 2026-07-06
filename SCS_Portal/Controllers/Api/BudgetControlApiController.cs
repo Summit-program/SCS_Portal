@@ -6,20 +6,21 @@ namespace SCS_Portal.Controllers.Api
 {
     [Route("api/budget")]
     [ApiController]
-    public class BudgetControlApiController : ControllerBase
+    public class BudgetControlApiController : BaseController
     {
         private readonly IBudgetControlService _service;
         private readonly IGlAccountService _glAccountService;
-        private readonly ApplicationDBContext _tigercontext;
 
         public BudgetControlApiController(
             IBudgetControlService service,
             IGlAccountService glAccountService,
-            ApplicationDBContext tigercontext)
+            IConfiguration config,
+            ApplicationDBContext tigercontext,
+            S1DigitalizeDBContext s1context)
+            : base(config, tigercontext, s1context)
         {
             _service = service;
             _glAccountService = glAccountService;
-            _tigercontext = tigercontext;
         }
 
         // POST api/budget/account-descriptions?forceRefresh=true
@@ -43,7 +44,7 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            if (!IsAccountingUser(employeeId))
+            if (!await _service.IsAccountingUserAsync(employeeId))
                 return Forbid();
 
             if (year.HasValue && month.HasValue)
@@ -60,19 +61,12 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            var person = _tigercontext.PNT_Person
-                .Where(x => x.PersonCode == employeeId && x.ResignStatus == true && x.ChkDeletePerson == true)
-                .Join(_tigercontext.PNM_Dept,
-                    emp => emp.deptID,
-                    dept => dept.deptID,
-                    (emp, dept) => new { dept.deptCode, dept.deptName })
-                .FirstOrDefault();
-
-            var isAccounting = (person?.deptCode != null && person.deptCode.StartsWith("02AF"))
-                            || person?.deptName == "บัญชีและการเงิน";
+            var (deptCode, deptName) = await _service.GetPersonDeptCodeAsync(employeeId);
+            var isAccounting = (deptCode != null && deptCode.StartsWith("02AF"))
+                            || deptName == "บัญชีและการเงิน";
 
             if (!isAccounting)
-                p.DeptCode = person?.deptCode ?? string.Empty;
+                p.DeptCode = deptCode ?? string.Empty;
 
             var result = await _service.GetExpensesTableAsync(p);
             return Ok(result);
@@ -126,7 +120,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Unauthorized();
 
-            if (!IsAccountingUser(employeeId))
+            if (!await _service.IsAccountingUserAsync(employeeId))
                 return Forbid();
 
             return Ok(await _service.GetGlDeptMappingsAsync());
@@ -140,7 +134,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Unauthorized();
 
-            if (!IsAccountingUser(employeeId))
+            if (!await _service.IsAccountingUserAsync(employeeId))
                 return Forbid();
 
             return Ok(await _service.GetTigerDepartmentsAsync());
@@ -154,7 +148,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Ok(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!IsAccountingUser(employeeId))
+            if (!await _service.IsAccountingUserAsync(employeeId))
                 return Ok(new { success = false, message = "Access denied." });
 
             var (success, message) = await _service.ToggleAccountCodeActiveAsync(req.AccountCode, req.IsActive, employeeId);
@@ -169,7 +163,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Ok(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!IsAccountingUser(employeeId))
+            if (!await _service.IsAccountingUserAsync(employeeId))
                 return Ok(new { success = false, message = "Access denied." });
 
             var (success, message) = await _service.CreateGlDeptMappingAsync(req.AccountCode, req.DeptCmb2Code, req.IsActive, employeeId);
@@ -184,7 +178,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Ok(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!IsAccountingUser(employeeId))
+            if (!await _service.IsAccountingUserAsync(employeeId))
                 return Ok(new { success = false, message = "Access denied." });
 
             if (!req.MapGlDeptId.HasValue)
@@ -202,25 +196,11 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Ok(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!IsAccountingUser(employeeId))
+            if (!await _service.IsAccountingUserAsync(employeeId))
                 return Ok(new { success = false, message = "Access denied." });
 
             var (success, message) = await _service.DeleteGlDeptMappingAsync(req.MapGlDeptId, employeeId);
             return Ok(new { success, message });
-        }
-
-        private bool IsAccountingUser(string employeeId)
-        {
-            var person = _tigercontext.PNT_Person
-                .Where(x => x.PersonCode == employeeId && x.ResignStatus == true && x.ChkDeletePerson == true)
-                .Join(_tigercontext.PNM_Dept,
-                    emp => emp.deptID,
-                    dept => dept.deptID,
-                    (emp, dept) => new { dept.deptCode, dept.deptName })
-                .FirstOrDefault();
-
-            return (person?.deptCode != null && person.deptCode.StartsWith("02AF"))
-                || person?.deptName == "บัญชีและการเงิน";
         }
     }
 
