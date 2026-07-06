@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
+using SCS_Portal.Data;
 using SCS_Portal.Models.BudgetControl;
+using SCS_Portal.Services.ServiceInterfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,6 +12,25 @@ namespace SCS_Portal.Services.BudgetControl
 {
     public partial class BudgetControlService
     {
+        // field นี้ใช้ร่วมกันทั้ง partial class BudgetControlService (C# ไม่มีกลไก
+        // จำกัด field ต่อ partial file) ปัจจุบันใช้จริงใน: ManageAccountCodes.cs
+        // (GetGlDeptMappingsAsync, GetTigerDepartmentsAsync) และ ManageOtDeptGroups.cs
+        // (GetOtDeptGroupMappingsAsync) — ทั้งหมดเป็น known deviation ที่ต้องการ
+        // deptCode->deptName mapping ทั้งบริษัท ซึ่ง IEmployeeLookupService ยังไม่รองรับ
+        // ห้ามเพิ่มการใช้งานจุดใหม่โดยไม่ปรึกษาก่อน
+        private readonly ApplicationDBContext _tigercontext;
+
+        public BudgetControlService(
+            S1DigitalizeDBContext s1context, IEmployeeLookupService employeeLookup,
+            IGlAccountService glAccountService, ApplicationDBContext tigercontext)
+            : this(s1context, employeeLookup, glAccountService)
+        {
+            _tigercontext = tigercontext;
+        }
+
+        // ยังพึ่ง ApplicationDBContext ตรงๆ เพราะต้องการ deptCode->deptName
+        // mapping ทั้งบริษัท ซึ่ง IEmployeeLookupService ยังไม่รองรับ — เป็น known
+        // deviation จาก STD ที่ตั้งใจ defer ไว้ก่อน
         public async Task<List<MasMapGlDeptDto>> GetGlDeptMappingsAsync()
         {
             var depts = await _tigercontext.PNM_Dept
@@ -48,6 +69,9 @@ namespace SCS_Portal.Services.BudgetControl
             return result;
         }
 
+        // ยังพึ่ง ApplicationDBContext ตรงๆ เพราะต้องการ deptCode->deptName
+        // mapping ทั้งบริษัท ซึ่ง IEmployeeLookupService ยังไม่รองรับ — เป็น known
+        // deviation จาก STD ที่ตั้งใจ defer ไว้ก่อน
         public async Task<List<DeptDto>> GetTigerDepartmentsAsync()
         {
             return await _tigercontext.PNM_Dept
@@ -66,10 +90,7 @@ namespace SCS_Portal.Services.BudgetControl
         {
             try
             {
-                var person = await _tigercontext.PNT_Person
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(p => p.PersonCode == employeeId);
-                var modifierName = person != null ? $"{person.FnameE} {person.LnameE}" : employeeId;
+                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
 
                 var mappings = await _s1context.MasMapGlDept
                     .Where(m => m.account_code == accountCode)
@@ -105,10 +126,7 @@ namespace SCS_Portal.Services.BudgetControl
                 if (exists)
                     return (false, $"Mapping already exists for Account Code {accountCode} and Department {deptCmb2Code}.");
 
-                var person = await _tigercontext.PNT_Person
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(p => p.PersonCode == employeeId);
-                var creatorName = person != null ? $"{person.FnameE} {person.LnameE}" : employeeId;
+                var creatorName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
 
                 var newMapping = new MasMapGlDeptModel
                 {
@@ -150,10 +168,7 @@ namespace SCS_Portal.Services.BudgetControl
                         return (false, $"Mapping already exists for Account Code {accountCode} and Department {deptCmb2Code}.");
                 }
 
-                var person = await _tigercontext.PNT_Person
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(p => p.PersonCode == employeeId);
-                var modifierName = person != null ? $"{person.FnameE} {person.LnameE}" : employeeId;
+                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
 
                 mapping.account_code = accountCode.Trim();
                 mapping.dept_cmb2code = string.IsNullOrWhiteSpace(deptCmb2Code) ? null : deptCmb2Code.Trim();
