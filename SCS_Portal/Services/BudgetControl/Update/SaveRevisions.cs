@@ -10,9 +10,7 @@ namespace SCS_Portal.Services.BudgetControl
         {
             try
             {
-                var modifier = await _tigercontext.PNT_Person
-                    .FirstOrDefaultAsync(p => p.PersonCode == employeeId);
-                var modifierName = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employeeId;
+                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
 
                 var expenseIds = revisions.Keys.ToList();
 

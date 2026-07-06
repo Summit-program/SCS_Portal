@@ -22,13 +22,10 @@ namespace SCS_Portal.Services.BudgetControl
                 if (model == null)
                     return (false, "Expense record not found.");
 
-                var modifier = await _tigercontext.PNT_Person
-                    .FirstOrDefaultAsync(p => p.PersonCode == employeeId);
+                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
 
                 model.expense_remark  = string.IsNullOrWhiteSpace(remark) ? null : remark.Trim();
-                model.modified_by     = modifier != null
-                    ? $"{modifier.FnameE} {modifier.LnameE}"
-                    : employeeId;
+                model.modified_by     = modifierName;
                 model.modified_date   = DateTimeHelper.NowUnspecified;
 
                 await _s1context.SaveChangesAsync();

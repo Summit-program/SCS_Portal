@@ -10,8 +10,7 @@ namespace SCS_Portal.Services.BudgetControl
         {
             try
             {
-                var creator = await _tigercontext.PNT_Person
-                    .FirstOrDefaultAsync(p => p.PersonCode == employee_id);
+                var creatorName = await _employeeLookup.GetEmployeeNameAsync(employee_id);
 
                 var model = new TrnExpensesModel
                 {
@@ -23,7 +22,7 @@ namespace SCS_Portal.Services.BudgetControl
                     expense_remark     = string.IsNullOrWhiteSpace(request.expense_remark) ? null : request.expense_remark.Trim(),
                     expense_isfrozen   = false,
                     expense_isactive   = true,
-                    created_by         = creator != null ? $"{creator.FnameE} {creator.LnameE}" : employee_id,
+                    created_by         = creatorName,
                     created_date       = DateTimeHelper.NowUnspecified,
                     modified_by        = null,
                     modified_date      = null,

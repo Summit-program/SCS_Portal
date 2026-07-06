@@ -15,8 +15,7 @@ namespace SCS_Portal.Services.BudgetControl
                 if (model == null)
                     return (false, "Expense not found.");
 
-                var modifier = await _tigercontext.PNT_Person
-                    .FirstOrDefaultAsync(p => p.PersonCode == employee_id);
+                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employee_id);
 
                 model.expense_year    = request.expense_year;
                 model.expense_month   = request.expense_month;
@@ -25,7 +24,7 @@ namespace SCS_Portal.Services.BudgetControl
                 model.expense_actual  = request.expense_actual;
                 model.expense_remark  = string.IsNullOrWhiteSpace(request.expense_remark) ? null : request.expense_remark.Trim();
                 model.expense_isactive = request.expense_isactive;
-                model.modified_by     = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}" : employee_id;
+                model.modified_by     = modifierName;
                 model.modified_date   = DateTimeHelper.NowUnspecified;
 
                 await _s1context.SaveChangesAsync();
