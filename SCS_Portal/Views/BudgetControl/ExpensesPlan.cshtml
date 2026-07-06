@@ -1,0 +1,712 @@
+@{
+    ViewData["Title"] = "Expenses Plan";
+    var currentYear = DateTime.Now.Year;
+}
+
+<style>
+    #content {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    .plan-page {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .plan-page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    .plan-page-title {
+        color: #1a2942;
+        font-size: 1.45rem;
+        font-weight: 700;
+        letter-spacing: -.02em;
+        margin: 0 0 4px;
+    }
+
+    .plan-page-subtitle {
+        color: #6b7a8f;
+        font-size: 0.86rem;
+    }
+
+    .plan-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .plan-filter-card,
+    .plan-card {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        background: #fff;
+        border-radius: 14px;
+        border: 1px solid #e5eaf2;
+        box-shadow: 0 2px 12px rgba(0,0,0,.07);
+        overflow: hidden;
+    }
+
+    .plan-filter-card {
+        margin-bottom: 14px;
+        padding: 16px 20px;
+    }
+
+    .plan-info-box {
+        background: #eff6ff;
+        color: #1e40af;
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 0.84rem;
+    }
+
+    .plan-table-wrap {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        overflow-y: auto;
+        max-height: calc(100vh - 285px);
+    }
+
+    .plan-table {
+        --account-col-width: 105px;
+        --desc-col-width: 240px;
+        width: max-content;
+        min-width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 0.78rem;
+        margin-bottom: 0;
+    }
+
+        .plan-table th,
+        .plan-table td {
+            white-space: nowrap;
+            vertical-align: middle;
+            border-bottom: 1px solid #f1f5f9;
+            border-right: 1px solid #f3f6fa;
+            padding: 8px 10px;
+            background: #fff;
+        }
+
+        .plan-table th {
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            background: #f8fafc;
+            color: #6b7a8f;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .02em;
+            border-bottom: 2px solid #e5eaf0;
+        }
+
+        .plan-table tfoot th,
+        .plan-table tfoot td {
+            position: sticky;
+            bottom: 0;
+            z-index: 3;
+            background: #f8fafc;
+            font-weight: 700;
+            color: #1a2942;
+            border-top: 2px solid #dce3ed;
+        }
+
+        .plan-table tbody tr:hover td {
+            background: #f8faff;
+        }
+
+    .sticky-account {
+        position: sticky;
+        left: 0;
+        z-index: 4;
+        width: var(--account-col-width);
+        min-width: var(--account-col-width);
+        max-width: var(--account-col-width);
+        font-weight: 700;
+        color: #1a2942;
+    }
+
+    .sticky-desc {
+        position: sticky;
+        left: var(--account-col-width);
+        z-index: 4;
+        width: var(--desc-col-width);
+        min-width: var(--desc-col-width);
+        max-width: var(--desc-col-width);
+        white-space: normal;
+        overflow: hidden;
+    }
+
+    .plan-table th.sticky-account,
+    .plan-table th.sticky-desc,
+    .plan-table tfoot .sticky-account,
+    .plan-table tfoot .sticky-desc {
+        background: #f8fafc;
+        z-index: 6;
+    }
+
+    .plan-table tbody tr:hover .sticky-account,
+    .plan-table tbody tr:hover .sticky-desc {
+        background: #f8faff;
+    }
+
+    .month-col {
+        width: 170px;
+        min-width: 170px;
+    }
+
+    .total-col {
+        width: 115px;
+        min-width: 115px;
+    }
+
+    .plan-input {
+        width: 82px;
+        min-width: 82px;
+        font-size: 0.76rem;
+        text-align: right;
+        padding: 4px 6px;
+    }
+
+        .plan-input[readonly] {
+            background: transparent;
+            border-color: transparent;
+            box-shadow: none;
+            padding-right: 0;
+        }
+
+        .plan-input:not([readonly]) {
+            background: #fff;
+            border-color: #93c5fd;
+        }
+
+    .row-total,
+    .footer-total {
+        text-align: right;
+        font-weight: 700;
+        color: #1a2942;
+        background: #f8fafc;
+    }
+
+    .plan-desc-en {
+        font-weight: 600;
+        color: #1a2942;
+        line-height: 1.3;
+        max-width: calc(var(--desc-col-width) - 20px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .plan-desc-th {
+        font-size: 0.72rem;
+        color: #8a99aa;
+        line-height: 1.3;
+        margin-top: 2px;
+        max-width: calc(var(--desc-col-width) - 20px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    @@media (max-width: 1366px) {
+        .plan-table {
+            --account-col-width: 92px;
+            --desc-col-width: 205px;
+            font-size: 0.74rem;
+        }
+
+            .plan-table th,
+            .plan-table td {
+                padding: 7px 8px;
+            }
+
+        .month-col {
+            width: 82px;
+            min-width: 82px;
+        }
+
+        .total-col {
+            width: 105px;
+            min-width: 105px;
+        }
+
+        .plan-input {
+            width: 74px;
+            min-width: 74px;
+            font-size: 0.74rem;
+        }
+    }
+
+    .plan-month-cell {
+        vertical-align: top;
+        white-space: normal !important;
+    }
+
+    .plan-remark {
+        width: 160px;
+        min-width: 160px;
+        max-width: 320px;   
+        font-size: 0.72rem;
+        margin-top: 4px;
+        resize: horizontal;
+        min-height: 38px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+        .plan-remark[readonly] {
+            background: transparent;
+            border-color: transparent;
+            box-shadow: none;
+            color: #6b7280;
+        }
+
+            .plan-remark[readonly]:placeholder-shown {
+                background: #f8fafc;
+                color: #6b7280;
+
+            }
+</style>
+
+<div class="plan-page">
+    <div class="plan-page-header">
+        <div>
+            <h4 class="plan-page-title">
+                <i class="bi bi-calendar-check me-2" style="color:#2563eb; font-size:1.2rem;"></i>Expenses Plan
+            </h4>
+            <div class="plan-page-subtitle">วางแผนค่าใช้จ่ายประจำปี</div>
+        </div>
+
+        <div class="plan-toolbar">
+            <button type="button" class="btn btn-primary" id="btnEditPlan">
+                วางแผน
+            </button>
+            <button type="button" class="btn btn-success d-none" id="btnSavePlan">
+                บันทึก
+            </button>
+            <button type="button" class="btn btn-outline-danger d-none" id="btnCancelPlan">
+                ยกเลิก
+            </button>
+        </div>
+    </div>
+
+    <div class="plan-filter-card">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label">Budget Year</label>
+                <select class="form-select" id="budgetYear">
+                    @for (int y = currentYear + 2; y >= currentYear - 3; y--)
+                    {
+                        if (y == currentYear)
+                        {
+                            <option value="@y" selected>@y</option>
+                        }
+                        else
+                        {
+                            <option value="@y">@y</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <div class="plan-info-box" id="planInfoBox">
+                    <div><strong>Department:</strong> <span id="deptCodeText">-</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="plan-card">
+        <div class="plan-table-wrap">
+            <table class="table plan-table" id="planTable">
+                <thead>
+                    <tr>
+                        <th class="sticky-account">Account</th>
+                        <th class="sticky-desc">Description</th>
+                        <th class="text-center month-col">Jan</th>
+                        <th class="text-center month-col">Feb</th>
+                        <th class="text-center month-col">Mar</th>
+                        <th class="text-center month-col">Apr</th>
+                        <th class="text-center month-col">May</th>
+                        <th class="text-center month-col">Jun</th>
+                        <th class="text-center month-col">Jul</th>
+                        <th class="text-center month-col">Aug</th>
+                        <th class="text-center month-col">Sep</th>
+                        <th class="text-center month-col">Oct</th>
+                        <th class="text-center month-col">Nov</th>
+                        <th class="text-center month-col">Dec</th>
+                        <th class="text-center total-col">Total</th>
+                    </tr>
+                </thead>
+                <tbody id="planTableBody">
+                    <tr>
+                        <td colspan="15" class="text-center text-muted py-4">
+                            กำลังโหลดข้อมูล...
+                        </td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th class="sticky-account">Total</th>
+                        <th class="sticky-desc"></th>
+                        <th class="text-center footer-total" id="totalMonth1">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth2">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth3">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth4">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth5">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth6">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth7">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth8">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth9">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth10">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth11">0.00</th>
+                        <th class="text-center footer-total" id="totalMonth12">0.00</th>
+                        <th class="text-center footer-total" id="grandTotal">0.00</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+    <script>
+        const ExpensesPlanPage = {
+            isEditMode: false,
+            rows: [],
+
+            init() {
+                const currentYear = new Date().getFullYear();
+                document.getElementById('budgetYear').value = currentYear;
+
+                document.getElementById('budgetYear').addEventListener('change',() => {ExpensesPlanPage.setEditMode(false); ExpensesPlanPage.load(); });
+                document.getElementById('btnEditPlan').addEventListener('click', () => {ExpensesPlanPage.setEditMode(true); });
+                document.getElementById('btnCancelPlan').addEventListener('click', () => {ExpensesPlanPage.setEditMode(false); ExpensesPlanPage.renderRows(); ExpensesPlanPage.renderTotals(); });
+                document.getElementById('btnSavePlan').addEventListener('click', () => {ExpensesPlanPage.create(); });
+
+                ExpensesPlanPage.load();
+            },
+
+            async load() {
+                const year = document.getElementById('budgetYear').value || new Date().getFullYear();
+                const tbody = document.getElementById('planTableBody');
+
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="15" class="text-center text-muted py-4">
+                            กำลังโหลดข้อมูล...
+                        </td>
+                    </tr>
+                `;
+                try {
+                    const response = await fetch(`/api/budget/expenses-plan?year=${encodeURIComponent(year)}`);
+                    if (!response.ok) {
+                        tbody.innerHTML = `
+                            <tr>
+                                <td colspan="15" class="text-center text-danger py-4">
+                                    โหลดข้อมูลไม่สำเร็จ
+                                </td>
+                            </tr>
+                        `;
+                        return;
+                    }
+
+                    const data = await response.json();
+                    document.getElementById('deptCodeText').textContent = data.deptName || data.deptCode || '-';
+                    this.rows = data.rows || [];
+                    this.isEditMode = false;
+                    this.renderRows();
+                    this.renderTotals(data);
+                    this.setEditMode(false);
+                } catch {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="15" class="text-center text-danger py-4">
+                                Connection error
+                            </td>
+                        </tr>
+                    `;
+                }
+            },
+
+            async create() {
+                const year = parseInt(document.getElementById('budgetYear').value || new Date().getFullYear());
+                const items = [];
+
+                document.querySelectorAll('#planTableBody tr[data-map-gl-dept-id]').forEach(row => {
+                    const item = {
+                        mapGlDeptId: parseInt(row.dataset.mapGlDeptId)
+                    };
+
+                    row.querySelectorAll('.plan-input').forEach(input => {
+                        const month = input.dataset.month;
+
+                        item[`month${month}`] = this.toNumber(input.value);
+
+                        const remarkInput = row.querySelector(`.plan-remark[data-month="${month}"]`);
+                        item[`month${month}Remark`] = remarkInput ? remarkInput.value.trim() || null : null;
+                    });
+
+                    items.push(item);
+                });
+                if (!items.length) {
+                    alert('ไม่มีข้อมูลสำหรับบันทึก');
+                    return;
+                }
+
+                const btn = document.getElementById('btnSavePlan');
+                const originalHtml = btn.innerHTML;
+
+                btn.disabled = true;
+                btn.innerHTML = 'กำลังบันทึก...';
+                try {
+                    const response = await fetch('/api/budget/create-expenses-plan', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                        },
+                        body: JSON.stringify({
+                            year: year,
+                            items: items
+                        })
+                    });
+                    const result = await response.json();
+
+                    if (result.success) {
+                        
+                        await this.load();
+                    } else {
+                        alert(result.message || 'บันทึกไม่สำเร็จ');
+                    }
+                } catch {
+                    alert('Connection error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            },
+
+            renderRows() {
+                const tbody = document.getElementById('planTableBody');
+                if (!this.rows.length) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="15" class="text-center text-muted py-4">
+                                ไม่พบข้อมูล GL ของแผนกนี้
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                tbody.innerHTML = this.rows.map(row => {
+                    return `
+                        <tr data-map-gl-dept-id="${row.mapGlDeptId}">
+                            <td class="sticky-account">
+                                ${this.escapeHtml(row.accountCode || '')}
+                            </td>
+                            <td class="sticky-desc">
+                                <div class="plan-desc-en">${this.escapeHtml(row.accountDescription || row.accountCode || '')}</div>
+                                ${row.accountDescriptionTh ? `<div class="plan-desc-th">${this.escapeHtml(row.accountDescriptionTh)}</div>` : ''}
+                            </td>
+                            ${this.renderMonthInput(row, 1)}
+                            ${this.renderMonthInput(row, 2)}
+                            ${this.renderMonthInput(row, 3)}
+                            ${this.renderMonthInput(row, 4)}
+                            ${this.renderMonthInput(row, 5)}
+                            ${this.renderMonthInput(row, 6)}
+                            ${this.renderMonthInput(row, 7)}
+                            ${this.renderMonthInput(row, 8)}
+                            ${this.renderMonthInput(row, 9)}
+                            ${this.renderMonthInput(row, 10)}
+                            ${this.renderMonthInput(row, 11)}
+                            ${this.renderMonthInput(row, 12)}
+                            <td class="text-end row-total total-col">${this.formatNumber(this.getRowTotal(row))}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                document.querySelectorAll('.plan-input').forEach(input => {
+                    input.addEventListener('input', () => {
+                        this.updateRowTotal(input.closest('tr'));
+                        this.updateFooterTotalsFromInputs();
+                    });
+                });
+
+                document.querySelectorAll('.plan-remark').forEach(textarea => {
+                    const autoResize = function() {
+                        this.style.height = 'auto';
+                        this.style.height = this.scrollHeight + 'px';
+                    };
+
+                    textarea.addEventListener('input', autoResize);
+
+                    setTimeout(() => autoResize.call(textarea), 0);
+                });
+            },
+
+            renderMonthInput(row, month) {
+                const key = `month${month}`;
+                const remarkKey = `month${month}Remark`;
+
+                const value = this.toNumber(row[key]);
+                const remarkValue = row[remarkKey] || '';
+                return `
+                    <td class="text-end month-col plan-month-cell">
+                        <input
+                            type="number"
+                            class="form-control form-control-sm plan-input"
+                            data-month="${month}"
+                            value="${value}"
+                            step="0.01"
+                            readonly
+                        />
+                        <textarea class="form-control form-control-sm plan-remark" data-month="${month}" rows="1" placeholder="" readonly>${this.escapeHtml(remarkValue)}</textarea>
+                    </td>
+                `;
+            },
+
+            renderTotals(data) {
+                const source = data || this.calculateTotalsFromRows();
+
+                for (let month = 1; month <= 12; month++) {
+                    document.getElementById(`totalMonth${month}`).textContent = this.formatNumber(source[`totalMonth${month}`] || 0);
+                }
+
+                document.getElementById('grandTotal').textContent = this.formatNumber(source.grandTotal || 0);
+            },
+
+            setEditMode(isEdit) {
+                this.isEditMode = isEdit;
+                document.getElementById('btnEditPlan').classList.toggle('d-none', isEdit);
+                document.getElementById('btnSavePlan').classList.toggle('d-none', !isEdit);
+                document.getElementById('btnCancelPlan').classList.toggle('d-none', !isEdit);
+
+                document.querySelectorAll('.plan-input').forEach(input => {
+                    if (isEdit) {
+                        input.removeAttribute('readonly');
+                    } else {
+                        input.setAttribute('readonly', 'readonly');
+                    }
+                });
+                document.querySelectorAll('.plan-remark').forEach(textarea => {
+                    if (isEdit) {
+                        textarea.removeAttribute('readonly');
+                    } else {
+                        textarea.setAttribute('readonly', 'readonly');
+                    }
+                });
+            },
+
+            updateRowTotal(rowElement) {
+                let total = 0;
+                rowElement.querySelectorAll('.plan-input').forEach(input => {
+                    total += this.toNumber(input.value);
+                });
+                rowElement.querySelector('.row-total').textContent = this.formatNumber(total);
+            },
+
+            updateFooterTotalsFromInputs() {
+                const totals = this.calculateTotalsFromInputs();
+                this.renderTotals(totals);
+            },
+
+            getRowTotal(row) {
+                let total = 0;
+                for (let month = 1; month <= 12; month++) {
+                    total += this.toNumber(row[`month${month}`]);
+                }
+
+                return total;
+            },
+
+            calculateTotalsFromRows() {
+                const totals = this.createEmptyTotals();
+                this.rows.forEach(row => {
+                    for (let month = 1; month <= 12; month++) {
+                        const value = this.toNumber(row[`month${month}`]);
+                        totals[`totalMonth${month}`] += value;
+                        totals.grandTotal += value;
+                    }
+                });
+                return totals;
+            },
+
+            calculateTotalsFromInputs() {
+                const totals = this.createEmptyTotals();
+                document.querySelectorAll('#planTableBody tr[data-map-gl-dept-id]').forEach(row => {
+                    row.querySelectorAll('.plan-input').forEach(input => {
+                        const month = input.dataset.month;
+                        const value = this.toNumber(input.value);
+
+                        totals[`totalMonth${month}`] += value;
+                        totals.grandTotal += value;
+                    });
+                });
+                return totals;
+            },
+
+            createEmptyTotals() {
+                return {
+                    totalMonth1: 0,
+                    totalMonth2: 0,
+                    totalMonth3: 0,
+                    totalMonth4: 0,
+                    totalMonth5: 0,
+                    totalMonth6: 0,
+                    totalMonth7: 0,
+                    totalMonth8: 0,
+                    totalMonth9: 0,
+                    totalMonth10: 0,
+                    totalMonth11: 0,
+                    totalMonth12: 0,
+                    grandTotal: 0
+                };
+            },
+
+            toNumber(value) {
+                const numberValue = parseFloat(value);
+                return Number.isFinite(numberValue) ? numberValue : 0;
+            },
+
+            formatNumber(value) {
+                return Number(value || 0).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+            },
+
+            escapeHtml(value) {
+                return String(value ?? '')
+                    .replaceAll('&', '&amp;')
+                    .replaceAll('<', '&lt;')
+                    .replaceAll('>', '&gt;')
+                    .replaceAll('"', '&quot;')
+                    .replaceAll("'", '&#039;');
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            ExpensesPlanPage.init();
+        });
+    </script>
+}

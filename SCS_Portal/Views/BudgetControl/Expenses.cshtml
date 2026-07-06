@@ -476,11 +476,19 @@
                 <button class="btn-freeze" id="btnFreeze" onclick="BudgetExpenses.report.freezeMonth()" style="display:none">
                     <i class="bi bi-lock-fill"></i>Freeze
                 </button>
+
+                <button class="btn-sync-gl" id="btnSyncActual" onclick="BudgetExpenses.report.importActual()" style="display:none">
+                    <i class="bi bi-arrow-repeat"></i>Sync Actual
+                </button>
             }
 
             <button class="btn-export-excel" id="btnExportExcel" onclick="BudgetExpenses.report.exportExcel()">
                 <i class="bi bi-download"></i>Export Excel
             </button>
+
+            <a class="btn-export-excel" href="@Url.Action("ExpensesPlan", "BudgetControl")" style="text-decoration:none">
+                <i class="bi bi-calendar3"></i>Budget Plan
+            </a>
         </div>
     </div>
 
@@ -698,6 +706,11 @@
                                 document.getElementById('btnSyncGl').style.display = '';
                             }
 
+                            // Sync Actual imports Odoo actuals for a specific month only (not full-year)
+                            if (document.getElementById('btnSyncActual')) {
+                                document.getElementById('btnSyncActual').style.display = BudgetExpenses.state.month > 0 ? '' : 'none';
+                            }
+
                             const role = IS_ACCOUNTING ? 'บัญชีและการเงิน' : 'Department Head';
 
                             document.getElementById('footerMsg').innerHTML = IS_ACCOUNTING
@@ -716,6 +729,10 @@
 
                             if (document.getElementById('btnSyncGl')) {
                                 document.getElementById('btnSyncGl').style.display = 'none';
+                            }
+
+                            if (document.getElementById('btnSyncActual')) {
+                                document.getElementById('btnSyncActual').style.display = 'none';
                             }
 
                             document.getElementById('expInfoFooter').style.display = 'none';
@@ -897,6 +914,58 @@
                             alert('Error: ' + res.message);
                         }
                     } catch {
+                        alert('Connection error');
+                    } finally {
+                        btn.innerHTML = orig;
+                        btn.disabled = false;
+                    }
+                },
+
+                async importActual() {
+                    const year = BudgetExpenses.state.year;
+                    const month = BudgetExpenses.state.month;
+
+                    if (!month || month < 1 || month > 12) {
+                        alert('Please select a specific month before syncing actual.');
+                        return;
+                    }
+
+                    if (!confirm(`Sync Actual from Odoo for ${year}-${String(month).padStart(2, '0')}?`)) return;
+
+                    const btn = document.getElementById('btnSyncActual');
+                    const orig = btn.innerHTML;
+
+                    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Syncing...`;
+                    btn.disabled = true;
+
+                    try {
+                        const resp = await fetch('/api/budget/import-expense-actual', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': BudgetExpenses.state.token
+                            },
+                            body: JSON.stringify({ Year: year, Month: month })
+                        });
+
+                        const res = await resp.json();
+
+                        if (res.success) {
+                            const r = res.result;
+                            alert(
+                                `Sync Actual completed.\n\n` +
+                                `Preview rows: ${r.previewRowCount}\n` +
+                                `Mapped rows: ${r.mappedRowCount}\n` +
+                                `Updated rows: ${r.updatedRowCount}\n` +
+                                `Skipped frozen: ${r.skippedFrozenCount}\n` +
+                                `Skipped not found: ${r.skippedNotFoundCount}`
+                            );
+                            await BudgetExpenses.report.load();
+                        } else {
+                            alert('Sync Actual failed: ' + (res.message || 'Unknown error'));
+                        }
+                    } catch (err) {
+                        console.error('sync actual error:', err);
                         alert('Connection error');
                     } finally {
                         btn.innerHTML = orig;

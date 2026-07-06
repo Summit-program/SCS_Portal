@@ -23,8 +23,9 @@ namespace SCS_Portal.Services.BudgetControl
 
         public BudgetControlService(
             S1DigitalizeDBContext s1context, IEmployeeLookupService employeeLookup,
-            IGlAccountService glAccountService, ApplicationDBContext tigercontext)
-            : this(s1context, employeeLookup, glAccountService)
+            IGlAccountService glAccountService, ApplicationDBContext tigercontext,
+            IConfiguration config, IHttpClientFactory httpClientFactory)
+            : this(s1context, employeeLookup, glAccountService, config, httpClientFactory)
         {
             _tigercontext = tigercontext;
         }

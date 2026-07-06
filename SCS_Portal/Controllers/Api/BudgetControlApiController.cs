@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Data;
+using SCS_Portal.Models.BudgetControl;
 using SCS_Portal.Services.BudgetControl;
 
 namespace SCS_Portal.Controllers.Api
@@ -70,6 +71,70 @@ namespace SCS_Portal.Controllers.Api
 
             var result = await _service.GetExpensesTableAsync(p);
             return Ok(result);
+        }
+
+        // ── Expense Plan (annual plan grid — scoped to the user's own dept) ───────
+        // GET api/budget/expenses-plan?year=2026
+        [HttpGet("expenses-plan")]
+        public async Task<IActionResult> ExpensesPlan([FromQuery] int? year)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            var (deptCode, deptName) = await _service.GetPersonDeptCodeAsync(employeeId);
+
+            var p = new ExpensesPlanParams
+            {
+                Year = year ?? DateTime.Now.Year,
+                DeptCode = deptCode ?? string.Empty,
+                DeptName = deptName ?? string.Empty
+            };
+
+            return Ok(await _service.GetExpensesPlanAsync(p));
+        }
+
+        // POST api/budget/create-expenses-plan
+        [HttpPost("create-expenses-plan")]
+        public async Task<IActionResult> CreateExpensesPlan([FromBody] CreateExpensesPlan request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            var (deptCode, _) = await _service.GetPersonDeptCodeAsync(employeeId);
+            if (string.IsNullOrWhiteSpace(deptCode))
+                return Ok(new { success = false, message = "ไม่พบแผนกของผู้ใช้งาน" });
+
+            var (success, message) = await _service.CreateExpensesPlanAsync(request, employeeId, deptCode);
+            return Ok(new { success, message });
+        }
+
+        // ── Expense Actual (import/preview from Odoo analytic lines — Accounting only) ──
+        // POST api/budget/import-expense-actual
+        [HttpPost("import-expense-actual")]
+        public async Task<IActionResult> ImportExpenseActual([FromBody] ImportExpenseActualRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            var result = await _service.ImportExpenseActualAsync(req.Year, req.Month, employeeId);
+            return Ok(new { success = true, result });
+        }
+
+        // POST api/budget/expense-actual-preview
+        [HttpPost("expense-actual-preview")]
+        public async Task<IActionResult> ExpenseActualPreview([FromBody] ImportExpenseActualRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            var rows = await _service.PreviewExpenseActualAsync(req.Year, req.Month);
+            return Ok(new { success = true, year = req.Year, month = req.Month, rows });
         }
 
         // ── Manage Mappings ───────────────────────────────────────────────────────

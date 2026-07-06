@@ -84,6 +84,13 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        // Annual expense plan grid — data (dept scoping) resolved server-side by the API.
+        public IActionResult ExpensesPlan()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            return View();
+        }
+
         public IActionResult AccountCodeManage()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -181,6 +188,19 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
             var (success, message) = await _budgetControlService.FreezeMonthAsync(req.Year, req.Month, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/UnfreezeExpenseMonth
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UnfreezeExpenseMonth([FromBody] FreezeMonthRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            var (success, message) = await _budgetControlService.UnfreezeMonthAsync(req.Year, req.Month, employeeId);
             return Json(new { success, message });
         }
 
