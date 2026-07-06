@@ -261,7 +261,8 @@ namespace SCS_Portal.Controllers.Api
                             && groupCodeMap.TryGetValue(reqEmp.GroupCode, out var reqGroupCode)
                             && reqGroupCode != null
                             && approvalGroupMap.TryGetValue(reqGroupCode, out var approverId)
-                            && approverNames.TryGetValue(approverId, out var dApproverName)
+                            && approverId.HasValue
+                            && approverNames.TryGetValue(approverId.Value, out var dApproverName)
                             ? dApproverName : "-",
                         can_approve = canApprove,
                         is_return_late = isReturnLate,

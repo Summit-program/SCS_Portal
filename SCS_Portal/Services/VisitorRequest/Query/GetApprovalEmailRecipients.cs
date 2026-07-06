@@ -56,7 +56,7 @@ namespace SCS_Portal.Services.VisitorRequest
                     {
                         foreach (var approverPersonId in new[] { group.personid1, group.personid2, group.personid3 })
                         {
-                            if (approverPersonId <= 0) continue;   // unset slot
+                            if (approverPersonId is null or <= 0) continue;   // unset slot
                             var approverEmail = (from d in details
                                                  join p in active on d.PersonID equals (decimal?)p.PersonID
                                                  where d.PersonID == approverPersonId
