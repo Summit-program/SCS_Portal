@@ -14,10 +14,11 @@ namespace SCS_Portal.Services.BudgetControl
     {
         // field นี้ใช้ร่วมกันทั้ง partial class BudgetControlService (C# ไม่มีกลไก
         // จำกัด field ต่อ partial file) ปัจจุบันใช้จริงใน: ManageAccountCodes.cs
-        // (GetGlDeptMappingsAsync, GetTigerDepartmentsAsync) และ ManageOtDeptGroups.cs
-        // (GetOtDeptGroupMappingsAsync) — ทั้งหมดเป็น known deviation ที่ต้องการ
-        // deptCode->deptName mapping ทั้งบริษัท ซึ่ง IEmployeeLookupService ยังไม่รองรับ
-        // ห้ามเพิ่มการใช้งานจุดใหม่โดยไม่ปรึกษาก่อน
+        // (GetGlDeptMappingsAsync, GetTigerDepartmentsAsync), ManageOtDeptGroups.cs
+        // (GetOtDeptGroupMappingsAsync) และ Query/GetPersonBudgetRole.cs
+        // (GetPersonDeptCodeAsync) — ทั้งหมดเป็น known deviation ที่ต้องการ
+        // deptCode/deptName ของแผนก (ทั้งบริษัทหรือรายคน) ซึ่ง IEmployeeLookupService
+        // ยังไม่รองรับ — ห้ามเพิ่มการใช้งานจุดใหม่โดยไม่ปรึกษาก่อน
         private readonly ApplicationDBContext _tigercontext;
 
         public BudgetControlService(

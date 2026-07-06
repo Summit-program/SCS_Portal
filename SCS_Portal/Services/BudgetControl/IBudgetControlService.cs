@@ -29,6 +29,40 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> CreateGlDeptMappingAsync(string accountCode, string deptCmb2Code, bool isActive, string employeeId);
         Task<(bool success, string message)> UpdateGlDeptMappingAsync(int id, string accountCode, string deptCmb2Code, bool isActive, string employeeId);
         Task<(bool success, string message)> DeleteGlDeptMappingAsync(int id, string employeeId);
+
+        // ── OT Table ──────────────────────────────────────────────────────────
+        /// week: 1–4 = weekly | 0 = monthly summary | -1 = vs previous month
+        Task<OtTableResponse> GetOtTableAsync(OtTableParams p);
+
+        // ── OT Plan (upsert per week row) ─────────────────────────────────────
+        Task<(bool success, string message)> SaveOtPlanAsync(int year, int month, string deptCode, List<OtPlanSaveRow> rows, string employeeId);
+
+        // ── OT Actual ─────────────────────────────────────────────────────────
+        Task<(bool success, string message)> SaveOtWeekActualAsync(List<OtActualSaveRow> rows, string employeeId);
+        Task<(bool success, string message)> SaveOtMonthActualAsync(OtMonthActualSaveRow row, string employeeId);
+
+        // ── OT Revise ─────────────────────────────────────────────────────────
+        Task<(bool success, string message)> ReviseOtPlanAsync(OtReviseRequest request, string employeeId);
+
+        // ── OT Freeze / UnFreeze ──────────────────────────────────────────────
+        Task<(bool success, string message)> FreezeOtAsync(OtFreezeRequest request, string employeeId);
+        Task<(bool success, string message)> UnFreezeOtAsync(OtFreezeRequest request, string employeeId);
+
+        // ── OT Plan Revisions ─────────────────────────────────────────────────
+        Task<OtPlanRevisionResponseDto> GetPlanRevisionsAsync(int year, int month);
+        Task<(bool success, string message)> SavePlanRevisionAsync(OtPlanRevisionSaveRequest request, string employeeId);
+
+        // ── OT Dept Group Mapping (admin) ─────────────────────────────────────
+        Task<List<OtDeptGroupMappingDto>> GetOtDeptGroupMappingsAsync();
+        Task<(bool success, string message)> CreateOtDeptGroupMappingAsync(string deptCmb2Code, string shortName, string groupName, int sortOrder, bool isActive, string employeeId);
+        Task<(bool success, string message)> UpdateOtDeptGroupMappingAsync(int id, string deptCmb2Code, string shortName, string groupName, int sortOrder, bool isActive, string employeeId);
+        Task<(bool success, string message)> DeleteOtDeptGroupMappingAsync(int id, string employeeId);
+        Task<(bool success, string message)> ToggleOtDeptGroupActiveAsync(int id, bool isActive, string employeeId);
+
+        // ── Person Budget Role (Accounting/HR check — ใช้ร่วมโดย BudgetControlApiController & OtApiController) ──
+        Task<(string? DeptCode, string? DeptName)> GetPersonDeptCodeAsync(string employeeId);
+        Task<bool> IsAccountingUserAsync(string employeeId);
+        Task<bool> IsHrUserAsync(string employeeId);
     }
 
     // ── DTOs for Manage Account Codes ────────────────────────────────────────────
