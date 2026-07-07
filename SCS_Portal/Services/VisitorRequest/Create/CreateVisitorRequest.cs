@@ -71,6 +71,7 @@ namespace SCS_Portal.Services.VisitorRequest
 
             if (!TimeSpan.TryParse(req.time_in, out var timeIn))   return (false, "Invalid time in.");
             if (!TimeSpan.TryParse(req.time_out, out var timeOut)) return (false, "Invalid time out.");
+            if (timeOut <= timeIn) return (false, "Time out must be after time in.");
 
             var dateStart = req.visit_date_start.Value.Date;
             var dateEnd = (req.visit_date_end?.Date ?? dateStart);

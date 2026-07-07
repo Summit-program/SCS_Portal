@@ -85,6 +85,7 @@
             </div>
             <div class="modal-body" id="closeBody"></div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary px-4 me-auto" id="close-edit-req" style="display:none"><i class="bi bi-pencil me-1"></i>Edit</button>
                 <button type="button" class="btn btn-outline-danger px-4" id="close-cancel-req" style="display:none"><i class="bi bi-x-circle me-1"></i>Cancel Request</button>
                 <button type="button" class="btn btn-primary px-4" id="close-save">Save</button>
             </div>
@@ -98,6 +99,7 @@
             urls: {
                 table:    '/VisitorRequest/MyVisitorDatatable',
                 detail:   '@Url.Action("GetVisitorDetail", "VisitorRequest")',
+                editPage: '@Url.Action("VisitorRequest", "VisitorRequest")',
                 visit:    '@Url.Action("CloseVisit", "VisitorRequest")',
                 matgate:  '@Url.Action("SetMaterialGate", "VisitorRequest")',
                 material: '@Url.Action("CloseMaterialReturn", "VisitorRequest")',
@@ -171,6 +173,12 @@
                         <td>${action}</td>`;
             },
 
+            // Pending edit: open the full request form (pending is fully editable). `from=myvisitor`
+            // tells the form to return here after saving, not to the approver page.
+            edit(id) {
+                window.location.href = VisitorClosure.urls.editPage + '?id=' + id + '&from=myvisitor';
+            },
+
             open(id) {
                 $.ajax({
                     url: VisitorClosure.urls.detail, type: 'GET', data: { id },
@@ -182,8 +190,10 @@
                         document.getElementById('closeTitle').textContent = (editable ? 'Job Closure' : 'Request Detail') + ` #${res.detail.visitor_request_id}`;
                         document.getElementById('closeBody').innerHTML = editable ? VisitorClosure.body(res.detail) : VisitorClosure.bodyView(res.detail);
                         document.getElementById('close-save').style.display = editable ? '' : 'none';
-                        // A pending request can still be cancelled by the requester.
-                        document.getElementById('close-cancel-req').style.display = res.detail.status === 'pending' ? '' : 'none';
+                        // A pending request can still be edited or cancelled by the requester.
+                        const isPending = res.detail.status === 'pending';
+                        document.getElementById('close-edit-req').style.display = isPending ? '' : 'none';
+                        document.getElementById('close-cancel-req').style.display = isPending ? '' : 'none';
                         if (editable) VisitorClosure.bind(res.detail);
                         new bootstrap.Modal(document.getElementById('closeModal')).show();
                     },
@@ -507,6 +517,7 @@
                     document.getElementById(fid).addEventListener('keydown', e => { if (e.key === 'Enter') VisitorClosure.reloadAll(); }));
                 document.getElementById('close-save').addEventListener('click', () => VisitorClosure.saveAll());
                 document.getElementById('close-cancel-req').addEventListener('click', () => VisitorClosure.cancel());
+                document.getElementById('close-edit-req').addEventListener('click', () => VisitorClosure.edit(VisitorClosure.current.visitor_request_id));
 
                 // remember the last-opened tab
                 const activeTab = sessionStorage.getItem('myVisitorTab');

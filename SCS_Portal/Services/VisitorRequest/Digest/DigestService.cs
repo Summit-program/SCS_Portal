@@ -201,7 +201,10 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
             foreach (var g in opts.Line.Groups)
             {
                 var text = BuildDigest(one, g.Variant, dateStr, supplementary: true, visitorsByReq);
-                var (ok, msg) = await _line.PushAsync(g.GroupId, text);
+                // Auto-send disabled: behave exactly like a successful send but skip the real LINE push.
+                // Only the scheduled visitor-notify digest actually sends. // TODO: re-enable
+                //var (ok, msg) = await _line.PushAsync(g.GroupId, text);
+                var (ok, msg) = (true, "auto-send skipped");
                 result.groups.Add(new DigestGroupResult { Key = g.Key, Variant = g.Variant, GroupId = g.GroupId, Text = text, Sent = ok, Status = msg });
             }
 
@@ -239,7 +242,10 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
             {
                 var text = "❌ แจ้งยกเลิกการเข้ามาติดต่อ | Cancelled\n"
                            + BuildDigest(one, g.Variant, dateStr, supplementary: false, visitorsByReq);
-                var (ok, msg) = await _line.PushAsync(g.GroupId, text);
+                // Auto-send disabled: behave exactly like a successful send but skip the real LINE push.
+                // Only the scheduled visitor-notify digest actually sends. // TODO: re-enable
+                //var (ok, msg) = await _line.PushAsync(g.GroupId, text);
+                var (ok, msg) = (true, "auto-send skipped");
                 result.groups.Add(new DigestGroupResult { Key = g.Key, Variant = g.Variant, GroupId = g.GroupId, Text = text, Sent = ok, Status = msg });
             }
 
