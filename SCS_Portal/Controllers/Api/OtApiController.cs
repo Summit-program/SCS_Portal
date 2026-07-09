@@ -34,6 +34,20 @@ namespace SCS_Portal.Controllers.Api
             return Ok(result);
         }
 
+        // ── GET api/ot/week-config?year=2026&month=7 ──────────────────────────
+        [HttpGet("week-config")]
+        public async Task<IActionResult> GetWeekConfig([FromQuery] int year, [FromQuery] int month)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            if (!await _service.IsHrUserAsync(employeeId) && !await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            var weekConfigs = await _service.GetOtWeekConfigsAsync(year, month);
+            return Ok(new { weekConfigs });
+        }
+
         // ── GET api/ot/plan-revisions ─────────────────────────────────────────
         [HttpGet("plan-revisions")]
         public async Task<IActionResult> GetPlanRevisions([FromQuery] int year, [FromQuery] int month)

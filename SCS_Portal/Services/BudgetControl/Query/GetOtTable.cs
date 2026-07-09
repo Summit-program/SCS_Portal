@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
@@ -26,6 +27,17 @@ namespace SCS_Portal.Services.BudgetControl
                 .Where(w => monthIds.Contains(w.ot_month_id) && w.ot_week_isactive == true)
                 .ToListAsync();
 
+            // ── 2b. Load current week-level revisions (weekly tab only) ───────
+            var weekIds = weeks.Select(w => w.ot_week_id).ToList();
+            var weekVersions = (p.Week >= 1 && p.Week <= 4)
+                ? await _s1context.TrnOTWeekVersion
+                    .AsNoTracking()
+                    .Where(v => weekIds.Contains(v.ot_week_id)
+                             && v.ot_week_version_iscurrent == true
+                             && v.ot_week_version_isactive  == true)
+                    .ToListAsync()
+                : new List<TrnOTWeekVersionModel>();
+
             // ── 3. Load current month versions ────────────────────────────────
             var monthVersions = await _s1context.TrnOTMonthVersion
                 .AsNoTracking()
@@ -42,26 +54,8 @@ namespace SCS_Portal.Services.BudgetControl
                          && m.ot_month_isactive == true)
                 .ToDictionaryAsync(m => m.dept_cmb2code);
 
-            var prevWeeks = await _s1context.TrnOTWeek
-                .AsNoTracking()
-                .Where(w => prevMonths.Values.Select(m => m.ot_month_id).Contains(w.ot_month_id)
-                         && w.ot_week_isactive == true)
-                .ToListAsync();
-
-            // ── 5. Build week configs ─────────────────────────────────────────
-            var weekConfigs = weeks
-                .GroupBy(w => w.ot_week_no)
-                .Select(g => g.First())
-                .OrderBy(w => w.ot_week_no)
-                .Select(w => new OtWeekConfigDto
-                {
-                    OtWeekId  = w.ot_week_id,
-                    WeekNo    = w.ot_week_no ?? 0,
-                    StartDate = w.ot_week_start_date,
-                    EndDate   = w.ot_week_end_date,
-                    Label     = BuildWeekLabel(w.ot_week_start_date, w.ot_week_end_date)
-                })
-                .ToList();
+            // ── 5. Week configs — Accounting-owned, month-level (always 4 entries) ──
+            var weekConfigs = await GetOtWeekConfigsAsync(p.Year, p.Month);
 
             // ── 6. Build rows ─────────────────────────────────────────────────
             var rows = new List<OtDeptRow>();
@@ -77,8 +71,8 @@ namespace SCS_Portal.Services.BudgetControl
                 prevMonths.TryGetValue(m.dept_cmb2code, out var prevM);
 
                 // Determine plan/actual from chosen tab
-                int planMan, planOtMan, planHours, actMan, actHours;
-                decimal planAmount, actAmount;
+                int     planMan, planOtMan, actMan;
+                decimal planHours, planAmount, actHours, actAmount;
 
                 if (p.Week >= 1 && p.Week <= 4)
                 {
@@ -104,13 +98,22 @@ namespace SCS_Portal.Services.BudgetControl
                     actAmount  = m.ot_month_actual_amount ?? 0;
                 }
 
+                // Week-level revision (weekly tab only) — current TrnOTWeekVersion for the selected week
+                TrnOTWeekVersionModel? weekVersion = null;
+                if (p.Week >= 1 && p.Week <= 4)
+                {
+                    var selectedWeek = deptWeeks.FirstOrDefault(w => w.ot_week_no == p.Week);
+                    if (selectedWeek != null)
+                        weekVersion = weekVersions.FirstOrDefault(v => v.ot_week_id == selectedWeek.ot_week_id);
+                }
+
                 // Computed week weeks for monthly avg
                 int weekCount = deptWeeks.Count(w => (w.ot_week_actual_man ?? 0) > 0);
 
                 // Previous month figures
-                int     prevHours  = prevM?.ot_month_plan_hours  ?? 0;
+                decimal prevHours  = prevM?.ot_month_plan_hours  ?? 0m;
                 decimal prevAmount = prevM?.ot_month_plan_amount  ?? 0m;
-                int     deltaHrs   = planHours - prevHours;
+                decimal deltaHrs   = planHours - prevHours;
                 decimal deltaAmt   = planAmount - prevAmount;
 
                 var row = new OtDeptRow
@@ -139,18 +142,26 @@ namespace SCS_Portal.Services.BudgetControl
                     RevPlanAmount = version?.ot_month_version_plan_amount,
                     HasRevision   = version != null,
 
+                    ReviseMan       = weekVersion?.ot_week_version_plan_man,
+                    ReviseOtMan     = weekVersion?.ot_week_version_plan_manplan,
+                    ReviseHours     = weekVersion?.ot_week_version_plan_hours,
+                    ReviseAmount    = weekVersion?.ot_week_version_plan_amount,
+                    HasWeekRevision = weekVersion != null,
+
                     ActualMan     = actMan,
                     ActualHours   = actHours,
                     ActualAmount  = actAmount,
-                    ActualHrsPct  = planHours  > 0 ? Math.Round((decimal)actHours  / planHours  * 100, 0) : 0,
-                    ActualBahtPct = planAmount > 0 ? Math.Round(actAmount / planAmount * 100, 0)           : 0,
+                    ActualHrsPct  = planHours  > 0 ? Math.Round(actHours  / planHours  * 100, 0) : 0,
+                    ActualBahtPct = planAmount > 0 ? Math.Round(actAmount / planAmount * 100, 0) : 0,
 
                     PrevHours     = prevHours,
                     PrevAmount    = prevAmount,
                     DeltaHours    = deltaHrs,
-                    DeltaHrsPct   = prevHours  > 0 ? Math.Round((decimal)deltaHrs  / prevHours  * 100, 0) : 0,
+                    DeltaHrsPct   = prevHours  > 0 ? Math.Round(deltaHrs  / prevHours  * 100, 0) : 0,
                     DeltaAmount   = deltaAmt,
-                    DeltaAmtPct   = prevAmount > 0 ? Math.Round(deltaAmt / prevAmount * 100, 0)            : 0,
+                    DeltaAmtPct   = prevAmount > 0 ? Math.Round(deltaAmt / prevAmount * 100, 0)  : 0,
+
+                    Remark        = m.ot_month_remark,
 
                     IsFrozen      = m.ot_month_isfrozen == true,
                     AvgMan        = weekCount > 0 ? Math.Round((decimal)actMan / weekCount, 1) : 0,
@@ -162,12 +173,12 @@ namespace SCS_Portal.Services.BudgetControl
             }
 
             // ── 7. Grand Totals ───────────────────────────────────────────────
-            int totalPlanHrs    = rows.Sum(r => r.PlanHours);
-            decimal totalPlanAmt= rows.Sum(r => r.PlanAmount);
-            int totalActHrs     = rows.Sum(r => r.ActualHours);
-            decimal totalActAmt = rows.Sum(r => r.ActualAmount);
-            int totalPrevHrs    = rows.Sum(r => r.PrevHours);
-            decimal totalPrevAmt= rows.Sum(r => r.PrevAmount);
+            decimal totalPlanHrs = rows.Sum(r => r.PlanHours);
+            decimal totalPlanAmt = rows.Sum(r => r.PlanAmount);
+            decimal totalActHrs  = rows.Sum(r => r.ActualHours);
+            decimal totalActAmt  = rows.Sum(r => r.ActualAmount);
+            decimal totalPrevHrs = rows.Sum(r => r.PrevHours);
+            decimal totalPrevAmt = rows.Sum(r => r.PrevAmount);
 
             var response = new OtTableResponse
             {
@@ -188,29 +199,28 @@ namespace SCS_Portal.Services.BudgetControl
                 TotalRevPlanHours  = rows.Sum(r => r.RevPlanHours  ?? r.PlanHours),
                 TotalRevPlanAmount = rows.Sum(r => r.RevPlanAmount  ?? r.PlanAmount),
 
+                TotalReviseMan     = rows.Sum(r => r.ReviseMan    ?? 0),
+                TotalReviseOtMan   = rows.Sum(r => r.ReviseOtMan  ?? 0),
+                TotalReviseHours   = rows.Sum(r => r.ReviseHours  ?? 0),
+                TotalReviseAmount  = rows.Sum(r => r.ReviseAmount ?? 0),
+
                 TotalActualMan    = rows.Sum(r => r.ActualMan),
                 TotalActualHours  = totalActHrs,
                 TotalActualAmount = totalActAmt,
-                TotalActualHrsPct  = totalPlanHrs  > 0 ? Math.Round((decimal)totalActHrs  / totalPlanHrs  * 100, 0) : 0,
-                TotalActualBahtPct = totalPlanAmt  > 0 ? Math.Round(totalActAmt / totalPlanAmt * 100, 0)             : 0,
+                TotalActualHrsPct  = totalPlanHrs  > 0 ? Math.Round(totalActHrs  / totalPlanHrs  * 100, 0) : 0,
+                TotalActualBahtPct = totalPlanAmt  > 0 ? Math.Round(totalActAmt / totalPlanAmt * 100, 0)   : 0,
+
+                TotalAvgMan       = rows.Sum(r => r.AvgMan),
 
                 TotalPrevHours    = totalPrevHrs,
                 TotalPrevAmount   = totalPrevAmt,
                 TotalDeltaHours   = totalPlanHrs - totalPrevHrs,
-                TotalDeltaHrsPct  = totalPrevHrs  > 0 ? Math.Round((decimal)(totalPlanHrs - totalPrevHrs) / totalPrevHrs  * 100, 0) : 0,
+                TotalDeltaHrsPct  = totalPrevHrs  > 0 ? Math.Round((totalPlanHrs - totalPrevHrs) / totalPrevHrs  * 100, 0) : 0,
                 TotalDeltaAmount  = totalPlanAmt - totalPrevAmt,
-                TotalDeltaAmtPct  = totalPrevAmt  > 0 ? Math.Round((totalPlanAmt - totalPrevAmt) / totalPrevAmt * 100, 0)             : 0,
+                TotalDeltaAmtPct  = totalPrevAmt  > 0 ? Math.Round((totalPlanAmt - totalPrevAmt) / totalPrevAmt * 100, 0)  : 0,
             };
 
             return response;
-        }
-
-        // ── Helpers ───────────────────────────────────────────────────────────
-        private static string BuildWeekLabel(DateTime? start, DateTime? end)
-        {
-            if (start == null || end == null) return string.Empty;
-            var fmt = new System.Globalization.CultureInfo("en-US");
-            return $"{start.Value.Day}–{end.Value.Day} {fmt.DateTimeFormat.GetAbbreviatedMonthName(start.Value.Month)}";
         }
     }
 }

@@ -19,10 +19,11 @@ namespace SCS_Portal.Models.BudgetControl
         public string? ot_month_version_type { get; set; }
 
         // ── Revised Plan Values ───────────────────────────────────────────────
-        public int? ot_month_version_plan_man { get; set; }
-        public int? ot_month_version_plan_manplan { get; set; }
-        public int? ot_month_version_plan_hours { get; set; }
-        public decimal? ot_month_version_plan_amount { get; set; }
+        // _hours/_amount are decimal(18,4); _man/_manplan stay INT (headcount).
+        public int?     ot_month_version_plan_man { get; set; }
+        public int?     ot_month_version_plan_manplan { get; set; }
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_version_plan_hours { get; set; }
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_version_plan_amount { get; set; }
 
         public string? ot_month_version_remark { get; set; }
 

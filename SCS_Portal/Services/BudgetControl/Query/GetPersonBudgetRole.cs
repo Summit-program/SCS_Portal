@@ -25,13 +25,13 @@ namespace SCS_Portal.Services.BudgetControl
         public async Task<bool> IsAccountingUserAsync(string employeeId)
         {
             var (deptCode, deptName) = await GetPersonDeptCodeAsync(employeeId);
-            return (deptCode != null && deptCode.StartsWith("02AF")) || deptName == "บัญชีและการเงิน";
+            return (deptCode != null && deptCode.Contains("AF")) || deptName == "บัญชีและการเงิน";
         }
 
         public async Task<bool> IsHrUserAsync(string employeeId)
         {
             var (deptCode, _) = await GetPersonDeptCodeAsync(employeeId);
-            return deptCode != null && deptCode.StartsWith("03HR");
+            return deptCode != null && deptCode.Contains("HR");
         }
     }
 }

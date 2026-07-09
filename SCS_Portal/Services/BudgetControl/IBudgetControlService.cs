@@ -45,15 +45,23 @@ namespace SCS_Portal.Services.BudgetControl
         /// week: 1–4 = weekly | 0 = monthly summary | -1 = vs previous month
         Task<OtTableResponse> GetOtTableAsync(OtTableParams p);
 
-        // ── OT Plan (upsert per week row) ─────────────────────────────────────
-        Task<(bool success, string message)> SaveOtPlanAsync(int year, int month, string deptCode, List<OtPlanSaveRow> rows, string employeeId);
+        // ── OT Week Date Config (Accounting-owned, month-level) ───────────────
+        /// Always returns four entries (Wk1–Wk4); unconfigured weeks have null dates.
+        Task<List<OtWeekConfigDto>> GetOtWeekConfigsAsync(int year, int month);
+        Task<(bool success, string message)> SaveOtWeekConfigAsync(OtWeekConfigSaveRequest request, string employeeId);
+
+        // ── OT Plan (inline weekly-tab save, auto-creates month/week) ─────────
+        Task<(bool success, string message)> SaveOtWeekPlanAsync(List<OtWeekPlanSaveRow> rows, string employeeId);
 
         // ── OT Actual ─────────────────────────────────────────────────────────
         Task<(bool success, string message)> SaveOtWeekActualAsync(List<OtActualSaveRow> rows, string employeeId);
         Task<(bool success, string message)> SaveOtMonthActualAsync(OtMonthActualSaveRow row, string employeeId);
 
-        // ── OT Revise ─────────────────────────────────────────────────────────
-        Task<(bool success, string message)> ReviseOtPlanAsync(OtReviseRequest request, string employeeId);
+        // ── OT Comment Actual (Monthly Overview, autosave) ────────────────────
+        Task<(bool success, string message)> SaveOtMonthRemarkAsync(OtMonthRemarkSaveRow row, string employeeId);
+
+        // ── OT Revise (inline weekly-tab save — never auto-creates) ───────────
+        Task<(bool success, string message)> SaveOtWeekReviseAsync(List<OtWeekReviseSaveRow> rows, string employeeId);
 
         // ── OT Freeze / UnFreeze ──────────────────────────────────────────────
         Task<(bool success, string message)> FreezeOtAsync(OtFreezeRequest request, string employeeId);
@@ -61,7 +69,6 @@ namespace SCS_Portal.Services.BudgetControl
 
         // ── OT Plan Revisions ─────────────────────────────────────────────────
         Task<OtPlanRevisionResponseDto> GetPlanRevisionsAsync(int year, int month);
-        Task<(bool success, string message)> SavePlanRevisionAsync(OtPlanRevisionSaveRequest request, string employeeId);
 
         // ── OT Dept Group Mapping (admin) ─────────────────────────────────────
         Task<List<OtDeptGroupMappingDto>> GetOtDeptGroupMappingsAsync();

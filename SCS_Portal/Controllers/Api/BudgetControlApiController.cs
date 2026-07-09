@@ -63,7 +63,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
             var (deptCode, deptName) = await _service.GetPersonDeptCodeAsync(employeeId);
-            var isAccounting = (deptCode != null && deptCode.StartsWith("02AF"))
+            var isAccounting = (deptCode != null && deptCode.Contains("AF"))
                             || deptName == "บัญชีและการเงิน";
 
             if (!isAccounting)

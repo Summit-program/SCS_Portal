@@ -21,21 +21,26 @@ namespace SCS_Portal.Models.BudgetControl
         public string dept_cmb2code { get; set; } = string.Empty;
 
         // ── Plan ──────────────────────────────────────────────────────────────
-        public int? ot_month_plan_man { get; set; }
-        public int? ot_month_plan_manplan { get; set; }
-        public int? ot_month_plan_hours { get; set; }
-        public decimal? ot_month_plan_amount { get; set; }
+        // _hours/_amount allow 4 decimal places — the explicit TypeName is required
+        // because EF Core's default decimal mapping on SQL Server is decimal(18,2),
+        // which would silently truncate the last two digits on every save.
+        // _man/_manplan are headcount and stay INT (a whole number of people).
+        public int?     ot_month_plan_man { get; set; }
+        public int?     ot_month_plan_manplan { get; set; }
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_plan_hours { get; set; }
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_plan_amount { get; set; }
 
         // ── Actual ────────────────────────────────────────────────────────────
-        public int? ot_month_actual_man { get; set; }
-        public int? ot_month_actual_hours { get; set; }
-        public decimal? ot_month_actual_amount { get; set; }
+        public int?     ot_month_actual_man { get; set; }
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_hours { get; set; }
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_amount { get; set; }
 
         // ── Freeze Snapshot ───────────────────────────────────────────────────
-        public int? ot_month_actual_freeze_hours { get; set; }
-        public decimal? ot_month_actual_freeze_amount { get; set; }
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_freeze_hours { get; set; }
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_freeze_amount { get; set; }
 
         // ── Remark ────────────────────────────────────────────────────────────
+        /// Free-text "Comment Actual" shown on the Monthly Overview tab (HR-editable).
         public string? ot_month_remark { get; set; }
 
         // ── Freeze ────────────────────────────────────────────────────────────

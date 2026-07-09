@@ -10,7 +10,7 @@ namespace SCS_Portal.Controllers
     public class BudgetControlController : BaseController
     {
         private readonly ApplicationDBContext _tigercontext;
-        private readonly IConfiguration _config;
+        private readonly IConfiguration     _config;
         private readonly S1DigitalizeDBContext _s1context;
         private readonly IBudgetControlService _budgetControlService;
 
@@ -77,30 +77,11 @@ namespace SCS_Portal.Controllers
             return View("GLManagent");
         }
 
-        public async Task<IActionResult> OTPlan()
+        // OT Plan's functionality (create/edit/revise plan) has moved into OTDashboard — keep the old
+        // route alive as a redirect so existing links/bookmarks still land somewhere useful.
+        public IActionResult OTPlan()
         {
-            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            var deptCode = ViewData["deptCode"] as string;
-            var dept     = ViewData["dept"]     as string;
-            var isHr         = !string.IsNullOrEmpty(deptCode) && deptCode.Contains("HR");
-            var isAccounting = (!string.IsNullOrEmpty(deptCode) && deptCode.Contains("AF"))
-                             || dept == "บัญชีและการเงิน";
-
-            if (!isHr && !isAccounting)
-            {
-                return RedirectToAction("Index", "Home");
-            }
-
-            var deptList = await _tigercontext.PNM_Dept
-                .AsNoTracking()
-                .OrderBy(x => x.deptName)
-                .ToListAsync();
-
-            ViewData["isHr"]         = isHr;
-            ViewData["isAccounting"] = isAccounting;
-            ViewData["deptList"]     = deptList;
-            return View();
+            return RedirectToAction("OTDashboard");
         }
 
         public IActionResult OTDashboard()
@@ -120,6 +101,12 @@ namespace SCS_Portal.Controllers
 
             ViewData["isHr"]         = isHr;
             ViewData["isAccounting"] = isAccounting;
+            return View();
+        }
+
+        public IActionResult PDPlan()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
             return View();
         }
 
@@ -292,12 +279,12 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
-        // ── OT Plan CRUD (moved from OtApiController — currently unused by any view) ──
+        // ── OT Plan / Revise (inline weekly-tab editing) ──────────────────────
 
-        // POST /BudgetControl/SaveOtPlan
+        // POST /BudgetControl/SaveOtWeekPlan
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveOtPlan([FromBody] OtSavePlanRequest req)
+        public async Task<IActionResult> SaveOtWeekPlan([FromBody] List<OtWeekPlanSaveRow> rows)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrWhiteSpace(employeeId))
@@ -306,9 +293,23 @@ namespace SCS_Portal.Controllers
             if (!await _budgetControlService.IsHrUserAsync(employeeId))
                 return Json(new { success = false, message = "Access denied. HR only." });
 
-            var (success, message) = await _budgetControlService.SaveOtPlanAsync(
-                req.Year, req.Month, req.DeptCode, req.Rows, employeeId);
+            var (success, message) = await _budgetControlService.SaveOtWeekPlanAsync(rows, employeeId);
+            return Json(new { success, message });
+        }
 
+        // POST /BudgetControl/SaveOtWeekRevise
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveOtWeekRevise([FromBody] List<OtWeekReviseSaveRow> rows)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR only." });
+
+            var (success, message) = await _budgetControlService.SaveOtWeekReviseAsync(rows, employeeId);
             return Json(new { success, message });
         }
 
@@ -328,10 +329,10 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
-        // POST /BudgetControl/ReviseOtPlan
+        // POST /BudgetControl/SaveOtMonthRemark — Monthly Overview "Comment Actual" autosave
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ReviseOtPlan([FromBody] OtReviseRequest req)
+        public async Task<IActionResult> SaveOtMonthRemark([FromBody] OtMonthRemarkSaveRow row)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrWhiteSpace(employeeId))
@@ -340,33 +341,28 @@ namespace SCS_Portal.Controllers
             if (!await _budgetControlService.IsHrUserAsync(employeeId))
                 return Json(new { success = false, message = "Access denied. HR only." });
 
-            var (success, message) = await _budgetControlService.ReviseOtPlanAsync(req, employeeId);
+            var (success, message) = await _budgetControlService.SaveOtMonthRemarkAsync(row, employeeId);
             return Json(new { success, message });
         }
 
-        // POST /BudgetControl/SaveOtPlanRevision
+        // ── OT Week Date Config (Accounting-owned) ────────────────────────────
+
+        // POST /BudgetControl/SaveOtWeekConfig
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveOtPlanRevision([FromBody] OtPlanRevisionSaveRequest req)
+        public async Task<IActionResult> SaveOtWeekConfig([FromBody] OtWeekConfigSaveRequest request)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId))
-                return Json(new { success = false, message = "Access denied. HR only." });
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
 
-            var (success, message) = await _budgetControlService.SavePlanRevisionAsync(req, employeeId);
+            var (success, message) = await _budgetControlService.SaveOtWeekConfigAsync(request, employeeId);
             return Json(new { success, message });
         }
-    }
 
-    public class OtSavePlanRequest
-    {
-        public int    Year    { get; set; }
-        public int    Month   { get; set; }
-        public string DeptCode { get; set; } = string.Empty;
-        public List<OtPlanSaveRow> Rows { get; set; } = new();
     }
 
     public class ToggleActiveRequest

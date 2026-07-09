@@ -55,6 +55,19 @@
         font-weight: 600;
     }
 
+    /* ── KPI Cards ───────────────────────────────────────────── */
+    .ot-kpi-card {
+        background: #fff;
+        border: 1px solid #e4e9f0;
+        border-radius: 12px;
+        padding: 16px 18px;
+        transition: box-shadow 0.15s ease, transform 0.15s ease, background-color 0.2s ease;
+    }
+    .ot-kpi-card:hover {
+        box-shadow: 0 6px 18px rgba(0,0,0,.10);
+        transform: translateY(-2px);
+    }
+
     /* ── Dropdowns ───────────────────────────────────────────── */
     .period-select {
         appearance: none;
@@ -184,7 +197,7 @@
     }
     /* ── Department column header (matches OTPlan style) ────── */
     .ot-table th.th-base {
-        padding: 9px 13px;
+        padding: 9px 13px 9px 28px;
         font-size: 11.5px;
         font-weight: 700;
         letter-spacing: .04em;
@@ -226,7 +239,55 @@
         top: 34px;
         z-index: 2;
         border-bottom: 1px solid #dbe3ef;
+        white-space: normal;
+        min-width: 90px;
+    }
+    /* Comment Actual — a lone rowspan=2 header, so it sticks at top:0 like th-group */
+    .ot-table th.th-comment {
+        padding: 9px 12px;
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: .4px;
+        text-transform: uppercase;
+        color: #fff;
+        background: #3d4a5e;
+        text-align: center;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        border-left: 1px solid rgba(255,255,255,.15);
         white-space: nowrap;
+        min-width: 230px;
+    }
+    .ot-table td.td-comment {
+        text-align: left;
+        min-width: 230px;
+        padding: 5px 10px;
+    }
+    .cmt-in {
+        width: 100%;
+        font-size: 12.5px;
+        padding: 5px 8px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        color: #2a3446;
+        outline: none;
+        box-sizing: border-box;
+        transition: border-color .15s, background .15s;
+    }
+    .cmt-in:hover:not(:disabled) {
+        border-color: #dbe3ef;
+        background: #fff;
+    }
+    .cmt-in:focus {
+        border-color: #1A3FA0;
+        background: #fff;
+        box-shadow: 0 0 0 2px rgba(26, 63, 160, 0.1);
+    }
+    .cmt-in:disabled {
+        background: transparent;
+        color: #98a4b6;
     }
     .ot-table td.td-cell {
         padding: 10px 13px;
@@ -237,6 +298,7 @@
         border-right: 1px solid #f3f6fa;
         color: #2a3446;
         white-space: nowrap;
+        min-width: 90px;
     }
     .ot-table td.td-cell:last-child { border-right: none; }
     /* Department name cell (matches OTPlan td-dept style) */
@@ -322,6 +384,9 @@
         background: #1A3FA0 !important;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
     }
     .ot-table tr.tr-grand td.td-name {
         font-size: 0.84rem;
@@ -329,7 +394,8 @@
         padding-left: 16px !important;
         position: sticky;
         left: 0;
-        z-index: 1;
+        bottom: 0;
+        z-index: 3;
         color: #fff !important;
         background: #1A3FA0 !important;
         border-right: 1px solid rgba(255,255,255,.15);
@@ -367,6 +433,150 @@
         border-radius: 4px;
         font-weight: 600;
     }
+
+    /* ── Revise column group (weekly tab) ────────────────────────────── */
+    .ot-table td.td-cell.td-revise {
+        background: ##EFF6FF;
+    }
+
+    /* ── Edit Revise action buttons (mirrors btn-edit-actual/btn-save-actual, green) ── */
+    .btn-edit-revise {
+        padding: 7px 16px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 8px;
+        border: 1px solid #1B7F4B;
+        background: #fff;
+        color: #1B7F4B;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        outline: none;
+    }
+    .btn-edit-revise:hover {
+        background: rgba(27, 127, 75, 0.05);
+    }
+    .btn-save-revise {
+        padding: 7px 16px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 8px;
+        border: 1px solid #1B7F4B;
+        background: #1B7F4B;
+        color: #fff;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        outline: none;
+    }
+    .btn-save-revise:hover {
+        background: #156139;
+        border-color: #156139;
+    }
+
+    /* ── Week date strip (beside the tabs) ───────────────────────────────────── */
+    .wk-strip {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin-left: 14px;
+        padding-bottom: 6px;
+    }
+    .wk-chip {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #5b6981;
+        background: #f4f7fb;
+        border: 1px solid #e4e9f0;
+        border-radius: 6px;
+        padding: 4px 9px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .wk-chip .wk-chip-no {
+        color: #1A3FA0;
+        margin-right: 4px;
+    }
+    .wk-chip.wk-chip-empty {
+        color: #b3bcc9;
+        border-style: dashed;
+        background: #fff;
+    }
+    .wk-chip.wk-chip-empty .wk-chip-no { color: #b3bcc9; }
+    .btn-set-weeks {
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 5px 11px;
+        border-radius: 6px;
+        border: 1px solid #d4dbe6;
+        background: #fff;
+        color: #5b6981;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all .15s ease;
+        outline: none;
+    }
+    .btn-set-weeks:hover:not(:disabled) {
+        border-color: #1A3FA0;
+        color: #1A3FA0;
+    }
+    .btn-set-weeks:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+
+    /* ── Set Weeks modal ─────────────────────────────────────────────────────── */
+    .wkc-grid {
+        display: grid;
+        grid-template-columns: 46px 1fr 14px 1fr 62px;
+        align-items: center;
+        gap: 8px 10px;
+        text-align: left;
+    }
+    .wkc-grid label {
+        font-size: 13px;
+        font-weight: 700;
+        color: #1A3FA0;
+        margin: 0;
+    }
+    .wkc-grid input[type="date"] {
+        width: 100%;
+        font-family: inherit;
+        font-size: 13px;
+        padding: 7px 9px;
+        border: 1px solid #d4dbe6;
+        border-radius: 7px;
+        color: #1c2330;
+        outline: none;
+        box-sizing: border-box;
+    }
+    .wkc-grid input[type="date"]:focus { border-color: #1A3FA0; }
+    .wkc-arrow { color: #b3bcc9; text-align: center; font-size: 12px; }
+    .wkc-days {
+        font-size: 12px;
+        font-weight: 600;
+        color: #5b6981;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .wkc-days.wkc-days-bad { color: #C0392B; }
+    .wkc-total {
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid #eef1f5;
+        font-size: 12.5px;
+        color: #5b6981;
+        text-align: right;
+    }
+    .wkc-total b { color: #1c2330; }
+    .wkc-hint {
+        font-size: 12px;
+        color: #8592a6;
+        text-align: left;
+        margin-bottom: 12px;
+    }
 </style>
 
 <!-- Page Header (outside card) -->
@@ -387,7 +597,7 @@
     <div class="ot-card">
         <!-- Card Header -->
         <div class="ot-card-header">
-            <div class="ot-card-sub">Plan · Actual · Changes — แผนกำลังคนและงบชั่วโมงทำงานรายเดือน/สัปดาห์</div>
+            <div class="ot-card-sub">Plan · Actual · Changes — Monthly/weekly manpower & OT-hour budget</div>
 
             <!-- Period + Freeze controls -->
             <div style="display:flex;align-items:center;gap:10px">
@@ -430,7 +640,7 @@
                     <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Status</label>
                     @if (isAccounting)
                     {
-                        <button id="btnFreezeToggle" onclick="OTDash.toggleFreeze()" style="padding:8px 16px;font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:38px;line-height:20px;outline:none;border:1px solid #bcdcc7;background:#e7f6ec;color:#1B7F4B;">🔓 Open — คลิกเพื่อ Freeze</button>
+                        <button id="btnFreezeToggle" onclick="OTDash.toggleFreeze()" style="padding:8px 16px;font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:38px;line-height:20px;outline:none;border:1px solid #bcdcc7;background:#e7f6ec;color:#1B7F4B;">🔓 Open — Click to Freeze</button>
                     }
                     else
                     {
@@ -443,23 +653,23 @@
         <!-- KPI STRIP -->
         <div style="padding:18px 24px 0">
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
-                <div style="background:#fff;border:1px solid #e4e9f0;border-radius:12px;padding:16px 18px">
-                    <div style="font-size:12px;color:#8592a6;font-weight:500">กำลังคนตามแผน (Man)</div>
+                <div class="ot-kpi-card">
+                    <div style="font-size:12px;color:#8592a6;font-weight:500">Planned Headcount (Man)</div>
                     <div id="kpiManPlan" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
                     <div id="kpiManAct" style="font-size:11.5px;color:#98a4b6;margin-top:2px">Actual attendance —</div>
                 </div>
-                <div style="background:#fff;border:1px solid #e4e9f0;border-radius:12px;padding:16px 18px">
-                    <div style="font-size:12px;color:#8592a6;font-weight:500">ชั่วโมงทำงาน (Hrs)</div>
+                <div class="ot-kpi-card">
+                    <div style="font-size:12px;color:#8592a6;font-weight:500">Working Hours (Hrs)</div>
                     <div id="kpiHrsAct" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
                     <div style="font-size:11.5px;margin-top:2px"><span style="color:#98a4b6">/ plan <span id="kpiHrsPlan">—</span> · </span><span id="kpiHrsPct" style="font-weight:700;">—</span></div>
                 </div>
-                <div style="background:#fff;border:1px solid #e4e9f0;border-radius:12px;padding:16px 18px">
-                    <div style="font-size:12px;color:#8592a6;font-weight:500">งบชั่วโมง (Baht)</div>
+                <div class="ot-kpi-card">
+                    <div style="font-size:12px;color:#8592a6;font-weight:500">Hour Budget (Baht)</div>
                     <div id="kpiBahtAct" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
                     <div style="font-size:11.5px;margin-top:2px"><span style="color:#98a4b6">/ plan <span id="kpiBahtPlan">—</span> · </span><span id="kpiBahtPct" style="font-weight:700;">—</span></div>
                 </div>
-                <div id="kpiBahtPctCard" style="background:#1A3FA0;border-radius:12px;padding:16px 18px;color:#fff;transition:background-color 0.2s ease;">
-                    <div style="font-size:12px;color:#c3d1f2;font-weight:500">% per Plan รวม (Baht)</div>
+                <div id="kpiBahtPctCard" class="ot-kpi-card" style="background:#1A3FA0;color:#fff;">
+                    <div style="font-size:12px;color:#c3d1f2;font-weight:500">Total % per Plan (Baht)</div>
                     <div id="kpiTotalBahtPct" style="font-size:28px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
                     <div id="kpiPeriodNote" style="font-size:11.5px;color:#c3d1f2;margin-top:2px">—</div>
                 </div>
@@ -469,20 +679,30 @@
         <!-- TABS -->
         <div style="padding:18px 24px 0">
             <div style="display:flex;align-items:center;gap:6px;border-bottom:1px solid #e4e9f0;margin-bottom:0">
-                <button class="ot-tab active" onclick="OTDash.switchTab('overview')" id="tabOverview">ภาพรวมเดือน</button>
-                <button class="ot-tab" onclick="OTDash.switchTab('weekly')" id="tabWeekly">รายสัปดาห์ · Wk1–4</button>
-                <button class="ot-tab" onclick="OTDash.switchTab('changes')" id="tabChanges">Changes vs เดือนก่อน</button>
+                <button class="ot-tab active" onclick="OTDash.switchTab('overview')" id="tabOverview">Monthly Overview</button>
+                <button class="ot-tab" onclick="OTDash.switchTab('weekly')" id="tabWeekly">Weekly Wk1–4</button>
+                <button class="ot-tab" onclick="OTDash.switchTab('changes')" id="tabChanges">Plan vs Revise</button>
+
+                <!-- Week date ranges for the selected month — set by Accounting, read-only for everyone else -->
+                <div class="wk-strip" id="weekStrip"></div>
+                @if (isAccounting)
+                {
+                    <button type="button" class="btn-set-weeks" id="btnSetWeeks" onclick="OTDash.openWeekConfig()" style="margin-bottom:6px">
+                        <i class="bi bi-gear me-1"></i>Set Weeks
+                    </button>
+                }
+
                 <span style="flex:1"></span>
                 <button type="button" class="btn-toggle-all" id="btnToggleAll" onclick="OTDash.toggleAllGroups()" style="margin-bottom: 6px;">
                     <i class="bi bi-arrows-collapse" id="btnToggleAllIcon"></i>
-                    <span id="btnToggleAllText">ย่อทั้งหมด</span>
+                    <span id="btnToggleAllText">Collapse All</span>
                 </button>
             </div>
         </div>
 
         <!-- WEEK PILLS (weekly tab only) -->
         <div id="weeklyPills" style="display:none; align-items:center;gap:8px;padding:14px 24px 2px">
-            <span style="font-size:12px;color:#8592a6;font-weight:500;margin-right:2px">สัปดาห์:</span>
+            <span style="font-size:12px;color:#8592a6;font-weight:500;margin-right:2px">Week:</span>
             <button class="ot-pill active" onclick="OTDash.switchWeek(1)" id="btnWk1">Wk1</button>
             <button class="ot-pill" onclick="OTDash.switchWeek(2)" id="btnWk2">Wk2</button>
             <button class="ot-pill" onclick="OTDash.switchWeek(3)" id="btnWk3">Wk3</button>
@@ -492,7 +712,27 @@
             <span id="editHint" style="font-size:12px;font-weight:500;margin-right:12px"></span>
             @if (isHr)
             {
-                <button class="btn-edit-actual" id="btnEditActual" onclick="OTDash.toggleEditActual()">
+                <button class="btn-edit-actual" id="btnEditPlan" onclick="OTDash.toggleEditPlan()">
+                    <i class="bi bi-pencil me-1"></i>Edit Plan
+                </button>
+                <button class="btn-save-actual" id="btnSavePlan" style="display:none" onclick="OTDash.saveOtPlan()">
+                    <i class="bi bi-check-circle me-1"></i>Save Plan
+                </button>
+                <button class="btn btn-sm btn-outline-secondary ms-1" id="btnCancelPlan" style="display:none; padding:6.5px 16px; font-weight:600; border-radius:8px;" onclick="OTDash.cancelEditPlan()">
+                    <i class="bi bi-x-circle me-1"></i>Cancel
+                </button>
+
+                <button class="btn-edit-revise ms-1" id="btnEditRevise" onclick="OTDash.toggleEditRevise()">
+                    <i class="bi bi-arrow-repeat me-1"></i>Edit Revise
+                </button>
+                <button class="btn-save-revise" id="btnSaveRevise" style="display:none" onclick="OTDash.saveOtRevise()">
+                    <i class="bi bi-check-circle me-1"></i>Save Revise
+                </button>
+                <button class="btn btn-sm btn-outline-secondary ms-1" id="btnCancelRevise" style="display:none; padding:6.5px 16px; font-weight:600; border-radius:8px;" onclick="OTDash.cancelEditRevise()">
+                    <i class="bi bi-x-circle me-1"></i>Cancel
+                </button>
+
+                <button class="btn-edit-actual ms-1" id="btnEditActual" onclick="OTDash.toggleEditActual()">
                     <i class="bi bi-pencil me-1"></i>Edit Actual
                 </button>
                 <button class="btn-save-actual" id="btnSaveActual" style="display:none" onclick="OTDash.saveActual()">
@@ -514,7 +754,7 @@
             <!-- Empty State -->
             <div id="emptyState" class="text-center py-5 text-muted" style="display:none">
                 <i class="bi bi-inbox fs-1 mb-3 d-block opacity-25"></i>
-                <p>ยังไม่มีข้อมูลกำลังคนสำหรับเดือนนี้</p>
+                <p>No headcount data for this month</p>
             </div>
             <!-- Table Wrap -->
             <div class="ot-table-wrap" id="tableWrap" style="display:none">
@@ -534,7 +774,13 @@
     const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
     const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     const MONTH_SHORT   = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const MONTH_THAI    = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+    // Every editable figure accepts up to 4 decimal places. Rows print rounded to whole
+    // numbers; totals are summed from these raw values and only then rounded, so the
+    // fractions never silently vanish from the roll-up.
+    const DEC_RE = /^\d*(\.\d{0,4})?$/;
+    // Man / Man-Plan-OT are headcount — whole numbers only (inputs tagged .hc-int).
+    const INT_RE = /^\d*$/;
 
     // ── Fixed org structure (matches OTPlan.cshtml's DEPT_GROUPS) ──
     const DEPT_GROUPS = [
@@ -576,19 +822,97 @@
             week         : 1,          // 1, 2, 3, 4
             data         : null,
             isEditActual : false,
+            isEditPlan   : false,
+            isEditRevise : false,
             collapsed    : {},         // { groupKey: true/false }
             token        : document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? ''
         },
 
         async init() {
+            // Delegated listeners (otTbody itself is static; only its innerHTML is
+            // re-rendered) — these are inputs of type="text" (not "number"), because a
+            // number input silently reports .value as "" for anything it can't parse
+            // while still showing the raw invalid keystrokes on screen, which let
+            // garbage like "025-455-56" sit there un-caught. With type="text" we get a
+            // reliable .value, so we can block bad keys outright instead of cleaning up
+            // after the fact.
+            const tbody = document.getElementById('otTbody');
+
+            // Test the value the field *would* hold after the keystroke, rather than
+            // enumerating allowed keys — this enforces the 4-decimal cap even when the
+            // caret sits in the middle of the number or a selection is being replaced.
+            tbody.addEventListener('keydown', e => {
+                const el = e.target;
+                if (!el.matches('.hc-in')) return;
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+                if (e.key.length > 1) return;   // Backspace, Tab, arrows, Enter, …
+                const re   = el.matches('.hc-int') ? INT_RE : DEC_RE;
+                const next = el.value.slice(0, el.selectionStart) + e.key + el.value.slice(el.selectionEnd);
+                if (!re.test(next)) e.preventDefault();
+            });
+
+            tbody.addEventListener('paste', e => {
+                const el = e.target;
+                if (!el.matches('.hc-in')) return;
+                const isInt = el.matches('.hc-int');
+                const re    = isInt ? INT_RE : DEC_RE;
+                const text  = (e.clipboardData || window.clipboardData).getData('text');
+                const next  = el.value.slice(0, el.selectionStart) + text + el.value.slice(el.selectionEnd);
+                if (!re.test(next)) {
+                    e.preventDefault();
+                    OTDash.toastError(isInt
+                        ? 'Whole numbers only — no decimals or special characters'
+                        : 'Numbers only — up to 4 decimal places, no "-" or special characters');
+                }
+            });
+
+            // Fallback scrubber for anything that bypasses keydown/paste (IME, drag-drop).
+            tbody.addEventListener('input', e => {
+                const el = e.target;
+                if (!el.matches('.hc-in')) return;
+                if (el.matches('.hc-int')) {
+                    if (!INT_RE.test(el.value)) el.value = el.value.replace(/[^\d]/g, '');
+                } else if (!DEC_RE.test(el.value)) {
+                    el.value = OTDash.scrubDecimal(el.value);
+                }
+            });
+
+            // Clear a placeholder "0" the moment the field is focused, so typing can
+            // start immediately without deleting it first ("focusin" bubbles, "focus" doesn't).
+            tbody.addEventListener('focusin', e => {
+                const el = e.target;
+                if (el.matches('.hc-in') && el.value === '0') {
+                    el.value = '';
+                }
+            });
+
+            // Comment Actual (Monthly Overview) — autosaves on blur, no Save button.
+            tbody.addEventListener('focusout', e => {
+                if (e.target.matches('.cmt-in')) OTDash.saveComment(e.target);
+            });
+            tbody.addEventListener('keydown', e => {
+                if (e.key === 'Enter' && e.target.matches('.cmt-in')) e.target.blur();
+            });
+
             await OTDash.load();
+        },
+
+        // ── Edit-mode helpers (Actual / Plan / Revise are mutually exclusive) ──
+        anyEditModeActive() {
+            return OTDash.state.isEditActual || OTDash.state.isEditPlan || OTDash.state.isEditRevise;
+        },
+
+        cancelAllEdits() {
+            OTDash.cancelEditActual();
+            OTDash.cancelEditPlan();
+            OTDash.cancelEditRevise();
         },
 
         // ── Period Selectors ──────────────────────────────────────────────────
         onPeriodChange() {
             OTDash.state.month = +document.getElementById('fMonth').value;
             OTDash.state.year  = +document.getElementById('fYear').value;
-            OTDash.cancelEditActual();
+            OTDash.cancelAllEdits();
             OTDash.load();
         },
 
@@ -609,17 +933,17 @@
                 OTDash.state.week = (tabName === 'overview') ? 0 : -1;
             }
 
-            OTDash.cancelEditActual();
+            OTDash.cancelAllEdits();
             OTDash.load();
         },
 
         switchWeek(wkNum) {
-            if (OTDash.state.isEditActual) {
+            if (OTDash.anyEditModeActive()) {
                 Swal.fire({
                     icon: 'warning',
-                    title: 'ต้องการเปลี่ยนสัปดาห์?',
-                    text: 'กรุณาบันทึกหรือยกเลิกการแก้ไข Actual สัปดาห์ปัจจุบันก่อนทำการเปลี่ยนหน้าสัปดาห์',
-                    confirmButtonText: 'ตกลง'
+                    title: 'Switch week?',
+                    text: 'Please save or cancel your current edits before switching to another week',
+                    confirmButtonText: 'OK'
                 });
                 return;
             }
@@ -635,25 +959,38 @@
         },
 
         // ── Group Collapse ────────────────────────────────────────────────────
+        // Pure show/hide of already-rendered rows — never re-renders the table, so
+        // in-progress edits (Plan / Revise / Actual) never get wiped out by collapsing
+        // or expanding a department group.
+        applyGroupVisibility(key) {
+            const collapsed = !!OTDash.state.collapsed[key];
+            const tbody = document.getElementById('otTbody');
+            const headerRow = tbody.querySelector(`tr.tr-group[data-group="${key}"]`);
+            if (headerRow) headerRow.classList.toggle('collapsed', collapsed);
+            tbody.querySelectorAll(`tr[data-group="${key}"]:not(.tr-group)`).forEach(tr => {
+                tr.style.display = collapsed ? 'none' : '';
+            });
+        },
+
         toggleGroup(key) {
             OTDash.state.collapsed[key] = !OTDash.state.collapsed[key];
-            OTDash.renderTable(OTDash.state.data);
+            OTDash.applyGroupVisibility(key);
         },
 
         toggleAllGroups() {
             const anyExpanded = DEPT_GROUPS.some(g => !OTDash.state.collapsed[g.key]);
             DEPT_GROUPS.forEach(g => { OTDash.state.collapsed[g.key] = anyExpanded; });
-            OTDash.renderTable(OTDash.state.data);
+            DEPT_GROUPS.forEach(g => OTDash.applyGroupVisibility(g.key));
 
             const icon = document.getElementById('btnToggleAllIcon');
             const text = document.getElementById('btnToggleAllText');
             if (icon && text) {
                 if (anyExpanded) {
                     icon.className = 'bi bi-arrows-expand';
-                    text.textContent = 'ขยายทั้งหมด';
+                    text.textContent = 'Expand All';
                 } else {
                     icon.className = 'bi bi-arrows-collapse';
-                    text.textContent = 'ย่อทั้งหมด';
+                    text.textContent = 'Collapse All';
                 }
             }
         },
@@ -668,25 +1005,20 @@
                 const data = await resp.json();
                 OTDash.state.data = data;
 
-                // Update Week Pill Date Labels
-                if (data.weekConfigs && data.weekConfigs.length > 0) {
-                    data.weekConfigs.forEach(cfg => {
-                        const pillBtn = document.getElementById(`btnWk${cfg.weekNo}`);
-                        if (pillBtn) {
-                            pillBtn.textContent = `Wk${cfg.weekNo} · ${cfg.label || ''}`;
-                        }
-                    });
-                }
+                // Update Week Pill Date Labels — an unconfigured week keeps its bare "Wk n"
+                (data.weekConfigs || []).forEach(cfg => {
+                    const pillBtn = document.getElementById(`btnWk${cfg.weekNo}`);
+                    if (pillBtn) {
+                        pillBtn.textContent = cfg.label ? `Wk${cfg.weekNo} · ${cfg.label}` : `Wk${cfg.weekNo}`;
+                    }
+                });
 
+                OTDash.renderWeekStrip(data.weekConfigs || []);
                 OTDash.renderSummary(data);
                 OTDash.renderHeaderControls(data);
                 OTDash.renderTable(data);
 
-                if (!data.rows || data.rows.length === 0) {
-                    OTDash.uiShow('empty');
-                } else {
-                    OTDash.uiShow('table');
-                }
+                OTDash.uiShow('table');
             } catch (err) {
                 console.error('Error loading dashboard data:', err);
                 OTDash.uiShow('empty');
@@ -697,6 +1029,168 @@
             document.getElementById('loadingState').style.display = (mode === 'loading') ? 'block' : 'none';
             document.getElementById('emptyState').style.display = (mode === 'empty') ? 'block' : 'none';
             document.getElementById('tableWrap').style.display = (mode === 'table') ? 'block' : 'none';
+        },
+
+        // ── Week Date Config (Accounting-owned, month-level) ──────────────────
+        // The strip is visible on every tab and to every role; only Accounting gets the
+        // "Set Weeks" button next to it.
+        renderWeekStrip(cfgs) {
+            const strip = document.getElementById('weekStrip');
+            if (!strip) return;
+
+            if (!cfgs.some(c => c.label)) {
+                strip.innerHTML = `<span class="wk-chip wk-chip-empty">Weeks not configured</span>`;
+                return;
+            }
+
+            strip.innerHTML = cfgs.map(c => c.label
+                ? `<span class="wk-chip"><span class="wk-chip-no">Wk${c.weekNo}</span>${OTDash.esc(c.label)} · ${c.days}d</span>`
+                : `<span class="wk-chip wk-chip-empty"><span class="wk-chip-no">Wk${c.weekNo}</span>—</span>`
+            ).join('');
+        },
+
+        // Last calendar day of the currently-selected month (day 0 of the next month).
+        monthLastDay() {
+            return new Date(OTDash.state.year, OTDash.state.month, 0).getDate();
+        },
+
+        // "2026-06-01T00:00:00" → "2026-06-01" (what <input type="date"> expects)
+        dateInputValue(iso) {
+            return iso ? String(iso).slice(0, 10) : '';
+        },
+
+        async openWeekConfig() {
+            if (!IS_ACCOUNTING) return;
+
+            const cfgs  = OTDash.state.data?.weekConfigs || [];
+            const year  = OTDash.state.year;
+            const month = OTDash.state.month;
+            const pad   = n => String(n).padStart(2, '0');
+            const min   = `${year}-${pad(month)}-01`;
+            const max   = `${year}-${pad(month)}-${pad(OTDash.monthLastDay())}`;
+
+            const rowsHtml = [1, 2, 3, 4].map(no => {
+                const c = cfgs.find(x => x.weekNo === no);
+                return `
+                    <label>Wk${no}</label>
+                    <input type="date" id="wkcStart${no}" min="${min}" max="${max}" value="${OTDash.dateInputValue(c?.startDate)}">
+                    <span class="wkc-arrow">→</span>
+                    <input type="date" id="wkcEnd${no}" min="${min}" max="${max}" value="${OTDash.dateInputValue(c?.endDate)}">
+                    <span class="wkc-days" id="wkcDays${no}">—</span>
+                `;
+            }).join('');
+
+            const result = await Swal.fire({
+                title: `Week dates — ${MONTH_NAMES[month - 1]} ${year}`,
+                width: 620,
+                html: `
+                    <div class="wkc-hint">Set the date range of each week. Ranges must stay inside the month and must not overlap. Leave a week blank to clear it.</div>
+                    <div class="wkc-grid">${rowsHtml}</div>
+                    <div class="wkc-total" id="wkcTotal"></div>
+                `,
+                showCancelButton: true,
+                confirmButtonColor: '#1A3FA0',
+                confirmButtonText: 'Save',
+                cancelButtonText: 'Cancel',
+                didOpen: () => {
+                    const refresh = () => OTDash.refreshWeekConfigDays();
+                    [1, 2, 3, 4].forEach(no => {
+                        document.getElementById(`wkcStart${no}`).addEventListener('change', refresh);
+                        document.getElementById(`wkcEnd${no}`).addEventListener('change', refresh);
+                    });
+                    refresh();
+                },
+                preConfirm: () => {
+                    const rows = [1, 2, 3, 4].map(no => ({
+                        Year: year,
+                        Month: month,
+                        WeekNo: no,
+                        StartDate: document.getElementById(`wkcStart${no}`).value || null,
+                        EndDate: document.getElementById(`wkcEnd${no}`).value || null
+                    }));
+
+                    // Mirror the server-side rules so the user is corrected before the round-trip.
+                    const err = OTDash.validateWeekConfig(rows);
+                    if (err) { Swal.showValidationMessage(err); return false; }
+                    return rows;
+                }
+            });
+
+            if (!result.isConfirmed) return;
+            await OTDash.saveWeekConfig(result.value);
+        },
+
+        refreshWeekConfigDays() {
+            let total = 0;
+            [1, 2, 3, 4].forEach(no => {
+                const s = document.getElementById(`wkcStart${no}`).value;
+                const e = document.getElementById(`wkcEnd${no}`).value;
+                const cell = document.getElementById(`wkcDays${no}`);
+                const days = OTDash.dayCount(s, e);
+
+                cell.classList.toggle('wkc-days-bad', !!(s && e && days === 0));
+                cell.textContent = (s && e) ? (days > 0 ? `${days} d` : 'invalid') : '—';
+                total += days;
+            });
+
+            const last = OTDash.monthLastDay();
+            document.getElementById('wkcTotal').innerHTML =
+                `Covered: <b>${total}</b> of ${last} days in ${MONTH_NAMES[OTDash.state.month - 1]}`;
+        },
+
+        // Inclusive day count; 0 when either date is missing or the range is inverted.
+        dayCount(startStr, endStr) {
+            if (!startStr || !endStr) return 0;
+            const start = new Date(startStr), end = new Date(endStr);
+            if (isNaN(start) || isNaN(end) || end < start) return 0;
+            return Math.round((end - start) / 86400000) + 1;
+        },
+
+        validateWeekConfig(rows) {
+            for (const r of rows) {
+                if (!r.StartDate && !r.EndDate) continue;
+                if (!r.StartDate || !r.EndDate) return `Wk${r.WeekNo}: both a start and an end date are required`;
+                if (OTDash.dayCount(r.StartDate, r.EndDate) === 0) return `Wk${r.WeekNo}: the end date must not be before the start date`;
+            }
+
+            const filled = rows.filter(r => r.StartDate && r.EndDate)
+                               .sort((a, b) => a.StartDate.localeCompare(b.StartDate));
+            for (let i = 1; i < filled.length; i++) {
+                if (filled[i].StartDate <= filled[i - 1].EndDate) {
+                    return `Wk${filled[i - 1].WeekNo} and Wk${filled[i].WeekNo} overlap`;
+                }
+            }
+            return null;
+        },
+
+        async saveWeekConfig(rows) {
+            try {
+                const resp = await fetch('/BudgetControl/SaveOtWeekConfig', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': OTDash.state.token
+                    },
+                    // Week dates live on TrnOTWeek, so the server auto-creates placeholder
+                    // month/week rows for the dashboard's full dept list to hold them.
+                    body: JSON.stringify({
+                        Year: OTDash.state.year,
+                        Month: OTDash.state.month,
+                        Weeks: rows,
+                        DeptCodes: DEPT_GROUPS.flatMap(g => g.depts.map(d => d.code))
+                    })
+                });
+                const res = await resp.json();
+                if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Saved!', text: 'Week dates updated', timer: 1500, showConfirmButton: false });
+                    await OTDash.load();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                }
+            } catch (err) {
+                console.error(err);
+                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to save the week dates' });
+            }
         },
 
         // ── Render Top Indicators & Buttons ───────────────────────────────────
@@ -756,14 +1250,14 @@
                 }
             }
 
-            const thaiMonthStr = MONTH_THAI[OTDash.state.month - 1];
-            document.getElementById('kpiPeriodNote').textContent = `${thaiMonthStr} ${OTDash.state.year} · ${data.isFrozen ? 'ปิดงวดแล้ว' : 'กำลังคีย์ Actual'}`;
+            const monthStr = MONTH_NAMES[OTDash.state.month - 1];
+            document.getElementById('kpiPeriodNote').textContent = `${monthStr} ${OTDash.state.year} · ${data.isFrozen ? 'Period closed' : 'Entering Actual'}`;
         },
 
         renderHeaderControls(data) {
-            // Revision
-            const hasRev = data.rows && data.rows.some(r => r.hasRevision);
-            document.getElementById('lblRevision').textContent = hasRev ? 'Revision' : 'Initial';
+            // Revision badge — fetched separately so it reflects the real Initial/Revised
+            // state for the month, not just "does the currently-viewed week have a revision".
+            OTDash.loadRevisionBadge();
 
             // Status Freeze toggle
             const frozen = data.isFrozen;
@@ -774,10 +1268,17 @@
             if (IS_ACCOUNTING) {
                 const btn = document.getElementById('btnFreezeToggle');
                 if (btn) {
-                    btn.textContent = frozen ? '🔒 Frozen — คลิกเพื่อ UnFreeze' : '🔓 Open — คลิกเพื่อ Freeze';
+                    btn.textContent = frozen ? '🔒 Frozen — Click to UnFreeze' : '🔓 Open — Click to Freeze';
                     btn.style.color = statusColor;
                     btn.style.background = statusBg;
                     btn.style.borderColor = statusBorder;
+                }
+
+                // Week dates are part of the frozen snapshot — unfreeze before changing them.
+                const btnWeeks = document.getElementById('btnSetWeeks');
+                if (btnWeeks) {
+                    btnWeeks.disabled = frozen;
+                    btnWeeks.title = frozen ? 'UnFreeze the month to change the week dates' : '';
                 }
             } else {
                 const lbl = document.getElementById('lblStatus');
@@ -794,15 +1295,47 @@
             if (isWeekly) {
                 const hintEl = document.getElementById('editHint');
                 if (hintEl) {
-                    hintEl.textContent = frozen ? 'ตารางถูกล็อก — UnFreeze เพื่อแก้ไข' : 'คีย์ตัวเลข Actual ในช่องได้เลย · ยอดจะรวมเป็นเดือนอัตโนมัติ';
+                    hintEl.textContent = frozen ? 'Table is locked — UnFreeze to edit' : 'Enter numbers directly · totals roll up automatically';
                     hintEl.style.color = frozen ? '#b9770d' : '#1B7F4B';
                 }
 
+                // Edit Plan / Edit Revise / Edit Actual are mutually exclusive — hide every
+                // "Edit X" trigger while frozen, not HR, or any one of the three is already
+                // active (that one shows its Save/Cancel pair instead — see toggle/cancel fns).
+                const showTrigger = (frozen || !IS_HR || OTDash.anyEditModeActive()) ? 'none' : 'inline-block';
+
+                const btnEditPlan = document.getElementById('btnEditPlan');
+                if (btnEditPlan) btnEditPlan.style.display = showTrigger;
+
+                const btnEditRevise = document.getElementById('btnEditRevise');
+                if (btnEditRevise) btnEditRevise.style.display = showTrigger;
+
                 const btnEdit = document.getElementById('btnEditActual');
-                if (btnEdit) {
-                    // Hide Edit button if Frozen, show otherwise
-                    btnEdit.style.display = (frozen || !IS_HR) ? 'none' : (OTDash.state.isEditActual ? 'none' : 'inline-block');
+                if (btnEdit) btnEdit.style.display = showTrigger;
+            }
+        },
+
+        async loadRevisionBadge() {
+            const badge = document.getElementById('lblRevision');
+            if (!badge) return;
+            try {
+                const resp = await fetch(`/api/ot/plan-revisions?year=${OTDash.state.year}&month=${OTDash.state.month}`);
+                const data = await resp.json();
+                const revData = data.revisions;
+                if (!revData || !revData.hasInitial) {
+                    badge.textContent = 'No Plan Yet';
+                    badge.style.background = '#f1f5f9'; badge.style.color = '#475569'; badge.style.borderColor = '#e2e8f0';
+                } else if (!revData.hasRevision) {
+                    badge.textContent = 'Initial';
+                    badge.style.background = '#eff6ff'; badge.style.color = '#2563eb'; badge.style.borderColor = '#bfdbfe';
+                } else {
+                    badge.textContent = 'Revised';
+                    badge.style.background = '#fef3c7'; badge.style.color = '#d97706'; badge.style.borderColor = '#fde68a';
                 }
+            } catch (err) {
+                console.error(err);
+                badge.textContent = 'Error';
+                badge.style.background = '#fef2f2'; badge.style.color = '#dc2626'; badge.style.borderColor = '#fecaca';
             }
         },
 
@@ -816,7 +1349,7 @@
             const tab = OTDash.state.tab;
             const frozen = data.isFrozen;
 
-            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '900px' : '760px';
+            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '1300px' : (tab === 'overview' ? '1160px' : '760px');
 
             // 1. Group rows by Department Section (fixed dept list, same as OTPlan)
             const groups = {};
@@ -833,19 +1366,21 @@
                 thead.innerHTML = `
                     <tr>
                         <th class="th-base" rowspan="2">Department</th>
-                        <th class="th-group" colspan="3" style="background:#1A3FA0;">PLAN</th>
-                        <th class="th-group" colspan="3" style="background:#0d2340;">ACTUAL</th>
-                        <th class="th-group" colspan="2" style="background:#3d4a5e;">% per Plan</th>
+                        <th class="th-group" colspan="4" style="background:#1A3FA0;">PLAN</th>
+                        <th class="th-group" colspan="6" style="background:#2563C8;">ACTUAL</th>
+                        <th class="th-comment" rowspan="2">Comment Actual</th>
                     </tr>
                     <tr>
                         <th class="th-sub">Man</th>
+                        <th class="th-sub">Man Plan OT</th>
                         <th class="th-sub">Hrs</th>
                         <th class="th-sub">Baht</th>
+                        <th class="th-sub">Avg Man</th>
                         <th class="th-sub">Man</th>
                         <th class="th-sub">Hrs</th>
+                        <th class="th-sub">%Hrs</th>
                         <th class="th-sub">Baht</th>
-                        <th class="th-sub">Hrs</th>
-                        <th class="th-sub">Baht</th>
+                        <th class="th-sub">%Baht</th>
                     </tr>
                 `;
             } else if (tab === 'weekly') {
@@ -853,27 +1388,31 @@
                     <tr>
                         <th class="th-base" rowspan="2">Department</th>
                         <th class="th-group" colspan="4" style="background:#1A3FA0;">PLAN</th>
-                        <th class="th-group" colspan="3" style="background:#0d2340;">ACTUAL (คีย์ได้)</th>
-                        <th class="th-group" colspan="2" style="background:#3d4a5e;">% per Plan</th>
+                            <th class="th-group" colspan="4" style="background:#2457DB;">REVISE</th>
+                        <th class="th-group" colspan="5" style="background:#0d2340;">ACTUAL</th>
                     </tr>
                     <tr>
                         <th class="th-sub">Man</th>
-                        <th class="th-sub">OT</th>
+                        <th class="th-sub">Man Plan OT</th>
+                        <th class="th-sub">Hrs</th>
+                        <th class="th-sub">Baht</th>
+                        <th class="th-sub">Man</th>
+                            <th class="th-sub">Man Plan OT</th>
                         <th class="th-sub">Hrs</th>
                         <th class="th-sub">Baht</th>
                         <th class="th-sub">Man</th>
                         <th class="th-sub">Hrs</th>
+                        <th class="th-sub">% Hrs</th>
                         <th class="th-sub">Baht</th>
-                        <th class="th-sub">Hrs</th>
-                        <th class="th-sub">Baht</th>
+                        <th class="th-sub">% Baht</th>
                     </tr>
                 `;
             } else if (tab === 'changes') {
                 thead.innerHTML = `
                     <tr>
                         <th class="th-base" rowspan="2">Department</th>
-                        <th class="th-group" colspan="3" style="background:#1A3FA0;">PLAN (เดือนนี้)</th>
-                        <th class="th-group" colspan="4" style="background:#3d4a5e;">Changes จากเดือนก่อน</th>
+                        <th class="th-group" colspan="3" style="background:#1A3FA0;">PLAN (This Month)</th>
+                        <th class="th-group" colspan="4" style="background:#3d4a5e;">Changes vs. Previous Month</th>
                     </tr>
                     <tr>
                         <th class="th-sub">Man</th>
@@ -905,9 +1444,10 @@
                 const deptCount = grpKey === 'other' ? gRows.length : grpInfo.depts.length;
 
                 // Group header row (matches OTPlan otp-tr-group style)
-                const spanCol = (tab === 'weekly') ? 10 : (tab === 'changes') ? 8 : 9;
+                // overview = 11 data columns + the trailing Comment Actual column
+                const spanCol = (tab === 'weekly') ? 14 : (tab === 'changes') ? 8 : 12;
                 tbodyHtml += `
-                    <tr class="tr-group ${collapsed ? 'collapsed' : ''}" onclick="OTDash.toggleGroup('${grpKey}')">
+                    <tr class="tr-group ${collapsed ? 'collapsed' : ''}" data-group="${grpKey}" onclick="OTDash.toggleGroup('${grpKey}')">
                         <td class="td-name"><span class="grp-arrow">▾</span>${grpName}<span class="grp-count">(${deptCount} depts)</span></td>
                         <td colspan="${spanCol - 1}"></td>
                     </tr>
@@ -915,7 +1455,8 @@
 
                 // Subtotal accumulator variables
                 let subPlanMan = 0, subPlanOtMan = 0, subPlanHrs = 0, subPlanAmt = 0;
-                let subActMan = 0, subActHrs = 0, subActAmt = 0;
+                let subReviseMan = 0, subReviseOtMan = 0, subReviseHrs = 0, subReviseAmt = 0;
+                let subActMan = 0, subActHrs = 0, subActAmt = 0, subAvgMan = 0;
                 let subDeltaHrs = 0, subDeltaAmt = 0;
 
                 let rowsToRender = [];
@@ -929,10 +1470,12 @@
                                 deptCode: d.code,
                                 deptName: d.name,
                                 planMan: 0, planOtMan: 0, planHours: 0, planAmount: 0,
-                                actualMan: 0, actualHours: 0, actualAmount: 0,
+                                reviseMan: 0, reviseOtMan: 0, reviseHours: 0, reviseAmount: 0,
+                                actualMan: 0, actualHours: 0, actualAmount: 0, avgMan: 0,
                                 actualHrsPct: null, actualBahtPct: null,
                                 deltaHours: 0, deltaAmount: 0, deltaHrsPct: null, deltaAmtPct: null,
-                                isFrozen: false, otWeekId: null
+                                remark: null,
+                                isFrozen: false, otWeekId: null, otMonthId: null
                             });
                         }
                     });
@@ -945,65 +1488,117 @@
                     subPlanOtMan += (r.planOtMan || 0);
                     subPlanHrs   += (r.planHours || 0);
                     subPlanAmt   += (r.planAmount || 0);
+                    subReviseMan   += (r.reviseMan   || 0);
+                    subReviseOtMan += (r.reviseOtMan || 0);
+                    subReviseHrs   += (r.reviseHours || 0);
+                    subReviseAmt   += (r.reviseAmount || 0);
                     subActMan    += (r.actualMan || 0);
                     subActHrs    += (r.actualHours || 0);
                     subActAmt    += (r.actualAmount || 0);
+                    subAvgMan    += (r.avgMan || 0);
                     subDeltaHrs  += (r.deltaHours || 0);
                     subDeltaAmt  += (r.deltaAmount || 0);
 
-                    if (collapsed) return;
-
-                    // Row output
+                    // Row output — always rendered into the DOM (never skipped) so that
+                    // collapsing a group is a pure CSS show/hide (see applyGroupVisibility)
+                    // instead of a full re-render that would wipe out in-progress edits.
+                    const rowDisplay = collapsed ? 'display:none;' : '';
                     if (tab === 'overview') {
                         const hp = r.actualHrsPct;
                         const bp = r.actualBahtPct;
+
+                        // Comment Actual — every department gets a box; the month row is
+                        // auto-created server-side on first comment if it doesn't exist yet.
+                        const remark = r.remark || '';
+                        const cmtCell = (IS_HR && !frozen && !r.isFrozen)
+                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-orig="${OTDash.esc(remark)}" value="${OTDash.esc(remark)}" placeholder="Add comment…" maxlength="500">`
+                            : (remark ? OTDash.esc(remark) : '<span style="color:#c3cbd6">–</span>');
+
                         tbodyHtml += `
-                            <tr data-dept="${r.deptCode}">
+                            <tr data-dept="${r.deptCode}" data-group="${grpKey}" style="${rowDisplay}">
                                 <td class="td-name">${OTDash.esc(displayName(r))} ${r.isFrozen ? '<span class="frozen-badge"><i class="bi bi-lock-fill"></i> Frozen</span>' : ''}</td>
                                 <td class="td-cell">${OTDash.n(r.planMan)}</td>
+                                <td class="td-cell">${OTDash.n(r.planOtMan)}</td>
                                 <td class="td-cell">${OTDash.n(r.planHours)}</td>
                                 <td class="td-cell">${OTDash.n(r.planAmount)}</td>
+                                <td class="td-cell">${OTDash.n(r.avgMan)}</td>
                                 <td class="td-cell">${OTDash.n(r.actualMan)}</td>
                                 <td class="td-cell">${OTDash.n(r.actualHours)}</td>
-                                <td class="td-cell">${OTDash.n(r.actualAmount)}</td>
                                 <td class="td-cell" style="color:${OTDash.pctColor(hp)}; font-weight:700;">${hp === null || hp === undefined ? '–' : hp + '%'}</td>
+                                <td class="td-cell">${OTDash.n(r.actualAmount)}</td>
                                 <td class="td-cell" style="color:${OTDash.pctColor(bp)}; font-weight:700;">${bp === null || bp === undefined ? '–' : bp + '%'}</td>
+                                <td class="td-cell td-comment">${cmtCell}</td>
                             </tr>
                         `;
                     } else if (tab === 'weekly') {
                         const hp = r.actualHrsPct;
                         const bp = r.actualBahtPct;
-                        const editing = OTDash.state.isEditActual && IS_HR && !frozen && !r.isFrozen && r.otWeekId;
+                        const rowEditable = IS_HR && !frozen && !r.isFrozen;
+                        const deptLabel = OTDash.esc(displayName(r));
 
-                        const manCell = editing 
-                            ? `<input type="number" min="0" class="hc-in inp-act-man" data-id="${r.otWeekId}" value="${r.actualMan || 0}">`
+                        const editingActual = OTDash.state.isEditActual && rowEditable && r.otWeekId;
+                        const manCell = editingActual
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-act-man" data-id="${r.otWeekId}" value="${r.actualMan || 0}">`
                             : OTDash.n(r.actualMan);
-                        
-                        const hrsCell = editing 
-                            ? `<input type="number" min="0" class="hc-in inp-act-hrs" data-id="${r.otWeekId}" value="${r.actualHours || 0}">`
+                        const hrsCell = editingActual
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-act-hrs" data-id="${r.otWeekId}" value="${r.actualHours || 0}">`
                             : OTDash.n(r.actualHours);
-
-                        const bahtCell = editing 
-                            ? `<input type="number" min="0" step="0.01" class="hc-in inp-act-baht" data-id="${r.otWeekId}" value="${r.actualAmount || 0}">`
+                        const bahtCell = editingActual
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-act-baht" data-id="${r.otWeekId}" value="${r.actualAmount || 0}">`
                             : OTDash.n(r.actualAmount);
 
+                        // Plan — inline-editable (auto-creates the week on save if missing)
+                        const editingPlan = OTDash.state.isEditPlan && rowEditable;
+                        const planManCell = editingPlan
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-plan-man" data-dept="${r.deptCode}" value="${r.planMan || 0}">`
+                            : OTDash.n(r.planMan);
+                        const planOtManCell = editingPlan
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-plan-otman" data-dept="${r.deptCode}" value="${r.planOtMan || 0}">`
+                            : OTDash.n(r.planOtMan);
+                        const planHrsCell = editingPlan
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-plan-hrs" data-dept="${r.deptCode}" value="${r.planHours || 0}">`
+                            : OTDash.n(r.planHours);
+                        const planBahtCell = editingPlan
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-plan-baht" data-dept="${r.deptCode}" value="${r.planAmount || 0}">`
+                            : OTDash.n(r.planAmount);
+
+                        // Revise — inline-editable, but only once a Plan exists for this dept
+                        // (Revise never auto-creates — see SaveOtWeekReviseAsync).
+                        const editingRevise = OTDash.state.isEditRevise && rowEditable && r.otMonthId;
+                        const reviseManCell = editingRevise
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-rev-man" data-dept="${r.deptCode}" value="${r.reviseMan || 0}">`
+                            : OTDash.n(r.reviseMan);
+                        const reviseOtManCell = editingRevise
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-rev-otman" data-dept="${r.deptCode}" value="${r.reviseOtMan || 0}">`
+                            : OTDash.n(r.reviseOtMan);
+                        const reviseHrsCell = editingRevise
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-rev-hrs" data-dept="${r.deptCode}" value="${r.reviseHours || 0}">`
+                            : OTDash.n(r.reviseHours);
+                        const reviseBahtCell = editingRevise
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-rev-baht" data-dept="${r.deptCode}" value="${r.reviseAmount || 0}">`
+                            : (r.otMonthId ? OTDash.n(r.reviseAmount) : '–');
+
                         tbodyHtml += `
-                            <tr data-dept="${r.deptCode}">
-                                <td class="td-name">${OTDash.esc(displayName(r))} ${r.isFrozen ? '<span class="frozen-badge"><i class="bi bi-lock-fill"></i> Frozen</span>' : ''}</td>
-                                <td class="td-cell" style="background:#fffbeb;">${OTDash.n(r.planMan)}</td>
-                                <td class="td-cell" style="background:#fffbeb;">${OTDash.n(r.planOtMan)}</td>
-                                <td class="td-cell" style="background:#fffbeb;">${OTDash.n(r.planHours)}</td>
-                                <td class="td-cell" style="background:#fffbeb;">${OTDash.n(r.planAmount)}</td>
-                                <td class="td-cell" style="${editing ? 'padding: 3px 6px;' : ''}">${manCell}</td>
-                                <td class="td-cell" style="${editing ? 'padding: 3px 6px;' : ''}">${hrsCell}</td>
-                                <td class="td-cell" style="${editing ? 'padding: 3px 6px;' : ''}">${bahtCell}</td>
+                            <tr data-dept="${r.deptCode}" data-group="${grpKey}" style="${rowDisplay}">
+                                <td class="td-name">${deptLabel} ${r.isFrozen ? '<span class="frozen-badge"><i class="bi bi-lock-fill"></i> Frozen</span>' : ''}</td>
+                                <td class="td-cell" style="${editingPlan ? 'padding: 3px 6px;' : ''}">${planManCell}</td>
+                                <td class="td-cell" style="${editingPlan ? 'padding: 3px 6px;' : ''}">${planOtManCell}</td>
+                                <td class="td-cell" style="${editingPlan ? 'padding: 3px 6px;' : ''}">${planHrsCell}</td>
+                                <td class="td-cell" style="${editingPlan ? 'padding: 3px 6px;' : ''}">${planBahtCell}</td>
+                                <td class="td-cell td-revise" style="${editingRevise ? 'padding: 3px 6px;' : ''}">${reviseManCell}</td>
+                                <td class="td-cell td-revise" style="${editingRevise ? 'padding: 3px 6px;' : ''}">${reviseOtManCell}</td>
+                                <td class="td-cell td-revise" style="${editingRevise ? 'padding: 3px 6px;' : ''}">${reviseHrsCell}</td>
+                                <td class="td-cell td-revise" style="${editingRevise ? 'padding: 3px 6px;' : ''}">${reviseBahtCell}</td>
+                                <td class="td-cell" style="${editingActual ? 'padding: 3px 6px;' : ''}">${manCell}</td>
+                                <td class="td-cell" style="${editingActual ? 'padding: 3px 6px;' : ''}">${hrsCell}</td>
                                 <td class="td-cell" style="color:${OTDash.pctColor(hp)}; font-weight:700;">${hp === null || hp === undefined ? '–' : hp + '%'}</td>
+                                <td class="td-cell" style="${editingActual ? 'padding: 3px 6px;' : ''}">${bahtCell}</td>
                                 <td class="td-cell" style="color:${OTDash.pctColor(bp)}; font-weight:700;">${bp === null || bp === undefined ? '–' : bp + '%'}</td>
                             </tr>
                         `;
                     } else if (tab === 'changes') {
                         tbodyHtml += `
-                            <tr data-dept="${r.deptCode}">
+                            <tr data-dept="${r.deptCode}" data-group="${grpKey}" style="${rowDisplay}">
                                 <td class="td-name">${OTDash.esc(displayName(r))}</td>
                                 <td class="td-cell">${OTDash.n(r.planMan)}</td>
                                 <td class="td-cell">${OTDash.n(r.planHours)}</td>
@@ -1025,13 +1620,16 @@
                         <tr class="tr-subtotal">
                             <td class="td-name">Total</td>
                             <td class="td-cell">${OTDash.n(subPlanMan)}</td>
+                            <td class="td-cell">${OTDash.n(subPlanOtMan)}</td>
                             <td class="td-cell">${OTDash.n(subPlanHrs)}</td>
                             <td class="td-cell">${OTDash.n(subPlanAmt)}</td>
+                            <td class="td-cell">${OTDash.n(subAvgMan)}</td>
                             <td class="td-cell">${OTDash.n(subActMan)}</td>
                             <td class="td-cell">${OTDash.n(subActHrs)}</td>
-                            <td class="td-cell">${OTDash.n(subActAmt)}</td>
                             <td class="td-cell" style="color:${OTDash.pctColor(subHp)};">${subHp}%</td>
+                            <td class="td-cell">${OTDash.n(subActAmt)}</td>
                             <td class="td-cell" style="color:${OTDash.pctColor(subBp)};">${subBp}%</td>
+                            <td class="td-cell td-comment"></td>
                         </tr>
                     `;
                 } else if (tab === 'weekly') {
@@ -1044,10 +1642,14 @@
                             <td class="td-cell">${OTDash.n(subPlanOtMan)}</td>
                             <td class="td-cell">${OTDash.n(subPlanHrs)}</td>
                             <td class="td-cell">${OTDash.n(subPlanAmt)}</td>
+                            <td class="td-cell">${OTDash.n(subReviseMan)}</td>
+                            <td class="td-cell">${OTDash.n(subReviseOtMan)}</td>
+                            <td class="td-cell">${OTDash.n(subReviseHrs)}</td>
+                            <td class="td-cell">${OTDash.n(subReviseAmt)}</td>
                             <td class="td-cell">${OTDash.n(subActMan)}</td>
                             <td class="td-cell">${OTDash.n(subActHrs)}</td>
-                            <td class="td-cell">${OTDash.n(subActAmt)}</td>
                             <td class="td-cell" style="color:${OTDash.pctColor(subHp)};">${subHp}%</td>
+                            <td class="td-cell">${OTDash.n(subActAmt)}</td>
                             <td class="td-cell" style="color:${OTDash.pctColor(subBp)};">${subBp}%</td>
                         </tr>
                     `;
@@ -1080,13 +1682,16 @@
                     <tr class="tr-grand">
                         <td class="td-name">Grand Total</td>
                         <td class="td-cell">${OTDash.n(data.totalPlanMan)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalPlanOtMan)}</td>
                         <td class="td-cell">${OTDash.n(data.totalPlanHours)}</td>
                         <td class="td-cell">${OTDash.n(data.totalPlanAmount)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalAvgMan)}</td>
                         <td class="td-cell">${OTDash.n(data.totalActualMan)}</td>
                         <td class="td-cell">${OTDash.n(data.totalActualHours)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
                         <td class="td-cell">${ghp}%</td>
+                        <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
                         <td class="td-cell">${gbp}%</td>
+                        <td class="td-cell td-comment"></td>
                     </tr>
                 `;
             } else if (tab === 'weekly') {
@@ -1099,10 +1704,14 @@
                         <td class="td-cell">${OTDash.n(data.totalPlanOtMan)}</td>
                         <td class="td-cell">${OTDash.n(data.totalPlanHours)}</td>
                         <td class="td-cell">${OTDash.n(data.totalPlanAmount)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalReviseMan)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalReviseOtMan)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalReviseHours)}</td>
+                        <td class="td-cell">${OTDash.n(data.totalReviseAmount)}</td>
                         <td class="td-cell">${OTDash.n(data.totalActualMan)}</td>
                         <td class="td-cell">${OTDash.n(data.totalActualHours)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
                         <td class="td-cell">${ghp}%</td>
+                        <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
                         <td class="td-cell">${gbp}%</td>
                     </tr>
                 `;
@@ -1145,10 +1754,27 @@
             return `<td class="td-cell" style="color:${color}; font-weight:700;">${arrow}${valText}</td>`;
         },
 
+        // ── Edit-trigger visibility (Actual / Plan / Revise share one rule) ────
+        restoreEditTriggers() {
+            const frozen = OTDash.state.data?.isFrozen;
+            const display = (frozen || !IS_HR) ? 'none' : 'inline-block';
+            ['btnEditPlan', 'btnEditRevise', 'btnEditActual'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = display;
+            });
+        },
+
+        hideAllEditTriggers() {
+            ['btnEditPlan', 'btnEditRevise', 'btnEditActual'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = 'none';
+            });
+        },
+
         // ── Edit Actions (HR Role) ────────────────────────────────────────────
         toggleEditActual() {
             OTDash.state.isEditActual = true;
-            document.getElementById('btnEditActual').style.display = 'none';
+            OTDash.hideAllEditTriggers();
             document.getElementById('btnSaveActual').style.display = 'inline-block';
             document.getElementById('btnCancelActual').style.display = 'inline-block';
             OTDash.renderTable(OTDash.state.data);
@@ -1156,14 +1782,13 @@
 
         cancelEditActual() {
             OTDash.state.isEditActual = false;
-            const btnEdit = document.getElementById('btnEditActual');
-            if (btnEdit) btnEdit.style.display = (OTDash.state.data?.isFrozen || !IS_HR) ? 'none' : 'inline-block';
-            
+            // Buttons are HR-only (rendered only when isHr) — absent for Accounting, so guard
+            // the writes or this throws and aborts the caller (e.g. onPeriodChange) before load().
             const btnSave = document.getElementById('btnSaveActual');
             if (btnSave) btnSave.style.display = 'none';
-
             const btnCancel = document.getElementById('btnCancelActual');
             if (btnCancel) btnCancel.style.display = 'none';
+            OTDash.restoreEditTriggers();
 
             if (OTDash.state.data) {
                 OTDash.renderTable(OTDash.state.data);
@@ -1171,14 +1796,15 @@
         },
 
         async saveActual() {
+            if (!OTDash.validateNumericInputs()) return;
             const rows = [];
             document.querySelectorAll('.inp-act-man').forEach(inp => {
                 const id   = +inp.dataset.id;
-                const hrs  = +document.querySelector(`.inp-act-hrs[data-id="${id}"]`)?.value  || 0;
-                const baht = +document.querySelector(`.inp-act-baht[data-id="${id}"]`)?.value || 0;
+                const hrs  = OTDash.numVal(document.querySelector(`.inp-act-hrs[data-id="${id}"]`));
+                const baht = OTDash.numVal(document.querySelector(`.inp-act-baht[data-id="${id}"]`));
                 rows.push({
                     otWeekId: id,
-                    actualMan: +inp.value || 0,
+                    actualMan: OTDash.numValInt(inp),
                     actualHours: hrs,
                     actualAmount: baht
                 });
@@ -1189,13 +1815,121 @@
                 return;
             }
 
-            const btnSave = document.getElementById('btnSaveActual');
+            await OTDash.submitBatch('btnSaveActual', '/BudgetControl/SaveOtWeekActual', rows,
+                OTDash.cancelEditActual, 'Actual data updated');
+        },
+
+        // ── Edit Plan (HR Role) — inline, auto-creates the week on first save ──
+        toggleEditPlan() {
+            OTDash.state.isEditPlan = true;
+            OTDash.hideAllEditTriggers();
+            document.getElementById('btnSavePlan').style.display = 'inline-block';
+            document.getElementById('btnCancelPlan').style.display = 'inline-block';
+            OTDash.renderTable(OTDash.state.data);
+        },
+
+        cancelEditPlan() {
+            OTDash.state.isEditPlan = false;
+            const btnSave = document.getElementById('btnSavePlan');
+            if (btnSave) btnSave.style.display = 'none';
+            const btnCancel = document.getElementById('btnCancelPlan');
+            if (btnCancel) btnCancel.style.display = 'none';
+            OTDash.restoreEditTriggers();
+
+            if (OTDash.state.data) {
+                OTDash.renderTable(OTDash.state.data);
+            }
+        },
+
+        async saveOtPlan() {
+            if (!OTDash.validateNumericInputs()) return;
+            const week = OTDash.state.week;
+            const rows = [];
+            // The week's date range isn't sent — the server stamps it from TrnOTWeekConfig,
+            // which Accounting owns via "Set Weeks".
+            document.querySelectorAll('.inp-plan-man').forEach(inp => {
+                const deptCode = inp.dataset.dept;
+                rows.push({
+                    Year: OTDash.state.year,
+                    Month: OTDash.state.month,
+                    DeptCode: deptCode,
+                    WeekNo: week,
+                    PlanMan: OTDash.numValInt(inp),
+                    PlanOtMan: OTDash.numValInt(document.querySelector(`.inp-plan-otman[data-dept="${deptCode}"]`)),
+                    PlanHours: OTDash.numVal(document.querySelector(`.inp-plan-hrs[data-dept="${deptCode}"]`)),
+                    PlanAmount: OTDash.numVal(document.querySelector(`.inp-plan-baht[data-dept="${deptCode}"]`))
+                });
+            });
+
+            if (rows.length === 0) {
+                OTDash.cancelEditPlan();
+                return;
+            }
+
+            await OTDash.submitBatch('btnSavePlan', '/BudgetControl/SaveOtWeekPlan', rows,
+                OTDash.cancelEditPlan, 'OT plan saved');
+        },
+
+        // ── Revise Plan (HR Role) — inline, requires Plan to already exist ─────
+        toggleEditRevise() {
+            OTDash.state.isEditRevise = true;
+            OTDash.hideAllEditTriggers();
+            document.getElementById('btnSaveRevise').style.display = 'inline-block';
+            document.getElementById('btnCancelRevise').style.display = 'inline-block';
+            OTDash.renderTable(OTDash.state.data);
+        },
+
+        cancelEditRevise() {
+            OTDash.state.isEditRevise = false;
+            const btnSave = document.getElementById('btnSaveRevise');
+            if (btnSave) btnSave.style.display = 'none';
+            const btnCancel = document.getElementById('btnCancelRevise');
+            if (btnCancel) btnCancel.style.display = 'none';
+            OTDash.restoreEditTriggers();
+
+            if (OTDash.state.data) {
+                OTDash.renderTable(OTDash.state.data);
+            }
+        },
+
+        async saveOtRevise() {
+            if (!OTDash.validateNumericInputs()) return;
+            const week = OTDash.state.week;
+            const rows = [];
+            // Revise inputs only render for rows that already have a Plan (otMonthId), so
+            // this selector naturally skips departments that aren't eligible yet.
+            document.querySelectorAll('.inp-rev-man').forEach(inp => {
+                const deptCode = inp.dataset.dept;
+                rows.push({
+                    Year: OTDash.state.year,
+                    Month: OTDash.state.month,
+                    DeptCode: deptCode,
+                    WeekNo: week,
+                    RevPlanMan: OTDash.numValInt(inp),
+                    RevPlanOtMan: OTDash.numValInt(document.querySelector(`.inp-rev-otman[data-dept="${deptCode}"]`)),
+                    RevPlanHours: OTDash.numVal(document.querySelector(`.inp-rev-hrs[data-dept="${deptCode}"]`)),
+                    RevPlanAmount: OTDash.numVal(document.querySelector(`.inp-rev-baht[data-dept="${deptCode}"]`))
+                });
+            });
+
+            if (rows.length === 0) {
+                OTDash.cancelEditRevise();
+                return;
+            }
+
+            await OTDash.submitBatch('btnSaveRevise', '/BudgetControl/SaveOtWeekRevise', rows,
+                OTDash.cancelEditRevise, 'OT plan revised');
+        },
+
+        // ── Shared batch-save submit (Actual / Plan / Revise all POST a row array) ──
+        async submitBatch(saveBtnId, url, rows, onDone, successText) {
+            const btnSave = document.getElementById(saveBtnId);
             const originalText = btnSave.innerHTML;
             btnSave.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Saving…`;
             btnSave.disabled = true;
 
             try {
-                const resp = await fetch('/BudgetControl/SaveOtWeekActual', {
+                const resp = await fetch(url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1207,19 +1941,19 @@
                 if (res.success) {
                     Swal.fire({
                         icon: 'success',
-                        title: 'บันทึกสำเร็จ!',
-                        text: 'ข้อมูล Actual ถูกอัปเดตแล้ว',
+                        title: 'Saved!',
+                        text: successText,
                         timer: 1500,
                         showConfirmButton: false
                     });
-                    OTDash.cancelEditActual();
+                    onDone();
                     await OTDash.load();
                 } else {
-                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
                 }
             } catch (err) {
                 console.error(err);
-                Swal.fire({ icon: 'error', title: 'การเชื่อมต่อผิดพลาด', text: 'ไม่สามารถบันทึกข้อมูลไปยังเซิร์ฟเวอร์ได้' });
+                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to save data to the server' });
             } finally {
                 btnSave.innerHTML = originalText;
                 btnSave.disabled = false;
@@ -1233,27 +1967,27 @@
             if (frozen) {
                 const conf = await Swal.fire({
                     icon: 'info',
-                    title: 'UnFreeze งบกำลังคน?',
-                    text: 'คุณแน่ใจหรือไม่ว่าต้องการปลดล็อกข้อมูลเพื่อให้ HR สามารถแก้ไขได้อีกครั้ง?',
+                    title: 'UnFreeze headcount budget?',
+                    text: 'Are you sure you want to unlock this data so HR can edit it again?',
                     showCancelButton: true,
                     confirmButtonColor: '#1A3FA0',
                     confirmButtonText: 'UnFreeze',
-                    cancelButtonText: 'ยกเลิก'
+                    cancelButtonText: 'Cancel'
                 });
                 if (!conf.isConfirmed) return;
-                await OTDash.submitFreezeToggle('/BudgetControl/UnfreezeOt', 'ปลดล็อกข้อมูลเรียบร้อยแล้ว');
+                await OTDash.submitFreezeToggle('/BudgetControl/UnfreezeOt', 'Data unlocked successfully');
             } else {
                 const conf = await Swal.fire({
                     icon: 'warning',
-                    title: 'Freeze งบกำลังคน?',
-                    text: `ล็อกข้อมูลสำหรับเดือน ${MONTH_THAI[OTDash.state.month - 1]} ${OTDash.state.year} หรือไม่?`,
+                    title: 'Freeze headcount budget?',
+                    text: `Lock data for ${MONTH_NAMES[OTDash.state.month - 1]} ${OTDash.state.year}?`,
                     showCancelButton: true,
                     confirmButtonColor: '#b45309',
                     confirmButtonText: 'Freeze',
-                    cancelButtonText: 'ยกเลิก'
+                    cancelButtonText: 'Cancel'
                 });
                 if (!conf.isConfirmed) return;
-                await OTDash.submitFreezeToggle('/BudgetControl/FreezeOt', 'ล็อกข้อมูลเรียบร้อยแล้ว');
+                await OTDash.submitFreezeToggle('/BudgetControl/FreezeOt', 'Data locked successfully');
             }
         },
 
@@ -1271,18 +2005,18 @@
                 if (res.success) {
                     Swal.fire({
                         icon: 'success',
-                        title: 'สำเร็จ!',
+                        title: 'Success!',
                         text: msg,
                         timer: 1500,
                         showConfirmButton: false
                     });
                     await OTDash.load();
                 } else {
-                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
                 }
             } catch (err) {
                 console.error(err);
-                Swal.fire({ icon: 'error', title: 'การเชื่อมต่อผิดพลาด', text: 'ไม่สามารถสื่อสารกับเซิร์ฟเวอร์ได้' });
+                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to communicate with the server' });
             }
         },
 
@@ -1294,14 +2028,14 @@
             return '#C0392B'; // red
         },
 
+        // Figures are stored with up to 4 decimals but the table always prints whole
+        // numbers. Subtotals/grand totals call this on the *summed* raw values, so the
+        // fractions are counted in the roll-up even though no individual cell shows them.
         n(v) {
             if (v === null || v === undefined) return '–';
             const num = Number(v);
             if (isNaN(num) || num === 0) return '–';
-            return num.toLocaleString('en-US', {
-                minimumFractionDigits: num % 1 === 0 ? 0 : 2,
-                maximumFractionDigits: 2
-            });
+            return Math.round(num).toLocaleString('en-US');
         },
 
         esc(str) {
@@ -1312,6 +2046,109 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
+        },
+
+        // Reads an inline-edit input as a non-negative number — never lets a blank,
+        // negative, or malformed value slip through into a save payload. Snapped to 4
+        // decimals so binary-float noise (0.1 + 0.2) can't reach the decimal(18,4) column.
+        numVal(el) {
+            const n = +el?.value;
+            if (!el || isNaN(n) || n < 0) return 0;
+            return Math.round(n * 10000) / 10000;
+        },
+
+        // Man / Man-Plan-OT are headcount — read as a non-negative whole number so the
+        // payload binds to the int DTO fields (a fractional value would 400 the request).
+        numValInt(el) {
+            const n = Math.round(+el?.value);
+            if (!el || isNaN(n) || n < 0) return 0;
+            return n;
+        },
+
+        // Strips anything that isn't a digit or a single dot, then caps the fraction at
+        // 4 digits. Only ever called on a value that already failed DEC_RE.
+        scrubDecimal(value) {
+            let v = value.replace(/[^\d.]/g, '');
+            const dot = v.indexOf('.');
+            if (dot !== -1) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '').slice(0, 4);
+            return v;
+        },
+
+        // Non-blocking toast for invalid keystrokes/paste — doesn't interrupt typing.
+        toastError(text) {
+            OTDash.toast('error', text);
+        },
+
+        toast(icon, title) {
+            Swal.fire({
+                icon,
+                title,
+                toast: true,
+                position: 'top-end',
+                timer: 2000,
+                showConfirmButton: false
+            });
+        },
+
+        // ── Comment Actual (Monthly Overview) — autosave on blur ──────────────
+        async saveComment(el) {
+            const orig = el.dataset.orig ?? '';
+            const val  = el.value.trim();
+            if (val === orig) return;
+
+            el.disabled = true;
+            try {
+                const resp = await fetch('/BudgetControl/SaveOtMonthRemark', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': OTDash.state.token
+                    },
+                    body: JSON.stringify({
+                        Year: OTDash.state.year,
+                        Month: OTDash.state.month,
+                        DeptCode: el.dataset.dept,
+                        Remark: val
+                    })
+                });
+                const res = await resp.json();
+                if (res.success) {
+                    el.dataset.orig = val;
+                    // Keep the cached row in step — renderTable() redraws straight from
+                    // state.data, so a stale remark here would resurrect the old text.
+                    const row = OTDash.state.data?.rows?.find(r => r.deptCode === el.dataset.dept);
+                    if (row) row.remark = val || null;
+                    OTDash.toast('success', 'Comment saved');
+                } else {
+                    el.value = orig;
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                }
+            } catch (err) {
+                console.error(err);
+                el.value = orig;
+                OTDash.toastError('Unable to save the comment');
+            } finally {
+                el.disabled = false;
+            }
+        },
+
+        // Hard gate before any save — blocks the request entirely if a "-", a 5th decimal,
+        // or other special character somehow made it into a visible edit field (keydown/paste
+        // guards should normally prevent this, but this is the last line of defense).
+        validateNumericInputs() {
+            const invalid = Array.from(document.querySelectorAll('#otTbody .hc-in'))
+                .filter(el => !DEC_RE.test(el.value));
+            if (invalid.length > 0) {
+                invalid[0].focus();
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Invalid Input',
+                    text: 'Numbers only — up to 4 decimal places, no "-" or special characters',
+                    confirmButtonText: 'OK'
+                });
+                return false;
+            }
+            return true;
         }
     };
 
