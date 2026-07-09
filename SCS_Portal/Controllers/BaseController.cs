@@ -252,29 +252,57 @@ namespace SCS_Portal.Controllers
             // ViewBag values are the same dictionary as ViewData — read notification counts set above
             int GetNoti(string? key) => key != null && ViewData[key] is int v ? v : 0;
 
-            var modules = _s1context.MasMenuModule
+            var allModules = _s1context.MasMenuModule
                 .Where(m => m.menu_module_isactive)
                 .OrderBy(m => m.menu_module_sort_order)
                 .Include(m => m.MenuItems)
                 .AsEnumerable()
-                .Select(m => new SidebarModuleVM
+                .ToList();
+
+            // A module's permitted, visible items → a leaf VM (badge = sum of item counts).
+            SidebarModuleVM BuildLeaf(MasMenuModuleModel m)
+            {
+                var items = m.MenuItems
+                    .Where(i => HasPermission(i.menu_item_permission_code) && !IsMenuItemBlocked(i.menu_item_id))
+                    .OrderBy(i => i.menu_item_sort_order)
+                    .Select(i => new SidebarItemVM
+                    {
+                        Label      = i.menu_item_label,
+                        Controller = i.menu_item_controller,
+                        Action     = i.menu_item_view,
+                        Icon       = i.menu_item_icon,
+                        NotiCount  = GetNoti(i.menu_item_notification)
+                    }).ToList();
+                return new SidebarModuleVM
                 {
                     Label     = m.menu_module_label,
                     Icon      = m.menu_module_icon,
-                    NotiCount = GetNoti(m.menu_module_notification),
-                    Items = m.MenuItems
-                        .Where(i => HasPermission(i.menu_item_permission_code) && !IsMenuItemBlocked(i.menu_item_id))
-                        .OrderBy(i => i.menu_item_sort_order)
-                        .Select(i => new SidebarItemVM
-                        {
-                            Label      = i.menu_item_label,
-                            Controller = i.menu_item_controller,
-                            Action     = i.menu_item_view,
-                            Icon       = i.menu_item_icon,
-                            NotiCount  = GetNoti(i.menu_item_notification)
-                        }).ToList()
+                    Items     = items,
+                    NotiCount = items.Sum(i => i.NotiCount)
+                };
+            }
+
+            // Big modules (no parent) carry their direct items (2-level compatibility) AND any small
+            // modules nested under them. Badge auto-sums direct items + sub-modules; the assigned
+            // menu_module_notification stays a fallback used only when that sum is 0 (legacy aggregates).
+            var modules = allModules
+                .Where(m => m.menu_parent_module_id == null)
+                .Select(big =>
+                {
+                    var bigVm = BuildLeaf(big);
+                    bigVm.SubModules = allModules
+                        .Where(s => s.menu_parent_module_id == big.menu_module_id)
+                        .Select(BuildLeaf)
+                        .Where(s => s.Items.Any())
+                        .ToList();
+
+                    var sum = bigVm.Items.Sum(i => i.NotiCount) + bigVm.SubModules.Sum(s => s.NotiCount);
+                    bigVm.NotiCount = (sum > 0 || string.IsNullOrEmpty(big.menu_module_notification))
+                        ? sum
+                        : GetNoti(big.menu_module_notification);
+                    return bigVm;
                 })
-                .Where(m => m.Items.Any())
+                .Where(m => m.Items.Any() || m.SubModules.Any())
                 .ToList();
 
             ViewData["SidebarMenu"] = modules;
@@ -289,6 +317,10 @@ namespace SCS_Portal.Controllers
 
             // Home controller manages its own auth (Login/Logout/etc.)
             if (ctrl == "Home") return;
+
+            // Public by direct link: hidden from the menu (still permission-gated in the sidebar),
+            // but anyone holding the URL may open it — no login/permission check here.
+            if (ctrl == "VisitorRequest" && action == "ManageVisitorSecurity") return;
 
             var item = _s1context.MasMenuItem.AsNoTracking().FirstOrDefault(
                 i => i.menu_item_controller == ctrl && i.menu_item_view == action);
@@ -359,7 +391,23 @@ namespace SCS_Portal.Controllers
             }
 
             message.Subject = subject + " | " +systemName;
-            string htmlBody = string.Format(@"<!DOCTYPE html>
+            message.Body = BuildEmailHtml(dear, content);
+            message.IsBodyHtml = true;
+
+            SmtpClient smtp = new SmtpClient();
+            smtp.Host = smtpHost;
+            smtp.Port = smtpPort;
+            smtp.EnableSsl = true;
+            smtp.UseDefaultCredentials = false;
+            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
+            smtp.Send(message);
+        }
+
+        // Branded email shell used by SendEmail (and by preview endpoints so they render identically).
+        //   {0} = dear (recipient greeting)   {1} = content (HTML body)
+        protected string BuildEmailHtml(string dear, string content)
+        {
+            return string.Format(@"<!DOCTYPE html>
         <html>
         <head>
         <style>
@@ -427,16 +475,6 @@ namespace SCS_Portal.Controllers
             </table>
         </body>
         </html>", dear, content);
-            message.Body = htmlBody;
-            message.IsBodyHtml = true;
-
-            SmtpClient smtp = new SmtpClient();
-            smtp.Host = smtpHost;
-            smtp.Port = smtpPort;
-            smtp.EnableSsl = true;
-            smtp.UseDefaultCredentials = false;
-            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
-            smtp.Send(message);
         }
 
         //protected void SentMailLink(string dear, string email, string cc, string subject, string contant, string link, string textlink, string filename)

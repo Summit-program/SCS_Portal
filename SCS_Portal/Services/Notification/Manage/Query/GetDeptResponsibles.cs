@@ -43,12 +43,14 @@ namespace SCS_Portal.Services.Notification.Manage
             var idToCode = deptMap.GroupBy(x => x.deptID).ToDictionary(g => g.Key, g => g.First().deptCode!);
             var deptIds  = deptMap.Select(x => x.deptID).Distinct().ToList();
 
-            // Recipient counts: active employees with an email, grouped by dept code.
+            // Recipient counts: active employees with a company email, grouped by dept code.
+            // Mirrors the dispatch filter (BuildResponsibleEmails) so the count = who actually gets emailed.
             var countByCode = (from p in _tigercontext.PNT_Person
                                join d in _tigercontext.PNT_PersonDetail on p.PersonID equals d.PersonID
                                where p.ResignStatus == true && p.ChkDeletePerson == true
                                   && deptIds.Contains(p.deptID)
                                   && d.Email != null && d.Email != ""
+                                  && d.Email.ToLower().Contains("scseira")
                                select new { p.deptID, p.PersonID })
                               .ToList()
                               .Where(x => idToCode.ContainsKey(x.deptID))

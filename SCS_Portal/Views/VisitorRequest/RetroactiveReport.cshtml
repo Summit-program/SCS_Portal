@@ -1,0 +1,134 @@
+@addTagHelper *, SCS_Portal
+
+<h4 class="fw-bold mb-3">Retroactive Requests <span class="text-muted fs-6">— Backdated (BR-T4)</span></h4>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body py-2">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-sm-6 col-lg-4">
+                <label class="form-label fw-semibold small mb-1">Visit Date range</label>
+                <div class="input-group input-group-sm">
+                    <input type="date" class="form-control" id="rr-date-from">
+                    <span class="input-group-text px-2">—</span>
+                    <input type="date" class="form-control" id="rr-date-to">
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
+                <button class="btn btn-sm btn-primary flex-fill" id="rr-apply"><i class="bi bi-search me-1"></i>Apply</button>
+                <button class="btn btn-sm btn-outline-secondary flex-fill" id="rr-clear"><i class="bi bi-x-circle me-1"></i>Clear</button>
+            </div>
+        </div>
+        <div class="small text-muted mt-2">Retroactive = the visit date is earlier than the submission date (backdated request).</div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-3">
+        <div class="card shadow-sm h-100"><div class="card-body text-center">
+            <div class="text-muted small text-uppercase">Total retroactive</div>
+            <div class="display-6 fw-bold text-danger" id="rr-total">0</div>
+        </div></div>
+    </div>
+    <div class="col-12 col-lg-3">
+        <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small text-uppercase mb-2">By Department</div>
+            <div id="rr-by-dept" class="small">-</div>
+        </div></div>
+    </div>
+    <div class="col-12 col-lg-3">
+        <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small text-uppercase mb-2">By Requester</div>
+            <div id="rr-by-requester" class="small">-</div>
+        </div></div>
+    </div>
+    <div class="col-12 col-lg-3">
+        <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small text-uppercase mb-2">By Month (visit)</div>
+            <div id="rr-by-month" class="small">-</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="text-muted small text-uppercase mb-2">Detail</div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr>
+                    <th>ID</th><th>Dept</th><th>Company</th><th>Requester</th>
+                    <th>Visit date</th><th>Submitted</th><th>Status</th>
+                </tr></thead>
+                <tbody id="rr-detail"><tr><td colspan="7" class="text-muted text-center">-</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const RetroReport = {
+            url: '@Url.Action("RetroactiveStats", "VisitorRequest")',
+
+            util: {
+                esc(s) { return (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); },
+                from() { return document.getElementById('rr-date-from').value; },
+                to()   { return document.getElementById('rr-date-to').value; },
+                statusBadge(s) {
+                    const map = { pending:'warning text-dark', approved:'success', rejected:'danger', cancelled:'secondary' };
+                    return `<span class="badge bg-${map[s] || 'secondary'}">${RetroReport.util.esc(s)}</span>`;
+                },
+                bars(rows) {
+                    if (!rows || !rows.length) return '<span class="text-muted">-</span>';
+                    return rows.map(r => `<div class="d-flex justify-content-between"><span>${RetroReport.util.esc(r.label) || '-'}</span><span class="badge bg-light text-dark border">${r.count}</span></div>`).join('');
+                }
+            },
+
+            load() {
+                const u = RetroReport.util;
+                const df = u.from(), dt = u.to();
+                if (df && dt && df > dt) { Swal.fire({ icon:'warning', title:'End date cannot be before start date', confirmButtonColor:'#3085d6' }); return; }
+                fetch(`${RetroReport.url}?dateFrom=${encodeURIComponent(df)}&dateTo=${encodeURIComponent(dt)}`)
+                    .then(r => r.json())
+                    .then(res => RetroReport.render(res))
+                    .catch(() => Swal.fire({ icon:'error', title:'Error', text:'Please contact IT Admin', confirmButtonColor:'#d33' }));
+            },
+
+            render(res) {
+                const u = RetroReport.util;
+                document.getElementById('rr-total').textContent = res.total ?? 0;
+                document.getElementById('rr-by-dept').innerHTML = u.bars(res.byDept);
+                document.getElementById('rr-by-requester').innerHTML = u.bars(res.byRequester);
+                document.getElementById('rr-by-month').innerHTML = u.bars(res.byMonth);
+
+                const body = document.getElementById('rr-detail');
+                if (!res.detail || !res.detail.length) {
+                    body.innerHTML = '<tr><td colspan="7" class="text-muted text-center">No retroactive requests in range</td></tr>';
+                    return;
+                }
+                body.innerHTML = res.detail.map(r => `<tr>
+                    <td>${r.visitor_request_id}</td>
+                    <td>${u.esc(r.dept_code)}</td>
+                    <td>${u.esc(r.company)}</td>
+                    <td>${u.esc(r.requester)}</td>
+                    <td>${u.esc(r.visit_date)}</td>
+                    <td>${u.esc(r.submit_date)}</td>
+                    <td>${u.statusBadge(r.status)}</td>
+                </tr>`).join('');
+            },
+
+            init() {
+                document.getElementById('rr-apply').addEventListener('click', () => RetroReport.load());
+                document.getElementById('rr-clear').addEventListener('click', () => {
+                    document.getElementById('rr-date-from').value = '';
+                    document.getElementById('rr-date-to').value = '';
+                    RetroReport.load();
+                });
+                ['rr-date-from', 'rr-date-to'].forEach(id =>
+                    document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') RetroReport.load(); }));
+                RetroReport.load();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => RetroReport.init());
+    </script>
+}

@@ -13,8 +13,8 @@ namespace SCS_Portal.Services.SysAdmin
         List<EmployeeSearchResultVM> SearchEmployee(string q);
 
         // ── Module ───────────────────────────────────────────────
-        Task<(bool success, string message)> CreateModuleAsync(string label, string icon, string? notification, string empId);
-        Task<(bool success, string message)> UpdateModuleAsync(int id, string label, string icon, int sortOrder, string? notification, bool isActive, string empId);
+        Task<(bool success, string message)> CreateModuleAsync(string label, string icon, string? notification, int? parentId, string empId);
+        Task<(bool success, string message)> UpdateModuleAsync(int id, string label, string icon, int sortOrder, string? notification, bool isActive, int? parentId, string empId);
         Task<(bool success, string message)> DeleteModuleAsync(int id);
         Task<(bool success, string message)> SaveModuleOrderAsync(List<ModuleOrderItem> items, string empId);
 

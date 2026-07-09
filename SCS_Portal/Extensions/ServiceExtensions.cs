@@ -20,18 +20,16 @@ using SCS_Portal.Services.RPA_CS;
 using SCS_Portal.Services.DummyTracking;
 using SCS_Portal.Services.PMCheckSheet;
 using SCS_Portal.Services.Notification;
-using SCS_Portal.Services.Notification.CarBooking;
-using SCS_Portal.Services.Notification.MeetingRoomBooking;
-using SCS_Portal.Services.Notification.ScrapRecorder;
-using SCS_Portal.Services.Notification.DummyTracking;
-using SCS_Portal.Services.Notification.PMCheckSheet;
 using SCS_Portal.Services.Notification.Manage;
+using SCS_Portal.Services.VisitorRequest;
+using SCS_Portal.Services.VisitorRequest.Digest;
+using SCS_Portal.Services.Dropdown;
 
 namespace SCS_Portal.Extensions
 {
     public static class ServiceExtensions
     {
-        public static void AddProjectServices(this IServiceCollection services)
+        public static void AddProjectServices(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddScoped<IHomeService, HomeService>();
             services.AddScoped<ICarReportService, CarReportService>();
@@ -59,14 +57,27 @@ namespace SCS_Portal.Extensions
 
             // Notification logic — one class per controller (data-driven binding, option B).
             // NotificationService resolves notification_controller -> class, notification_action -> method.
-            services.AddScoped<INotiLogic, CarBookingNotiLogic>();
-            services.AddScoped<INotiLogic, MeetingRoomBookingNotiLogic>();
-            services.AddScoped<INotiLogic, ScrapRecorderNotiLogic>();
-            services.AddScoped<INotiLogic, DummyTrackingNotiLogic>();
-            services.AddScoped<INotiLogic, PMCheckSheetNotiLogic>();
+            // Auto-registered: any *NotiLogic class in this assembly is picked up (add a class = it just works).
+            foreach (var t in typeof(ServiceExtensions).Assembly.GetTypes()
+                         .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(INotiLogic).IsAssignableFrom(t)))
+                services.AddScoped(typeof(INotiLogic), t);
 
             // Notification admin CRUD (manage notifications + responsibles)
             services.AddScoped<INotificationAdminService, NotificationAdminService>();
+
+            // Visitor request (create / approval / gate) + daily LINE digest
+            services.AddScoped<IVisitorRequestService, VisitorRequestService>();
+            services.AddScoped<ILineService, LineService>();
+            services.AddScoped<IDigestService, DigestService>();
+            services.Configure<VisitorDigestOptions>(configuration.GetSection("VisitorDigest"));
+            services.AddHttpClient("Line", c =>
+            {
+                c.BaseAddress = new Uri("https://api.line.me");
+                c.Timeout = TimeSpan.FromSeconds(30);
+            });
+
+            // Generic configurable dropdowns (cascading groups/items)
+            services.AddScoped<IDropdownService, DropdownService>();
         }
     }
 }

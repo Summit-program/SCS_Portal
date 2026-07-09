@@ -42,6 +42,7 @@ namespace SCS_Portal.Models.Shared
         public List<MasMenuModuleModel> Modules { get; set; } = new();
         public List<MasMenuItemModel> Items { get; set; } = new();
         public List<MasPermissionModel> Permissions { get; set; } = new();
+        public List<MasNotificationModel> Notifications { get; set; } = new();   // dropdown source for menu_*_notification
     }
 
     // ── Manage Authorize ────────────────────────────────────────
