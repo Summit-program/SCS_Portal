@@ -31,6 +31,7 @@ namespace SCS_Portal.Constants
         public static class RoleNames
         {
             public const string DummyChecker = "DummyChecker";
+            public const string PMCheckSheetChecker = "PMCheckSheetChecker";
         }
 
         public static class CacheKeys
