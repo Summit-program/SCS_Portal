@@ -18,11 +18,13 @@ using SCS_Portal.Services.StockCount.StockCountFG;
 using SCS_Portal.Services.StockCount.StockCountWip;
 using SCS_Portal.Services.RPA_CS;
 using SCS_Portal.Services.DummyTracking;
+using SCS_Portal.Services.PMCheckSheet;
 using SCS_Portal.Services.Notification;
 using SCS_Portal.Services.Notification.CarBooking;
 using SCS_Portal.Services.Notification.MeetingRoomBooking;
 using SCS_Portal.Services.Notification.ScrapRecorder;
 using SCS_Portal.Services.Notification.DummyTracking;
+using SCS_Portal.Services.Notification.PMCheckSheet;
 using SCS_Portal.Services.Notification.Manage;
 
 namespace SCS_Portal.Extensions
@@ -53,6 +55,7 @@ namespace SCS_Portal.Extensions
             services.AddScoped<IStockCountWipService, StockCountWipService>();
             services.AddScoped<IRpaCSPromptService, RpaCSPromptService>();
             services.AddScoped<IDummyTrackingService, DummyTrackingService>();
+            services.AddScoped<IPMCheckSheetService, PMCheckSheetService>();
 
             // Notification logic — one class per controller (data-driven binding, option B).
             // NotificationService resolves notification_controller -> class, notification_action -> method.
@@ -60,6 +63,7 @@ namespace SCS_Portal.Extensions
             services.AddScoped<INotiLogic, MeetingRoomBookingNotiLogic>();
             services.AddScoped<INotiLogic, ScrapRecorderNotiLogic>();
             services.AddScoped<INotiLogic, DummyTrackingNotiLogic>();
+            services.AddScoped<INotiLogic, PMCheckSheetNotiLogic>();
 
             // Notification admin CRUD (manage notifications + responsibles)
             services.AddScoped<INotificationAdminService, NotificationAdminService>();

@@ -32,7 +32,13 @@
 
     <!-- QR Scan -->
     <div class="page-card">
-        <div class="section-title"><i class="bi bi-qr-code-scan me-2"></i>QR Scan</div>
+        <div class="section-title d-flex align-items-center justify-content-between">
+            <span><i class="bi bi-qr-code-scan me-2"></i>QR Scan</span>
+            <label class="cam-check-label mb-0" style="font-weight:400" id="noQrLabel">
+                <input type="checkbox" class="form-check-input" id="noQrCheck" onchange="toggleNoQr(this.checked)">
+                No QR Code
+            </label>
+        </div>
         <div class="qr-box mb-3" id="qrTrigger" onclick="openScanner()">
             <i class="bi bi-qr-code-scan" style="font-size:2rem;color:#0d6efd"></i>
             <div class="mt-2" style="font-size:14px;color:#6c757d">Tap to scan QR Code</div>
@@ -124,7 +130,10 @@ const DummyRecord = {
     state: {
         editId: @(editId.HasValue ? editId.Value.ToString() : "null"),
         qrScanner: null,
-        qty: null
+        qty: null,
+        manualMode: false,  // true = "No QR Code" ticked: user keys Part/Lot/Qty in manually
+        cameras: [],        // from /api/dummy/cameras — drives the camera sections
+        lastWcId: ''        // work center the camera sections are currently rendered for
     },
 
     util: {
@@ -170,37 +179,47 @@ const DummyRecord = {
     },
 
     render: {
-        cameraSections(reasonCams) {
-            const cameras = [
-                { key: 'CCD1', label: 'CCD1', imgIdx: 1 },
-                { key: 'CCD3', label: 'CCD3', imgIdx: 2 },
-                { key: 'CCD4', label: 'CCD4', imgIdx: 3 },
-                { key: 'CCD5', label: 'CCD5', imgIdx: 4 },
-                { key: 'CCD7', label: 'CCD7', imgIdx: 5 },
-                { key: 'CCD8', label: 'CCD8', imgIdx: 6 },
-            ];
+        // Cameras for the given machine: active + not excluded. In edit mode a camera that has
+        // since been removed from the machine still shows when the saved record holds its photo
+        // or one of its reasons, so nothing on an old record gets hidden.
+        camerasForMachine(wcId, editData) {
+            return DummyRecord.state.cameras.filter(cam => {
+                const hasIt = cam.isactive && (!wcId || !cam.excluded_work_center_ids.includes(parseInt(wcId)));
+                if (hasIt) return true;
+                if (!editData) return false;
+                const savedPhoto = editData[`image${cam.image_slot}`];
+                const savedReason = (editData.reason_cam_ids || []).some(id => cam.reasons.some(r => r.reason_cam_id === id));
+                return !!savedPhoto || savedReason;
+            });
+        },
+
+        cameraSections(cameras, editData) {
             const html = cameras.map(cam => {
-                const camReasons = reasonCams.filter(r => r.reason_cam_name === cam.key);
+                // Active reasons always; an inactive reason only when the record being edited
+                // has it ticked — it stays visible/kept there but can't be picked on new records.
+                const camReasons = cam.reasons.filter(r =>
+                    r.isactive || (editData && (editData.reason_cam_ids || []).includes(r.reason_cam_id)));
                 const checkboxes = camReasons.map(r => `
-                    <label class="cam-check-label">
-                        <input type="checkbox" class="form-check-input reason-check" value="${r.reason_cam_id}" data-cam="${cam.key}">
-                        ${DummyRecord.util.esc(r.reason_cam_desc)}
+                    <label class="cam-check-label ${r.isactive ? '' : 'text-muted'}">
+                        <input type="checkbox" class="form-check-input reason-check" value="${r.reason_cam_id}" data-cam="${DummyRecord.util.esc(cam.name)}">
+                        ${DummyRecord.util.esc(r.reason_cam_desc)}${r.isactive ? '' : ' <small>(inactive)</small>'}
                     </label>`).join('');
                 return `
-                <div class="cam-card" id="camCard_${cam.key}">
-                    <div class="cam-title"><i class="bi bi-camera-fill me-1"></i>${cam.label}</div>
+                <div class="cam-card" id="camCard_${cam.camera_id}">
+                    <div class="cam-title"><i class="bi bi-camera-fill me-1"></i>${DummyRecord.util.esc(cam.name)}</div>
                     <div class="cam-photo-btn">
-                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="takePhoto(${cam.imgIdx})">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="takePhoto(${cam.image_slot})">
                             <i class="bi bi-camera me-1"></i>Take Photo
                         </button>
-                        <input type="file" accept="image/*" capture="environment" id="imgFile${cam.imgIdx}"
-                            onchange="onPhotoChange(this, ${cam.imgIdx})">
+                        <input type="file" accept="image/*" capture="environment" id="imgFile${cam.image_slot}"
+                            onchange="onPhotoChange(this, ${cam.image_slot})">
                     </div>
-                    <img id="imgPreview${cam.imgIdx}" class="cam-preview" alt="${cam.label} photo">
-                    <div class="mt-2" id="checkboxes_${cam.key}">${checkboxes || '<small class="text-muted">No NG reasons defined</small>'}</div>
+                    <img id="imgPreview${cam.image_slot}" class="cam-preview" alt="${DummyRecord.util.esc(cam.name)} photo">
+                    <div class="mt-2">${checkboxes || '<small class="text-muted">No NG reasons defined</small>'}</div>
                 </div>`;
             }).join('');
-            document.getElementById('cameraSection').innerHTML = html;
+            document.getElementById('cameraSection').innerHTML =
+                html || '<small class="text-muted">No cameras for this machine</small>';
         },
 
         statusBadge(status) {
@@ -249,6 +268,29 @@ const DummyRecord = {
             document.getElementById('qrTrigger').style.display = 'block';
         },
 
+        // "No QR Code" checkbox: swap between scan mode (readonly, filled by QR)
+        // and manual mode (user types Part/Lot/Qty). Fields are cleared on every
+        // switch so scanned and typed data can never mix.
+        toggleNoQr(checked) {
+            DummyRecord.state.manualMode = checked;
+            DummyRecord.state.qty = null;
+            const part = document.getElementById('partInput');
+            const lot  = document.getElementById('lotInput');
+            const qty  = document.getElementById('qtyInput');
+            if (checked) {
+                DummyRecord.actions.closeScanner();                       // stop camera if running
+                document.getElementById('qrTrigger').style.display = 'none';
+                [part, lot, qty].forEach(el => { el.readOnly = false; el.classList.remove('readonly-field'); el.value = ''; });
+                part.placeholder = 'Part'; lot.placeholder = 'Lot';
+                qty.type = 'number'; qty.min = '1'; qty.placeholder = 'pcs';
+                part.focus();
+            } else {
+                document.getElementById('qrTrigger').style.display = 'block';
+                [part, lot, qty].forEach(el => { el.readOnly = true; el.classList.add('readonly-field'); el.value = ''; el.placeholder = '-'; });
+                qty.type = 'text';
+            }
+        },
+
         setZoom(value) {
             if (!DummyRecord.state.qrScanner) return;
             try {
@@ -283,7 +325,18 @@ const DummyRecord = {
         },
 
         async save() {
-            if (!document.getElementById('partInput').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please scan the QR code before saving.' }); return; }
+            if (DummyRecord.state.manualMode) {
+                // Manual mode: all 3 fields typed in, qty must be a whole number > 0
+                const part = document.getElementById('partInput').value.trim();
+                const lot  = document.getElementById('lotInput').value.trim();
+                const qtyVal = Math.round(parseFloat(document.getElementById('qtyInput').value));
+                if (!part || !lot || !(qtyVal > 0)) {
+                    Swal.fire({ icon: 'warning', title: 'Required', text: 'Please fill in Part, Lot and Qty (Qty must be more than 0).' });
+                    return;
+                }
+                DummyRecord.state.qty = qtyVal;
+            }
+            else if (!document.getElementById('partInput').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please scan the QR code before saving.' }); return; }
             if (!document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select a Work Center.' }); return; }
             if (!document.getElementById('operatorPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select an Operator.' }); return; }
 
@@ -364,10 +417,41 @@ const DummyRecord = {
             }
         },
 
-        async loadReasonCams() {
-            const resp = await fetch('/api/dummy/reason-cams');
-            const list = await resp.json();
-            DummyRecord.render.cameraSections(list);
+        async loadCameras() {
+            const resp = await fetch('/api/dummy/cameras');
+            DummyRecord.state.cameras = await resp.json();
+        },
+
+        // Fires when the user picks a work center — cameras differ per machine, so the
+        // section re-renders. Anything already entered below is reset, hence the confirm.
+        onWorkCenterChange() {
+            const wcId = document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value;
+            if (wcId === DummyRecord.state.lastWcId) return;
+
+            const dirty = document.querySelector('.reason-check:checked') ||
+                [1, 2, 3, 4, 5, 6].some(i => {
+                    const f = document.getElementById(`imgFile${i}`);
+                    const p = document.getElementById(`imgPreview${i}`);
+                    return (f && f.files.length > 0) || (p && p.style.display !== 'none' && p.src);
+                });
+
+            const apply = () => {
+                DummyRecord.state.lastWcId = wcId;
+                DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(wcId, null));
+            };
+            if (!dirty) { apply(); return; }
+
+            Swal.fire({
+                icon: 'warning',
+                title: 'Change machine?',
+                text: 'Photos and NG reasons below will be reset for the new machine.',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, change',
+                cancelButtonText: 'Cancel'
+            }).then(res => {
+                if (res.isConfirmed) apply();
+                else SearchPicker.setValue('workCenterPicker', DummyRecord.state.lastWcId || '');
+            });
         },
 
         async loadEditData() {
@@ -389,6 +473,10 @@ const DummyRecord = {
             }
 
             SearchPicker.setValue('workCenterPicker', d.map_work_center_id.toString());
+
+            // Rebuild the camera sections for this record's machine before filling photos/reasons.
+            DummyRecord.state.lastWcId = d.map_work_center_id.toString();
+            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(d.map_work_center_id, d), d);
 
             document.getElementById('partInput').value = d.part || '';
             document.getElementById('lotInput').value = d.lot || '';
@@ -417,6 +505,7 @@ const DummyRecord = {
                 saveSection.classList.remove('d-flex');
                 saveSection.classList.add('d-none');
                 document.getElementById('qrTrigger').style.display = 'none';
+                document.getElementById('noQrLabel').style.display = 'none';
                 document.getElementById('remarkSection').querySelector('textarea').disabled = true;
                 ['workCenterPicker', 'operatorPicker'].forEach(id =>
                     document.getElementById(id).querySelector('input[type="text"]').disabled = true
@@ -430,11 +519,18 @@ const DummyRecord = {
     async init() {
         document.getElementById('trackingDateDisplay').value = DummyRecord.util.nowDisplay();
 
-        await DummyRecord.actions.loadReasonCams();
+        await DummyRecord.actions.loadCameras();
 
         if (DummyRecord.state.editId) {
             await DummyRecord.actions.loadEditData();
+        } else {
+            // No machine picked yet — show all active cameras (same as before); the section
+            // narrows down as soon as a work center is chosen.
+            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(null, null));
         }
+
+        // search-picker fires a bubbling 'change' on its hidden input when the user picks a value
+        document.getElementById('workCenterPicker').addEventListener('change', () => DummyRecord.actions.onWorkCenterChange());
 
         // Auto-focus Work Center on new record
         if (!DummyRecord.state.editId) {
@@ -445,6 +541,7 @@ const DummyRecord = {
 
 function openScanner() { DummyRecord.actions.openScanner(); }
 function closeScanner() { DummyRecord.actions.closeScanner(); }
+function toggleNoQr(checked) { DummyRecord.actions.toggleNoQr(checked); }
 function setZoom(val) { DummyRecord.actions.setZoom(val); }
 function takePhoto(idx) { DummyRecord.actions.takePhoto(idx); }
 function onPhotoChange(el, idx) { DummyRecord.actions.onPhotoChange(el, idx); }

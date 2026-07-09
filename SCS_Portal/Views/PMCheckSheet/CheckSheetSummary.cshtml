@@ -1,0 +1,663 @@
+@{
+    ViewData["Title"] = "PM Check Sheet Summary";
+}
+@Html.AntiForgeryToken()
+
+<style>
+    .titleHeader { background: #032737; color: #ffffff; padding: 10px; }
+    .filter-card { background:#fff; border-radius:10px; box-shadow:0 1px 6px rgba(0,0,0,.08); padding:14px 16px; margin-bottom:14px; }
+    .status-pending { color:#856404; }
+    .status-approved { color:#198754; }
+    .action-btn { padding:3px 10px; font-size:12px; border-radius:5px; }
+    .result-badge { display:inline-flex; align-items:center; justify-content:center; min-width:34px; padding:3px 6px; border-radius:5px; font-weight:700; font-size:12px; margin:0 4px 4px 0; }
+    .result-P { background:#d1e7dd; color:#0f5132; }
+    .result-other { background:#fff3cd; color:#664d03; }
+    .result-bad { background:#f8d7da; color:#842029; }
+    .detail-item-card { border:1px solid #e9ecef; border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+    .ref-img-sm { width:70px; height:56px; object-fit:cover; border-radius:6px; margin:0 4px 4px 0; cursor:pointer; border:1px solid #dee2e6; }
+    .photo-label { font-size:11px; font-weight:600; color:#6c757d; margin-bottom:3px; }
+    .photo-label-inspection { color:#0d6efd; }
+    .inspection-img { width:150px; height:112px; object-fit:cover; border-radius:8px; cursor:pointer; border:2px solid #0d6efd; }
+    .legend-box { background:#f8f9fa; border:1px dashed #ced4da; border-radius:8px; padding:8px 10px; margin-bottom:10px; display:flex; flex-wrap:wrap; gap:4px 14px; }
+    .legend-title { flex-basis:100%; font-size:11px; font-weight:700; color:#6c757d; letter-spacing:.3px; }
+    .legend-entry { display:inline-flex; align-items:center; font-size:12px; color:#495057; }
+</style>
+
+<div class="d-flex align-items-center mb-0 titleHeader px-3">
+    <div style="width:110px"></div>
+    <h5 class="mb-0 flex-fill text-center"><i class="bi bi-clipboard2-data me-2"></i>PM CHECK SHEET SUMMARY</h5>
+    <a href="/PMCheckSheet/CheckSheetEntry" class="btn btn-primary btn-sm" style="white-space:nowrap">
+        <i class="bi bi-plus-lg me-1"></i>New Check Sheet
+    </a>
+</div>
+
+<div class="container-fluid px-3 py-3">
+
+    <!-- Filter -->
+    <div class="filter-card">
+        <div class="row g-2 align-items-end justify-content-center">
+            <div class="col-6 col-md-2">
+                <label class="form-label mb-1" style="font-size:12px">From Date <span class="text-danger">*</span></label>
+                <input type="date" id="filterFromDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label mb-1" style="font-size:12px">To Date <span class="text-danger">*</span></label>
+                <input type="date" id="filterToDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label mb-1" style="font-size:12px">Department</label>
+                <select id="filterDept" class="form-select form-select-sm">
+                    <option value="">All Departments</option>
+                    <option value="FM">Forming (FM)</option>
+                    <option value="TP">Tapping (TP)</option>
+                    <option value="FI">Final Inspection (FI)</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label mb-1" style="font-size:12px">Machine</label>
+                <select id="filterMachine" class="form-select form-select-sm" disabled>
+                    <option value="">-- Select Department First --</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="button" class="btn btn-primary btn-sm flex-fill" id="applyFiltersBtn" onclick="applyFilters()">
+                    <i class="bi bi-search me-1"></i>Apply Filters
+                </button>
+                <button type="button" class="btn btn-success btn-sm" onclick="exportExcel()" title="Export to Excel">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Export
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearFilters()" title="Clear filters">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <button type="button" class="nav-link active" id="tabPending" onclick="setTab('pending')">
+                <i class="bi bi-clock-history me-1"></i>Pending
+                <span class="badge bg-warning text-dark ms-1" id="pendingBadge">0</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button type="button" class="nav-link" id="tabApproved" onclick="setTab('approved')">
+                <i class="bi bi-patch-check me-1"></i>Checked
+                <span class="badge bg-success ms-1" id="approvedBadge">0</span>
+            </button>
+        </li>
+    </ul>
+
+    <!-- Pending table -->
+    <div id="pendingTableWrapper">
+        <datatable-server id="pendingTable"
+                          api-url="/api/pmchecksheet/datatable"
+                          api-params='{"tab":"pending"}'
+                          columns="#:check_sheet_id, Date/Time:check_sheet_datetime, Dept:dept, Machine, Inspector, Abnormal:ng_count, Actions"
+                          row-template="renderPendingRow"
+                          page-size="20"
+                          enable-search="false">
+        </datatable-server>
+    </div>
+
+    <!-- Approved table -->
+    <div id="approvedTableWrapper" style="display:none">
+        <datatable-server id="approvedTable"
+                          api-url="/api/pmchecksheet/datatable"
+                          api-params='{"tab":"approved"}'
+                          columns="#:check_sheet_id, Date/Time:check_sheet_datetime, Dept:dept, Machine, Inspector, Abnormal:ng_count, Status:check_sheet_status, Approved By, Actions"
+                          row-template="renderApprovedRow"
+                          page-size="20"
+                          enable-search="false">
+        </datatable-server>
+    </div>
+</div>
+
+<!-- Detail / Approve Modal -->
+<div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#032737;color:#fff">
+                <h5 class="modal-title"><i class="bi bi-clipboard-check me-2"></i>Check Sheet <span id="detailModalId"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="detailModalLoading" class="text-center py-4">
+                    <span class="spinner-border text-primary me-2"></span>Loading...
+                </div>
+                <div id="detailModalContent" style="display:none">
+                    <div style="background:#f8f9fa;border-radius:8px;overflow:hidden;margin-bottom:14px;border:1px solid #e9ecef;">
+                        <div style="background:#032737;color:#fff;padding:7px 12px;font-size:12px;font-weight:600;letter-spacing:.4px">
+                            <i class="bi bi-info-circle me-1"></i>RECORD INFO
+                        </div>
+                        <table class="table table-sm table-borderless mb-0" style="text-align:left">
+                            <tr style="background:#fff"><td style="width:32%;color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Date/Time</td><td id="mdDate" style="font-size:13px;font-weight:700;padding:7px 12px"></td></tr>
+                            <tr style="background:#f8f9fa"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Department</td><td id="mdDept" style="font-size:13px;font-weight:700;padding:7px 12px"></td></tr>
+                            <tr style="background:#fff"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Machine</td><td id="mdMachine" style="font-size:13px;font-weight:700;padding:7px 12px"></td></tr>
+                            <tr style="background:#f8f9fa"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Inspector</td><td id="mdInspector" style="font-size:13px;font-weight:700;padding:7px 12px"></td></tr>
+                            <tr style="background:#fff"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Approved By</td><td id="mdApprovedBy" style="font-size:13px;font-weight:700;padding:7px 12px"></td></tr>
+                            <tr style="background:#f8f9fa"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Remark</td><td id="mdRemark" style="font-size:13px;font-weight:700;padding:7px 12px"></td></tr>
+                        </table>
+                    </div>
+                    <div style="background:#032737;color:#fff;padding:7px 12px;font-size:12px;font-weight:600;letter-spacing:.4px;border-radius:8px 8px 0 0">
+                        <i class="bi bi-ui-checks me-1"></i>CHECK ITEMS
+                    </div>
+                    <div style="border:1px solid #e9ecef;border-top:none;border-radius:0 0 8px 8px;padding:10px">
+                        <div id="mdLegend"></div>
+                        <div id="mdItems"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-danger fw-bold" id="rejectConfirmBtn" style="display:none" onclick="approveModalConfirm(false)">
+                    <i class="bi bi-x-lg me-1"></i>Reject
+                </button>
+                <button type="button" class="btn btn-success fw-bold" id="approveConfirmBtn" style="display:none" onclick="approveModalConfirm(true)">
+                    <i class="bi bi-check-lg me-1"></i>Approve
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+// Only Leader/Supervisor/Manager (PMCheckSheetChecker role, via PMCheckSheet.Approve permission)
+// may check/approve sheets. Server-set flag — Approve/Reject buttons are hidden for everyone else.
+const CAN_CHECK = @((ViewData["isPMChecker"] as bool? ?? false).ToString().ToLower());
+
+// ──────────────────────────────────────────────────────────────────────
+// No-fetch-on-load gate (page-level only — does NOT touch the shared lib).
+// The shared <datatable-server> lib auto-calls its API once on page load.
+// The datatable API must fire only when "Apply Filters" is pressed, not on
+// page load (same rule as DummySummary). Since we must not edit the central
+// lib, we wrap fetch() here and block calls to the datatable API until
+// init() finishes (PMCheckSheetDatatableGate.open()). All other endpoints
+// (results, tab-counts, detail) pass through untouched.
+// กันไม่ให้ตารางยิง API ตอนเปิดหน้า โดยไม่ไปแก้ไฟล์ lib กลาง
+// ──────────────────────────────────────────────────────────────────────
+(function () {
+    const realFetch = window.fetch.bind(window);
+    let opened = false;
+    window.PMCheckSheetDatatableGate = { open() { opened = true; } };
+    window.fetch = function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (!opened && url.indexOf('/api/pmchecksheet/datatable') !== -1) {
+            // Suppress the lib's automatic on-load fetch — return an empty result set.
+            return Promise.resolve(new Response(
+                JSON.stringify({ success: true, data: [], totalCount: 0, totalPages: 0, page: 1, pageSize: 20 }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } }
+            ));
+        }
+        return realFetch(input, init);
+    };
+})();
+
+function renderPendingRow(r) {
+    const esc = PMCheckSheetSummary.util.esc;
+    return `
+        <td>${r.check_sheet_id}</td>
+        <td>${esc(r.check_sheet_datetime)}</td>
+        <td>${esc(r.dept)}</td>
+        <td>${esc(r.machine)}</td>
+        <td>${esc(r.inspector_name)}</td>
+        <td>${r.ng_count > 0 ? `<span class="badge bg-danger">${r.ng_count}</span>` : '<span class="badge bg-success">0</span>'}</td>
+        <td>
+            <button type="button" class="btn btn-warning action-btn" title="Review / Approve" onclick="openDetailModal(${r.check_sheet_id})"><i class="bi bi-clipboard-check"></i></button>
+            <a href="/PMCheckSheet/CheckSheetEntry?id=${r.check_sheet_id}" class="btn btn-primary action-btn ms-1" title="Edit"><i class="bi bi-pencil-square"></i></a>
+            <button type="button" class="btn btn-danger action-btn ms-1" title="Delete" data-machine="${esc(r.machine)}" onclick="deleteCheckSheet(${r.check_sheet_id}, this)"><i class="bi bi-trash"></i></button>
+        </td>`;
+}
+
+function renderApprovedRow(r) {
+    const esc = PMCheckSheetSummary.util.esc;
+    return `
+        <td>${r.check_sheet_id}</td>
+        <td>${esc(r.check_sheet_datetime)}</td>
+        <td>${esc(r.dept)}</td>
+        <td>${esc(r.machine)}</td>
+        <td>${esc(r.inspector_name)}</td>
+        <td>${r.ng_count > 0 ? `<span class="badge bg-danger">${r.ng_count}</span>` : '<span class="badge bg-success">0</span>'}</td>
+        <td>${r.status === 'approved' ? '<span class="badge bg-success">Approved</span>' : '<span class="badge bg-danger">Rejected</span>'}</td>
+        <td>${esc(r.approved_by_name ?? '-')}</td>
+        <td><button type="button" class="btn btn-info action-btn text-white" title="View" onclick="openDetailModal(${r.check_sheet_id})"><i class="bi bi-eye-fill"></i></button></td>`;
+}
+
+function setTab(tab) { PMCheckSheetSummary.actions.setTab(tab); }
+function applyFilters() { PMCheckSheetSummary.actions.applyFilters(); }
+function exportExcel() { PMCheckSheetSummary.actions.exportExcel(); }
+function clearFilters() { PMCheckSheetSummary.actions.clearFilters(); }
+function openDetailModal(id) { PMCheckSheetSummary.detail.open(id); }
+function approveModalConfirm(approved) { PMCheckSheetSummary.detail.approve(approved); }
+function deleteCheckSheet(id, btn) { PMCheckSheetSummary.actions.deleteCheckSheet(id, btn); }
+
+const PMCheckSheetSummary = {
+    state: {
+        tab: 'pending',
+        viewingId: null,
+        applied: false,
+        results: []        // [{symbol, name, can_produce}] — for the modal legend + badge colors
+    },
+
+    util: {
+        esc(s) {
+            return (s ?? '').toString().replace(/[&<>"]/g, c =>
+                ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        },
+        token() {
+            return document.querySelector('input[name=__RequestVerificationToken]').value;
+        },
+        saveFilters() {
+            sessionStorage.setItem('pmCheckSheetSummaryFilters', JSON.stringify({
+                tab: PMCheckSheetSummary.state.tab,
+                fromDate: document.getElementById('filterFromDate').value,
+                toDate: document.getElementById('filterToDate').value,
+                dept: document.getElementById('filterDept').value,
+                machineId: document.getElementById('filterMachine').value,
+                applied: PMCheckSheetSummary.state.applied
+            }));
+        },
+        // Unlike DummySummary's SearchPicker, the Machine dropdown is populated from the server
+        // per department, so restoring must re-fetch the machine list before re-selecting.
+        async loadFilters() {
+            try {
+                const raw = sessionStorage.getItem('pmCheckSheetSummaryFilters');
+                if (!raw) return;
+                const f = JSON.parse(raw);
+                if (f.tab) PMCheckSheetSummary.state.tab = f.tab;
+                if (f.fromDate) document.getElementById('filterFromDate').value = f.fromDate;
+                if (f.toDate) document.getElementById('filterToDate').value = f.toDate;
+                if (f.dept) {
+                    document.getElementById('filterDept').value = f.dept;
+                    await PMCheckSheetSummary.actions.onDeptChange();
+                    if (f.machineId) document.getElementById('filterMachine').value = f.machineId;
+                }
+                PMCheckSheetSummary.state.applied = !!f.applied;
+            } catch {}
+        },
+        // Handles both stored path formats: reference images are relative to D:\S1_Images with
+        // backslashes (PMCheckSheetImages\Reference\...), inspection photos already start with
+        // "Images/" — normalize both to a /Images/... URL with Thai filenames encoded.
+        imgUrl(path) {
+            let p = (path ?? '').replace(/\\/g, '/').replace(/^\//, '');
+            if (p.startsWith('Images/')) p = p.substring('Images/'.length);
+            return '/Images/' + encodeURI(p);
+        },
+        resultClass(symbol) {
+            if (symbol === 'P') return 'result-P';
+            // Prefer the master data's can_produce flag; hardcoded symbols are only the
+            // fallback for when the results list hasn't loaded yet.
+            const r = PMCheckSheetSummary.state.results.find(x => x.symbol === symbol);
+            if (r) return r.can_produce === false ? 'result-bad' : 'result-other';
+            if (symbol === '*' || symbol === 'Mc.Stop') return 'result-bad';
+            return 'result-other';
+        },
+        clearTableDisplay(tableId) {
+            const tbody = document.getElementById(tableId + '-body');
+            const cards = document.getElementById(tableId + '-cards');
+            if (tbody) tbody.innerHTML = '';
+            if (cards) cards.innerHTML = '';
+        },
+        // Mobile card-view fix (same as DummySummary): the shared <datatable-server> lib skips
+        // card rendering when a query returns 0 rows, so the previous filter's card stays on
+        // screen on phones (table/info/badge update correctly, only the card list goes stale).
+        // แก้บั๊กมือถือ: filter แล้วไม่เจอข้อมูล lib ไม่ล้าง card เก่า เลยล้างเองตรงนี้
+        clearStaleCards(tableId) {
+            const tbody = document.getElementById(tableId + '-body');
+            const cards = document.getElementById(tableId + '-cards');
+            if (!tbody || !cards) return;
+            // lib renders a colspan=100 placeholder row for the empty / error state
+            if (tbody.querySelector('td[colspan="100"]')) {
+                cards.innerHTML = '<div class="text-center py-4 text-muted">No records found</div>';
+            }
+        },
+        // Keep the left sidebar's PM Check Sheet badge (the GLOBAL pending count, rendered
+        // server-side at page load) in sync after create/approve/reject/delete, so it no longer
+        // goes stale until a full page reload. Only touches the shared layout's DOM — page-side.
+        // อัปเดตเลขแจ้งเตือนที่เมนูซ้ายเอง ไม่ต้องรีเฟรชหน้า (ไม่ได้แก้ไฟล์ layout กลาง)
+        updateSidebarBadge(count) {
+            // The badge is permission-gated (PMCheckSheet.Approve) server-side; never create it
+            // client-side for non-checkers.
+            if (!CAN_CHECK) return;
+            const link = document.querySelector('a[href$="/PMCheckSheet/CheckSheetSummary"]');
+            if (!link) return;
+            const apply = (scope, beforeEl) => {
+                if (!scope) return;
+                let badge = scope.querySelector('span.badge.text-bg-danger');
+                if (count > 0) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'badge text-bg-danger px-2';
+                        scope.insertBefore(badge, beforeEl || null);
+                    }
+                    badge.textContent = count;
+                } else if (badge) {
+                    badge.remove();
+                }
+            };
+            // Summary item badge (inside the menu-item link)
+            apply(link.querySelector('span.ps-2'), null);
+            // PM Check Sheet module header badge (same module wrapper); insert before the chevron if created
+            const moduleSpan = link.closest('ul.components')?.querySelector('li.dd-btn span.ps-2');
+            apply(moduleSpan, moduleSpan?.querySelector('i.bi-chevron-down'));
+        }
+    },
+
+    actions: {
+        setTab(tab, reload = true) {
+            PMCheckSheetSummary.state.tab = tab;
+            document.getElementById('tabPending').className = 'nav-link' + (tab === 'pending' ? ' active' : '');
+            document.getElementById('tabApproved').className = 'nav-link' + (tab === 'approved' ? ' active' : '');
+            document.getElementById('pendingTableWrapper').style.display = tab === 'pending' ? '' : 'none';
+            document.getElementById('approvedTableWrapper').style.display = tab === 'approved' ? '' : 'none';
+            PMCheckSheetSummary.util.saveFilters();
+            if (reload && PMCheckSheetSummary.state.applied) {
+                const btn = document.getElementById('applyFiltersBtn');
+                if (btn) btnLoad.start(btn);
+                if (tab === 'pending') pendingTable_reload(PMCheckSheetSummary.actions.filterParams('pending'));
+                else approvedTable_reload(PMCheckSheetSummary.actions.filterParams('approved'));
+            }
+        },
+
+        filterParams(tab) {
+            const params = { tab };
+            const fromDate = document.getElementById('filterFromDate').value;
+            const toDate = document.getElementById('filterToDate').value;
+            const dept = document.getElementById('filterDept').value;
+            const machineId = document.getElementById('filterMachine').value;
+            if (fromDate) params.fromDate = fromDate;
+            if (toDate) params.toDate = toDate;
+            if (dept) params.dept = dept;
+            if (machineId) params.workCenterId = parseInt(machineId);
+            return params;
+        },
+
+        validateDates() {
+            const from = document.getElementById('filterFromDate').value;
+            const to = document.getElementById('filterToDate').value;
+            if (!from || !to) {
+                Swal.fire({ icon: 'warning', title: 'Date Required', text: 'Please select both From Date and To Date before applying or exporting.' });
+                return false;
+            }
+            return true;
+        },
+
+        applyFilters() {
+            if (!PMCheckSheetSummary.actions.validateDates()) return;
+            const btn = document.getElementById('applyFiltersBtn');
+            btnLoad.start(btn);
+            PMCheckSheetSummary.state.applied = true;
+            PMCheckSheetSummary.util.saveFilters();
+            if (PMCheckSheetSummary.state.tab === 'pending') pendingTable_reload(PMCheckSheetSummary.actions.filterParams('pending'));
+            else approvedTable_reload(PMCheckSheetSummary.actions.filterParams('approved'));
+            PMCheckSheetSummary.actions.fetchTabCounts();
+        },
+
+        clearFilters() {
+            document.getElementById('filterFromDate').value = '';
+            document.getElementById('filterToDate').value = '';
+            document.getElementById('filterDept').value = '';
+            document.getElementById('filterMachine').innerHTML = '<option value="">-- Select Department First --</option>';
+            document.getElementById('filterMachine').disabled = true;
+            PMCheckSheetSummary.state.applied = false;
+            sessionStorage.removeItem('pmCheckSheetSummaryFilters');
+            PMCheckSheetSummary.util.clearTableDisplay('pendingTable');
+            PMCheckSheetSummary.util.clearTableDisplay('approvedTable');
+            document.getElementById('pendingBadge').textContent = '0';
+            document.getElementById('approvedBadge').textContent = '0';
+        },
+
+        async onDeptChange() {
+            const dept = document.getElementById('filterDept').value;
+            const machineSelect = document.getElementById('filterMachine');
+            if (!dept) {
+                machineSelect.innerHTML = '<option value="">-- Select Department First --</option>';
+                machineSelect.disabled = true;
+                return;
+            }
+            machineSelect.disabled = true;
+            machineSelect.innerHTML = '<option value="">Loading...</option>';
+            const resp = await fetch('/api/pmchecksheet/machines?dept=' + encodeURIComponent(dept));
+            const result = await resp.json();
+            const machines = result.success ? result.data : [];
+            machineSelect.innerHTML = '<option value="">All Machines</option>' +
+                machines.map(m => `<option value="${m.id}">${PMCheckSheetSummary.util.esc(m.name)}</option>`).join('');
+            machineSelect.disabled = false;
+        },
+
+        async deleteCheckSheet(id, btn) {
+            const machine = btn?.dataset.machine || '';
+            const confirm = await Swal.fire({
+                icon: 'warning',
+                title: 'Delete Check Sheet?',
+                text: `Check sheet #${id}${machine ? ' (' + machine + ')' : ''} and its photos will be deleted permanently.`,
+                showCancelButton: true,
+                confirmButtonText: 'Delete',
+                confirmButtonColor: '#dc3545',
+                cancelButtonText: 'Cancel'
+            });
+            if (!confirm.isConfirmed) return;
+
+            const form = new FormData();
+            form.append('__RequestVerificationToken', PMCheckSheetSummary.util.token());
+            form.append('id', id);
+            try {
+                const resp = await fetch('/PMCheckSheet/DeleteCheckSheet', { method: 'POST', body: form });
+                const data = await resp.json();
+                if (data.success) {
+                    Swal.fire({ icon: 'success', title: 'Deleted', text: data.message, timer: 1500, showConfirmButton: false });
+                    pendingTable_reload(PMCheckSheetSummary.actions.filterParams('pending'));
+                    PMCheckSheetSummary.actions.fetchTabCounts();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'An error occurred.' });
+                }
+            } catch {
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Could not submit — please check your connection and try again.' });
+            }
+        },
+
+        // Called on page load too (not just Apply), but with updateTabs=false there: the tab
+        // numbers stay 0 until records are shown (Apply Filters), like DummySummary — only
+        // the sidebar's red global-pending badge refreshes on load.
+        async fetchTabCounts(updateTabs = true) {
+            const fromDate = document.getElementById('filterFromDate').value;
+            const toDate = document.getElementById('filterToDate').value;
+            const dept = document.getElementById('filterDept').value;
+            const machineId = document.getElementById('filterMachine').value;
+            const params = new URLSearchParams();
+            if (fromDate) params.set('fromDate', fromDate);
+            if (toDate) params.set('toDate', toDate);
+            if (dept) params.set('dept', dept);
+            if (machineId) params.set('workCenterId', machineId);
+            try {
+                const resp = await fetch('/api/pmchecksheet/tab-counts?' + params.toString());
+                const data = await resp.json();
+                if (updateTabs) {
+                    document.getElementById('pendingBadge').textContent = data.pending ?? 0;
+                    document.getElementById('approvedBadge').textContent = data.approved ?? 0;
+                }
+                PMCheckSheetSummary.util.updateSidebarBadge(data.globalPending ?? 0);
+            } catch {}
+        },
+
+        exportExcel() {
+            if (!PMCheckSheetSummary.actions.validateDates()) return;
+            const fromDate = document.getElementById('filterFromDate').value;
+            const toDate = document.getElementById('filterToDate').value;
+            const dept = document.getElementById('filterDept').value;
+            const machineId = document.getElementById('filterMachine').value;
+            const params = new URLSearchParams();
+            if (fromDate) params.set('fromDate', fromDate);
+            if (toDate) params.set('toDate', toDate);
+            if (dept) params.set('dept', dept);
+            if (machineId) params.set('workCenterId', machineId);
+            window.location.href = '/PMCheckSheet/ExportCheckSheet?' + params.toString();
+        }
+    },
+
+    detail: {
+        _modal: null,
+
+        // Symbol legend at the top of CHECK ITEMS — explains what each result symbol means,
+        // color-coded the same as the entry page's buttons (from the check-results master).
+        renderLegend() {
+            const results = PMCheckSheetSummary.state.results;
+            if (!results.length) { document.getElementById('mdLegend').innerHTML = ''; return; }
+            const entries = results.map(r => `
+                <span class="legend-entry">
+                    <span class="result-badge ${PMCheckSheetSummary.util.resultClass(r.symbol)}">${PMCheckSheetSummary.util.esc(r.symbol)}</span>
+                    ${PMCheckSheetSummary.util.esc(r.name || '')}${r.can_produce === false ? ' (ผลิตต่อไม่ได้)' : ''}
+                </span>`).join('');
+            document.getElementById('mdLegend').innerHTML = `
+                <div class="legend-box">
+                    <span class="legend-title"><i class="bi bi-info-circle me-1"></i>ความหมายของสัญลักษณ์ (Result Symbols)</span>
+                    ${entries}
+                </div>`;
+        },
+
+        async open(id) {
+            PMCheckSheetSummary.state.viewingId = id;
+            document.getElementById('detailModalId').textContent = `#${id}`;
+            document.getElementById('detailModalLoading').style.display = 'block';
+            document.getElementById('detailModalContent').style.display = 'none';
+            document.getElementById('approveConfirmBtn').style.display = 'none';
+            document.getElementById('rejectConfirmBtn').style.display = 'none';
+
+            PMCheckSheetSummary.detail._modal = new bootstrap.Modal(document.getElementById('detailModal'));
+            PMCheckSheetSummary.detail._modal.show();
+
+            try {
+                const resp = await fetch(`/api/pmchecksheet/detail/${id}`);
+                const d = await resp.json();
+
+                if (d.check_sheet_datetime) {
+                    const dt = new Date(d.check_sheet_datetime);
+                    const pad = n => String(n).padStart(2, '0');
+                    document.getElementById('mdDate').textContent = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+                } else {
+                    document.getElementById('mdDate').textContent = '-';
+                }
+                document.getElementById('mdDept').textContent = d.dept || '-';
+                document.getElementById('mdMachine').textContent = d.machine || '-';
+                document.getElementById('mdInspector').textContent = d.inspector_name || '-';
+                document.getElementById('mdApprovedBy').textContent = d.approved_by_name || '-';
+                document.getElementById('mdRemark').textContent = d.remark || '-';
+
+                PMCheckSheetSummary.detail.renderLegend();
+
+                const itemsHtml = (d.items || []).map(item => {
+                    const refImgs = (item.reference_images || []).map(p => {
+                        const url = PMCheckSheetSummary.util.imgUrl(p);
+                        return `<img class="ref-img-sm" src="${url}" onclick="window.open('${url}','_blank')">`;
+                    }).join('');
+                    const photoUrl = item.image ? PMCheckSheetSummary.util.imgUrl(item.image) : null;
+                    return `
+                    <div class="detail-item-card">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div style="font-size:13px;font-weight:600">${item.check_item_no != null ? item.check_item_no + '. ' : ''}${PMCheckSheetSummary.util.esc(item.check_item_name)}</div>
+                            <span class="result-badge ${PMCheckSheetSummary.util.resultClass(item.result)}">${PMCheckSheetSummary.util.esc(item.result || '-')}</span>
+                        </div>
+                        ${item.check_item_standard ? `<div style="font-size:12px;color:#6c757d">${PMCheckSheetSummary.util.esc(item.check_item_standard)}</div>` : ''}
+                        ${refImgs ? `
+                        <div class="mt-2">
+                            <div class="photo-label"><i class="bi bi-images me-1"></i>รูปตัวอย่าง (Example)</div>
+                            ${refImgs}
+                        </div>` : ''}
+                        ${photoUrl ? `
+                        <div class="mt-2">
+                            <div class="photo-label photo-label-inspection"><i class="bi bi-camera-fill me-1"></i>รูปที่ผู้ตรวจถ่ายจริง (Inspection Photo)</div>
+                            <img class="inspection-img" src="${photoUrl}" onclick="window.open('${photoUrl}','_blank')">
+                        </div>` : ''}
+                        ${item.remark ? `<div style="font-size:12px;color:#495057;margin-top:4px"><i class="bi bi-chat-left-text me-1"></i>${PMCheckSheetSummary.util.esc(item.remark)}</div>` : ''}
+                    </div>`;
+                }).join('');
+                document.getElementById('mdItems').innerHTML = itemsHtml || '<span class="text-muted">No items</span>';
+
+                if (d.status === 'pending' && CAN_CHECK) {
+                    document.getElementById('approveConfirmBtn').style.display = 'inline-block';
+                    document.getElementById('rejectConfirmBtn').style.display = 'inline-block';
+                }
+
+                document.getElementById('detailModalLoading').style.display = 'none';
+                document.getElementById('detailModalContent').style.display = 'block';
+            } catch {
+                document.getElementById('detailModalLoading').innerHTML = '<span class="text-danger">Error loading record</span>';
+            }
+        },
+
+        async approve(approved) {
+            const id = PMCheckSheetSummary.state.viewingId;
+            const btn = document.getElementById(approved ? 'approveConfirmBtn' : 'rejectConfirmBtn');
+            btnLoad.start(btn);
+            const form = new FormData();
+            form.append('__RequestVerificationToken', PMCheckSheetSummary.util.token());
+            form.append('id', id);
+            form.append('approved', approved);
+            try {
+                const resp = await fetch('/PMCheckSheet/ApproveCheckSheet', { method: 'POST', body: form });
+                const data = await resp.json();
+                PMCheckSheetSummary.detail._modal?.hide();
+                if (data.success) {
+                    Swal.fire({ icon: 'success', title: approved ? 'Approved' : 'Rejected', text: data.message, timer: 1500, showConfirmButton: false });
+                    pendingTable_reload(PMCheckSheetSummary.actions.filterParams('pending'));
+                    approvedTable_reload(PMCheckSheetSummary.actions.filterParams('approved'));
+                    PMCheckSheetSummary.actions.fetchTabCounts();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'An error occurred.' });
+                }
+            } catch {
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Could not submit — please check your connection and try again.' });
+            } finally {
+                btnLoad.stop(btn);
+            }
+        }
+    },
+
+    async init() {
+        const applyBtn = document.getElementById('applyFiltersBtn');
+        window.pendingTable_onComplete = () => { btnLoad.stop(applyBtn); PMCheckSheetSummary.util.clearStaleCards('pendingTable'); };
+        window.approvedTable_onComplete = () => { btnLoad.stop(applyBtn); PMCheckSheetSummary.util.clearStaleCards('approvedTable'); };
+
+        const fromEl = document.getElementById('filterFromDate');
+        const toEl = document.getElementById('filterToDate');
+        fromEl.addEventListener('change', () => {
+            toEl.min = fromEl.value;
+            if (toEl.value && fromEl.value && toEl.value < fromEl.value) toEl.value = fromEl.value;
+        });
+        toEl.addEventListener('change', () => {
+            fromEl.max = toEl.value;
+            if (fromEl.value && toEl.value && fromEl.value > toEl.value) fromEl.value = toEl.value;
+        });
+
+        document.getElementById('filterDept').addEventListener('change', () => PMCheckSheetSummary.actions.onDeptChange());
+
+        // Restore whatever the user last left this session (like DummySummary). First-ever
+        // visit has empty sessionStorage, so the page stays blank until Apply Filters.
+        await PMCheckSheetSummary.util.loadFilters();
+        PMCheckSheetSummary.actions.setTab(PMCheckSheetSummary.state.tab, false);
+        // Initial auto-loads are done & suppressed — allow real datatable calls now.
+        // (Records still don't load until the user presses Apply Filters.)
+        window.PMCheckSheetDatatableGate.open();
+
+        // Load the result-symbol master for the modal legend/badge colors, then refresh only
+        // the red sidebar badge (updateTabs=false) — tab numbers stay 0 until Apply Filters,
+        // matching DummySummary's "nothing shows until you apply" behavior.
+        fetch('/api/pmchecksheet/results')
+            .then(r => r.json())
+            .then(results => { PMCheckSheetSummary.state.results = results || []; })
+            .catch(() => {});
+        PMCheckSheetSummary.actions.fetchTabCounts(false);
+
+        // If filters were already applied earlier this session, restore the DATA too
+        // (covers coming back from Edit or from View on the Checked tab).
+        const fromVal = document.getElementById('filterFromDate').value;
+        const toVal = document.getElementById('filterToDate').value;
+        if (PMCheckSheetSummary.state.applied && fromVal && toVal) PMCheckSheetSummary.actions.applyFilters();
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => PMCheckSheetSummary.init());
+</script>
+}

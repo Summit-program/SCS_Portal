@@ -493,12 +493,12 @@ const DummySummary = {
             DummySummary.approve._modal.show();
 
             try {
-                const [resp, reasonResp] = await Promise.all([
+                const [resp, cameraResp] = await Promise.all([
                     fetch(`/api/dummy/record/${id}`),
-                    fetch('/api/dummy/reason-cams')
+                    fetch('/api/dummy/cameras')
                 ]);
                 const d = await resp.json();
-                const allReasons = await reasonResp.json();
+                const allCameras = await cameraResp.json();
 
                 if (d.tracking_date) {
                     const dt = new Date(d.tracking_date);
@@ -516,18 +516,17 @@ const DummySummary = {
                 document.getElementById('mdOperator').textContent = d.operator_name || '-';
                 document.getElementById('mdRemark').textContent = d.remark || '-';
 
-                const camMap = [
-                    { name: 'CCD1', img: d.image1 },
-                    { name: 'CCD3', img: d.image2 },
-                    { name: 'CCD4', img: d.image3 },
-                    { name: 'CCD5', img: d.image4 },
-                    { name: 'CCD7', img: d.image5 },
-                    { name: 'CCD8', img: d.image6 },
-                ];
+                // Camera names come from MasDummyCamera (slot → image1-6). Inactive cameras stay
+                // in the list so photos saved before a camera was removed keep the right label.
+                const camMap = allCameras.map(c => ({ name: c.name, img: d[`image${c.image_slot}`] }));
+                // Reasons come from the camera feed, which includes inactive ones — a reason
+                // deactivated after this record was saved still shows here.
                 const reasonGroups = {};
-                allReasons.filter(r => d.reason_cam_ids.includes(r.reason_cam_id)).forEach(r => {
-                    if (!reasonGroups[r.reason_cam_name]) reasonGroups[r.reason_cam_name] = [];
-                    reasonGroups[r.reason_cam_name].push(r.reason_cam_desc);
+                allCameras.forEach(c => {
+                    const ticked = c.reasons
+                        .filter(r => d.reason_cam_ids.includes(r.reason_cam_id))
+                        .map(r => r.reason_cam_desc);
+                    if (ticked.length) reasonGroups[c.name] = ticked;
                 });
                 const visibleCams = camMap.filter(c => c.img || reasonGroups[c.name]);
                 const cardsEl = document.getElementById('mdCamCards');

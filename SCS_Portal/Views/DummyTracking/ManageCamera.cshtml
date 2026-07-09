@@ -1,0 +1,364 @@
+@model SCS_Portal.Services.DummyTracking.ManageCameraPageModel
+@{
+    ViewData["Title"] = "Manage Camera";
+    var excludeSet = Model.excludes.Select(e => (e.work_center_id, e.camera_id)).ToHashSet();
+    var activeCameras = Model.cameras.Where(c => c.isactive).ToList();
+}
+@Html.AntiForgeryToken()
+
+<style>
+    .cam-manage-card { border:1px solid #dee2e6; border-radius:10px; padding:14px; margin-bottom:12px; background:#fff; }
+    .cam-manage-title { font-size:15px; font-weight:600; color:#0d6efd; }
+    .reason-row { display:flex; align-items:center; gap:8px; padding:4px 0; font-size:13px; border-bottom:1px dashed #eee; }
+    .reason-row:last-child { border-bottom:none; }
+    .machine-grid th, .machine-grid td { text-align:center; vertical-align:middle; font-size:13px; }
+    .machine-grid td:first-child, .machine-grid th:first-child { text-align:left; font-weight:600; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Camera</h4>
+    @* All 6 photo slots (image1-6) taken → adding is impossible, so hide the button.
+       It reappears automatically if a camera is ever hard-deleted and frees a slot. *@
+    @if (Model.cameras.Count < 6)
+    {
+        <button type="button" class="btn btn-primary" id="addCameraBtn">
+            <i class="bi bi-plus-circle me-1"></i> เพิ่มกล้อง
+        </button>
+    }
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabCameras" type="button">
+        <i class="bi bi-camera me-1"></i>Cameras &amp; NG Reasons</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMachines" type="button">
+        <i class="bi bi-gear-wide-connected me-1"></i>Machine Cameras</button></li>
+</ul>
+
+<div class="tab-content">
+    <!-- Tab 1: cameras + reasons -->
+    <div class="tab-pane fade show active" id="tabCameras">
+        @foreach (var cam in Model.cameras)
+        {
+            var camInUse = cam.photo_in_use || cam.reasons.Any(r => r.in_use);
+            <div class="cam-manage-card">
+                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                    <div>
+                        <span class="cam-manage-title"><i class="bi bi-camera-fill me-1"></i>@cam.name</span>
+                        <span class="badge bg-light text-dark border ms-2">Photo slot @cam.image_slot</span>
+                        @if (cam.isactive)
+                        {
+                            <span class="badge bg-success ms-1">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary ms-1">Inactive</span>
+                        }
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline-primary edit-camera-btn"
+                                data-id="@cam.camera_id" data-name="@cam.name"
+                                data-sort="@cam.sort_order" data-active="@(cam.isactive ? "1" : "0")">
+                            <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger delete-camera-btn"
+                                data-id="@cam.camera_id" data-name="@cam.name" data-inuse="@(camInUse ? "1" : "0")">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="ps-1">
+                    @if (cam.reasons.Count == 0)
+                    {
+                        <div class="text-muted" style="font-size:13px">ยังไม่มี NG reason</div>
+                    }
+                    @foreach (var r in cam.reasons)
+                    {
+                        <div class="reason-row">
+                            <span class="flex-grow-1 @(r.reason_cam_isactive ? "" : "text-muted text-decoration-line-through")">@r.reason_cam_desc</span>
+                            @if (!r.reason_cam_isactive)
+                            {
+                                <span class="badge bg-secondary">Inactive</span>
+                            }
+                            <button class="border-0 bg-transparent p-0 edit-reason-btn"
+                                    data-id="@r.reason_cam_id" data-desc="@r.reason_cam_desc"
+                                    data-active="@(r.reason_cam_isactive ? "1" : "0")">
+                                <i class="bi bi-pencil-square text-primary"></i>
+                            </button>
+                            <button class="border-0 bg-transparent p-0 delete-reason-btn"
+                                    data-id="@r.reason_cam_id" data-desc="@r.reason_cam_desc" data-inuse="@(r.in_use ? "1" : "0")">
+                                <i class="bi bi-trash text-danger"></i>
+                            </button>
+                        </div>
+                    }
+                    <button class="btn btn-sm btn-outline-secondary mt-2 add-reason-btn" data-id="@cam.camera_id" data-name="@cam.name">
+                        <i class="bi bi-plus"></i> เพิ่ม NG Reason
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Tab 2: machine-camera grid -->
+    <div class="tab-pane fade" id="tabMachines">
+        <p class="text-muted" style="font-size:13px">
+            ติ๊ก = เครื่องนี้มีกล้องตัวนี้ (บันทึกทันทีที่กด) — เครื่องใหม่/กล้องใหม่จะถูกติ๊กให้อัตโนมัติ
+        </p>
+        <div class="table-responsive">
+            <table class="table table-bordered machine-grid bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th>Machine</th>
+                        @foreach (var cam in activeCameras)
+                        {
+                            <th>@cam.name</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.machines)
+                    {
+                        <tr>
+                            <td>@m.name</td>
+                            @foreach (var cam in activeCameras)
+                            {
+                                <td>
+                                    <input type="checkbox" class="form-check-input machine-cam-check"
+                                           data-wc="@m.id" data-cam="@cam.camera_id"
+                                           @(excludeSet.Contains((m.id, cam.camera_id)) ? "" : "checked")>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const ManageCamera = {
+        data: {
+            urls: {
+                createCamera: '@Url.Action("CreateCamera", "DummyTracking")',
+                updateCamera: '@Url.Action("UpdateCamera", "DummyTracking")',
+                deleteCamera: '@Url.Action("DeleteCamera", "DummyTracking")',
+                createReason: '@Url.Action("CreateCamReason", "DummyTracking")',
+                updateReason: '@Url.Action("UpdateCamReason", "DummyTracking")',
+                deleteReason: '@Url.Action("DeleteCamReason", "DummyTracking")',
+                toggle:       '@Url.Action("ToggleMachineCamera", "DummyTracking")'
+            }
+        },
+
+        util: {
+            esc(s) {
+                return String(s ?? '').replace(/[&<>"']/g, c =>
+                    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            },
+            token() {
+                return document.querySelector('input[name=__RequestVerificationToken]').value;
+            },
+            async post(url, fields) {
+                const fd = new FormData();
+                fd.append('__RequestVerificationToken', ManageCamera.util.token());
+                for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+                const resp = await fetch(url, { method: 'POST', body: fd });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                return await resp.json();
+            },
+            handleResult(res) {
+                if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, timer: 1400, showConfirmButton: false })
+                        .then(() => location.reload());
+                } else {
+                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                }
+            },
+            fail() {
+                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' });
+            },
+            toast(msg) {
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: msg, timer: 1200, showConfirmButton: false });
+            }
+        },
+
+        camera: {
+            init() {
+                document.getElementById('addCameraBtn')?.addEventListener('click', () => this.add());
+                document.addEventListener('click', e => {
+                    const editBtn = e.target.closest('.edit-camera-btn');
+                    if (editBtn) return this.edit(editBtn);
+                    const delBtn = e.target.closest('.delete-camera-btn');
+                    if (delBtn) return this.del(delBtn);
+                });
+            },
+            async add() {
+                const { value: name } = await Swal.fire({
+                    title: 'เพิ่มกล้อง',
+                    input: 'text',
+                    inputLabel: 'ชื่อกล้อง (เช่น CCD9)',
+                    showCancelButton: true,
+                    confirmButtonText: 'บันทึก',
+                    cancelButtonText: 'ยกเลิก',
+                    inputValidator: v => !v || !v.trim() ? 'กรุณาใส่ชื่อกล้อง' : null
+                });
+                if (!name) return;
+                try {
+                    ManageCamera.util.handleResult(await ManageCamera.util.post(ManageCamera.data.urls.createCamera, { name: name.trim() }));
+                } catch { ManageCamera.util.fail(); }
+            },
+            async edit(btn) {
+                const { value: form } = await Swal.fire({
+                    title: 'แก้ไขกล้อง',
+                    html: `
+                        <input id="swal-cam-name" class="swal2-input" placeholder="ชื่อกล้อง" value="${ManageCamera.util.esc(btn.dataset.name)}">
+                        <label style="font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px">
+                            <input type="checkbox" id="swal-cam-active" ${btn.dataset.active === '1' ? 'checked' : ''}> Active
+                        </label>`,
+                    showCancelButton: true,
+                    confirmButtonText: 'บันทึก',
+                    cancelButtonText: 'ยกเลิก',
+                    preConfirm: () => {
+                        const name = document.getElementById('swal-cam-name').value.trim();
+                        if (!name) { Swal.showValidationMessage('กรุณาใส่ชื่อกล้อง'); return false; }
+                        return { name, isactive: document.getElementById('swal-cam-active').checked };
+                    }
+                });
+                if (!form) return;
+                try {
+                    ManageCamera.util.handleResult(await ManageCamera.util.post(ManageCamera.data.urls.updateCamera, {
+                        camera_id: btn.dataset.id, name: form.name,
+                        sort_order: btn.dataset.sort || '', isactive: form.isactive
+                    }));
+                } catch { ManageCamera.util.fail(); }
+            },
+            del(btn) {
+                const inUse = btn.dataset.inuse === '1';
+                Swal.fire({
+                    title: 'ยืนยันการลบ?',
+                    text: inUse
+                        ? `กล้อง "${btn.dataset.name}" มีรูป/เหตุผลอยู่ใน record ที่บันทึกแล้ว — ระบบจะปิดการใช้งาน (Inactive) แทนการลบ`
+                        : `ลบกล้อง "${btn.dataset.name}" และ NG reasons ของมันทั้งหมด? ไม่สามารถย้อนกลับได้!`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: inUse ? 'ใช่, ปิดการใช้งาน' : 'ใช่, ลบเลย!',
+                    cancelButtonText: 'ยกเลิก'
+                }).then(async result => {
+                    if (!result.isConfirmed) return;
+                    try {
+                        ManageCamera.util.handleResult(await ManageCamera.util.post(ManageCamera.data.urls.deleteCamera, { camera_id: btn.dataset.id }));
+                    } catch { ManageCamera.util.fail(); }
+                });
+            }
+        },
+
+        reason: {
+            init() {
+                document.addEventListener('click', e => {
+                    const addBtn = e.target.closest('.add-reason-btn');
+                    if (addBtn) return this.add(addBtn);
+                    const editBtn = e.target.closest('.edit-reason-btn');
+                    if (editBtn) return this.edit(editBtn);
+                    const delBtn = e.target.closest('.delete-reason-btn');
+                    if (delBtn) return this.del(delBtn);
+                });
+            },
+            async add(btn) {
+                const { value: desc } = await Swal.fire({
+                    title: `เพิ่ม NG Reason — ${ManageCamera.util.esc(btn.dataset.name)}`,
+                    input: 'text',
+                    inputLabel: 'เหตุผล NG',
+                    showCancelButton: true,
+                    confirmButtonText: 'บันทึก',
+                    cancelButtonText: 'ยกเลิก',
+                    inputValidator: v => !v || !v.trim() ? 'กรุณาใส่เหตุผล' : null
+                });
+                if (!desc) return;
+                try {
+                    ManageCamera.util.handleResult(await ManageCamera.util.post(ManageCamera.data.urls.createReason, {
+                        camera_id: btn.dataset.id, desc: desc.trim()
+                    }));
+                } catch { ManageCamera.util.fail(); }
+            },
+            async edit(btn) {
+                const { value: form } = await Swal.fire({
+                    title: 'แก้ไข NG Reason',
+                    html: `
+                        <input id="swal-reason-desc" class="swal2-input" placeholder="เหตุผล NG" value="${ManageCamera.util.esc(btn.dataset.desc)}">
+                        <label style="font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px">
+                            <input type="checkbox" id="swal-reason-active" ${btn.dataset.active === '1' ? 'checked' : ''}> Active
+                        </label>`,
+                    showCancelButton: true,
+                    confirmButtonText: 'บันทึก',
+                    cancelButtonText: 'ยกเลิก',
+                    preConfirm: () => {
+                        const desc = document.getElementById('swal-reason-desc').value.trim();
+                        if (!desc) { Swal.showValidationMessage('กรุณาใส่เหตุผล'); return false; }
+                        return { desc, isactive: document.getElementById('swal-reason-active').checked };
+                    }
+                });
+                if (!form) return;
+                try {
+                    ManageCamera.util.handleResult(await ManageCamera.util.post(ManageCamera.data.urls.updateReason, {
+                        reason_cam_id: btn.dataset.id, desc: form.desc, isactive: form.isactive
+                    }));
+                } catch { ManageCamera.util.fail(); }
+            },
+            del(btn) {
+                const inUse = btn.dataset.inuse === '1';
+                Swal.fire({
+                    title: 'ยืนยันการลบ?',
+                    text: inUse
+                        ? `"${btn.dataset.desc}" ถูกติ๊กไว้ใน record ที่บันทึกแล้ว — ระบบจะปิดการใช้งาน (Inactive) แทนการลบ`
+                        : `ลบ "${btn.dataset.desc}"? ไม่สามารถย้อนกลับได้!`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: inUse ? 'ใช่, ปิดการใช้งาน' : 'ใช่, ลบเลย!',
+                    cancelButtonText: 'ยกเลิก'
+                }).then(async result => {
+                    if (!result.isConfirmed) return;
+                    try {
+                        ManageCamera.util.handleResult(await ManageCamera.util.post(ManageCamera.data.urls.deleteReason, { reason_cam_id: btn.dataset.id }));
+                    } catch { ManageCamera.util.fail(); }
+                });
+            }
+        },
+
+        machineGrid: {
+            init() {
+                document.querySelectorAll('.machine-cam-check').forEach(cb => {
+                    cb.addEventListener('change', async () => {
+                        cb.disabled = true;
+                        try {
+                            const res = await ManageCamera.util.post(ManageCamera.data.urls.toggle, {
+                                work_center_id: cb.dataset.wc, camera_id: cb.dataset.cam, has: cb.checked
+                            });
+                            if (res.success) {
+                                ManageCamera.util.toast(res.message);
+                            } else {
+                                cb.checked = !cb.checked; // revert
+                                Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message });
+                            }
+                        } catch {
+                            cb.checked = !cb.checked; // revert
+                            ManageCamera.util.fail();
+                        } finally {
+                            cb.disabled = false;
+                        }
+                    });
+                });
+            }
+        },
+
+        init() {
+            this.camera.init();
+            this.reason.init();
+            this.machineGrid.init();
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => ManageCamera.init());
+</script>
+}
