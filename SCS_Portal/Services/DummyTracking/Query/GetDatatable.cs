@@ -121,10 +121,18 @@ namespace SCS_Portal.Services.DummyTracking
                 .Distinct()
                 .ToList();
 
-            var nameMap = await _tigercontext.PNT_Person
+            // Tiger HR can hold duplicate/ghost rows per PersonCode; de-dup preferring the active
+            // row so ToDictionary can't throw on a duplicate key.
+            var nameMap = (await _tigercontext.PNT_Person
                 .Where(p => p.PersonCode != null && personCodes.Contains(p.PersonCode))
-                .Select(p => new { PersonCode = p.PersonCode!, Name = (p.FnameE + " " + p.LnameE).Trim() })
-                .ToDictionaryAsync(p => p.PersonCode, p => p.Name);
+                .Select(p => new { PersonCode = p.PersonCode!, Name = (p.FnameE + " " + p.LnameE).Trim(), p.ResignStatus, p.ChkDeletePerson })
+                .ToListAsync())
+                .GroupBy(p => p.PersonCode)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(x => x.ChkDeletePerson)
+                          .ThenByDescending(x => x.ResignStatus)
+                          .First().Name);
 
             string ResolveName(string? code) =>
                 !string.IsNullOrEmpty(code) && nameMap.TryGetValue(code, out var n) ? n : (code ?? "");
