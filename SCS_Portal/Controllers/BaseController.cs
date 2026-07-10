@@ -68,6 +68,11 @@ namespace SCS_Portal.Controllers
                         pos => pos.PositionID == p.PositionID
                             && (pos.PositionNameE == AppConstants.Positions.Leader
                              || pos.PositionNameE == AppConstants.Positions.Manager
+                             || pos.PositionNameE == AppConstants.Positions.Supervisor)),
+                    IsPMCheckSheetChecker = _tigercontext.PNM_Position.Any(
+                        pos => pos.PositionID == p.PositionID
+                            && (pos.PositionNameE == AppConstants.Positions.Leader
+                             || pos.PositionNameE == AppConstants.Positions.Manager
                              || pos.PositionNameE == AppConstants.Positions.Supervisor))
                 })
                 .FirstOrDefault();
@@ -94,6 +99,16 @@ namespace SCS_Portal.Controllers
                     .Select(r => r.role_id)
                     .FirstOrDefault();
                 if (dummyCheckerRoleId != 0) roleIds.Add(dummyCheckerRoleId);
+            }
+
+            // PMCheckSheetChecker resolves by role_name for the same reason
+            if (userInfo.IsPMCheckSheetChecker)
+            {
+                var pmCheckSheetRoleId = _s1context.MasRole
+                    .Where(r => r.role_name == AppConstants.RoleNames.PMCheckSheetChecker && r.role_isactive)
+                    .Select(r => r.role_id)
+                    .FirstOrDefault();
+                if (pmCheckSheetRoleId != 0) roleIds.Add(pmCheckSheetRoleId);
             }
 
             // Hit 3 (S1): role permission codes (grants only) for all applicable roles
