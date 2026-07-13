@@ -120,10 +120,12 @@ namespace SCS_Portal.Services.VisitorRequest
             if (!string.IsNullOrWhiteSpace(p.status))
                 query = query.Where(r => r.visitor_request_status == p.status);
             var jobFilter = (p.jobStatus ?? "").Trim().ToLowerInvariant();
+            // A job exists only once approved, so open/closed apply to approved requests only —
+            // this keeps cancelled/rejected out of BOTH the Open and Closed buckets.
             if (jobFilter == "open")
-                query = query.Where(r => !r.visitor_request_job_status);
+                query = query.Where(r => r.visitor_request_status == "approved" && !r.visitor_request_job_status);
             else if (jobFilter == "closed")
-                query = query.Where(r => r.visitor_request_job_status);
+                query = query.Where(r => r.visitor_request_status == "approved" && r.visitor_request_job_status);
             if (!string.IsNullOrWhiteSpace(p.dept))
                 query = query.Where(r => r.visitor_request_dept_code == p.dept);
             if (DateOnly.TryParse(p.dateFrom, out var df))

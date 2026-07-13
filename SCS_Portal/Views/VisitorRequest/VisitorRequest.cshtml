@@ -180,7 +180,8 @@
                 create: '@Url.Action("CreateVisitorRequest", "VisitorRequest")',
                 update: '@Url.Action("UpdateVisitorRequest", "VisitorRequest")',
                 approval: '@Url.Action("ManageVisitorApproval", "VisitorRequest")',
-                myVisitor: '@Url.Action("MyVisitor", "VisitorRequest")'
+                myVisitor: '@Url.Action("MyVisitor", "VisitorRequest")',
+                allRequests: '@Url.Action("AllVisitorRequests", "VisitorRequest")'
             },
 
             util: {
@@ -499,9 +500,12 @@
                             Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 1200, showConfirmButton: false })
                                 .then(() => {
                                     if (!isEdit) { window.location.href = window.location.pathname; return; }
-                                    // return to MyVisitor when the edit was launched from there; otherwise the approver page
+                                    // return to the page the edit was launched from; otherwise the approver page
                                     const from = new URLSearchParams(window.location.search).get('from');
-                                    window.location.href = from === 'myvisitor' ? VisitorRequest.urls.myVisitor : VisitorRequest.urls.approval;
+                                    window.location.href =
+                                        from === 'myvisitor'    ? VisitorRequest.urls.myVisitor
+                                      : from === 'allrequests'  ? VisitorRequest.urls.allRequests
+                                      :                           VisitorRequest.urls.approval;
                                 });
                         } else {
                             btnLoad.stop(btn);

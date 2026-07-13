@@ -79,6 +79,7 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
                 .Where(r => r.visitor_request_status == "approved"
                          && r.visitor_request_visit_date == date)
                 .OrderBy(r => r.visitor_request_dept_code)
+                .ThenBy(r => r.visitor_request_time_in)   // within each dept, earliest start time first
                 .ThenBy(r => r.visitor_request_id)
                 .ToList();
 
