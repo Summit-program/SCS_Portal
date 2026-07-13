@@ -46,7 +46,7 @@ namespace SCS_Portal.Services.BudgetControl
                         .FirstOrDefault();
 
                     var compareVersion = currentRevision ?? currentVersion;
-                    var currentPlan = compareVersion?.expense_version_plan ?? 0;
+                    var currentPlan = compareVersion?.expense_version_amount ?? 0;
                     var currentRemark = compareVersion?.expense_version_remark?.Trim();
 
                     var amountChanged = currentPlan != newPlan;
@@ -83,7 +83,7 @@ namespace SCS_Portal.Services.BudgetControl
                         expense_id = expenseId,
                         expense_version_no = nextVersionNo,
                         expense_version_type = "Revision",
-                        expense_version_plan = newPlan,
+                        expense_version_amount = newPlan,
                         expense_version_remark = rowRemark,
                         expense_version_iscurrent = true,
                         created_by = modifierName,

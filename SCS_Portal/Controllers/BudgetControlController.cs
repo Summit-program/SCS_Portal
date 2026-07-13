@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
+using SCS_Portal.Models.BudgetControl;
 using SCS_Portal.Models.Shared;
 using SCS_Portal.Services.BudgetControl;
 
@@ -91,7 +92,7 @@ namespace SCS_Portal.Controllers
             var deptCode = ViewData["deptCode"] as string;
             var dept     = ViewData["dept"]     as string;
             var isHr          = !string.IsNullOrEmpty(deptCode) && deptCode.Contains("HR");
-            var isAccounting  = (!string.IsNullOrEmpty(deptCode) && deptCode.Contains("AF"))
+            var isAccounting = (!string.IsNullOrEmpty(deptCode) && deptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase))
                              || dept == "บัญชีและการเงิน";
 
             if (!isHr && !isAccounting)
@@ -134,7 +135,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            var (success, message) = await _budgetControlService.SaveRevisionsAsync(req.Revisions, employeeId);
+            var (success, message) = await _budgetControlService.SaveRevisionsAsync(req.Revisions, req.Remarks, employeeId);
             return Json(new { success, message });
         }
 
@@ -384,20 +385,4 @@ namespace SCS_Portal.Controllers
         public int MapGlDeptId { get; set; }
     }
 
-    public class SaveRemarkRequest
-    {
-        public int     ExpenseId { get; set; }
-        public string? Remark    { get; set; }
-    }
-
-    public class SaveRevisionsRequest
-    {
-        public Dictionary<int, decimal> Revisions { get; set; } = new();
-    }
-
-    public class FreezeMonthRequest
-    {
-        public int Year  { get; set; }
-        public int Month { get; set; }
-    }
 }

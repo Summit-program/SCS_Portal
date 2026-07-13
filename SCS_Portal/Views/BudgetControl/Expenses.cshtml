@@ -4,11 +4,14 @@
     var currentMonth = DateTime.Now.Month;
     var userDeptName = ViewData["dept"] as string ?? "";
     var userDeptCode = ViewData["deptCode"] as string ?? "";
-    var isAccounting = userDeptCode.StartsWith("02AF") || userDeptName == "บัญชีและการเงิน";
+    var userDeptShortName = !string.IsNullOrWhiteSpace(userDeptCode) && userDeptCode.Length >= 4 ? userDeptCode.Substring(2, 2) : userDeptCode;
+    var isAccounting = userDeptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase) || userDeptName == "บัญชีและการเงิน";
 }
 
 <style>
-    #content { min-width: 0; }
+    #content {
+        min-width: 0;
+    }
 
     .exp-page-breadcrumb {
         font-size: 0.80rem;
@@ -19,8 +22,14 @@
         gap: 6px;
     }
 
-    .exp-page-breadcrumb .bc-sep { color: #d1d9e0; }
-    .exp-page-breadcrumb .bc-active { color: #2563eb; font-weight: 600; }
+        .exp-page-breadcrumb .bc-sep {
+            color: #d1d9e0;
+        }
+
+        .exp-page-breadcrumb .bc-active {
+            color: #2563eb;
+            font-weight: 600;
+        }
 
     .exp-card {
         background: #fff;
@@ -58,21 +67,21 @@
         gap: 0;
     }
 
-    .exp-card-sub .sub-sep {
-        margin: 0 6px;
-        color: #c1cbda;
-    }
+        .exp-card-sub .sub-sep {
+            margin: 0 6px;
+            color: #c1cbda;
+        }
 
-    .exp-card-sub .sync-dot {
-        display: inline-block;
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #22c55e;
-        margin-right: 5px;
-        vertical-align: middle;
-        box-shadow: 0 0 0 2px rgba(34,197,94,.2);
-    }
+        .exp-card-sub .sync-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22c55e;
+            margin-right: 5px;
+            vertical-align: middle;
+            box-shadow: 0 0 0 2px rgba(34,197,94,.2);
+        }
 
     .period-pill-wrap {
         display: inline-flex;
@@ -84,10 +93,10 @@
         transition: border-color .15s, box-shadow .15s;
     }
 
-    .period-pill-wrap:focus-within {
-        border-color: #4f8ef7;
-        box-shadow: 0 0 0 3px rgba(79,142,247,.12);
-    }
+        .period-pill-wrap:focus-within {
+            border-color: #4f8ef7;
+            box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+        }
 
     .period-pill-icon {
         padding: 0 8px 0 10px;
@@ -110,11 +119,11 @@
         appearance: auto;
     }
 
-    .period-select:first-of-type {
-        border-right: 1px solid #e5eaf0;
-        padding-right: 10px;
-        margin-right: 2px;
-    }
+        .period-select:first-of-type {
+            border-right: 1px solid #e5eaf0;
+            padding-right: 10px;
+            margin-right: 2px;
+        }
 
     .tbl-actions {
         display: flex;
@@ -135,10 +144,10 @@
         cursor: pointer;
     }
 
-    .btn-revise:hover {
-        background: #f3f4f6;
-        border-color: #9ca3af;
-    }
+        .btn-revise:hover {
+            background: #f3f4f6;
+            border-color: #9ca3af;
+        }
 
     .btn-export-excel {
         font-size: 0.82rem;
@@ -156,13 +165,15 @@
         box-shadow: 0 1px 4px rgba(22,163,74,.25);
     }
 
-    .btn-export-excel:hover {
-        background: #15803d;
-        box-shadow: 0 2px 8px rgba(22,163,74,.35);
-        color: #fff;
-    }
+        .btn-export-excel:hover {
+            background: #15803d;
+            box-shadow: 0 2px 8px rgba(22,163,74,.35);
+            color: #fff;
+        }
 
-    .btn-export-excel .bi { font-size: 0.90rem; }
+        .btn-export-excel .bi {
+            font-size: 0.90rem;
+        }
 
     .btn-freeze {
         font-size: 0.82rem;
@@ -180,13 +191,15 @@
         box-shadow: 0 1px 4px rgba(217,119,6,.30);
     }
 
-    .btn-freeze:hover {
-        background: #b45309;
-        box-shadow: 0 2px 8px rgba(217,119,6,.40);
-        color: #fff;
-    }
+        .btn-freeze:hover {
+            background: #b45309;
+            box-shadow: 0 2px 8px rgba(217,119,6,.40);
+            color: #fff;
+        }
 
-    .btn-freeze .bi { font-size: 0.90rem; }
+        .btn-freeze .bi {
+            font-size: 0.90rem;
+        }
 
     .btn-sync-gl {
         font-size: 0.82rem;
@@ -203,57 +216,120 @@
         cursor: pointer;
     }
 
-    .btn-sync-gl:hover {
-        background: #f3f4f6;
-        border-color: #9ca3af;
-    }
+        .btn-sync-gl:hover {
+            background: #f3f4f6;
+            border-color: #9ca3af;
+        }
 
-    .btn-sync-gl .bi { font-size: 0.90rem; }
-    .btn-sync-gl.syncing .bi { animation: spin .8s linear infinite; }
+        .btn-sync-gl .bi {
+            font-size: 0.90rem;
+        }
+
+        .btn-sync-gl.syncing .bi {
+            animation: spin .8s linear infinite;
+        }
 
     @@keyframes spin {
-        to { transform: rotate(360deg); }
+        to {
+            transform: rotate(360deg);
+        }
     }
 
     #expensesTable {
-        border-collapse: collapse;
-        font-size: 0.83rem;
-        width: 100%;
+        --account-col-width: 120px;
+        --desc-col-width: 420px;
+        width: max-content !important;
+        min-width: 1700px;
+        table-layout: fixed;
     }
 
-    #expensesTable thead tr th {
-        background: #f8fafc;
-        color: #6b7a8f;
-        font-weight: 600;
-        font-size: 0.75rem;
-        letter-spacing: .03em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        padding: 10px 13px;
-        border-bottom: 2px solid #e5eaf0;
-        border-right: 1px solid #edf1f5;
+        #expensesTable thead tr th {
+            background: #f8fafc;
+            color: #6b7a8f;
+            font-weight: 600;
+            font-size: 0.75rem;
+            letter-spacing: .03em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            padding: 10px 13px;
+            border-bottom: 2px solid #e5eaf0;
+            border-right: 1px solid #edf1f5;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+
+        #expensesTable thead th.th-budgetrev {
+            color: #2563eb;
+            font-weight: 700;
+        }
+
+        #expensesTable thead th:last-child {
+            border-right: none;
+        }
+
+        #expensesTable tbody tr td {
+            padding: 11px 13px;
+            vertical-align: middle;
+            border-bottom: 1px solid #f1f5f9;
+            border-right: 1px solid #f3f6fa;
+            background: #fff;
+        }
+
+            #expensesTable tbody tr td:last-child {
+                border-right: none;
+            }
+
+        #expensesTable tbody tr:hover td {
+            background: #f8faff;
+        }
+
+        #expensesTable tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+    .sticky-exp-account {
         position: sticky;
-        top: 0;
-        z-index: 2;
+        left: 0;
+        z-index: 5;
+        width: var(--account-col-width);
+        min-width: var(--account-col-width);
+        max-width: var(--account-col-width);
+        background: #fff;
     }
 
-    #expensesTable thead th.th-budgetrev {
-        color: #2563eb;
-        font-weight: 700;
+    .sticky-exp-desc {
+        position: sticky;
+        left: var(--account-col-width);
+        z-index: 5;
+        width: var(--desc-col-width);
+        min-width: var(--desc-col-width);
+        max-width: var(--desc-col-width);
+        background: #fff;
     }
 
-    #expensesTable thead th:last-child { border-right: none; }
-
-    #expensesTable tbody tr td {
-        padding: 11px 13px;
-        vertical-align: middle;
-        border-bottom: 1px solid #f1f5f9;
-        border-right: 1px solid #f3f6fa;
+    .expenses-table-wrap {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: auto;
+        max-height: calc(100vh - 310px);
+        scrollbar-width: auto;
+        scrollbar-gutter: stable;
     }
 
-    #expensesTable tbody tr td:last-child { border-right: none; }
-    #expensesTable tbody tr:hover td { background: #f8faff; }
-    #expensesTable tbody tr:last-child td { border-bottom: none; }
+    #expensesTable thead th.sticky-exp-account,
+    #expensesTable thead th.sticky-exp-desc {
+        background: #f8fafc;
+        z-index: 8;
+    }
+
+    #expensesTable tbody tr:hover td.sticky-exp-account,
+    #expensesTable tbody tr:hover td.sticky-exp-desc {
+        background: #f8faff;
+    }
 
     .td-account {
         font-weight: 700;
@@ -275,10 +351,24 @@
         margin-top: 2px;
     }
 
-    .val-zero { color: #c1cbda; }
-    .val-over { color: #dc2626; font-weight: 600; }
-    .val-ok { color: #16a34a; font-weight: 600; }
-    .val-budgetrev { color: #2563eb; font-weight: 600; }
+    .val-zero {
+        color: #c1cbda;
+    }
+
+    .val-over {
+        color: #dc2626;
+        font-weight: 600;
+    }
+
+    .val-ok {
+        color: #16a34a;
+        font-weight: 600;
+    }
+
+    .val-budgetrev {
+        color: #2563eb;
+        font-weight: 600;
+    }
 
     .pct-badge {
         font-size: 0.75rem;
@@ -289,17 +379,28 @@
         text-align: center;
     }
 
-    .pct-over { color: #dc2626; }
-    .pct-ok { color: #16a34a; }
-
-    #expensesTfoot tr td {
-        background: #f4f7fb;
-        font-weight: 700;
-        color: #1a2942;
-        border-top: 2px solid #dce3ed;
-        padding: 11px 13px;
-        font-size: 0.84rem;
+    .pct-over {
+        color: #dc2626;
     }
+
+    .pct-ok {
+        color: #16a34a;
+    }
+
+    #expensesTable tfoot td {
+        position: sticky;
+        bottom: 0;
+        z-index: 30;
+        background: #f8fafc;
+        border-top: 2px solid #cbd5e1;
+        box-shadow: 0 -2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+        #expensesTable tfoot td.sticky-exp-account,
+        #expensesTable tfoot td.sticky-exp-desc {
+            z-index: 40;
+            background: #f8fafc;
+        }
 
     .comment-cell {
         min-width: 160px;
@@ -318,16 +419,19 @@
         transition: border-color .12s, background .12s;
     }
 
-    .comment-display:hover {
-        border-color: #2563eb;
-        background: #edf4ff;
-    }
+        .comment-display:hover {
+            border-color: #2563eb;
+            background: #edf4ff;
+        }
 
-    .comment-display.empty {
-        color: #c1cbda;
-        font-style: italic;
-    }
+        .comment-display.empty {
+            color: #c1cbda;
+            font-style: italic;
+        }
 
+    .comment-textarea-wrap {
+        position: relative;
+    }
     .comment-textarea {
         width: 100%;
         min-height: 52px;
@@ -336,7 +440,62 @@
         border: 1px solid #2563eb;
         border-radius: 5px;
         padding: 4px 6px;
+        padding-right: 32px;
         outline: none;
+    }
+
+    .comment-ai-btn {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 22px;
+        height: 22px;
+        border: 0;
+        border-radius: 999px;
+        background: #eff6ff;
+        color: #2563eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+    }
+    
+    .comment-ai-btn:hover {
+        background: #dbeafe;
+    }
+
+    .actual-comment-input {
+        min-height: 96px;
+        font-size: 0.92rem;
+        line-height: 1.45;
+        padding: 8px 10px;
+    }
+
+    .actual-comment-cell .comment-textarea {
+        min-width: 300px;
+    }
+
+    .actual-comment-display.empty {
+        color: #c1cbda;
+        font-style: italic;
+    }
+
+    .actual-comment-display {
+        cursor: pointer;
+        padding: 4px 6px;
+        border-radius: 6px;
+    }
+
+        .actual-comment-display:hover {
+            background: #eef4ff;
+        }
+
+    .revision-comment-input {
+        min-height: 82px;
+        font-size: 0.88rem;
+        line-height: 1.4;
+        padding: 8px 10px;
     }
 
     .saving-spinner {
@@ -350,7 +509,7 @@
         background: #fffbeb;
         border-top: 1px solid #fde68a;
         border-radius: 0 0 14px 14px;
-        font-size: 0.79rem;
+        font-size: 0.8rem;
         color: #92400e;
         display: flex;
         align-items: center;
@@ -369,6 +528,66 @@
         align-items: center;
         gap: 4px;
     }
+
+    .resizable-desc {
+        position: sticky;
+    }
+
+    .desc-resize-handle {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 8px;
+        height: 100%;
+        cursor: col-resize;
+        user-select: none;
+    }
+
+        .desc-resize-handle:hover {
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+        .desc-resize-handle:hover {
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+    .budget-comment-cell,
+    .revision-comment-cell,
+    .actual-comment-cell {
+        font-size: 0.72rem;
+        line-height: 1.35;
+        vertical-align: top;
+        text-align: left !important;
+        white-space: normal !important;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        min-width: 320px;
+        max-width: 560px;
+    }
+
+    .budget-comment-display,
+    .revision-comment-display,
+    .actual-comment-display {
+        display: block;
+        width: 100%;
+        font-size: 1rem;
+        line-height: 1.35;
+        text-align: left !important;
+        white-space: pre-wrap !important;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+
+    .ai-summary-box {
+        width: 100%;
+        min-width: 320px;
+    }
+
+        .ai-summary-box .small.border {
+            white-space: pre-wrap;
+            min-height: 72px;
+            font-size: 0.82rem;
+        }
 </style>
 
 <div class="d-flex justify-content-between align-items-start mb-3">
@@ -410,13 +629,17 @@
                 <select id="fDept" class="period-select" onchange="BudgetExpenses.report.load()">
                     @foreach (var d in depts)
                     {
+                        var deptShortName = !string.IsNullOrWhiteSpace(d.deptCode) && d.deptCode.Length >= 4
+                            ? d.deptCode.Substring(2, 2)
+                            : d.deptCode;
+
                         if (d.deptCode == userDeptCode)
                         {
-                            <option value="@d.deptCode" selected>@d.deptName</option>
+                            <option value="@d.deptCode" selected>@deptShortName</option>
                         }
                         else
                         {
-                            <option value="@d.deptCode">@d.deptName</option>
+                            <option value="@d.deptCode">@deptShortName</option>
                         }
                     }
                 </select>
@@ -469,26 +692,18 @@
 
             @if (isAccounting)
             {
-                <button class="btn-sync-gl" id="btnSyncGl" onclick="BudgetExpenses.report.syncGlAccounts()" style="display:none">
-                    <i class="bi bi-arrow-repeat"></i>Sync GL
+                <button class="btn-sync-gl" id="btnSyncActual" onclick="BudgetExpenses.report.syncActual()" style="display:none">
+                    <i class="bi bi-arrow-repeat"></i>Sync Actual
                 </button>
 
                 <button class="btn-freeze" id="btnFreeze" onclick="BudgetExpenses.report.freezeMonth()" style="display:none">
                     <i class="bi bi-lock-fill"></i>Freeze
                 </button>
-
-                <button class="btn-sync-gl" id="btnSyncActual" onclick="BudgetExpenses.report.importActual()" style="display:none">
-                    <i class="bi bi-arrow-repeat"></i>Sync Actual
-                </button>
             }
 
             <button class="btn-export-excel" id="btnExportExcel" onclick="BudgetExpenses.report.exportExcel()">
-                <i class="bi bi-download"></i>Export Excel
+                <i class="bi bi-file-earmark-excel"></i>Export Excel
             </button>
-
-            <a class="btn-export-excel" href="@Url.Action("ExpensesPlan", "BudgetControl")" style="text-decoration:none">
-                <i class="bi bi-calendar3"></i>Budget Plan
-            </a>
         </div>
     </div>
 
@@ -503,12 +718,12 @@
     </div>
 
     <div id="tableWrap" style="display:none">
-        <div class="table-responsive" style="max-height: 68vh; overflow: auto;">
+        <div class="expenses-table-wrap">
             <table class="table mb-0" id="expensesTable">
                 <thead>
                     <tr>
-                        <th style="width:88px">Account Code</th>
-                        <th style="min-width:210px">Description</th>
+                        <th class="sticky-exp-account">Account</th>
+                        <th class="sticky-exp-desc resizable-desc">Description <span id="descResizeHandle" class="desc-resize-handle"></span></th>
                         <th class="text-end" style="min-width:110px">Budget</th>
                         <th class="text-end th-budgetrev" style="min-width:110px">Budget Rev.</th>
                         <th class="text-end" style="min-width:100px">Bgt vs Rev</th>
@@ -518,7 +733,9 @@
                         <th class="text-center" style="min-width:46px">%</th>
                         <th class="text-end" style="min-width:110px">Bgt rev. vs Act</th>
                         <th class="text-center" style="min-width:46px">%</th>
-                        <th style="min-width:160px">Comment</th>
+                        <th style="min-width:180px">Budget Comment</th>
+                        <th style="min-width:180px">Revision Comment</th>
+                        <th style="min-width:180px">Actual Comment</th>
                     </tr>
                 </thead>
                 <tbody id="expensesTbody"></tbody>
@@ -529,6 +746,30 @@
         <div class="exp-info-footer" id="expInfoFooter" style="display:none">
             <i class="bi bi-info-circle-fill"></i>
             <span id="footerMsg"></span>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="confirmActionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title" id="confirmActionTitle">Confirm Action</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <p class="mb-0" id="confirmActionMessage"></p>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <button type="button" class="btn btn-primary" id="confirmActionBtn">
+                    Confirm
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -553,6 +794,69 @@
                 token: document.querySelector('input[name="__RequestVerificationToken"]')?.value
                     ?? document.querySelector('meta[name="antiforgery-token"]')?.content
                     ?? ''
+            },
+
+            resize: {
+                initDescriptionResize() {
+                    const table = document.getElementById('expensesTable');
+                    const handle = document.getElementById('descResizeHandle');
+
+                    if (!table || !handle) return;
+
+                    const savedWidth = localStorage.getItem('expensesDescColWidth');
+
+                    if (savedWidth) {
+                    table.style.setProperty('--desc-col-width', `${savedWidth}px`);
+                    }
+
+                    let isDragging = false;
+                    let startX = 0;
+                    let startWidth = 0;
+
+                    handle.addEventListener('mousedown', function (e) {
+                        isDragging = true;
+                        startX = e.clientX;
+
+                        const currentWidth = getComputedStyle(table)
+                            .getPropertyValue('--desc-col-width')
+                            .replace('px', '')
+                            .trim();
+
+                        startWidth = parseInt(currentWidth || '420', 10);
+
+                        document.body.style.cursor = 'col-resize';
+                        document.body.style.userSelect = 'none';
+
+                        e.preventDefault();
+                    });
+
+                    document.addEventListener('mousemove', function (e) {
+                        if (!isDragging) return;
+
+                        const diff = e.clientX - startX;
+                        let newWidth = startWidth + diff;
+
+                        if (newWidth < 260) newWidth = 260;
+                        if (newWidth > 700) newWidth = 700;
+
+                        table.style.setProperty('--desc-col-width', `${newWidth}px`);
+                    });
+
+                    document.addEventListener('mouseup', function () {
+                        if (!isDragging) return;
+
+                        isDragging = false;
+                        document.body.style.cursor = '';
+                        document.body.style.userSelect = '';
+
+                        const finalWidth = getComputedStyle(table)
+                            .getPropertyValue('--desc-col-width')
+                            .replace('px', '')
+                            .trim();
+
+                        localStorage.setItem('expensesDescColWidth', finalWidth);
+                    });
+                }
             },
 
             util: {
@@ -583,23 +887,45 @@
                 }
             },
 
+            permission: {
+                selectedDeptCode() {
+                    return IS_ACCOUNTING
+                        ? (document.getElementById('fDept')?.value ?? USER_DEPT_CODE)
+                        : USER_DEPT_CODE;
+                },
+
+                canRevise() {
+                    return this.selectedDeptCode() === USER_DEPT_CODE;
+                },
+
+                canFreeze() {
+                    return IS_ACCOUNTING;
+                }
+            },
+
             render: {
                 rowHtml(r) {
                     const u = BudgetExpenses.util;
-
-                    const commentHtml = r.isFrozen
-                        ? `<span class="comment-display${!r.comment ? ' empty' : ''}">${u.esc(r.comment || '–')}</span>`
-                        : `<div class="comment-cell" onclick="BudgetExpenses.comment.startEdit(this,${r.expenseId})">
-                               <span class="comment-display${!r.comment ? ' empty' : ''}" id="cmtDisplay_${r.expenseId}">${u.esc(r.comment || 'Click to add…')}</span>
-                               <div id="cmtSpinner_${r.expenseId}" style="display:none!important" class="d-flex align-items-center gap-1 mt-1">
-                                   <div class="spinner-border saving-spinner text-primary" role="status"></div>
-                                   <small class="text-muted">Saving…</small>
-                               </div>
-                           </div>`;
+                    const canRevise = BudgetExpenses.permission.canRevise();
+                    const revisionCommentHtml = BudgetExpenses.state.isRevising && canRevise && !r.isFrozen
+                        ? `<div class="comment-textarea-wrap">
+                               <textarea class="comment-textarea form-control form-control-sm revision-comment-input"
+                                         data-id="${r.expenseId}"
+                                         data-original="${u.esc(r.revisionComment || '')}">${u.esc(r.revisionComment || '')}</textarea>
+                               <button type="button" class="comment-ai-btn" title="AI Summary"
+                                       onclick="BudgetExpenses.comment.summarizeRevisionById(${r.expenseId}, this)"><i class="bi bi-stars"></i></button>
+                           </div>
+                           <div id="aiSummaryBox_revision_${r.expenseId}" class="ai-summary-box mt-2" style="display:none"></div>`
+                        : `<span class="revision-comment-display${!r.revisionComment ? ' empty' : ''}">${u.esc(r.revisionComment || '–')}</span>`;
+                    const budgetCommentHtml = `<span class="budget-comment-display${!r.budgetComment ? ' empty' : ''}">${u.esc(r.budgetComment || '–')}</span>`;
+                    const isFullYear = (BudgetExpenses.state.month === 0);
+                    const actualCommentHtml = r.isFrozen && !BudgetExpenses.state.isRevising && !isFullYear && canRevise
+                        ? `<span class="actual-comment-display${!r.actualComment ? ' empty' : ''}" onclick="BudgetExpenses.comment.startActualEdit(${r.expenseId})">${u.esc(r.actualComment || '–')}</span><div id="actualEditor_${r.expenseId}" style="display:none"></div>`
+                        : `<span class="actual-comment-display${!r.actualComment ? ' empty' : ''}">${u.esc(r.actualComment || '–')}</span>`;
 
                     return `<tr data-expense-id="${r.expenseId}">
-                        <td class="td-account">${u.esc(r.accountCode)}</td>
-                        <td>
+                        <td class="td-account sticky-exp-account">${u.esc(r.accountCode)}</td>
+                        <td class="sticky-exp-desc">
                             <div class="td-desc-en" id="desc_en_${u.esc(r.accountCode)}">${u.esc(r.accountDescription || r.accountCode)}</div>
                             <div class="td-desc-th" id="desc_th_${u.esc(r.accountCode)}">${u.esc(r.accountDescriptionTh || '')}</div>
                         </td>
@@ -612,15 +938,18 @@
                         <td class="text-center">${u.pct(r.bgtVsActPct)}</td>
                         <td class="text-end">${u.diffNum(r.bgtRevVsAct)}</td>
                         <td class="text-center">${u.pct(r.bgtRevVsActPct)}</td>
-                        <td>${commentHtml}</td>
+                        <td class="budget-comment-cell">${budgetCommentHtml}</td>
+                        <td class="revision-comment-cell">${revisionCommentHtml}</td>
+                        <td class="actual-comment-cell">${actualCommentHtml}</td>
                     </tr>`;
-                },
+                    },
 
                 totalsHtml(t) {
                     const u = BudgetExpenses.util;
 
                     return `<tr>
-                        <td colspan="2" class="fw-bold">Total</td>
+                        <td class="sticky-exp-account">Total</td>
+                        <td class="sticky-exp-desc"></td>
                         <td class="text-end fw-bold">${u.numRaw(t.totalBudget)}</td>
                         <td class="text-end fw-bold val-budgetrev">${u.numRaw(t.totalBudgetRev)}</td>
                         <td class="text-end">${u.diffNum(t.totalBgtVsRev)}</td>
@@ -630,7 +959,7 @@
                         <td class="text-center">${u.pct(t.totalBgtVsActPct)}</td>
                         <td class="text-end">${u.diffNum(t.totalBgtRevVsAct)}</td>
                         <td class="text-center">${u.pct(t.totalBgtRevVsActPct)}</td>
-                        <td></td>
+                        <td colspan="3"></td>
                     </tr>`;
                 },
 
@@ -692,23 +1021,30 @@
                         BudgetExpenses.report.loadDescriptions(data.rows ?? []);
 
                         if (data.rows && data.rows.length > 0) {
+                            const isFullYear = BudgetExpenses.state.month === 0;
                             const anyUnfrozen = data.rows.some(r => !r.isFrozen);
-
+                            const isMonthFrozen = data.rows.length > 0 && data.rows.every(r => r.isFrozen);
                             document.getElementById('tableActions').style.display = '';
-                            document.getElementById('btnRevise').style.display = anyUnfrozen ? '' : 'none';
+                            const canRevise = BudgetExpenses.permission.canRevise();
+                            const canFreeze = BudgetExpenses.permission.canFreeze();
+                            document.getElementById('btnRevise').style.display = (canRevise && !isFullYear && anyUnfrozen) ? '' : 'none';
                             document.getElementById('btnExportExcel').style.display = '';
-
-                            if (document.getElementById('btnFreeze')) {
-                                document.getElementById('btnFreeze').style.display = anyUnfrozen ? '' : 'none';
+                            const btnSyncActual = document.getElementById('btnSyncActual');
+                            if (btnSyncActual) {
+                                btnSyncActual.style.display = (IS_ACCOUNTING && !isFullYear && anyUnfrozen) ? '' : 'none';
                             }
+                            const btnFreeze = document.getElementById('btnFreeze');
 
-                            if (document.getElementById('btnSyncGl')) {
-                                document.getElementById('btnSyncGl').style.display = '';
-                            }
+                            if (btnFreeze) {
+                                btnFreeze.style.display = (canFreeze && !isFullYear) ? '' : 'none';
 
-                            // Sync Actual imports Odoo actuals for a specific month only (not full-year)
-                            if (document.getElementById('btnSyncActual')) {
-                                document.getElementById('btnSyncActual').style.display = BudgetExpenses.state.month > 0 ? '' : 'none';
+                                if (isMonthFrozen) {
+                                    btnFreeze.innerHTML = `<i class="bi bi-unlock-fill"></i>Unfreeze`;
+                                    btnFreeze.onclick = () => BudgetExpenses.report.unfreezeMonth();
+                                } else {
+                                    btnFreeze.innerHTML = `<i class="bi bi-lock-fill"></i>Freeze`;
+                                    btnFreeze.onclick = () => BudgetExpenses.report.freezeMonth();
+                                }
                             }
 
                             const role = IS_ACCOUNTING ? 'บัญชีและการเงิน' : 'Department Head';
@@ -725,10 +1061,6 @@
 
                             if (document.getElementById('btnFreeze')) {
                                 document.getElementById('btnFreeze').style.display = 'none';
-                            }
-
-                            if (document.getElementById('btnSyncGl')) {
-                                document.getElementById('btnSyncGl').style.display = 'none';
                             }
 
                             if (document.getElementById('btnSyncActual')) {
@@ -756,28 +1088,42 @@
                     BudgetExpenses.report.load();
                 },
 
-                toggleRevise() {
-                    BudgetExpenses.state.isRevising = true;
+                    toggleRevise() {
+                        if (!BudgetExpenses.permission.canRevise()) {
+                            return;
+                        }
+
+                        BudgetExpenses.state.isRevising = true;
 
                     document.getElementById('btnRevise').style.display = 'none';
                     document.getElementById('btnSaveRevise').style.display = '';
                     document.getElementById('btnCancelRevise').style.display = '';
                     document.getElementById('fMonth').disabled = true;
                     document.getElementById('fYear').disabled = true;
+                    const fDept = document.getElementById('fDept');
+                    if (fDept) {
+                        fDept.disabled = true;
+                    }
 
                     if (document.getElementById('btnFreeze')) {
                         document.getElementById('btnFreeze').style.display = 'none';
                     }
 
+                    if (document.getElementById('btnSyncActual')) {
+                        document.getElementById('btnSyncActual').style.display = 'none';
+                    }
+
+                    BudgetExpenses.render.table(BudgetExpenses.state.totals);
+
                     BudgetExpenses.state.rows.forEach(r => {
-                        if ((r.deptCode === USER_DEPT_CODE || IS_ACCOUNTING) && !r.isFrozen) {
+
                             const td = document.getElementById(`rev_td_${r.expenseId}`);
 
                             if (td) {
-                                td.innerHTML = `<input type="number" class="form-control form-control-sm text-end input-revise" data-id="${r.expenseId}" value="${r.budgetRev}" step="0.01" style="min-width:90px">`;
+                               td.innerHTML = `<input type="text" inputmode="decimal" class="form-control form-control-sm text-end input-revise" data-id="${r.expenseId}" data-original="${r.budgetRev}" value="${r.budgetRev}" style="min-width:90px">`;
                             }
                         }
-                    });
+                    );
                 },
 
                 cancelRevise() {
@@ -788,21 +1134,82 @@
                     document.getElementById('btnCancelRevise').style.display = 'none';
                     document.getElementById('fMonth').disabled = false;
                     document.getElementById('fYear').disabled = false;
+                    const fDept = document.getElementById('fDept');
+                    if (fDept) {
+                        fDept.disabled = false;
+                    }
 
                     if (document.getElementById('btnFreeze')) {
                         document.getElementById('btnFreeze').style.display = '';
+                    }
+
+                    if (document.getElementById('btnSyncActual')) {
+                        const anyUnfrozen = BudgetExpenses.state.rows.some(r => !r.isFrozen);
+                        document.getElementById('btnSyncActual').style.display = (IS_ACCOUNTING && BudgetExpenses.state.month !== 0 && anyUnfrozen) ? '' : 'none';
                     }
 
                     BudgetExpenses.render.table(BudgetExpenses.state.totals);
                 },
 
                 async saveRevisions() {
+                    if (!BudgetExpenses.permission.canRevise()) {
+                        return;
+                    }
                     const inputs = document.querySelectorAll('.input-revise');
                     const revisions = {};
+                    const remarks = {};
 
-                    inputs.forEach(inp => {
-                        revisions[inp.dataset.id] = parseFloat(inp.value) || 0;
-                    });
+                let validationMessage = '';
+                let focusTarget = null;
+
+                inputs.forEach(inp => {
+                    const expenseId = inp.dataset.id;
+                    const rawValue = inp.value.trim();
+                    if (rawValue !== '' && !/^\d+(\.\d+)?$/.test(rawValue) && !validationMessage) {
+                        validationMessage = 'ยอด Revise ต้องเป็นตัวเลข 0 ขึ้นไปเท่านั้น';
+                        focusTarget = inp;
+                        return;
+                    }
+                    const newValue = rawValue === '' ? 0 : Number(rawValue);
+                    const originalValue = Number(inp.dataset.original || 0);
+
+                    const revisionCommentInput = document.querySelector(`.revision-comment-input[data-id="${expenseId}"]`);
+                    const revisionComment = revisionCommentInput ? revisionCommentInput.value.trim() : '';
+                    const originalComment = revisionCommentInput ? (revisionCommentInput.dataset.original || '').trim() : '';
+
+                    const amountChanged = newValue !== originalValue;
+                    const commentChanged = revisionComment !== originalComment;
+
+                    if (newValue < 0 && !validationMessage) {
+                        validationMessage = 'ยอด Revise ห้ามติดลบ';
+                        focusTarget = inp;
+                        return;
+                    }
+
+                    if ((amountChanged || commentChanged) && !revisionComment && !validationMessage) {
+                        validationMessage = 'กรุณาใส่ Revision Comment ก่อนบันทึก';
+                        focusTarget = revisionCommentInput || inp;
+                        return;
+                    }
+
+                    if (amountChanged || commentChanged) {
+                        revisions[expenseId] = newValue;
+                        remarks[expenseId] = revisionComment || null;
+                    }
+                });
+
+                    if (validationMessage) {
+                        if (focusTarget) {
+                            focusTarget.setCustomValidity(validationMessage);
+                            focusTarget.reportValidity();
+                            focusTarget.addEventListener('input', function clearValidation() {
+                                this.setCustomValidity('');
+                                this.removeEventListener('input', clearValidation);
+                            }, { once: true });
+                            focusTarget.focus();
+                        }
+                        return;
+                    }
 
                     if (Object.keys(revisions).length === 0) {
                         BudgetExpenses.report.cancelRevise();
@@ -816,13 +1223,17 @@
                     btn.disabled = true;
 
                     try {
-                        const resp = await fetch('/BudgetControl/SaveRevisions', {
+                        const resp = await fetch('/api/budget/save-revisions', {
                             method: 'POST',
+                            credentials: 'same-origin',
                             headers: {
                                 'Content-Type': 'application/json',
                                 'RequestVerificationToken': BudgetExpenses.state.token
                             },
-                            body: JSON.stringify({ Revisions: revisions })
+                            body: JSON.stringify({
+                                Revisions: revisions,
+                                Remarks: remarks
+                            })
                         });
 
                         const res = await resp.json();
@@ -835,11 +1246,18 @@
                             document.getElementById('fMonth').disabled = false;
                             document.getElementById('fYear').disabled = false;
 
+                            const fDept = document.getElementById('fDept');
+
+                            if (fDept) {
+                                fDept.disabled = false;
+                            }
+
                             await BudgetExpenses.report.load();
                         } else {
-                            alert('Error: ' + res.message);
+                            alert(res.message || '...');
                         }
-                    } catch {
+                    } catch (err) {
+                        console.error('save-revisions error:', err);
                         alert('Connection error');
                     } finally {
                         btn.innerHTML = orig;
@@ -847,53 +1265,95 @@
                     }
                 },
 
-                async syncGlAccounts() {
-                    const btn = document.getElementById('btnSyncGl');
+                async syncActual() {
+                    if (!IS_ACCOUNTING) return;
+                    if (BudgetExpenses.state.month === 0) return;
 
-                    if (!btn) return;
+                    const confirmed = await BudgetExpenses.modal.confirm(
+                        'Sync Actual',
+                        `Import actual expense from Odoo for month ${BudgetExpenses.state.month} year ${BudgetExpenses.state.year}?`,
+                        'Sync Actual',
+                        'btn-primary'
+                    );
 
-                    btn.classList.add('syncing');
-                    btn.disabled = true;
+                    if (!confirmed) return;
 
+                    const btn = document.getElementById('btnSyncActual');
                     const orig = btn.innerHTML;
 
-                    btn.innerHTML = `<i class="bi bi-arrow-repeat"></i>Syncing…`;
+                    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Syncing...`;
+                    btn.disabled = true;
+                    document.getElementById('hdrSync').textContent = 'Syncing…';
 
                     try {
-                        const resp = await fetch('/api/odoo/sync-gl-accounts', {
+                        const resp = await fetch('/api/budget/import-expense-actual', {
                             method: 'POST',
                             headers: {
+                                'Content-Type': 'application/json',
                                 'RequestVerificationToken': BudgetExpenses.state.token
-                            }
+                            },
+                            body: JSON.stringify({
+                                year: BudgetExpenses.state.year,
+                                month: BudgetExpenses.state.month
+                            })
                         });
 
-                        const res = await resp.json();
+                    const res = await resp.json();
 
-                        if (res.success) {
-                            await BudgetExpenses.report.load();
+                    if (res.success) {
+                        await BudgetExpenses.report.load();
+
+                        const previewRowCount = res.result?.previewRowCount ?? res.result?.PreviewRowCount ?? 0;
+                        const mappedRowCount = res.result?.mappedRowCount ?? res.result?.MappedRowCount ?? 0;
+
+                        if (previewRowCount === 0) {
+                            document.getElementById('hdrSync').textContent = 'No Odoo actual record found for this period';
+                        } else if (mappedRowCount === 0) {
+                            document.getElementById('hdrSync').textContent = 'Odoo returned rows, but no mapping matched';
                         } else {
-                            alert('Sync failed: ' + res.message);
+                            document.getElementById('hdrSync').textContent =
+                                `Actuals synced from Odoo · ${new Date().toLocaleString('en-GB', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                })}`;
                         }
-                    } catch {
-                        alert('Connection error during sync.');
+                    } else {
+                        console.error('Sync Actual error:', res.message ?? res.result);
+                        document.getElementById('hdrSync').textContent = res.message ?? 'Sync failed';
+                    }
+                    } catch (err) {
+                        console.error('Sync Actual connection error:', err);
+                        document.getElementById('hdrSync').textContent = 'Sync failed';
                     } finally {
-                        btn.classList.remove('syncing');
-                        btn.disabled = false;
                         btn.innerHTML = orig;
+                        btn.disabled = false;
                     }
                 },
 
                 async freezeMonth() {
-                    if (!confirm(`Freeze budget for ${BudgetExpenses.state.year}-${BudgetExpenses.state.month}?\nThis action cannot be undone.`)) return;
+                    if (!BudgetExpenses.permission.canFreeze()) {
+                        return;
+                    }
+
+                    if (BudgetExpenses.state.month === 0) {
+                        return;
+                    }
+                    const confirmed = await BudgetExpenses.modal.confirm('Freeze Month', `ต้องการ Freeze Budget ของเดือน ${BudgetExpenses.state.month} ปี ${BudgetExpenses.state.year} ใช่หรือไม่?`, 'Freeze', 'btn-warning');
+
+                    if (!confirmed) return;
 
                     const btn = document.getElementById('btnFreeze');
                     const orig = btn.innerHTML;
+                    let success = false;
 
                     btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Freezing...`;
                     btn.disabled = true;
 
                     try {
-                        const resp = await fetch('/BudgetControl/FreezeExpenseMonth', {
+                        const resp = await fetch('/api/budget/freeze', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -908,67 +1368,70 @@
                         const res = await resp.json();
 
                         if (res.success) {
-                            alert('Month frozen successfully.');
+                            success = true;
                             await BudgetExpenses.report.load();
                         } else {
-                            alert('Error: ' + res.message);
+                            console.error('Freeze error:', res.message);
                         }
-                    } catch {
-                        alert('Connection error');
+                    } catch (err) {
+                        console.error('Freeze connection error:', err);
                     } finally {
-                        btn.innerHTML = orig;
+                        if (!success) {
+                            btn.innerHTML = orig;
+                        }
+
                         btn.disabled = false;
                     }
                 },
 
-                async importActual() {
-                    const year = BudgetExpenses.state.year;
-                    const month = BudgetExpenses.state.month;
-
-                    if (!month || month < 1 || month > 12) {
-                        alert('Please select a specific month before syncing actual.');
+                async unfreezeMonth() {
+                    if (!BudgetExpenses.permission.canFreeze()) {
                         return;
                     }
 
-                    if (!confirm(`Sync Actual from Odoo for ${year}-${String(month).padStart(2, '0')}?`)) return;
+                    if (BudgetExpenses.state.month === 0) {
+                        return;
+                    }
 
-                    const btn = document.getElementById('btnSyncActual');
+                    const confirmed = await BudgetExpenses.modal.confirm('Unfreeze Month',`ต้องการ UnFreeze Budget ของเดือน ${BudgetExpenses.state.month} ปี ${BudgetExpenses.state.year} ใช่หรือไม่?`,'Unfreeze','btn-danger');
+
+                    if (!confirmed) return;
+
+                    const btn = document.getElementById('btnFreeze');
                     const orig = btn.innerHTML;
 
-                    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Syncing...`;
+                    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Unfreezing...`;
                     btn.disabled = true;
+                    let success = false;
 
                     try {
-                        const resp = await fetch('/api/budget/import-expense-actual', {
+                        const resp = await fetch('/api/budget/unfreeze', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
                                 'RequestVerificationToken': BudgetExpenses.state.token
                             },
-                            body: JSON.stringify({ Year: year, Month: month })
+                            body: JSON.stringify({
+                                Year: BudgetExpenses.state.year,
+                                Month: BudgetExpenses.state.month
+                            })
                         });
 
                         const res = await resp.json();
 
                         if (res.success) {
-                            const r = res.result;
-                            alert(
-                                `Sync Actual completed.\n\n` +
-                                `Preview rows: ${r.previewRowCount}\n` +
-                                `Mapped rows: ${r.mappedRowCount}\n` +
-                                `Updated rows: ${r.updatedRowCount}\n` +
-                                `Skipped frozen: ${r.skippedFrozenCount}\n` +
-                                `Skipped not found: ${r.skippedNotFoundCount}`
-                            );
+                            success = true;
                             await BudgetExpenses.report.load();
                         } else {
-                            alert('Sync Actual failed: ' + (res.message || 'Unknown error'));
+                            console.error('Unfreeze error:', res.message);
                         }
                     } catch (err) {
-                        console.error('sync actual error:', err);
-                        alert('Connection error');
+                        console.error('Unfreeze connection error:', err);
                     } finally {
-                        btn.innerHTML = orig;
+                        if (!success) {
+                            btn.innerHTML = orig;
+                        }
+
                         btn.disabled = false;
                     }
                 },
@@ -1052,7 +1515,7 @@
                         ''
                     ].map(esc).join(','));
 
-                    const blob = new Blob(['﻿' + lines.join('\r\n')], {
+                    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
                         type: 'text/csv;charset=utf-8'
                     });
 
@@ -1066,8 +1529,48 @@
                 }
             },
 
-            comment: {
-                startEdit(cell, expenseId) {
+                modal: {
+                    confirm(title, message, confirmText = 'Confirm', confirmClass = 'btn-primary') {
+                        return new Promise(resolve => {
+                            const modalEl = document.getElementById('confirmActionModal');
+                            const titleEl = document.getElementById('confirmActionTitle');
+                            const messageEl = document.getElementById('confirmActionMessage');
+                            const confirmBtn = document.getElementById('confirmActionBtn');
+
+                            titleEl.textContent = title;
+                            messageEl.textContent = message;
+                            confirmBtn.textContent = confirmText;
+
+                            confirmBtn.className = `btn ${confirmClass}`;
+
+                            const modal = new bootstrap.Modal(modalEl);
+
+                            const onConfirm = () => {
+                                cleanup();
+                                modal.hide();
+                                resolve(true);
+                            };
+
+                            const onHidden = () => {
+                                cleanup();
+                                resolve(false);
+                            };
+
+                            const cleanup = () => {
+                                confirmBtn.removeEventListener('click', onConfirm);
+                                modalEl.removeEventListener('hidden.bs.modal', onHidden);
+                            };
+
+                            confirmBtn.addEventListener('click', onConfirm);
+                            modalEl.addEventListener('hidden.bs.modal', onHidden, { once: true });
+
+                            modal.show();
+                        });
+                    }
+                },
+
+                comment: {
+                    startEdit(cell, expenseId) {
                     if (cell.querySelector('.comment-textarea')) return;
 
                     const displayEl = cell.querySelector('.comment-display');
@@ -1078,7 +1581,11 @@
                     ta.value = currentVal === 'Click to add…' ? '' : (currentVal ?? '');
                     ta.dataset.origVal = ta.value;
 
-                    displayEl.style.display = 'none';
+                    // ป้องกัน Error หากไม่มี displayEl
+                    if (displayEl) {
+                        displayEl.style.display = 'none';
+                    }
+
                     cell.appendChild(ta);
                     ta.focus();
 
@@ -1097,9 +1604,39 @@
                     const displayEl = cell.querySelector('.comment-display');
 
                     ta.remove();
-                    displayEl.style.display = '';
+
+                    if (displayEl) {
+                        displayEl.style.display = '';
+                    }
 
                     if (newVal === origVal) return;
+
+                    if (BudgetExpenses.state.isRevising) {
+                        if (displayEl) {
+                            displayEl.textContent = newVal || 'Click to add…';
+                            if (!newVal) {
+                                displayEl.classList.add('empty');
+                            } else {
+                                displayEl.classList.remove('empty');
+                            }
+                        }
+
+                        const row = BudgetExpenses.state.rows.find(r => r.expenseId == expenseId);
+
+                        if (row) {
+                            row.revisionComment = newVal || null;
+                        }
+
+                        return;
+                    }
+
+                    if (BudgetExpenses.state.month === 0) {
+                        alert('Full Year view cannot save comments. Please select a month.');
+                        if (displayEl) {
+                            displayEl.textContent = origVal || 'Click to add...';
+                        }
+                        return;
+                    }
 
                     const spinner = document.getElementById(`cmtSpinner_${expenseId}`);
 
@@ -1108,14 +1645,14 @@
                     }
 
                     try {
-                        const resp = await fetch('/BudgetControl/SaveRemark', {
+                        const resp = await fetch('/api/budget/save-remark', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
                                 'RequestVerificationToken': BudgetExpenses.state.token
                             },
                             body: JSON.stringify({
-                                expenseId,
+                                expenseId: parseInt(expenseId), // แปลงเป็น int ป้องกัน Type Error ฝั่ง API
                                 remark: newVal || null
                             })
                         });
@@ -1123,25 +1660,300 @@
                         const json = await resp.json();
 
                         if (json.success) {
-                            displayEl.textContent = newVal || 'Click to add…';
-
-                            if (!newVal) {
-                                displayEl.classList.add('empty');
-                            } else {
-                                displayEl.classList.remove('empty');
+                            if (displayEl) {
+                                displayEl.textContent = newVal || 'Click to add…';
+                                if (!newVal) {
+                                    displayEl.classList.add('empty');
+                                } else {
+                                    displayEl.classList.remove('empty');
+                                }
                             }
 
-                            const row = BudgetExpenses.state.rows.find(r => r.expenseId === expenseId);
+                            const row = BudgetExpenses.state.rows.find(r => r.expenseId == expenseId);
 
                             if (row) {
-                                row.comment = newVal || null;
+                                row.actualComment = newVal || null;
                             }
                         } else {
-                            displayEl.textContent = origVal || 'Click to add…';
+                            if (displayEl) displayEl.textContent = origVal || 'Click to add…';
                             alert('Failed to save comment: ' + json.message);
                         }
                     } catch {
-                        displayEl.textContent = origVal || 'Click to add…';
+                        if (displayEl) displayEl.textContent = origVal || 'Click to add…';
+                        alert('Connection error');
+                    } finally {
+                        if (spinner) {
+                            spinner.style.display = 'none';
+                        }
+                    }
+                },
+
+                saveActualById(expenseId) {
+                    const ta = document.querySelector(`.actual-comment-input[data-id="${expenseId}"]`);
+                    if (!ta) return;
+                    return BudgetExpenses.comment.saveActual(ta);
+                },
+
+                summarizeRevisionById(expenseId, button) {
+                    const ta = document.querySelector(`.revision-comment-input[data-id="${expenseId}"]`);
+                    if (!ta) return;
+                    return BudgetExpenses.comment.requestSummary({
+                        expenseId,
+                        textarea: ta,
+                        button,
+                        commentType: 'RevisionComment',
+                        boxId: `aiSummaryBox_revision_${expenseId}`
+                    });
+                },
+
+                summarizeActualById(expenseId, button) {
+                    const ta = document.querySelector(`.actual-comment-input[data-id="${expenseId}"]`);
+                    if (!ta) return;
+                    return BudgetExpenses.comment.requestSummary({
+                        expenseId,
+                        textarea: ta,
+                        button,
+                        commentType: 'ActualComment',
+                        boxId: `aiSummaryBox_actual_${expenseId}`
+                    });
+                },
+
+                async requestSummary({ expenseId, textarea, button, commentType, boxId }) {
+                    if (button?.disabled) return;
+
+                    const originalText = textarea.value.trim();
+                    if (!originalText) {
+                        alert('Please enter a comment first.');
+                        return;
+                    }
+
+                    const box = document.getElementById(boxId);
+                    if (!box) return;
+
+                    if (button) button.disabled = true;
+
+                    box.style.display = '';
+                    box.innerHTML = `
+                        <div class="border rounded p-2 bg-light">
+                            <div class="fw-semibold mb-1">AI Summary Preview</div>
+                            <div class="text-muted small">Generating summary...</div>
+                        </div>`;
+
+                    try {
+                        const resp = await fetch('/api/budget/ai/summarize-comment', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': BudgetExpenses.state.token
+                            },
+                            body: JSON.stringify({
+                                comment: originalText,
+                                commentType
+                            })
+                        });
+
+                        const json = await resp.json();
+
+                        if (!json.success || !json.summary) {
+                            box.style.display = 'none';
+                            alert(json.message || 'Unable to summarize comment. Please try again.');
+                            return;
+                        }
+
+                        BudgetExpenses.comment.renderSummaryChoice({
+                            box,
+                            textarea,
+                            originalText,
+                            summaryText: json.summary
+                        });
+                    } catch (err) {
+                        console.error('AI summary error:', err);
+                        box.style.display = 'none';
+                        alert('Unable to summarize comment. Please try again.');
+                    } finally {
+                        if (button) button.disabled = false;
+                    }
+                },
+
+                startActualEdit(expenseId) {
+                    const cell = document.querySelector(`tr[data-expense-id="${expenseId}"] .actual-comment-cell`);
+                    if (!cell) return;
+
+                    const displayEl = cell.querySelector('.actual-comment-display');
+                    const editor = document.getElementById(`actualEditor_${expenseId}`);
+                    const row = BudgetExpenses.state.rows.find(r => r.expenseId == expenseId);
+
+                    if (!editor) return;
+
+                    const originalText = row?.actualComment ?? '';
+
+                    if (displayEl) {
+                        displayEl.style.display = 'none';
+                    }
+
+                    editor.style.display = '';
+                    editor.innerHTML = `
+                        <div class="comment-textarea-wrap">
+                            <textarea class="comment-textarea form-control form-control-sm actual-comment-input"
+                                        data-id="${expenseId}"></textarea>
+                            <button type="button" class="comment-ai-btn" title="AI Summary"
+                                    onclick="BudgetExpenses.comment.summarizeActualById(${expenseId}, this)"><i class="bi bi-stars"></i></button>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 mt-1">
+                            <button type="button"
+                                    class="btn btn-sm btn-primary"
+                                    onclick="BudgetExpenses.comment.saveActualById(${expenseId})">
+                                Save
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    onclick="BudgetExpenses.comment.cancelActual(${expenseId})">
+                                Cancel
+                            </button>
+                            <span id="cmtSpinner_${expenseId}" class="spinner-border spinner-border-sm" style="display:none"></span>
+                        </div>
+                        <div id="aiSummaryBox_actual_${expenseId}" class="ai-summary-box mt-2" style="display:none"></div>`;
+
+                    const ta = editor.querySelector('.actual-comment-input');
+                    if (ta) {
+                        ta.value = originalText;
+                        ta.dataset.original = originalText;
+                        ta.focus();
+                    }
+                },
+
+                renderSummaryChoice({ box, textarea, originalText, summaryText }) {
+                    box.style.display = '';
+                    box.innerHTML = `
+                        <div class="border rounded p-2 bg-light">
+                            <div class="fw-semibold mb-2">AI Summary Preview</div>
+
+                            <div class="mb-2">
+                                <div class="small text-muted">Original</div>
+                                <div class="small border rounded bg-white p-2">${BudgetExpenses.util.esc(originalText)}</div>
+                            </div>
+
+                            <div class="mb-2">
+                                <div class="small text-muted">AI Summary</div>
+                                <div class="small border rounded bg-white p-2">${BudgetExpenses.util.esc(summaryText)}</div>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-secondary js-ai-use-original">Use Original</button>
+                                <button type="button" class="btn btn-sm btn-primary js-ai-use-summary">Use AI Summary</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger js-ai-close">Close</button>
+                            </div>
+                        </div>`;
+
+                    box.querySelector('.js-ai-use-original')?.addEventListener('click', () => {
+                        textarea.value = originalText;
+                        box.style.display = 'none';
+                        box.innerHTML = '';
+                    });
+
+                    box.querySelector('.js-ai-use-summary')?.addEventListener('click', () => {
+                        textarea.value = summaryText;
+                        box.style.display = 'none';
+                        box.innerHTML = '';
+                    });
+
+                    box.querySelector('.js-ai-close')?.addEventListener('click', () => {
+                        box.style.display = 'none';
+                        box.innerHTML = '';
+                    });
+                },
+
+                cancelActual(expenseId) {
+                    const cell = document.querySelector(`tr[data-expense-id="${expenseId}"] .actual-comment-cell`);
+                    if (!cell) return;
+
+                    const displayEl = cell.querySelector('.actual-comment-display');
+                    const editor = document.getElementById(`actualEditor_${expenseId}`);
+                    const ta = cell.querySelector(`.actual-comment-input[data-id="${expenseId}"]`);
+                    const originalText = ta?.dataset.original ?? '';
+
+                    if (displayEl) {
+                        displayEl.textContent = originalText || '–';
+                        displayEl.classList.toggle('empty', !originalText);
+                        displayEl.style.display = '';
+                    }
+
+                    if (editor) {
+                        editor.style.display = 'none';
+                        editor.innerHTML = '';
+                    }
+                },
+
+                async saveActual(ta) {
+                    if (!BudgetExpenses.permission.canRevise()) {
+                        ta.value = ta.dataset.original ?? '';
+                        return;
+                    }
+                    const expenseId = ta.dataset.id;
+                    const newVal = ta.value.trim();
+                    const origVal = ta.dataset.original ?? '';
+
+                    if (newVal === origVal) {
+                        BudgetExpenses.comment.cancelActual(expenseId);
+                        return;
+                    }
+
+                    if (BudgetExpenses.state.month === 0) {
+                        alert('Full Year view cannot save comments. Please select a month.');
+                        ta.value = origVal;
+                        return;
+                    }
+
+                    const spinner = document.getElementById(`cmtSpinner_${expenseId}`);
+
+                    if (spinner) {
+                        spinner.style.display = '';
+                    }
+
+                    try {
+                        const resp = await fetch('/api/budget/save-remark', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': BudgetExpenses.state.token
+                            },
+                            body: JSON.stringify({
+                                expenseId: parseInt(expenseId),
+                                remark: newVal || null
+                            })
+                        });
+
+                        const json = await resp.json();
+
+                        if (json.success) {
+                            ta.dataset.original = newVal;
+
+                            const row = BudgetExpenses.state.rows.find(r => r.expenseId == expenseId);
+
+                            if (row) {
+                                row.actualComment = newVal || null;
+                            }
+
+                            const cell = ta.closest('.actual-comment-cell');
+                            const displayEl = cell?.querySelector('.actual-comment-display');
+                            const editor = document.getElementById(`actualEditor_${expenseId}`);
+                            if (displayEl) {
+                                displayEl.textContent = newVal || '–';
+                                displayEl.classList.toggle('empty', !newVal);
+                                displayEl.style.display = '';
+                            }
+                            if (editor) {
+                                editor.style.display = 'none';
+                                editor.innerHTML = '';
+                            }
+                        } else {
+                            ta.value = origVal;
+                            alert('Failed to save actual comment: ' + json.message);
+                        }
+                    } catch (err) {
+                        console.error('save actual comment error:', err);
+                        ta.value = origVal;
+                        alert('Connection error');
                     } finally {
                         if (spinner) {
                             spinner.style.display = 'none';
@@ -1159,6 +1971,7 @@
             },
 
             init() {
+                BudgetExpenses.resize?.initDescriptionResize();
                 BudgetExpenses.report.load();
             }
         };

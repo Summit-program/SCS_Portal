@@ -11,10 +11,12 @@ namespace SCS_Portal.Controllers.Api
     {
         private readonly IBudgetControlService _service;
         private readonly IGlAccountService _glAccountService;
+        private readonly ICommentAiService _commentAiService;
 
         public BudgetControlApiController(
             IBudgetControlService service,
             IGlAccountService glAccountService,
+            ICommentAiService commentAiService,
             IConfiguration config,
             ApplicationDBContext tigercontext,
             S1DigitalizeDBContext s1context)
@@ -22,6 +24,7 @@ namespace SCS_Portal.Controllers.Api
         {
             _service = service;
             _glAccountService = glAccountService;
+            _commentAiService = commentAiService;
         }
 
         // POST api/budget/account-descriptions?forceRefresh=true
@@ -63,7 +66,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
             var (deptCode, deptName) = await _service.GetPersonDeptCodeAsync(employeeId);
-            var isAccounting = (deptCode != null && deptCode.Contains("AF"))
+            var isAccounting = (deptCode != null && deptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase))
                             || deptName == "บัญชีและการเงิน";
 
             if (!isAccounting)
@@ -119,8 +122,20 @@ namespace SCS_Portal.Controllers.Api
             if (!await _service.IsAccountingUserAsync(employeeId))
                 return Forbid();
 
-            var result = await _service.ImportExpenseActualAsync(req.Year, req.Month, employeeId);
-            return Ok(new { success = true, result });
+            if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
+            {
+                return Ok(new { success = false, message = "Invalid year or month." });
+            }
+
+            try
+            {
+                var result = await _service.ImportExpenseActualAsync(req.Year, req.Month, employeeId);
+                return Ok(new { success = true, result });
+            }
+            catch (Exception ex)
+            {
+                return Ok(new { success = false, message = ex.Message });
+            }
         }
 
         // POST api/budget/expense-actual-preview
@@ -133,8 +148,20 @@ namespace SCS_Portal.Controllers.Api
             if (!await _service.IsAccountingUserAsync(employeeId))
                 return Forbid();
 
-            var rows = await _service.PreviewExpenseActualAsync(req.Year, req.Month);
-            return Ok(new { success = true, year = req.Year, month = req.Month, rows });
+            if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
+            {
+                return Ok(new { success = false, message = "Invalid year or month." });
+            }
+
+            try
+            {
+                var rows = await _service.PreviewExpenseActualAsync(req.Year, req.Month);
+                return Ok(new { success = true, year = req.Year, month = req.Month, rows });
+            }
+            catch (Exception ex)
+            {
+                return Ok(new { success = false, message = ex.Message });
+            }
         }
 
         // ── Manage Mappings ───────────────────────────────────────────────────────
@@ -164,6 +191,109 @@ namespace SCS_Portal.Controllers.Api
                 return Forbid();
 
             return Ok(await _service.GetTigerDepartmentsAsync());
+        }
+
+        [HttpPost("ai/summarize-comment")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SummarizeComment([FromBody] SummarizeCommentRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            if (req == null || string.IsNullOrWhiteSpace(req.Comment))
+            {
+                return Ok(new
+                {
+                    success = false,
+                    message = "Please enter a comment first."
+                });
+            }
+
+            var result = await _commentAiService.SummarizeCommentAsync(
+                req.Comment, req.CommentType, HttpContext.RequestAborted
+            );
+
+            return Ok(new
+            {
+                success = result.Success,
+                summary = result.Summary,
+                message = result.Message
+            });
+        }
+
+        [HttpPost("save-remark")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveRemark([FromBody] SaveRemarkRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            var (success, message) = await _service.SaveRemarkAsync(
+                req.ExpenseId,
+                req.Remark,
+                employeeId
+            );
+
+            return Ok(new { success, message });
+        }
+
+        [HttpPost("save-revisions")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveRevisions([FromBody] SaveRevisionsRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            var (success, message) = await _service.SaveRevisionsAsync(
+                req.Revisions,
+                req.Remarks,
+                employeeId
+            );
+
+            return Ok(new { success, message });
+        }
+
+        [HttpPost("freeze")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Freeze([FromBody] FreezeMonthRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            var (success, message) = await _service.FreezeMonthAsync(
+                req.Year,
+                req.Month,
+                employeeId
+            );
+
+            return Ok(new { success, message });
+        }
+
+        [HttpPost("unfreeze")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Unfreeze([FromBody] FreezeMonthRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            var (success, message) = await _service.UnfreezeMonthAsync(
+                req.Year,
+                req.Month,
+                employeeId
+            );
+
+            return Ok(new { success, message });
         }
     }
 }

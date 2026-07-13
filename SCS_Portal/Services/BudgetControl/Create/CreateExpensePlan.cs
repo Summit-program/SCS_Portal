@@ -97,12 +97,60 @@ namespace SCS_Portal.Services.BudgetControl
                         g => g.OrderByDescending(x => x.expense_id).First()
                     );
 
+                var previousYear = request.Year - 1;
+                var previousActualRows = await _s1context.TrnExpenses
+                    .AsNoTracking()
+                    .Where(x => x.expense_isactive)
+                    .Where(x => x.expense_year == previousYear)
+                    .Where(x => x.expense_month >= 1 && x.expense_month <= 12)
+                    .Where(x => mapGlDeptIds.Contains(x.map_gl_dept_id))
+                    .Select(x => new
+                    {
+                        x.map_gl_dept_id,
+                        x.expense_month,
+                        ActualAmount = x.expense_actual_freeze ?? x.expense_actual
+                    })
+                    .ToListAsync();
+
+                var previousActualDict = previousActualRows
+                    .GroupBy(x => new { x.map_gl_dept_id, x.expense_month })
+                    .ToDictionary(
+                        g => (g.Key.map_gl_dept_id, g.Key.expense_month),
+                        g => g.Sum(x => x.ActualAmount)
+                    );
+
                 var now = DateTime.Now;
                 var touchedExpenses = new List<TrnExpensesModel>();
                 var remarkDict = new Dictionary<(int MapGlDeptId, int Month), string?>();
+                var commentRequiredFields = new List<string>();
 
                 foreach (var item in request.Items)
                 {
+                    var currentMap = maps.FirstOrDefault(x => x.map_gl_dept_id == item.MapGlDeptId);
+                    var accountCode = currentMap?.account_code ?? "";
+                    var deptCode = currentMap?.dept_cmb2code ?? "";
+
+                    foreach (var monthValue in GetPlanMonthValues(item))
+                    {
+                        var month = monthValue.Month;
+                        var planAmount = monthValue.Amount;
+                        var planRemark = monthValue.Remark?.Trim();
+
+                        if (planAmount < 0)
+                        {
+                            return (false, $"ยอด Plan เดือน {month} ห้ามติดลบ");
+                        }
+
+                        var hasPreviousActual = previousActualDict.TryGetValue((item.MapGlDeptId, month), out var previousActual);
+                        var isNewPlanAmount = (!hasPreviousActual || previousActual == 0) && planAmount > 0;
+                        var isOverFivePercent = hasPreviousActual && previousActual != 0 && IsOverFivePercent(planAmount, previousActual);
+                        var needComment = isNewPlanAmount || isOverFivePercent;
+                        if (needComment && string.IsNullOrWhiteSpace(planRemark))
+                        {
+                            commentRequiredFields.Add($"{accountCode},{deptCode},{month}");
+                            continue;
+                        }
+                    }
 
                     remarkDict[(item.MapGlDeptId, 1)] = item.Month1Remark?.Trim();
                     remarkDict[(item.MapGlDeptId, 2)] = item.Month2Remark?.Trim();
@@ -117,18 +165,26 @@ namespace SCS_Portal.Services.BudgetControl
                     remarkDict[(item.MapGlDeptId, 11)] = item.Month11Remark?.Trim();
                     remarkDict[(item.MapGlDeptId, 12)] = item.Month12Remark?.Trim();
 
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 1, item.MapGlDeptId, item.Month1, item.Month1Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 2, item.MapGlDeptId, item.Month2, item.Month2Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 3, item.MapGlDeptId, item.Month3, item.Month3Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 4, item.MapGlDeptId, item.Month4, item.Month4Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 5, item.MapGlDeptId, item.Month5, item.Month5Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 6, item.MapGlDeptId, item.Month6, item.Month6Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 7, item.MapGlDeptId, item.Month7, item.Month7Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 8, item.MapGlDeptId, item.Month8, item.Month8Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 9, item.MapGlDeptId, item.Month9, item.Month9Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 10, item.MapGlDeptId, item.Month10, item.Month10Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 11, item.MapGlDeptId, item.Month11, item.Month11Remark , employeeId, now));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 12, item.MapGlDeptId, item.Month12, item.Month12Remark , employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 1, item.MapGlDeptId, item.Month1, item.Month1Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 2, item.MapGlDeptId, item.Month2, item.Month2Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 3, item.MapGlDeptId, item.Month3, item.Month3Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 4, item.MapGlDeptId, item.Month4, item.Month4Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 5, item.MapGlDeptId, item.Month5, item.Month5Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 6, item.MapGlDeptId, item.Month6, item.Month6Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 7, item.MapGlDeptId, item.Month7, item.Month7Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 8, item.MapGlDeptId, item.Month8, item.Month8Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 9, item.MapGlDeptId, item.Month9, item.Month9Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 10, item.MapGlDeptId, item.Month10, item.Month10Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 11, item.MapGlDeptId, item.Month11, item.Month11Remark, employeeId, now));
+                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, request.Year, 12, item.MapGlDeptId, item.Month12, item.Month12Remark, employeeId, now));
+                }
+
+                if (commentRequiredFields.Any())
+                {
+                    return (
+                        false,
+                        $"PLAN_COMMENT_REQUIRED_LIST|{string.Join(";", commentRequiredFields)}|กรุณาใส่ Comment ในช่องที่ถูกไฮไลต์สีแดง"
+                    );
                 }
 
                 await _s1context.SaveChangesAsync();
@@ -146,7 +202,7 @@ namespace SCS_Portal.Services.BudgetControl
         }
 
         private async Task<TrnExpensesModel> UpsertExpensePlanAsync(
-            Dictionary<(int MapGlDeptId, int Month), TrnExpensesModel> existingDict, int year, int month, int mapGlDeptId, decimal planAmount ,string? remark, string employeeId, DateTime now)
+            Dictionary<(int MapGlDeptId, int Month), TrnExpensesModel> existingDict, int year, int month, int mapGlDeptId, decimal planAmount, string? remark, string employeeId, DateTime now)
         {
             remark = remark?.Trim();
             if (existingDict.TryGetValue((mapGlDeptId, month), out var expense))
@@ -160,7 +216,20 @@ namespace SCS_Portal.Services.BudgetControl
 
             var newExpense = new TrnExpensesModel
             {
-                expense_year = year,expense_month = month,map_gl_dept_id = mapGlDeptId, expense_plan = planAmount, expense_actual = 0, expense_actual_freeze = null, expense_remark = null, expense_isfrozen = false, frozen_by = null, frozen_date = null, expense_isactive = true, created_by = employeeId, created_date = now, modified_by = employeeId, modified_date = now
+                expense_year = year,
+                expense_month = month,
+                map_gl_dept_id = mapGlDeptId,
+                expense_plan = planAmount,
+                expense_actual = 0,
+                expense_actual_freeze = null,
+                expense_isfrozen = false,
+                frozen_by = null,
+                frozen_date = null,
+                expense_isactive = true,
+                created_by = employeeId,
+                created_date = now,
+                modified_by = employeeId,
+                modified_date = now
             };
 
             await _s1context.TrnExpenses.AddAsync(newExpense);
@@ -221,7 +290,7 @@ namespace SCS_Portal.Services.BudgetControl
                     var newOriginal = new TrnExpenseVersionModel
                     {
                         expense_id = expense.expense_id,
-                        expense_version_plan = expense.expense_plan,
+                        expense_version_amount = expense.expense_plan,
                         expense_version_type = "Original",
                         expense_version_remark = originalRemark,
                         expense_version_iscurrent = !hasRevision,
@@ -238,22 +307,53 @@ namespace SCS_Portal.Services.BudgetControl
 
                 if (hasRevision)
                 {
+                    original.expense_version_remark = originalRemark;
+                    original.modified_by = employeeId;
+                    original.modified_date = now;
                     if (original.expense_version_iscurrent)
                     {
                         original.expense_version_iscurrent = false;
-                        original.modified_by = employeeId;
-                        original.modified_date = now;
                     }
 
                     continue;
                 }
 
-                original.expense_version_plan = expense.expense_plan;
+                original.expense_version_amount = expense.expense_plan;
                 original.expense_version_remark = originalRemark;
                 original.expense_version_iscurrent = true;
                 original.modified_by = employeeId;
                 original.modified_date = now;
             }
+        }
+
+        private static List<(int Month, decimal Amount, string? Remark)> GetPlanMonthValues(CreateExpensesPlanItem item)
+        {
+            return new List<(int Month, decimal Amount, string? Remark)>
+            {
+                (1, item.Month1, item.Month1Remark),
+                (2, item.Month2, item.Month2Remark),
+                (3, item.Month3, item.Month3Remark),
+                (4, item.Month4, item.Month4Remark),
+                (5, item.Month5, item.Month5Remark),
+                (6, item.Month6, item.Month6Remark),
+                (7, item.Month7, item.Month7Remark),
+                (8, item.Month8, item.Month8Remark),
+                (9, item.Month9, item.Month9Remark),
+                (10, item.Month10, item.Month10Remark),
+                (11, item.Month11, item.Month11Remark),
+                (12, item.Month12, item.Month12Remark)
+            };
+        }
+        private static bool IsOverFivePercent(decimal planAmount, decimal previousActual)
+        {
+            if (previousActual == 0)
+            {
+                return planAmount != 0;
+            }
+
+            var diffPercent = Math.Abs(planAmount - previousActual) / Math.Abs(previousActual);
+
+            return diffPercent > 0.05m;
         }
     }
 }

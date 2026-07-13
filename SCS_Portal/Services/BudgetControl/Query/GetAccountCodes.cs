@@ -59,8 +59,8 @@ namespace SCS_Portal.Services.BudgetControl
                     .Where(v => expenseIds.Contains(v.expense_id)
                              && v.expense_version_iscurrent
                              && v.expense_version_type == "Revision")
-                    .Select(v => new { v.expense_id, v.expense_version_plan })
-                    .ToDictionaryAsync(v => v.expense_id, v => (decimal?)v.expense_version_plan)
+                    .Select(v => new { v.expense_id, v.expense_version_amount })
+                    .ToDictionaryAsync(v => v.expense_id, v => (decimal?)v.expense_version_amount)
                 : new Dictionary<int, decimal?>();
 
             // 3. Group expenses by AccountCode

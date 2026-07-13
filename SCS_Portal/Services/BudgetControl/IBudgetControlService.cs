@@ -16,7 +16,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> SaveRemarkAsync(int expenseId, string? remark, string employeeId);
 
         // ── Revisions & Freezing ──────────────────────────────────────────────────
-        Task<(bool success, string message)> SaveRevisionsAsync(Dictionary<int, decimal> revisions, string employeeId);
+        Task<(bool success, string message)> SaveRevisionsAsync(Dictionary<int, decimal> revisions, Dictionary<int, string?> remarks, string employeeId);
 
         Task<(bool success, string message)> FreezeMonthAsync(int year, int month, string employeeId);
         Task<(bool success, string message)> UnfreezeMonthAsync(int year, int month, string employeeId);

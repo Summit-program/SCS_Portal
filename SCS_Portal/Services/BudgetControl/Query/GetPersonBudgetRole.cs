@@ -25,7 +25,7 @@ namespace SCS_Portal.Services.BudgetControl
         public async Task<bool> IsAccountingUserAsync(string employeeId)
         {
             var (deptCode, deptName) = await GetPersonDeptCodeAsync(employeeId);
-            return (deptCode != null && deptCode.Contains("AF")) || deptName == "บัญชีและการเงิน";
+            return (deptCode != null && deptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase)) || deptName == "บัญชีและการเงิน";
         }
 
         public async Task<bool> IsHrUserAsync(string employeeId)

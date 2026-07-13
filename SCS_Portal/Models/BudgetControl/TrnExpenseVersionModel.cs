@@ -19,7 +19,7 @@ namespace SCS_Portal.Models.BudgetControl
         public string? expense_version_type { get; set; }
 
         /// The revised plan amount (Budget Rev.).
-        public decimal expense_version_plan { get; set; }
+        public decimal expense_version_amount { get; set; }
 
         public string? expense_version_remark { get; set; }
 

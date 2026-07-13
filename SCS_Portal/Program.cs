@@ -6,6 +6,7 @@ using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Extensions;
 using SCS_Portal.Filters;
+using SCS_Portal.Services.BudgetControl;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +44,11 @@ builder.Services.AddAuthentication("SCSPortalAuth")
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
     });
+
+builder.Services.AddHttpClient<ICommentAiService, CommentAiService>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+});
 
 var app = builder.Build();
 

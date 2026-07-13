@@ -127,17 +127,34 @@ namespace SCS_Portal.Services.BudgetControl
                 .Distinct()
                 .ToList();
 
-            var originalRemarkDict = expenseIds.Count > 0
-                ? await _s1context.TrnExpenseVersion
+            var originalRemarkDict = new Dictionary<int, string?>();
+
+            if (expenseIds.Count > 0)
+            {
+                var originalRemarkRows = await _s1context.TrnExpenseVersion
                     .AsNoTracking()
                     .Where(x => expenseIds.Contains(x.expense_id))
-                    .Where(x => x.expense_version_iscurrent)
                     .Where(x => x.expense_version_type == "Original")
-                    .ToDictionaryAsync(
-                        x => x.expense_id,
-                        x => x.expense_version_remark
-                    )
-                : new Dictionary<int, string?>();
+                    .Select(x => new
+                    {
+                        x.expense_id,
+                        x.expense_version_id,
+                        VersionNo = x.expense_version_no ?? 0,
+                        Remark = x.expense_version_remark
+                    })
+                    .ToListAsync();
+
+                originalRemarkDict = originalRemarkRows
+                    .GroupBy(x => x.expense_id)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g
+                            .OrderByDescending(x => x.VersionNo)
+                            .ThenByDescending(x => x.expense_version_id)
+                            .Select(x => x.Remark)
+                            .FirstOrDefault()
+                    );
+            }
 
             var remarkDict = expenseRows
                 .GroupBy(x => new { x.MapGlDeptId, x.Month })

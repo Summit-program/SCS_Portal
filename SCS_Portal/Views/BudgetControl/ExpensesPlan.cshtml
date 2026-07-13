@@ -256,17 +256,49 @@
         white-space: normal !important;
     }
 
+    .plan-remark-wrap {
+        position: relative;
+        margin-top: 4px;
+    }
+
     .plan-remark {
         width: 160px;
         min-width: 160px;
-        max-width: 320px;   
+        max-width: 320px;
         font-size: 0.72rem;
         margin-top: 4px;
-        resize: horizontal;
+        resize: both;
         min-height: 38px;
         overflow: auto;
         white-space: pre-wrap;
         word-break: break-word;
+        padding-right: 32px;
+    }
+
+    .plan-remark-ai-btn {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 22px;
+        height: 22px;
+        border: 0;
+        border-radius: 999px;
+        background: #eff6ff;
+        color: #2563eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+    }
+
+    .plan-remark-ai-btn:hover {
+        background: #dbeafe;
+    }
+
+    .plan-ai-summary-box {
+        min-width: 160px;
+        max-width: 320px;
     }
 
         .plan-remark[readonly] {
@@ -279,8 +311,15 @@
             .plan-remark[readonly]:placeholder-shown {
                 background: #f8fafc;
                 color: #6b7280;
-
             }
+
+        .plan-remark.is-invalid,
+        .plan-input.is-invalid {
+            border: 2px solid #dc3545 !important;
+            background-color: #fff5f5 !important;
+        }
+
+
 </style>
 
 <div class="plan-page">
@@ -333,6 +372,8 @@
     </div>
 
     <div class="plan-card">
+        <div id="planValidationMessage" class="alert alert-danger d-none m-3"></div>
+
         <div class="plan-table-wrap">
             <table class="table plan-table" id="planTable">
                 <thead>
@@ -384,7 +425,6 @@
         </div>
     </div>
 </div>
-
 @Html.AntiForgeryToken()
 
 @section Scripts {
@@ -448,8 +488,12 @@
             },
 
             async create() {
+                this.clearPlanMessage();
                 const year = parseInt(document.getElementById('budgetYear').value || new Date().getFullYear());
                 const items = [];
+
+                let validationMessage = '';
+                let focusTarget = null;
 
                 document.querySelectorAll('#planTableBody tr[data-map-gl-dept-id]').forEach(row => {
                     const item = {
@@ -458,8 +502,24 @@
 
                     row.querySelectorAll('.plan-input').forEach(input => {
                         const month = input.dataset.month;
+                        const rawValue = input.value.trim();
+                        if (input.validity.badInput && !validationMessage) {
+                            validationMessage = `ยอด Plan เดือน ${month} ต้องเป็นตัวเลข 0 ขึ้นไปเท่านั้น`;
+                            focusTarget = input;
+                        }
 
-                        item[`month${month}`] = this.toNumber(input.value);
+                        if (!input.validity.badInput && !this.isValidNonNegativeAmount(rawValue) && !validationMessage) {
+                            validationMessage = `ยอด Plan เดือน ${month} ต้องเป็นตัวเลข 0 ขึ้นไปเท่านั้น`;
+                            focusTarget = input;
+                        }
+
+                        const value = this.toNumber(input.value);
+                        if (value < 0 && !validationMessage) {
+                            validationMessage = `ยอด Plan เดือน ${month} ห้ามติดลบ`;
+                            focusTarget = input;
+                        }
+
+                        item[`month${month}`] = value;
 
                         const remarkInput = row.querySelector(`.plan-remark[data-month="${month}"]`);
                         item[`month${month}Remark`] = remarkInput ? remarkInput.value.trim() || null : null;
@@ -467,8 +527,20 @@
 
                     items.push(item);
                 });
+                if (validationMessage) {
+                    if (focusTarget) {
+                        focusTarget.setCustomValidity(validationMessage);
+                        focusTarget.reportValidity();
+                        focusTarget.addEventListener('input', function clearValidation() {
+                            this.setCustomValidity('');
+                            this.removeEventListener('input', clearValidation);
+                        }, { once: true });
+                        focusTarget.focus();
+                    }
+                    return;
+                }
                 if (!items.length) {
-                    alert('ไม่มีข้อมูลสำหรับบันทึก');
+                    this.showPlanMessage('ไม่มีข้อมูลสำหรับบันทึก');
                     return;
                 }
 
@@ -492,13 +564,13 @@
                     const result = await response.json();
 
                     if (result.success) {
-                        
+
                         await this.load();
                     } else {
-                        alert(result.message || 'บันทึกไม่สำเร็จ');
+                        this.handlePlanSaveError(result.message || 'บันทึกไม่สำเร็จ');
                     }
                 } catch {
-                    alert('Connection error');
+                    this.showPlanMessage('Connection error');
                 } finally {
                     btn.disabled = false;
                     btn.innerHTML = originalHtml;
@@ -520,7 +592,10 @@
 
                 tbody.innerHTML = this.rows.map(row => {
                     return `
-                        <tr data-map-gl-dept-id="${row.mapGlDeptId}">
+                            <tr
+                                data-map-gl-dept-id="${row.mapGlDeptId}"
+                                data-account-code="${this.escapeHtml(row.accountCode || '')}"
+                                data-dept-code="${this.escapeHtml(row.deptCode || row.deptCmb2Code || '')}">
                             <td class="sticky-account">
                                 ${this.escapeHtml(row.accountCode || '')}
                             </td>
@@ -554,8 +629,9 @@
 
                 document.querySelectorAll('.plan-remark').forEach(textarea => {
                     const autoResize = function() {
-                        this.style.height = 'auto';
-                        this.style.height = this.scrollHeight + 'px';
+                        if (this.scrollHeight > this.offsetHeight) {
+                            this.style.height = this.scrollHeight + 'px';
+                        }
                     };
 
                     textarea.addEventListener('input', autoResize);
@@ -573,14 +649,21 @@
                 return `
                     <td class="text-end month-col plan-month-cell">
                         <input
-                            type="number"
+                            type="text"
+                            inputmode="decimal"
                             class="form-control form-control-sm plan-input"
                             data-month="${month}"
                             value="${value}"
+                            min="0"
                             step="0.01"
                             readonly
                         />
-                        <textarea class="form-control form-control-sm plan-remark" data-month="${month}" rows="1" placeholder="" readonly>${this.escapeHtml(remarkValue)}</textarea>
+                        <div class="plan-remark-wrap">
+                            <textarea class="form-control form-control-sm plan-remark" data-month="${month}" rows="1" placeholder="" readonly>${this.escapeHtml(remarkValue)}</textarea>
+                            <button type="button" class="plan-remark-ai-btn" title="AI Summary" onclick="ExpensesPlanPage.summarizePlanRemark(this)" style="display:none"><i class="bi bi-stars"></i></button>
+                        </div>
+                        
+                        <div class="plan-ai-summary-box mt-2" style="display:none"></div>
                     </td>
                 `;
             },
@@ -614,6 +697,110 @@
                     } else {
                         textarea.setAttribute('readonly', 'readonly');
                     }
+                });
+
+                document.querySelectorAll('.plan-remark-ai-btn').forEach(btn => {
+                        btn.style.display = isEdit ? '' : 'none';
+                });
+            },
+
+            async summarizePlanRemark(button) {
+                if (button.disabled) return;
+
+                const cell = button.closest('.plan-month-cell');
+                const textarea = cell?.querySelector('.plan-remark');
+                const box = cell?.querySelector('.plan-ai-summary-box');
+
+                if (!textarea || !box || textarea.hasAttribute('readonly')) {
+                    return;
+                }
+
+                const originalText = textarea.value.trim();
+                if (!originalText) {
+                    alert('Please enter a comment first.');
+                    return;
+                }
+
+                button.disabled = true;
+
+                box.style.display = '';
+                box.innerHTML = `
+                    <div class="border rounded p-2 bg-light">
+                        <div class="fw-semibold mb-1">AI Summary Preview</div>
+                        <div class="text-muted small">Generating summary...</div>
+                    </div>`;
+                try {
+                     const resp = await fetch('/api/budget/ai/summarize-comment', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                        },
+                        body: JSON.stringify({
+                            comment: originalText,
+                            commentType: 'PlanComment'
+                        })
+                    });
+                    const json = await resp.json();
+
+                    if (!json.success || !json.summary) {
+                        box.style.display = 'none';
+                        alert(json.message || 'Unable to summarize comment. Please try again.');
+                        return;
+                    }
+
+                    this.renderPlanSummaryChoice({
+                        box,
+                        textarea,
+                        originalText,
+                        summaryText: json.summary
+                    });
+                } catch (err) {
+                    console.error('AI summary error:', err);
+                    box.style.display = 'none';
+                    alert('Unable to summarize comment. Please try again.');
+                } finally {
+                    button.disabled = false;
+                }
+            },
+            renderPlanSummaryChoice({ box, textarea, originalText, summaryText }) {
+                box.style.display = '';
+                box.innerHTML = `
+                    <div class="border rounded p-2 bg-light">
+                        <div class="fw-semibold mb-2">AI Summary Preview</div>
+
+                        <div class="mb-2">
+                            <div class="small text-muted">Original</div>
+                            <div class="small border rounded bg-white p-2">${this.escapeHtml(originalText)}</div>
+                        </div>
+
+                        <div class="mb-2">
+                            <div class="small text-muted">AI Summary</div>
+                            <div class="small border rounded bg-white p-2">${this.escapeHtml(summaryText)}</div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-ai-use-original">Use Original</button>
+                            <button type="button" class="btn btn-sm btn-primary js-ai-use-summary">Use AI Summary</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger js-ai-close">Close</button>
+                        </div>
+                    </div>`;
+
+                box.querySelector('.js-ai-use-original')?.addEventListener('click', () => {
+                    textarea.value = originalText;
+                    box.style.display = 'none';
+                    box.innerHTML = '';
+                });
+
+                box.querySelector('.js-ai-use-summary')?.addEventListener('click', () => {
+                    textarea.value = summaryText;
+                    box.style.display = 'none';
+                    box.innerHTML = '';
+                });
+
+                box.querySelector('.js-ai-close')?.addEventListener('click', () => {
+                    box.style.display = 'none';
+                    box.innerHTML = '';
                 });
             },
 
@@ -656,7 +843,8 @@
                 document.querySelectorAll('#planTableBody tr[data-map-gl-dept-id]').forEach(row => {
                     row.querySelectorAll('.plan-input').forEach(input => {
                         const month = input.dataset.month;
-                        const value = this.toNumber(input.value);
+                        const rawValue = input.value.trim();
+                        const value = this.toNumber(rawValue);
 
                         totals[`totalMonth${month}`] += value;
                         totals.grandTotal += value;
@@ -683,8 +871,22 @@
                 };
             },
 
+            isValidNonNegativeAmount(value) {
+                const text = String(value ?? '').trim();
+
+                if (text === '') {
+                    return true;
+                }
+
+                return /^\d+(\.\d+)?$/.test(text);
+            },
+
             toNumber(value) {
-                const numberValue = parseFloat(value);
+                const text = String(value ?? '').trim();
+                if (text === '') {
+                    return 0;
+                }
+                const numberValue = Number(text);
                 return Number.isFinite(numberValue) ? numberValue : 0;
             },
 
@@ -702,9 +904,88 @@
                     .replaceAll('>', '&gt;')
                     .replaceAll('"', '&quot;')
                     .replaceAll("'", '&#039;');
+            },
+
+            clearPlanMessage() {
+                const el = document.getElementById('planValidationMessage');
+
+                if (el) {
+                    el.textContent = '';
+                    el.classList.add('d-none');
+                }
+
+                document.querySelectorAll('.is-invalid').forEach(el => {
+                    el.classList.remove('is-invalid');
+                });
+            },
+
+            showPlanMessage(message) {
+                const el = document.getElementById('planValidationMessage');
+
+                if (!el) {
+                    console.warn(message);
+                    return;
+                }
+
+                el.textContent = message;
+                el.classList.remove('d-none');
+
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            },
+
+            handlePlanSaveError(message) {
+                if (message && message.startsWith('PLAN_COMMENT_REQUIRED_LIST|')) {
+                    const parts = message.split('|');
+
+                    const fieldText = parts[1] || '';
+                    const displayMessage = parts.slice(2).join('|') || 'กรุณาใส่ Comment ในช่องที่ถูกไฮไลต์สีแดง';
+
+                    this.showPlanMessage(displayMessage);
+
+                    const fields = fieldText
+                        .split(';')
+                        .map(x => x.trim())
+                        .filter(Boolean);
+
+                    let firstInvalidInput = null;
+
+                    fields.forEach(field => {
+                        const [accountCode, deptCode, month] = field.split(',');
+
+                        if (!accountCode || !deptCode || !month) {
+                            return;
+                        }
+
+                        const row = document.querySelector(
+                            `tr[data-account-code="${CSS.escape(accountCode)}"][data-dept-code="${CSS.escape(deptCode)}"]`
+                        );
+
+                        const commentInput = row
+                            ? row.querySelector(`.plan-remark[data-month="${month}"]`)
+                            : null;
+
+                        if (commentInput) {
+                            commentInput.classList.add('is-invalid');
+
+                            if (!firstInvalidInput) {
+                                firstInvalidInput = commentInput;
+                            }
+                        }
+                    });
+
+                    if (firstInvalidInput) {
+                        firstInvalidInput.focus();
+                        firstInvalidInput.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'center',
+                            inline: 'center'
+                        });
+                    }
+                    return;
+                }
+                this.showPlanMessage(message || 'บันทึกไม่สำเร็จ');
             }
         };
-
         document.addEventListener('DOMContentLoaded', () => {
             ExpensesPlanPage.init();
         });

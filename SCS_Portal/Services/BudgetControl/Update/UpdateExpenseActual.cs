@@ -11,7 +11,9 @@ namespace SCS_Portal.Services.BudgetControl
             {
                 return new ExpenseActualImportResponseModel
                 {
-                 Year = year, Month = month, Messages = { "Invalid year or month."}
+                    Year = year,
+                    Month = month,
+                    Messages = { "Invalid year or month." }
                 };
             }
 
@@ -28,19 +30,15 @@ namespace SCS_Portal.Services.BudgetControl
                 .GroupBy(x => x.MapGlDeptId!.Value)
                 .Select(g => new
                 {
-                    MapGlDeptId = g.Key, ActualAmount = g.Sum(x => x.ActualAmount)
+                    MapGlDeptId = g.Key,
+                    ActualAmount = g.Sum(x => x.ActualAmount)
                 })
-                .ToList();
-
-            var mapGlDeptIds = actualByMapGlDept
-                .Select(x => x.MapGlDeptId)
                 .ToList();
 
             var expenses = await _s1context.TrnExpenses
                 .Where(x => x.expense_isactive)
                 .Where(x => x.expense_year == year)
                 .Where(x => x.expense_month == month)
-                .Where(x => mapGlDeptIds.Contains(x.map_gl_dept_id))
                 .ToListAsync();
 
             var expenseDict = expenses
@@ -54,8 +52,27 @@ namespace SCS_Portal.Services.BudgetControl
 
             var response = new ExpenseActualImportResponseModel
             {
-                Year = year, Month = month, PreviewRowCount = previewRows.Count, MappedRowCount = mappedRows.Count
+                Year = year,
+                Month = month,
+                PreviewRowCount = previewRows.Count,
+                MappedRowCount = mappedRows.Count
             };
+
+            var importedMapGlDeptIds = actualByMapGlDept
+                .Select(x => x.MapGlDeptId)
+                .ToHashSet();
+
+            foreach (var expense in expenses)
+            {
+                if (expense.expense_isfrozen) continue;
+                if (importedMapGlDeptIds.Contains(expense.map_gl_dept_id)) continue;
+
+                expense.expense_actual = 0;
+                expense.modified_by = employeeId;
+                expense.modified_date = now;
+
+                response.Messages.Add($"ExpenseId {expense.expense_id}: actual reset to 0 because no Odoo row was returned.");
+            }
 
             foreach (var item in actualByMapGlDept)
             {

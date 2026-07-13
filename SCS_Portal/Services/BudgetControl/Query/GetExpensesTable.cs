@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
@@ -39,7 +40,9 @@ namespace SCS_Portal.Services.BudgetControl
         public decimal BgtRevVsAct { get; set; }
         public decimal BgtRevVsActPct { get; set; }
 
-        public string? Comment { get; set; }
+        public string? BudgetComment { get; set; }
+        public string? RevisionComment { get; set; }
+        public string? ActualComment { get; set; }
         public bool IsFrozen { get; set; }
 
         public string? CreatedBy { get; set; }
@@ -73,10 +76,25 @@ namespace SCS_Portal.Services.BudgetControl
         public int MapGlDeptId { get; set; }
 
         public decimal Budget { get; set; }
+        public decimal BudgetRev { get; set; }
+        public bool HasRevision { get; set; }
         public decimal Actual { get; set; }
 
-        public string? Comment { get; set; }
+        public string? BudgetComment { get; set; }
+        public string? RevisionComment { get; set; }
+        public string? ActualComment { get; set; }
         public bool IsFrozen { get; set; }
+    }
+
+    internal class ExpenseVersionRow
+    {
+        public int ExpenseVersionId { get; set; }
+        public int ExpenseId { get; set; }
+        public int VersionNo { get; set; }
+        public string VersionType { get; set; }
+        public decimal BudgetRev { get; set; }
+        public string? VersionRemark { get; set; }
+        public bool IsCurrent { get; set; }
     }
 
     public partial class BudgetControlService
@@ -130,7 +148,7 @@ namespace SCS_Portal.Services.BudgetControl
                     Budget = g.Sum(x => (decimal?)x.expense_plan) ?? 0,
                     Actual = g.Sum(x => (decimal?)x.expense_actual) ?? 0,
 
-                    Comment = g
+                    ActualComment = g
                         .OrderByDescending(x => x.expense_id)
                         .Select(x => x.expense_remark)
                         .FirstOrDefault(),
@@ -138,6 +156,66 @@ namespace SCS_Portal.Services.BudgetControl
                     IsFrozen = g.Any(x => x.expense_isfrozen)
                 })
                 .ToListAsync();
+
+            var expenseIds = expenseSummaryList
+                .Where(x => x.ExpenseId > 0)
+                .Select(x => x.ExpenseId)
+                .Distinct()
+                .ToList();
+            var versionRows = new List<ExpenseVersionRow>();
+
+            if (expenseIds.Count > 0)
+            {
+                versionRows = await _s1context.TrnExpenseVersion
+                    .AsNoTracking()
+                    .Where(x => expenseIds.Contains(x.expense_id))
+                    .Select(x => new ExpenseVersionRow
+                    {
+                        ExpenseVersionId = x.expense_version_id,
+                        ExpenseId = x.expense_id,
+                        VersionNo = x.expense_version_no ?? 0,
+                        VersionType = x.expense_version_type ?? string.Empty,
+                        BudgetRev = x.expense_version_amount,
+                        VersionRemark = x.expense_version_remark,
+                        IsCurrent = x.expense_version_iscurrent
+                    })
+                    .ToListAsync();
+            }
+
+            var originalVersionDict = versionRows
+                .Where(x => x.VersionType == "Original")
+                .GroupBy(x => x.ExpenseId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g
+                        .OrderByDescending(x => x.VersionNo)
+                        .ThenByDescending(x => x.ExpenseVersionId)
+                        .First()
+                );
+
+            var revisionVersionDict = versionRows
+                .Where(x => x.VersionType == "Revision")
+                .Where(x => x.IsCurrent)
+                .GroupBy(x => x.ExpenseId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g
+                        .OrderByDescending(x => x.VersionNo)
+                        .ThenByDescending(x => x.ExpenseVersionId)
+                        .First()
+                );
+
+            foreach (var exp in expenseSummaryList)
+            {
+                originalVersionDict.TryGetValue(exp.ExpenseId, out var originalVersion);
+                revisionVersionDict.TryGetValue(exp.ExpenseId, out var revisionVersion);
+
+                exp.BudgetComment = originalVersion?.VersionRemark;
+
+                exp.BudgetRev = revisionVersion?.BudgetRev ?? exp.Budget;
+                exp.HasRevision = revisionVersion != null;
+                exp.RevisionComment = revisionVersion?.VersionRemark;
+            }
 
             var expenseDict = expenseSummaryList
                 .ToDictionary(x => x.MapGlDeptId, x => x);
@@ -190,7 +268,9 @@ namespace SCS_Portal.Services.BudgetControl
                     BgtRevVsAct = 0,
                     BgtRevVsActPct = 0,
 
-                    Comment = null,
+                    BudgetComment = null,
+                    RevisionComment = null,
+                    ActualComment = null,
                     IsFrozen = false,
 
                     CreatedBy = null,
@@ -217,27 +297,30 @@ namespace SCS_Portal.Services.BudgetControl
 
                 // ตอนนี้ยังไม่เอา Version กลับมา
                 // เลยให้ BudgetRev เท่ากับ Budget ไปก่อน
-                row.BudgetRev = exp.Budget;
-                row.HasRevision = false;
+                row.BudgetRev = exp.BudgetRev;
+                row.HasRevision = exp.HasRevision;
 
                 row.Actual = exp.Actual;
 
-                row.Comment = exp.Comment;
+                row.BudgetComment = exp.BudgetComment;
+                row.RevisionComment = exp.RevisionComment;
+                row.ActualComment = exp.ActualComment;
+
                 row.IsFrozen = exp.IsFrozen;
 
                 row.BgtVsRev = row.Budget - row.BudgetRev;
                 row.BgtVsRevPct = row.Budget != 0
-                    ? Math.Round(row.BudgetRev / row.Budget * 100, 0)
+                    ? Math.Round(((row.Budget - row.BudgetRev) / row.Budget) * 100, 0)
                     : 0;
 
                 row.BgtVsAct = row.Budget - row.Actual;
                 row.BgtVsActPct = row.Budget != 0
-                    ? Math.Round(row.Actual / row.Budget * 100, 0)
+                    ? Math.Round(((row.Budget - row.Actual) / row.Budget) * 100, 0)
                     : 0;
 
                 row.BgtRevVsAct = row.BudgetRev - row.Actual;
                 row.BgtRevVsActPct = row.BudgetRev != 0
-                    ? Math.Round(row.Actual / row.BudgetRev * 100, 0)
+                    ? Math.Round(((row.BudgetRev - row.Actual) / row.BudgetRev) * 100, 0)
                     : 0;
             }
 
@@ -294,19 +377,19 @@ namespace SCS_Portal.Services.BudgetControl
 
                 TotalBgtVsRev = totalBudget - totalBudgetRev,
                 TotalBgtVsRevPct = totalBudget != 0
-                    ? Math.Round(totalBudgetRev / totalBudget * 100, 0)
+                    ? Math.Round(((totalBudget - totalBudgetRev) / totalBudget) * 100, 0)
                     : 0,
 
                 TotalActual = totalActual,
 
                 TotalBgtVsAct = totalBudget - totalActual,
                 TotalBgtVsActPct = totalBudget != 0
-                    ? Math.Round(totalActual / totalBudget * 100, 0)
+                    ? Math.Round(((totalBudget - totalActual) / totalBudget) * 100, 0)
                     : 0,
 
                 TotalBgtRevVsAct = totalBudgetRev - totalActual,
                 TotalBgtRevVsActPct = totalBudgetRev != 0
-                    ? Math.Round(totalActual / totalBudgetRev * 100, 0)
+                    ? Math.Round(((totalBudgetRev - totalActual) / totalBudgetRev) * 100, 0)
                     : 0
             };
         }

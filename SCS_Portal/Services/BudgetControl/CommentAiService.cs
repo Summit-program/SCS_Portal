@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+﻿using System.Diagnostics;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using SCS_Portal.Models.BudgetControl;
@@ -9,11 +10,13 @@ namespace SCS_Portal.Services.BudgetControl
     {
         private readonly IConfiguration _configuration;
         private readonly HttpClient _httpClient;
+        private readonly ILogger<CommentAiService> _logger;
 
-        public CommentAiService(HttpClient httpClient, IConfiguration configuration)
+        public CommentAiService(HttpClient httpClient, IConfiguration configuration, ILogger<CommentAiService> logger)
         {
             _httpClient = httpClient;
             _configuration = configuration;
+            _logger = logger;
         }
 
         public async Task<SummarizeCommentResponse> SummarizeCommentAsync(
@@ -34,6 +37,8 @@ namespace SCS_Portal.Services.BudgetControl
                 Environment.GetEnvironmentVariable("GEMINI_API_KEY")
                 ?? _configuration["Gemini:ApiKey"];
 
+            _logger.LogInformation("CommentAiService: API key present = {HasApiKey}", !string.IsNullOrWhiteSpace(apiKey));
+
             if (string.IsNullOrWhiteSpace(apiKey))
             {
                 return new SummarizeCommentResponse
@@ -46,6 +51,10 @@ namespace SCS_Portal.Services.BudgetControl
             var model = _configuration["Gemini:Model"] ?? "gemini-3.5-flash";
             var url = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
+            _logger.LogInformation(
+                "CommentAiService: starting request. Url={Url} Model={Model} TokenAlreadyCanceled={AlreadyCanceled}",
+                url, model, cancellationToken.IsCancellationRequested);
+
             var prompt = BuildSummarizePrompt(comment, commentType);
 
             var payload = new
@@ -54,6 +63,7 @@ namespace SCS_Portal.Services.BudgetControl
                 system_instruction = "You are a professional business assistant. Your only task is to summarize user comments into short, concise, and easy-to-read Thai business language. You must strictly preserve the original meaning and core context. Never add any external information, assumptions, or new facts.",
                 input = prompt,
                 generation_config = new
+
                 {
                     temperature = 0.2
                 }
@@ -67,55 +77,89 @@ namespace SCS_Portal.Services.BudgetControl
                 "application/json"
             );
 
-            using var response = await _httpClient.SendAsync(request, cancellationToken);
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            var stopwatch = Stopwatch.StartNew();
 
-            if (!response.IsSuccessStatusCode)
+            try
             {
-                return new SummarizeCommentResponse
+                using var response = await _httpClient.SendAsync(request, cancellationToken);
+                stopwatch.Stop();
+                _logger.LogInformation(
+                    "CommentAiService: SendAsync completed in {ElapsedMs}ms with status {statusCode}",
+                    stopwatch.ElapsedMilliseconds, (int)response.StatusCode);
+
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                if (!response.IsSuccessStatusCode)
                 {
-                    Success = false,
-                    Message = $"Gemini API error: {(int)response.StatusCode}"
-                };
-            }
-
-            using var doc = JsonDocument.Parse(body);
-
-            string? summary = null;
-
-            if (doc.RootElement.TryGetProperty("steps", out var steps) &&
-                steps.ValueKind == JsonValueKind.Array &&
-                steps.GetArrayLength() > 0)
-            {
-                var lastStep = steps[steps.GetArrayLength() - 1];
-
-                if (lastStep.TryGetProperty("content", out var content) &&
-                    content.ValueKind == JsonValueKind.Array &&
-                    content.GetArrayLength() > 0)
-                {
-                    var firstContent = content[0];
-
-                    if (firstContent.TryGetProperty("text", out var textElement))
+                    _logger.LogWarning(
+                        "CommentAiService: Gemini returned non-success status {StatusCode}. Body={Body}",
+                        (int)response.StatusCode, body);
+                    return new SummarizeCommentResponse
                     {
-                        summary = textElement.GetString();
+                        Success = false,
+                        Message = $"Gemini API error: {(int)response.StatusCode}"
+                    };
+                }
+
+                using var doc = JsonDocument.Parse(body);
+
+                string? summary = null;
+
+                if (doc.RootElement.TryGetProperty("steps", out var steps) &&
+                    steps.ValueKind == JsonValueKind.Array &&
+                    steps.GetArrayLength() > 0)
+                {
+                    var lastStep = steps[steps.GetArrayLength() - 1];
+
+                    if (lastStep.TryGetProperty("content", out var content) &&
+                        content.ValueKind == JsonValueKind.Array &&
+                        content.GetArrayLength() > 0)
+                    {
+                        var firstContent = content[0];
+
+                        if (firstContent.TryGetProperty("text", out var textElement))
+                        {
+                            summary = textElement.GetString();
+                        }
                     }
                 }
-            }
+                if (string.IsNullOrWhiteSpace(summary))
+                {
+                    return new SummarizeCommentResponse
+                    {
+                        Success = false,
+                        Message = "Gemini returned an empty summary."
+                    };
+                }
 
-            if (string.IsNullOrWhiteSpace(summary))
+                return new SummarizeCommentResponse
+
+                {
+                    Success = true,
+                    Summary = summary.Trim()
+                };
+            }
+            catch (OperationCanceledException ex)
             {
+                _logger.LogWarning(ex,
+                    "CommentAiService: request canceled/timed out after {ElapsedMs}ms. TokenCanceled={TokenCanceled} ExceptionType={ExceptionType} Message={ExceptionMessage} InnerExceptionType={InnerExceptionType} InnerExceptionMessage={InnerExceptionMessage}",
+                    stopwatch.ElapsedMilliseconds, cancellationToken.IsCancellationRequested, ex.GetType().Name, ex.Message, ex.InnerException?.GetType().Name, ex.InnerException?.Message);
                 return new SummarizeCommentResponse
                 {
                     Success = false,
-                    Message = "Gemini returned an empty summary."
+                    Message = "AI summary request was canceled or timed out."
                 };
             }
-
-            return new SummarizeCommentResponse
+            catch (HttpRequestException ex)
             {
-                Success = true,
-                Summary = summary.Trim()
-            };
+                _logger.LogWarning(ex,
+                    "CommentAiService: HTTP request failed after {ElapsedMs}ms. ExceptionType={ExceptionType} Message={ExceptionMessage}",
+                    stopwatch.ElapsedMilliseconds, ex.GetType().Name, ex.Message);
+                return new SummarizeCommentResponse
+                {
+                    Success = false,
+                    Message = $"Unable to connect to Gemini API: {ex.Message}"
+                };
+            }
         }
 
         private static string BuildSummarizePrompt(string comment, string? commentType)
@@ -131,6 +175,10 @@ namespace SCS_Portal.Services.BudgetControl
         3. No Hallucination: Do not add any new facts, assumptions, explanations, or external information that is not mentioned in the original text.
         4. Clean Output: Output ONLY the final summarized text. No conversational filler, no quotes, and no intro text.
 
+        If comment type is PlanComment:
+        - Keep it short and business-like.
+        - Focus on budget reason, cause, or explanation.
+        - Do not add any new assumptions.
         Original Comment:
         "{comment}"
 
