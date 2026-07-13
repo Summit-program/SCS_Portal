@@ -108,6 +108,23 @@ namespace SCS_Portal.Controllers.Api
             return Ok(new { success, message });
         }
 
+        // ── Sale & PD Plan (budget-vs-actual worksheet — MOCK data source) ────────
+        // GET api/budget/pd-plan?year=2026&month=6
+        [HttpGet("pd-plan")]
+        public async Task<IActionResult> PdPlan([FromQuery] int? year, [FromQuery] int? month)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            var p = new PdPlanParams
+            {
+                Year = year ?? DateTime.Now.Year,
+                Month = month ?? DateTime.Now.Month
+            };
+
+            return Ok(await _service.GetPdPlanAsync(p));
+        }
+
         // ── Expense Actual (import/preview from Odoo analytic lines — Accounting only) ──
         // POST api/budget/import-expense-actual
         [HttpPost("import-expense-actual")]

@@ -242,23 +242,6 @@
         white-space: normal;
         min-width: 90px;
     }
-    /* Comment Actual — a lone rowspan=2 header, so it sticks at top:0 like th-group */
-    .ot-table th.th-comment {
-        padding: 9px 12px;
-        font-size: 11.5px;
-        font-weight: 600;
-        letter-spacing: .4px;
-        text-transform: uppercase;
-        color: #fff;
-        background: #3d4a5e;
-        text-align: center;
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        border-left: 1px solid rgba(255,255,255,.15);
-        white-space: nowrap;
-        min-width: 230px;
-    }
     .ot-table td.td-comment {
         text-align: left;
         min-width: 230px;
@@ -1349,7 +1332,7 @@
             const tab = OTDash.state.tab;
             const frozen = data.isFrozen;
 
-            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '1300px' : (tab === 'overview' ? '1160px' : '760px');
+            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '1530px' : (tab === 'overview' ? '1160px' : '990px');
 
             // 1. Group rows by Department Section (fixed dept list, same as OTPlan)
             const groups = {};
@@ -1361,14 +1344,15 @@
                 groups[key].push(r);
             });
 
-            // 2. Generate Tab Header
+            // 2. Generate Tab Header — 2-row: a merged group header (PLAN/REVISE/ACTUAL/…)
+            // over each set of columns, then the individual column names below it.
             if (tab === 'overview') {
                 thead.innerHTML = `
                     <tr>
                         <th class="th-base" rowspan="2">Department</th>
                         <th class="th-group" colspan="4" style="background:#1A3FA0;">PLAN</th>
                         <th class="th-group" colspan="6" style="background:#2563C8;">ACTUAL</th>
-                        <th class="th-comment" rowspan="2">Comment Actual</th>
+                        <th class="th-group" style="background:#3d4a5e; min-width:230px;">Comment</th>
                     </tr>
                     <tr>
                         <th class="th-sub">Man</th>
@@ -1381,6 +1365,7 @@
                         <th class="th-sub">%Hrs</th>
                         <th class="th-sub">Baht</th>
                         <th class="th-sub">%Baht</th>
+                        <th class="th-sub" style="min-width:230px;">Actual</th>
                     </tr>
                 `;
             } else if (tab === 'weekly') {
@@ -1390,6 +1375,7 @@
                         <th class="th-group" colspan="4" style="background:#1A3FA0;">PLAN</th>
                             <th class="th-group" colspan="4" style="background:#2457DB;">REVISE</th>
                         <th class="th-group" colspan="5" style="background:#0d2340;">ACTUAL</th>
+                        <th class="th-group" style="background:#3d4a5e; min-width:230px;">Comment</th>
                     </tr>
                     <tr>
                         <th class="th-sub">Man</th>
@@ -1405,6 +1391,7 @@
                         <th class="th-sub">% Hrs</th>
                         <th class="th-sub">Baht</th>
                         <th class="th-sub">% Baht</th>
+                        <th class="th-sub" style="min-width:230px;">&nbsp;</th>
                     </tr>
                 `;
             } else if (tab === 'changes') {
@@ -1413,6 +1400,7 @@
                         <th class="th-base" rowspan="2">Department</th>
                         <th class="th-group" colspan="3" style="background:#1A3FA0;">PLAN (This Month)</th>
                         <th class="th-group" colspan="4" style="background:#3d4a5e;">Changes vs. Previous Month</th>
+                        <th class="th-group" style="background:#3d4a5e; min-width:230px;">Comment</th>
                     </tr>
                     <tr>
                         <th class="th-sub">Man</th>
@@ -1422,6 +1410,7 @@
                         <th class="th-sub">%</th>
                         <th class="th-sub">Δ Baht</th>
                         <th class="th-sub">%</th>
+                        <th class="th-sub" style="min-width:230px;">&nbsp;</th>
                     </tr>
                 `;
             }
@@ -1444,8 +1433,8 @@
                 const deptCount = grpKey === 'other' ? gRows.length : grpInfo.depts.length;
 
                 // Group header row (matches OTPlan otp-tr-group style)
-                // overview = 11 data columns + the trailing Comment Actual column
-                const spanCol = (tab === 'weekly') ? 14 : (tab === 'changes') ? 8 : 12;
+                // overview = 11 data columns + the trailing Comment column
+                const spanCol = (tab === 'weekly') ? 15 : (tab === 'changes') ? 9 : 12;
                 tbodyHtml += `
                     <tr class="tr-group ${collapsed ? 'collapsed' : ''}" data-group="${grpKey}" onclick="OTDash.toggleGroup('${grpKey}')">
                         <td class="td-name"><span class="grp-arrow">▾</span>${grpName}<span class="grp-count">(${deptCount} depts)</span></td>
@@ -1474,7 +1463,7 @@
                                 actualMan: 0, actualHours: 0, actualAmount: 0, avgMan: 0,
                                 actualHrsPct: null, actualBahtPct: null,
                                 deltaHours: 0, deltaAmount: 0, deltaHrsPct: null, deltaAmtPct: null,
-                                remark: null,
+                                remark: null, weekRemark: null,
                                 isFrozen: false, otWeekId: null, otMonthId: null
                             });
                         }
@@ -1578,6 +1567,13 @@
                             ? `<input type="text" inputmode="decimal" class="hc-in inp-rev-baht" data-dept="${r.deptCode}" value="${r.reviseAmount || 0}">`
                             : (r.otMonthId ? OTDash.n(r.reviseAmount) : '–');
 
+                        // Comment — per (year, month, week, dept); the week row is
+                        // auto-created server-side on first comment if it doesn't exist yet.
+                        const weekRemark = r.weekRemark || '';
+                        const wCmtCell = rowEditable
+                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-orig="${OTDash.esc(weekRemark)}" value="${OTDash.esc(weekRemark)}" placeholder="Add comment…" maxlength="500">`
+                            : (weekRemark ? OTDash.esc(weekRemark) : '<span style="color:#c3cbd6">–</span>');
+
                         tbodyHtml += `
                             <tr data-dept="${r.deptCode}" data-group="${grpKey}" style="${rowDisplay}">
                                 <td class="td-name">${deptLabel} ${r.isFrozen ? '<span class="frozen-badge"><i class="bi bi-lock-fill"></i> Frozen</span>' : ''}</td>
@@ -1594,9 +1590,16 @@
                                 <td class="td-cell" style="color:${OTDash.pctColor(hp)}; font-weight:700;">${hp === null || hp === undefined ? '–' : hp + '%'}</td>
                                 <td class="td-cell" style="${editingActual ? 'padding: 3px 6px;' : ''}">${bahtCell}</td>
                                 <td class="td-cell" style="color:${OTDash.pctColor(bp)}; font-weight:700;">${bp === null || bp === undefined ? '–' : bp + '%'}</td>
+                                <td class="td-cell td-comment">${wCmtCell}</td>
                             </tr>
                         `;
                     } else if (tab === 'changes') {
+                        const changesEditable = IS_HR && !frozen && !r.isFrozen;
+                        const changesRemark = r.remark || '';
+                        const cCmtCell = changesEditable
+                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-orig="${OTDash.esc(changesRemark)}" value="${OTDash.esc(changesRemark)}" placeholder="Add comment…" maxlength="500">`
+                            : (changesRemark ? OTDash.esc(changesRemark) : '<span style="color:#c3cbd6">–</span>');
+
                         tbodyHtml += `
                             <tr data-dept="${r.deptCode}" data-group="${grpKey}" style="${rowDisplay}">
                                 <td class="td-name">${OTDash.esc(displayName(r))}</td>
@@ -1607,6 +1610,7 @@
                                 ${OTDash.renderChangeCell(r.deltaHrsPct, true)}
                                 ${OTDash.renderChangeCell(r.deltaAmount, false)}
                                 ${OTDash.renderChangeCell(r.deltaAmtPct, true)}
+                                <td class="td-cell td-comment">${cCmtCell}</td>
                             </tr>
                         `;
                     }
@@ -1651,6 +1655,7 @@
                             <td class="td-cell" style="color:${OTDash.pctColor(subHp)};">${subHp}%</td>
                             <td class="td-cell">${OTDash.n(subActAmt)}</td>
                             <td class="td-cell" style="color:${OTDash.pctColor(subBp)};">${subBp}%</td>
+                            <td class="td-cell td-comment"></td>
                         </tr>
                     `;
                 } else if (tab === 'changes') {
@@ -1669,6 +1674,7 @@
                             ${OTDash.renderChangeCell(subDeltaHrsPct, true)}
                             ${OTDash.renderChangeCell(subDeltaAmt, false)}
                             ${OTDash.renderChangeCell(subDeltaAmtPct, true)}
+                            <td class="td-cell td-comment"></td>
                         </tr>
                     `;
                 }
@@ -1713,6 +1719,7 @@
                         <td class="td-cell">${ghp}%</td>
                         <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
                         <td class="td-cell">${gbp}%</td>
+                        <td class="td-cell td-comment"></td>
                     </tr>
                 `;
             } else if (tab === 'changes') {
@@ -1736,6 +1743,7 @@
                         ${OTDash.renderChangeCell(gDeltaHrsPct, true)}
                         ${OTDash.renderChangeCell(gDeltaAmt, false)}
                         ${OTDash.renderChangeCell(gDeltaAmtPct, true)}
+                        <td class="td-cell td-comment"></td>
                     </tr>
                 `;
             }
@@ -2090,26 +2098,27 @@
             });
         },
 
-        // ── Comment Actual (Monthly Overview) — autosave on blur ──────────────
+        // ── Comment (Monthly Overview / Plan vs Revise / Weekly) — autosave on blur ──
         async saveComment(el) {
             const orig = el.dataset.orig ?? '';
             const val  = el.value.trim();
             if (val === orig) return;
 
+            const isWeekly = OTDash.state.tab === 'weekly';
+            const url = isWeekly ? '/BudgetControl/SaveOtWeekRemark' : '/BudgetControl/SaveOtMonthRemark';
+            const payload = isWeekly
+                ? { Year: OTDash.state.year, Month: OTDash.state.month, DeptCode: el.dataset.dept, WeekNo: OTDash.state.week, Remark: val }
+                : { Year: OTDash.state.year, Month: OTDash.state.month, DeptCode: el.dataset.dept, Remark: val };
+
             el.disabled = true;
             try {
-                const resp = await fetch('/BudgetControl/SaveOtMonthRemark', {
+                const resp = await fetch(url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'RequestVerificationToken': OTDash.state.token
                     },
-                    body: JSON.stringify({
-                        Year: OTDash.state.year,
-                        Month: OTDash.state.month,
-                        DeptCode: el.dataset.dept,
-                        Remark: val
-                    })
+                    body: JSON.stringify(payload)
                 });
                 const res = await resp.json();
                 if (res.success) {
@@ -2117,7 +2126,7 @@
                     // Keep the cached row in step — renderTable() redraws straight from
                     // state.data, so a stale remark here would resurrect the old text.
                     const row = OTDash.state.data?.rows?.find(r => r.deptCode === el.dataset.dept);
-                    if (row) row.remark = val || null;
+                    if (row) { if (isWeekly) row.weekRemark = val || null; else row.remark = val || null; }
                     OTDash.toast('success', 'Comment saved');
                 } else {
                     el.value = orig;
