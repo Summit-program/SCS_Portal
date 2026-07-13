@@ -364,6 +364,31 @@ namespace SCS_Portal.Controllers
             return (emails.Count, sent, failed);
         }
 
+        // Personal digest: one email per employee with their own pending items (car not returned,
+        // visitor jobs to close, …). Recipients are the item owners, not MasNotificationResponsible.
+        protected (int recipients, int sent, List<string> failed) DispatchPersonalEmails()
+        {
+            var baseUrl = $"{Request.Scheme}://{Request.Host}";
+            var emails = NotificationService.BuildPersonalEmails(baseUrl);
+            int sent = 0;
+            var failed = new List<string>();
+
+            foreach (var e in emails)
+            {
+                try
+                {
+                    SendEmail(e.Name, e.Email, "", e.Subject, e.Body, "S1-Digitalize");
+                    sent++;
+                }
+                catch
+                {
+                    failed.Add(e.Email);
+                }
+            }
+
+            return (emails.Count, sent, failed);
+        }
+
         protected void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
         {
             // Get email settings from appsettings.json

@@ -52,25 +52,25 @@
     <div class="tab-pane fade show active" id="v-pending" role="tabpanel">
         <datatable-server id="pendingTable" api-url="/VisitorRequest/MyVisitorDatatable"
                           api-params='{"status":"pending"}'
-                          columns="Date:visit_date, Time:time, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Arrival, Safety, Material, Job, Actions"
+                          columns="Date:visitor_request_visit_date, Time:visitor_request_time_in, Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Responsible:visitor_request_responsible_person, Arrival:visitor_request_arrival_status, Safety:visitor_request_safety_closed, Material:visitor_request_material_returned_closed, Job:visitor_request_job_status, Actions"
                           row-template="renderClosureRow" page-size="10" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="v-approved" role="tabpanel">
         <datatable-server id="approvedTable" api-url="/VisitorRequest/MyVisitorDatatable"
                           api-params='{"status":"approved"}'
-                          columns="Date:visit_date, Time:time, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Arrival, Safety, Material, Job, Actions"
+                          columns="Date:visitor_request_visit_date, Time:visitor_request_time_in, Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Responsible:visitor_request_responsible_person, Arrival:visitor_request_arrival_status, Safety:visitor_request_safety_closed, Material:visitor_request_material_returned_closed, Job:visitor_request_job_status, Actions"
                           row-template="renderClosureRow" page-size="10" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="v-rejected" role="tabpanel">
         <datatable-server id="rejectedTable" api-url="/VisitorRequest/MyVisitorDatatable"
                           api-params='{"status":"rejected"}'
-                          columns="Date:visit_date, Time:time, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Arrival, Safety, Material, Job, Actions"
+                          columns="Date:visitor_request_visit_date, Time:visitor_request_time_in, Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Responsible:visitor_request_responsible_person, Arrival:visitor_request_arrival_status, Safety:visitor_request_safety_closed, Material:visitor_request_material_returned_closed, Job:visitor_request_job_status, Actions"
                           row-template="renderClosureRow" page-size="10" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="v-cancelled" role="tabpanel">
         <datatable-server id="cancelledTable" api-url="/VisitorRequest/MyVisitorDatatable"
                           api-params='{"status":"cancelled"}'
-                          columns="Date:visit_date, Time:time, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Arrival, Safety, Material, Job, Actions"
+                          columns="Date:visitor_request_visit_date, Time:visitor_request_time_in, Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Responsible:visitor_request_responsible_person, Arrival:visitor_request_arrival_status, Safety:visitor_request_safety_closed, Material:visitor_request_material_returned_closed, Job:visitor_request_job_status, Actions"
                           row-template="renderClosureRow" page-size="10" enable-search="false"></datatable-server>
     </div>
 </div>
@@ -252,6 +252,8 @@
                         <div class="col-md-6"><span class="ck">Visit</span><div class="cv">${u.esc(d.visit_date)}</div></div>
                         <div class="col-md-6"><span class="ck">Time</span><div class="cv">${u.esc(d.time_in)} - ${u.esc(d.time_out)}</div></div>
                         <div class="col-md-6"><span class="ck">Responsible</span><div class="cv">${u.esc(d.responsible_person)}</div></div>
+                        <div class="col-md-6"><span class="ck">Created by</span><div class="cv">${u.esc(d.created_by)}</div></div>
+                        <div class="col-md-6"><span class="ck">Created date</span><div class="cv">${u.esc(d.created_date)}</div></div>
                     </div>`;
 
                 // 1) Close visit (User)
@@ -346,6 +348,8 @@
                         <div class="col-md-6"><span class="ck">Time</span><div class="cv">${u.esc(d.time_in)} - ${u.esc(d.time_out)}</div></div>
                         <div class="col-md-6"><span class="ck">Responsible</span><div class="cv">${dash(d.responsible_person)}</div></div>
                         <div class="col-md-6"><span class="ck">Requester</span><div class="cv">${dash(d.requester_name)}</div></div>
+                        <div class="col-md-6"><span class="ck">Created by</span><div class="cv">${dash(d.created_by)}</div></div>
+                        <div class="col-md-6"><span class="ck">Created date</span><div class="cv">${dash(d.created_date)}</div></div>
                         <div class="col-md-12"><span class="ck">Purpose</span><div class="cv">${dash(d.purpose)}</div></div>
                     </div>`;
 

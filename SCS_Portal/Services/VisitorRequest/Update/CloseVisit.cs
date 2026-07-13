@@ -22,13 +22,23 @@ namespace SCS_Portal.Services.VisitorRequest
                 var name = await _employeeLookup.GetEmployeeNameAsync(employeeCode);
                 var now = DateTimeHelper.NowUnspecified;
 
-                entry.visitor_request_close_outcome     = outcome;
-                entry.visitor_request_closed_by         = name;
-                entry.visitor_request_closed_datetime   = now;
                 entry.modified_by   = name;
                 entry.modified_date = now;
 
-                RecomputeJobStatus(entry);
+                if (outcome == "cancelled")
+                {
+                    // Visit cancelled — it didn't happen. Void arrival/safety/material and close the job
+                    // completely (same as an arrival no-show) so nothing lingers on the work lists.
+                    VoidAndCloseJob(entry, name, now);
+                }
+                else
+                {
+                    entry.visitor_request_close_outcome   = outcome;
+                    entry.visitor_request_closed_by       = name;
+                    entry.visitor_request_closed_datetime = now;
+                    RecomputeJobStatus(entry);
+                }
+
                 await _s1context.SaveChangesAsync();
 
                 return (true, entry.visitor_request_job_status ? "Visit closed — job complete." : "Visit closed.");
@@ -62,6 +72,27 @@ namespace SCS_Portal.Services.VisitorRequest
                                          .All(m => !string.IsNullOrEmpty(m.visitor_material_out_status));
 
             e.visitor_request_job_status = arrivalDone && visitClosed && safetyOk && outOk && inOk;
+        }
+
+        // Visit didn't happen (arrival no-show, or a cancelled close): void safety + material, record the
+        // arrival as no-show and the visit cancelled, and close the job completely so nothing lingers on
+        // the arrival / SHE / material work lists. Shared by SetArrivalAsync and CloseVisitAsync.
+        private void VoidAndCloseJob(TrnVisitorRequestModel e, string name, DateTime now)
+        {
+            e.visitor_request_arrival_status = "no_show";
+
+            e.visitor_request_safety_related     = false;
+            e.visitor_request_safety_closed      = true;
+            e.visitor_request_safety_closed_by   = name;
+            e.visitor_request_safety_closed_time = now;
+
+            e.visitor_request_has_material_takeout = false;
+
+            e.visitor_request_close_outcome   = "cancelled";
+            e.visitor_request_closed_by       = name;
+            e.visitor_request_closed_datetime = now;
+
+            e.visitor_request_job_status = true;
         }
     }
 }

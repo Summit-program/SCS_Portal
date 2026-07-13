@@ -40,6 +40,7 @@ namespace SCS_Portal.Services.VisitorRequest
         public int num_people { get; set; }
         public bool enters_production { get; set; }
         public string? purpose { get; set; }
+        public string? purpose_detail { get; set; }
         public string? approver_email { get; set; }
         public List<VisitorItemRequest> visitors { get; set; } = new();
         public bool has_material_takeout { get; set; }
@@ -60,6 +61,7 @@ namespace SCS_Portal.Services.VisitorRequest
                 return (false, "Time in and time out are required.");
             if (req.num_people < 1)                                  return (false, "Number of visitors must be at least 1.");
             if (string.IsNullOrWhiteSpace(req.purpose))              return (false, "Purpose is required.");
+            if (req.purpose!.Trim().Length > 80)                     return (false, "Purpose for Line Notification must not exceed 80 characters.");
             if (string.IsNullOrWhiteSpace(req.approver_email))       return (false, "Approver is required.");
 
             var visitors = (req.visitors ?? new())
@@ -135,6 +137,7 @@ namespace SCS_Portal.Services.VisitorRequest
                         visitor_request_enters_production  = req.enters_production,
                         visitor_request_production_reason  = null,
                         visitor_request_purpose            = req.purpose!.Trim(),
+                        visitor_request_purpose_detail     = string.IsNullOrWhiteSpace(req.purpose_detail) ? null : req.purpose_detail!.Trim(),
                         visitor_request_approver_email     = req.approver_email!.Trim(),
                         visitor_request_status             = "pending",
                         visitor_request_has_material_takeout = req.has_material_takeout && materials.Count > 0,

@@ -34,15 +34,8 @@ namespace SCS_Portal.Services.VisitorRequest
                 .FirstOrDefault() ?? string.Empty;
 
             // Department dropdown: distinct stripped codes from Tiger PNM_Dept.
-            vm.DeptCodes = _tigercontext.PNM_Dept.AsNoTracking()
-                .Where(d => d.deptCode != null)
-                .Select(d => d.deptCode!)
-                .ToList()
-                .Select(StripDeptCode)
-                .Where(c => c.Length > 0)
-                .Distinct()
-                .OrderBy(c => c)
-                .ToList();
+            // Exclude "EX" — not a valid host department for a visitor request.
+            vm.DeptCodes = GetDeptCodes().Where(d => d != "EX").ToList();
 
             // Requester dropdown: all active employees, by full name.
             vm.Requesters = _tigercontext.PNT_Person.AsNoTracking()

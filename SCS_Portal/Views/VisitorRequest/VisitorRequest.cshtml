@@ -104,8 +104,14 @@
             </div>
 
             <div class="col-12">
-                <label class="form-label">Purpose <span class="text-danger">*</span> <span class="hint">(used in the LINE notification)</span></label>
-                <textarea class="form-control" id="v-purpose" rows="2" maxlength="255" required></textarea>
+                <label class="form-label">Purpose for Line Notification <span class="text-danger">*</span> <span class="hint">(shown in LINE — keep it short, max 80 characters)</span></label>
+                <input type="text" class="form-control" id="v-purpose" maxlength="80" required
+                       oninput="document.getElementById('v-purpose-count').textContent = this.value.length">
+                <div class="hint mt-1 text-end"><span id="v-purpose-count">0</span>/80</div>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Detail of Purpose <span class="hint">(optional — kept in the system, not sent to LINE)</span></label>
+                <textarea class="form-control" id="v-purpose-detail" rows="3" maxlength="500"></textarea>
             </div>
 
             <div class="col-12">
@@ -264,7 +270,7 @@
                     row.className = 'row g-2 mb-2 visitor-row';
                     row.innerHTML = `
                         <div class="col-md-6">
-                            <input type="text" class="form-control v-name" placeholder="Name" maxlength="150" value="${name}">
+                            <input type="text" class="form-control v-name" placeholder="Mr. David Martinez / นาย สมชาย ใจดี" maxlength="150" value="${name}">
                         </div>
                         <div class="col-md-5">
                             <input type="text" class="form-control v-position" placeholder="Position" maxlength="50" value="${position}">
@@ -413,6 +419,7 @@
                     num_people:         parseInt(document.getElementById('v-num-people').value, 10) || 0,
                     enters_production:  document.getElementById('v-enters-prod').checked,
                     purpose:            document.getElementById('v-purpose').value.trim(),
+                    purpose_detail:     document.getElementById('v-purpose-detail').value.trim(),
                     approver_email:     document.getElementById('v-approver').value,
                     visitors:           VisitorRequest.visitors.collect()
                 };
@@ -528,6 +535,8 @@
 
                 document.getElementById('v-enters-prod').checked = !!e.enters_production;
                 document.getElementById('v-purpose').value = e.purpose || '';
+                document.getElementById('v-purpose-count').textContent = (e.purpose || '').length;
+                document.getElementById('v-purpose-detail').value = e.purpose_detail || '';
                 document.getElementById('v-approver').value = e.approver_email || '';
 
                 (e.visitors || []).forEach(v => VisitorRequest.visitors.addRow(v.name || '', v.position || ''));

@@ -11,6 +11,10 @@ namespace SCS_Portal.Services.VisitorRequest
         Task<(bool success, string message)> UpdateAsync(VisitorRequestEditRequest req, IFormFileCollection files, string employeeCode);
         Task<(bool success, string message, bool notify)> CancelAsync(int id, string employeeCode);
         VisitorDatatableResponse GetDatatable(VisitorDatatableParams p);
+        AllRequestsDatatableResponse GetAllRequestsDatatable(AllRequestsDatatableParams p);
+        VisitorDashboardResult GetDashboard(string? from, string? to);
+        (byte[] bytes, string fileName) ExportAllRequestsExcel(AllRequestsDatatableParams p);
+        List<string> GetDeptCodes();
         ApprovalEmailRecipients GetApprovalEmailRecipients(int id);
         string? GetRequesterEmail(int id);
         RetroactiveStatsResult GetRetroactiveStats(string? dateFrom, string? dateTo);

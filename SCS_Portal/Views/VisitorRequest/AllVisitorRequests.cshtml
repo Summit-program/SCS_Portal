@@ -1,0 +1,429 @@
+@addTagHelper *, SCS_Portal
+@{
+    var deptCodes = ViewBag.DeptCodes as List<string> ?? new List<string>();
+}
+
+<style>
+    #detailModal .modal-header { background: #1f6fb2; color: #fff; }
+    #detailModal .modal-header .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+    #detailModal .modal-body { background: #f6f8fa; }
+    #detailModal .vd-card { background: #fff; border: 1px solid #e6eaef; border-radius: .5rem; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    #detailModal .vd-section { color: #1f6fb2; font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: .85rem; }
+    #detailModal .vd-k { font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; color: #9aa5b1; margin-bottom: .1rem; }
+    #detailModal .vd-v { font-weight: 500; color: #212529; }
+    #detailModal .vd-field { margin-bottom: .75rem; }
+    #detailModal .vd-visitors { margin: 0; padding-left: 1.15rem; }
+    #detailModal .vd-visitors li { margin-bottom: .2rem; }
+    #detailModal table.vd-mat { font-size: .85rem; margin-bottom: 0; }
+    #detailModal table.vd-mat thead th { background: #eef2f6; color: #6c757d; font-weight: 600; font-size: .72rem; text-transform: uppercase; }
+    #detailModal table.vd-mat td { vertical-align: middle; }
+    #detailModal .vd-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: .4rem; border: 1px solid #dee2e6; cursor: pointer; transition: transform .1s; }
+    #detailModal .vd-thumb:hover { transform: scale(1.06); }
+    #detailModal .vd-help { color: #adb5bd; font-size: .8rem; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">All Visitor Requests</h4>
+</div>
+@Html.AntiForgeryToken()
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label fw-semibold small mb-1">Status</label>
+                <select class="form-select form-select-sm" id="ar-status">
+                    <option value="">All</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label fw-semibold small mb-1">Job Status</label>
+                <select class="form-select form-select-sm" id="ar-job">
+                    <option value="">All</option>
+                    <option value="open">Open</option>
+                    <option value="closed">Closed</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label fw-semibold small mb-1">Department</label>
+                <select class="form-select form-select-sm" id="ar-dept">
+                    <option value="">All</option>
+                    @foreach (var d in deptCodes)
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-12 col-lg-6">
+                <label class="form-label fw-semibold small mb-1">Visit Date</label>
+                <div class="input-group input-group-sm">
+                    <input type="date" class="form-control" id="ar-date-from">
+                    <span class="input-group-text px-2">—</span>
+                    <input type="date" class="form-control" id="ar-date-to">
+                </div>
+            </div>
+        </div>
+        <div class="d-flex justify-content-center align-items-center gap-2 mt-3">
+            <button class="btn btn-sm btn-primary" id="ar-apply"><i class="bi bi-funnel me-1"></i>Apply Filter</button>
+            <button class="btn btn-sm btn-outline-secondary" id="ar-clear">Clear</button>
+            <button class="btn btn-sm btn-success" id="ar-export"><i class="bi bi-file-earmark-excel me-1"></i>Export</button>
+        </div>
+    </div>
+</div>
+
+<datatable-server id="allTable"
+                  api-url="/VisitorRequest/AllRequestsDatatable"
+                  api-params='{}'
+                  columns="Status:visitor_request_status, Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Date:visitor_request_visit_date, Time:visitor_request_time_in, Responsible:visitor_request_responsible_person, Requester:visitor_request_name, People:visitor_request_num_people, Arrival:visitor_request_arrival_status, Safety:visitor_request_safety_closed, Material:visitor_request_material_returned_closed, Job:visitor_request_job_status, Actions"
+                  row-template="renderAllRow"
+                  page-size="25">
+</datatable-server>
+
+<!-- Detail Modal -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="detailTitle">Visitor Request</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detailBody"><!-- filled by JS --></div>
+            <div class="modal-footer" id="detailFooter"><!-- actions when applicable --></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const AllRequests = {
+            urls: {
+                export:  '@Url.Action("ExportAllRequests", "VisitorRequest")',
+                detail:  '@Url.Action("GetVisitorDetail", "VisitorRequest")',
+                approve: '@Url.Action("ApproveVisitorRequest", "VisitorRequest")',
+                reject:  '@Url.Action("RejectVisitorRequest", "VisitorRequest")',
+                cancel:  '@Url.Action("CancelVisitorRequest", "VisitorRequest")',
+                editPage: '@Url.Action("VisitorRequest", "VisitorRequest")',
+                gaComment: '@Url.Action("SaveGaComment", "VisitorRequest")'
+            },
+
+            util: {
+                esc(s) {
+                    return (s ?? '').toString()
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                },
+                token() { return document.querySelector('input[name="__RequestVerificationToken"]').value; },
+                pcell(s) { const t = AllRequests.util.esc(s); return `<td><span class="d-inline-block text-truncate align-middle" style="max-width:180px" title="${t}">${t || '-'}</span></td>`; },
+                badge(cls, text) { return `<span class="badge bg-${cls}">${AllRequests.util.esc(text)}</span>`; },
+                statusBadge(s) {
+                    const map = { pending: 'warning text-dark', approved: 'success', rejected: 'danger', cancelled: 'secondary' };
+                    return AllRequests.util.badge(map[s] || 'secondary', s);
+                },
+                // Lifecycle cells are only meaningful once a request is approved.
+                arrivalCell(item) {
+                    if (item.status !== 'approved') return '<span class="text-muted">-</span>';
+                    const map = { pending: ['warning text-dark', 'Pending'], arrived: ['success', 'Arrived'], no_show: ['danger', 'No-show'] };
+                    const [c, t] = map[item.arrival_status] || ['secondary', item.arrival_status];
+                    return AllRequests.util.badge(c, t);
+                },
+                safetyCell(item) {
+                    if (item.status !== 'approved' || !item.safety_related) return '<span class="text-muted">-</span>';
+                    return item.safety_closed ? AllRequests.util.badge('success', 'Closed') : AllRequests.util.badge('warning text-dark', 'Open');
+                },
+                materialCell(item) {
+                    if (item.status !== 'approved' || !item.has_material) return '<span class="text-muted">-</span>';
+                    return item.material_ok ? AllRequests.util.badge('success', 'OK') : AllRequests.util.badge('warning text-dark', 'Pending');
+                },
+                jobCell(item) {
+                    if (item.status !== 'approved') return '<span class="text-muted">-</span>';
+                    if (item.job_closed) return AllRequests.util.badge('success', 'Closed' + (item.close_outcome ? ' · ' + item.close_outcome : ''));
+                    return AllRequests.util.badge('info', 'Open');
+                },
+                eye(id) {
+                    return `<button class="border-0 bg-transparent p-0" onclick="AllRequests.openDetail(${id})"><i class="bi bi-eye text-primary"></i></button>`;
+                }
+            },
+
+            renderRow(item) {
+                const u = AllRequests.util;
+                return `<td>${u.statusBadge(item.status)}</td>
+                        <td>${u.esc(item.dept_code)}</td>
+                        <td>${u.esc(item.company)}</td>
+                        ${u.pcell(item.purpose)}
+                        <td>${u.esc(item.visit_date)}</td>
+                        <td>${u.esc(item.time_range)}</td>
+                        <td>${u.esc(item.responsible_person)}</td>
+                        <td>${u.esc(item.requester_name)}</td>
+                        <td>${item.num_people}</td>
+                        <td>${u.arrivalCell(item)}</td>
+                        <td>${u.safetyCell(item)}</td>
+                        <td>${u.materialCell(item)}</td>
+                        <td>${u.jobCell(item)}</td>
+                        <td>${u.eye(item.visitor_request_id)}</td>`;
+            },
+
+            render: {
+                detailBody(d) {
+                    const u = AllRequests.util;
+                    const field = (k, v) => `<div class="col-md-6 vd-field"><div class="vd-k">${k}</div><div class="vd-v">${(v ?? '') === '' ? '-' : v}</div></div>`;
+                    const prod = d.enters_production ? 'Yes' : 'No';
+
+                    const visitors = d.visitors.length
+                        ? d.visitors.map(v => `<li>${u.esc(v.name)}${v.position ? ' <span class="text-muted">— ' + u.esc(v.position) + '</span>' : ''}</li>`).join('')
+                        : '<li class="text-muted">-</li>';
+
+                    let materialCard = '';
+                    if (d.materials && d.materials.length) {
+                        const rows = d.materials.map(m => {
+                            const dir = m.direction === 'in'
+                                ? '<span class="badge bg-info">IN</span>'
+                                : '<span class="badge bg-warning text-dark">OUT</span>';
+                            const thumb = m.image
+                                ? `<img src="/${u.esc(m.image)}" class="vd-thumb" onclick="window.open('/${u.esc(m.image)}','_blank')">`
+                                : '<span class="text-muted">-</span>';
+                            return `<tr>
+                                        <td>${u.esc(m.name)}</td>
+                                        <td>${u.esc(m.category) || '-'}</td>
+                                        <td>${u.esc(m.model) || '-'}</td>
+                                        <td class="text-center">${m.qty}</td>
+                                        <td class="text-center">${dir}</td>
+                                        <td>${u.esc(m.expected_return_date) || '-'}</td>
+                                        <td class="text-center">${thumb}</td>
+                                    </tr>`;
+                        }).join('');
+                        materialCard = `
+                            <div class="vd-card">
+                                <div class="vd-section">Material Take-out / Bring-in</div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm vd-mat">
+                                        <thead><tr><th>Item</th><th>Category</th><th>Model</th><th class="text-center">Qty</th><th class="text-center">Dir</th><th>Expected Return</th><th class="text-center">Photo</th></tr></thead>
+                                        <tbody>${rows}</tbody>
+                                    </table>
+                                </div>
+                            </div>`;
+                    }
+
+                    const pending = d.status === 'pending';
+                    const reasonBlock = pending
+                        ? `<div class="vd-card">
+                               <div class="vd-k mb-1">Reason (required only when rejecting)</div>
+                               <input type="text" class="form-control" id="vr-reason-input" maxlength="255" placeholder="Enter rejection reason...">
+                           </div>`
+                        : (d.status === 'rejected' && d.reject_reason
+                            ? `<div class="alert alert-danger py-2 mb-3"><b>Reject reason:</b> ${u.esc(d.reject_reason)}</div>` : '');
+
+                    return `
+                        <div class="vd-card">
+                            <div class="vd-section">Request Details</div>
+                            <div class="row">
+                                ${field('Company', u.esc(d.company))}
+                                ${field('Department', u.esc(d.dept_code))}
+                                ${field('Visit Date', u.esc(d.visit_date))}
+                                ${field('Time', u.esc(d.time_in) + ' - ' + u.esc(d.time_out))}
+                                ${field('People', d.num_people)}
+                                ${field('Responsible', u.esc(d.responsible_person))}
+                                ${field('Requester', u.esc(d.requester_name))}
+                                ${field('Created By', u.esc(d.created_by))}
+                                ${field('Created Date', u.esc(d.created_date))}
+                                ${field('Enters Production', prod)}
+                                ${field('Approver', u.esc(d.approver_email))}
+                                <div class="col-12 vd-field"><div class="vd-k">Purpose (LINE)</div><div class="vd-v">${u.esc(d.purpose)}</div></div>
+                                <div class="col-12 vd-field"><div class="vd-k">Purpose Detail</div><div class="vd-v">${u.esc(d.purpose_detail) || '-'}</div></div>
+                                <div class="col-12 vd-field"><div class="vd-k">Status</div><div class="vd-v">${u.statusBadge(d.status)} ${d.approved_by ? '<span class="text-muted">by ' + u.esc(d.approved_by) + '</span>' : ''}</div></div>
+                            </div>
+                        </div>
+                        <div class="vd-card">
+                            <div class="vd-section">Visitors (${d.visitors.length})</div>
+                            <ol class="vd-visitors">${visitors}</ol>
+                        </div>
+                        ${materialCard}
+                        ${reasonBlock}
+                        <div class="vd-card">
+                            <div class="vd-section">GA Comment</div>
+                            <textarea class="form-control form-control-sm mb-2" id="vr-ga-comment" rows="2" maxlength="500" placeholder="Internal note (GA) — does not affect job closure">${u.esc(d.ga_comment)}</textarea>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="AllRequests.saveGaComment(${d.visitor_request_id}, this)"><i class="bi bi-save me-1"></i>Save comment</button>
+                        </div>`;
+                }
+            },
+
+            saveGaComment(id, btn) {
+                if (btn) btnLoad.start(btn);
+                const done = () => { if (btn) btnLoad.stop(btn); };
+                const fd = new FormData();
+                fd.append('id', id);
+                fd.append('comment', document.getElementById('vr-ga-comment').value);
+                fd.append('__RequestVerificationToken', AllRequests.util.token());
+                $.ajax({
+                    url: AllRequests.urls.gaComment, type: 'POST', data: fd, processData: false, contentType: false,
+                    success: res => { done(); res.success
+                        ? Swal.fire({ icon: 'success', title: 'Comment saved', timer: 900, showConfirmButton: false })
+                        : Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' }); },
+                    error: () => { done(); Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' }); }
+                });
+            },
+
+            openDetail(id) {
+                $.ajax({
+                    url: AllRequests.urls.detail, type: 'GET', data: { id },
+                    success: res => {
+                        if (!res.success) { Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' }); return; }
+                        const d = res.detail;
+                        document.getElementById('detailTitle').textContent = `Visitor Request #${d.visitor_request_id}`;
+                        document.getElementById('detailBody').innerHTML = AllRequests.render.detailBody(d);
+
+                        const footer = document.getElementById('detailFooter');
+                        const rid = d.visitor_request_id;
+                        const modBtns = d.can_modify
+                            ? `<button type="button" class="btn btn-outline-primary px-3 me-auto" onclick="AllRequests.edit(${rid})"><i class="bi bi-pencil me-1"></i>Edit</button>
+                               <button type="button" class="btn btn-outline-danger px-3" onclick="AllRequests.cancelRequest(${rid})"><i class="bi bi-x-circle me-1"></i>Cancel Request</button>`
+                            : '';
+                        if (d.status === 'pending') {
+                            footer.innerHTML = modBtns + `
+                                <button type="button" class="btn btn-primary px-4" onclick="AllRequests.approve(${rid})">Approve</button>
+                                <button type="button" class="btn btn-danger px-4" onclick="AllRequests.reject(${rid})">Reject</button>`;
+                        } else {
+                            footer.innerHTML = modBtns + `<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>`;
+                        }
+                        new bootstrap.Modal(document.getElementById('detailModal')).show();
+                    },
+                    error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' })
+                });
+            },
+
+            post(url, data, okTitle) {
+                const footer = document.getElementById('detailFooter');
+                const btns = footer ? [...footer.querySelectorAll('button')] : [];
+                btns.forEach(b => btnLoad.start(b));
+
+                const fd = new FormData();
+                Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+                fd.append('__RequestVerificationToken', AllRequests.util.token());
+                $.ajax({
+                    url, type: 'POST', data: fd, processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            bootstrap.Modal.getInstance(document.getElementById('detailModal'))?.hide();
+                            Swal.fire({ icon: 'success', title: okTitle, text: res.message, timer: 1000, showConfirmButton: false })
+                                .then(() => AllRequests.reload());
+                        } else {
+                            btns.forEach(b => btnLoad.stop(b));
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message, confirmButtonColor: '#d33' });
+                        }
+                    },
+                    error: () => {
+                        btns.forEach(b => btnLoad.stop(b));
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin', confirmButtonColor: '#d33' });
+                    }
+                });
+            },
+
+            approve(id) {
+                Swal.fire({
+                    icon: 'question', title: 'Approve this request?', showCancelButton: true,
+                    confirmButtonColor: '#198754', confirmButtonText: 'Approve'
+                }).then(r => { if (r.isConfirmed) AllRequests.post(AllRequests.urls.approve, { id }, 'Approved'); });
+            },
+
+            reject(id) {
+                const input = document.getElementById('vr-reason-input');
+                const reason = (input?.value || '').trim();
+                if (!reason) {
+                    input?.classList.add('is-invalid');
+                    input?.focus();
+                    Swal.fire({ icon: 'warning', title: 'Reason required', text: 'Please enter a reason before rejecting.', confirmButtonColor: '#3085d6' });
+                    return;
+                }
+                Swal.fire({
+                    icon: 'warning', title: 'Reject this request?', text: reason,
+                    showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Reject'
+                }).then(r => { if (r.isConfirmed) AllRequests.post(AllRequests.urls.reject, { id, reason }, 'Rejected'); });
+            },
+
+            edit(id) {
+                window.location.href = `${AllRequests.urls.editPage}?id=${id}`;
+            },
+
+            cancelRequest(id) {
+                Swal.fire({
+                    icon: 'warning', title: 'Cancel this request?', text: 'The request will be moved to Cancelled.',
+                    showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Cancel Request', cancelButtonText: 'Back'
+                }).then(r => { if (r.isConfirmed) AllRequests.post(AllRequests.urls.cancel, { id }, 'Cancelled'); });
+            },
+
+            // Current filter values as a plain object (shared by table reload and export).
+            filters() {
+                return {
+                    status:    document.getElementById('ar-status').value,
+                    jobStatus: document.getElementById('ar-job').value,
+                    dept:      document.getElementById('ar-dept').value,
+                    dateFrom:  document.getElementById('ar-date-from').value,
+                    dateTo:    document.getElementById('ar-date-to').value
+                };
+            },
+
+            // Re-apply the current filter controls to the table (used on Search, Clear, and after actions).
+            reload() {
+                const f = AllRequests.filters();
+                if (f.dateFrom && f.dateTo && f.dateFrom > f.dateTo) {
+                    Swal.fire({ icon: 'warning', title: 'วันที่ถึงต้องไม่ก่อนวันที่จาก', confirmButtonColor: '#3085d6' });
+                    return;
+                }
+                window.allTable_reload(f);
+            },
+
+            // Export the current filtered set to Excel (same filters as the table).
+            // Uses fetch→blob (not a plain navigation) so btnLoad can spin while the server builds
+            // the .xlsx and stop the moment the file arrives.
+            exportExcel() {
+                const f = AllRequests.filters();
+                if (f.dateFrom && f.dateTo && f.dateFrom > f.dateTo) {
+                    Swal.fire({ icon: 'warning', title: 'วันที่ถึงต้องไม่ก่อนวันที่จาก', confirmButtonColor: '#3085d6' });
+                    return;
+                }
+                const params = new URLSearchParams();
+                Object.entries(f).forEach(([k, v]) => { if (v) params.set(k, v); });
+
+                const btn = document.getElementById('ar-export');
+                btnLoad.start(btn);
+                fetch(AllRequests.urls.export + '?' + params.toString())
+                    .then(res => {
+                        if (!res.ok) throw new Error('Export failed');
+                        const dispo = res.headers.get('Content-Disposition') || '';
+                        const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(dispo);
+                        const name = m ? decodeURIComponent(m[1]) : 'AllVisitorRequests.xlsx';
+                        return res.blob().then(blob => ({ blob, name }));
+                    })
+                    .then(({ blob, name }) => {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url; a.download = name;
+                        document.body.appendChild(a); a.click(); a.remove();
+                        URL.revokeObjectURL(url);
+                    })
+                    .catch(() => Swal.fire({ icon: 'error', title: 'Error', text: 'Export failed. Please contact IT Admin.', confirmButtonColor: '#d33' }))
+                    .finally(() => btnLoad.stop(btn));
+            },
+
+            init() {
+                document.getElementById('ar-apply').addEventListener('click', () => AllRequests.reload());
+                document.getElementById('ar-export').addEventListener('click', () => AllRequests.exportExcel());
+                // Filters apply only via the Apply Filter button (or Enter) — not on every change.
+                ['ar-status', 'ar-job', 'ar-dept', 'ar-date-from', 'ar-date-to'].forEach(fid =>
+                    document.getElementById(fid).addEventListener('keydown', e => { if (e.key === 'Enter') AllRequests.reload(); }));
+                document.getElementById('ar-clear').addEventListener('click', () => {
+                    ['ar-status', 'ar-job', 'ar-dept', 'ar-date-from', 'ar-date-to'].forEach(fid =>
+                        document.getElementById(fid).value = '');
+                    AllRequests.reload();
+                });
+            }
+        };
+
+        function renderAllRow(item) { return AllRequests.renderRow(item); }
+
+        document.addEventListener('DOMContentLoaded', () => AllRequests.init());
+    </script>
+}

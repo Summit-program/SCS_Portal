@@ -22,7 +22,8 @@ namespace SCS_Portal.Models.VisitorRequest
         public int visitor_request_num_people { get; set; }
         public bool visitor_request_enters_production { get; set; }
         public string? visitor_request_production_reason { get; set; }
-        public string visitor_request_purpose { get; set; } = string.Empty;
+        public string visitor_request_purpose { get; set; } = string.Empty;   // short text shown in the LINE notification (max 80)
+        public string? visitor_request_purpose_detail { get; set; }            // optional longer detail (~3 lines), not sent to LINE
         public string visitor_request_approver_email { get; set; } = string.Empty;
 
         // approval

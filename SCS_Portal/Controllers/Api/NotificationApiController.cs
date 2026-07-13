@@ -25,5 +25,32 @@ namespace SCS_Portal.Controllers.Api
             var (recipients, sent, failed) = DispatchResponsibleEmails();
             return Json(new { success = true, recipients, sent, failed });
         }
+
+        // POST api/notification/dispatch-personal — emails each employee a digest of their OWN
+        // pending items (personal notifications = those on a Personal-module menu item). Recipient
+        // is the item owner, so this is separate from /dispatch (which mails responsible people).
+        [HttpPost("dispatch-personal")]
+        public IActionResult DispatchPersonal()
+        {
+            var (recipients, sent, failed) = DispatchPersonalEmails();
+            return Json(new { success = true, recipients, sent, failed });
+        }
+
+        // GET api/notification/dispatch-personal/preview — the full recipient list the personal
+        // dispatch WOULD email (everyone with >=1 pending personal item), as JSON. Sends nothing.
+        [HttpGet("dispatch-personal/preview")]
+        public IActionResult DispatchPersonalPreview()
+        {
+            var baseUrl = $"{Request.Scheme}://{Request.Host}";
+            var emails = NotificationService.BuildPersonalEmails(baseUrl);
+            var recipients = emails.Select(e => new
+            {
+                e.Name,
+                e.Email,
+                total = e.Items.Sum(i => i.count),
+                items = e.Items.Select(i => new { i.name, i.count })
+            });
+            return Json(new { success = true, count = emails.Count, recipients });
+        }
     }
 }
