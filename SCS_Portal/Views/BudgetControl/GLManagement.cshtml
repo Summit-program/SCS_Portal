@@ -167,6 +167,7 @@
             <div class="ac-card-sub">
                 <span id="hdrCount" class="ac-badge-count">—</span>
                 <span>accounts registered</span>
+                <span style="color:#9aabb8">· <span id="hdrActive">—</span> active</span>
             </div>
         </div>
         <div class="tbl-actions">
@@ -443,14 +444,12 @@ const MappingManage = {
             
             const totalCount = MappingManage.state.totalCount || 0;
             const activeCount = MappingManage.state.activeCount || 0;
-            
-            if (query || statusFilter) {
-                // Show visibleCount / activeCount (e.g. 8 / 170)
-                document.getElementById('hdrCount').textContent = `${visibleCount} / ${activeCount}`;
-            } else {
-                // Show activeCount / totalCount (e.g. 170 / 175)
-                document.getElementById('hdrCount').textContent = `${activeCount} / ${totalCount}`;
-            }
+
+            // Denominator is always the full account list, so the ratio stays readable
+            // no matter which status is filtered (e.g. InActive → 5 / 175).
+            document.getElementById('hdrCount').textContent =
+                (query || statusFilter) ? `${visibleCount} / ${totalCount}` : `${totalCount}`;
+            document.getElementById('hdrActive').textContent = activeCount;
         },
 
         async loadDescriptions(codes) {

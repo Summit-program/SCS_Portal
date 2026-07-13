@@ -68,6 +68,18 @@ namespace SCS_Portal.Services.BudgetControl
         public string? Remark   { get; set; }
     }
 
+    /// Weekly Wk1-4 tab "Comment" — keyed by dept/period/week rather than OtWeekId so a
+    /// department with no plan yet still gets a comment box (the month/week rows are
+    /// auto-created, same as OtWeekPlanSaveRow).
+    public class OtWeekRemarkSaveRow
+    {
+        public int     Year     { get; set; }
+        public int     Month    { get; set; }
+        public string  DeptCode { get; set; } = string.Empty;
+        public int     WeekNo   { get; set; }
+        public string? Remark   { get; set; }
+    }
+
     /// Accounting-owned week date range for one (year, month, weekNo).
     public class OtWeekConfigSaveRow
     {
@@ -196,8 +208,11 @@ namespace SCS_Portal.Services.BudgetControl
         public decimal DeltaAmount    { get; set; }
         public decimal DeltaAmtPct    { get; set; }
 
-        // ── Comment Actual (Monthly Overview tab, HR-editable) ───────────────
+        // ── Comment Actual (Monthly Overview + Plan vs Revise tabs, HR-editable) ─
         public string? Remark         { get; set; }
+
+        // ── Comment (Weekly Wk1-4 tab, HR-editable) ──────────────────────────
+        public string? WeekRemark     { get; set; }
 
         // ── Freeze ───────────────────────────────────────────────────────────
         public bool    IsFrozen       { get; set; }

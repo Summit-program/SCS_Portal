@@ -29,7 +29,8 @@ namespace SCS_Portal.Services.BudgetControl
                 if (rows.Any(r => r.Year != year || r.Month != month))
                     return (false, "All weeks must belong to the same budget month.");
 
-                var (valid, error) = ValidateWeekConfig(rows, year, month);
+                var (valid, error) = ValidateWeekConfig(
+                    rows.Select(r => (r.WeekNo, r.StartDate, r.EndDate)), year, month);
                 if (!valid) return (false, error);
 
                 if (await IsOtMonthFrozenAsync(year, month))
@@ -125,12 +126,15 @@ namespace SCS_Portal.Services.BudgetControl
         }
 
         // ── Validation: each range is sane, sits inside the month, and no two overlap ──
+        // Shared by OT ("Set Weeks" on OTDashboard) and Sale & PD Plan (SaveBudgetWeekConfig) —
+        // both stamp four week ranges onto a budget month, so they enforce the same rules.
         private static (bool valid, string error) ValidateWeekConfig(
-            List<OtWeekConfigSaveRow> rows, int year, int month)
+            IEnumerable<(int WeekNo, DateTime? StartDate, DateTime? EndDate)> weeks, int year, int month)
         {
             if (year < 2000 || month < 1 || month > 12)
                 return (false, "Invalid budget period.");
 
+            var rows       = weeks.ToList();
             var monthStart = new DateTime(year, month, 1);
             var monthEnd   = monthStart.AddMonths(1).AddDays(-1);
 

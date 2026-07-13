@@ -1,99 +1,868 @@
 @{
-    ViewData["Title"] = "PD Plan — Budget Control";
+    ViewData["Title"] = "Sale & PD Plan — Budget Control";
+    var currentYear   = DateTime.Now.Year;
+    var currentMonth  = DateTime.Now.Month;
+    var isAccounting  = (bool)(ViewData["isAccounting"] ?? false);
 }
+
+@Html.AntiForgeryToken()
 
 <style>
     #content { min-width: 0; }
 
-    /* ── Page Header ── */
-    .ac-page-breadcrumb {
+    /* ── Page header (breadcrumb + title) ─────────────────────────── */
+    .pdp-breadcrumb {
         font-size: 0.80rem; color: #9aabb8; margin-bottom: 4px;
         display: flex; align-items: center; gap: 6px;
     }
-    .ac-page-breadcrumb .bc-sep    { color: #d1d9e0; }
-    .ac-page-breadcrumb .bc-active { color: #2563eb; font-weight: 600; }
+    .pdp-breadcrumb .bc-sep    { color: #d1d9e0; }
+    .pdp-breadcrumb .bc-active { color: #2563eb; font-weight: 600; }
 
-    /* ── Main Card ── */
-    .ac-card {
+    /* ── Card wrapper (matches .ot-card in OTDashboard) ───────────── */
+    .ot-card {
         background: #fff;
         border-radius: 14px;
         box-shadow: 0 2px 12px rgba(0,0,0,.07);
         border: 1px solid #e5eaf2;
         overflow: hidden;
     }
-
-    /* ── Card Header ── */
-    .ac-card-header {
-        padding: 20px 24px 16px;
+    .ot-card-header {
+        padding: 18px 22px 16px;
         border-bottom: 1px solid #eef1f5;
         display: flex;
         justify-content: space-between;
-        align-items: flex-start;
+        align-items: center;
         flex-wrap: wrap;
-        gap: 12px;
+        gap: 16px;
     }
-    .ac-card-title {
-        font-size: 1.15rem; font-weight: 700; color: #1a2942; margin: 0 0 5px;
-        letter-spacing: -.01em;
+    .ot-card-title { font-size: 1.15rem; font-weight: 700; color: #1a2942; margin: 0 0 3px; letter-spacing: -.01em; }
+    .ot-card-sub   { font-size: 0.78rem; color: #8592a6; margin: 0; }
+
+    .pdp-toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .pdp-period  { display: flex; align-items: center; gap: 8px; }
+    .pdp-period-label { font-size: 0.68rem; font-weight: 700; letter-spacing: .06em; color: #8593a3; text-transform: uppercase; }
+    .pdp-select {
+        border: 1px solid #d5dce4; background: #fff; border-radius: 9px;
+        padding: 7px 12px; font-weight: 600; font-size: 0.82rem; color: #1f2d3d; cursor: pointer;
     }
-    .ac-card-sub {
-        font-size: 0.78rem; color: #6b7a8f; margin: 0;
+    .pdp-sync { display: flex; align-items: center; gap: 7px; font-size: 0.76rem; color: #5f7183; }
+    .pdp-sync .dot { width: 8px; height: 8px; border-radius: 999px; background: #12b886; box-shadow: 0 0 0 3px rgba(18,184,134,.18); }
+
+    .pdp-body { padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 18px; }
+
+    /* ── Week / Month tabs ─────────────────────────────────────────── */
+    .pdp-tabs-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pdp-tabs { display: flex; gap: 6px; background: #eef1f5; padding: 5px; border-radius: 11px; width: fit-content; max-width: 100%; overflow-x: auto; }
+    .pdp-toggle-all {
+        font-size: 0.76rem; font-weight: 600; padding: 5px 12px;
+        border: 1px solid #e5eaf2; border-radius: 10px;
+        display: flex; align-items: center; gap: 6px;
+        transition: background .15s, box-shadow .15s, transform .1s; cursor: pointer;
+        background: #f8fafc; color: #475569;
+    }
+    .pdp-toggle-all:active { transform: translateY(1px); }
+    .pdp-toggle-all:hover { background: #eef2f7; color: #1a2942; }
+    .pdp-tab  {
+        border: none; cursor: pointer; border-radius: 8px; padding: 7px 15px; background: transparent;
+        display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 84px; text-align: left;
+    }
+    .pdp-tab.is-active { background: #fff; box-shadow: 0 2px 6px rgba(20,40,70,.12); }
+    .pdp-tab .t-label { font-weight: 600; font-size: 0.80rem; color: #5f7183; white-space: nowrap; }
+    .pdp-tab.is-active .t-label { color: #1f2d3d; }
+    .pdp-tab .t-range { font-size: 0.68rem; color: #93a1b0; white-space: nowrap; }
+    .pdp-tab.is-active .t-range { color: #2563eb; }
+
+    /* ── KPI cards ─────────────────────────────────────────────────── */
+    .pdp-kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+    @@media (max-width: 1200px) { .pdp-kpis { grid-template-columns: repeat(3, 1fr); } }
+    @@media (max-width: 640px)  { .pdp-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .pdp-kpi {
+        background: #fff; border: 1px solid #e3e8ee; border-radius: 13px; padding: 13px 14px;
+        display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(20,40,70,.04);
+        transition: box-shadow .15s ease, transform .15s ease, background-color .2s ease;
+    }
+    .pdp-kpi:hover { box-shadow: 0 6px 18px rgba(0,0,0,.10); transform: translateY(-2px); }
+    /* featured card — filled accent like OTDashboard's highlighted KPI */
+    .pdp-kpi.is-featured { background: #1A3FA0; border-color: #1A3FA0; }
+    .pdp-kpi.is-featured .k-label,
+    .pdp-kpi.is-featured .k-sub,
+    .pdp-kpi.is-featured .k-plan { color: #c3d1f2; }
+    .pdp-kpi.is-featured .k-main { color: #fff; }
+    .pdp-kpi .k-label { font-weight: 600; font-size: 0.78rem; color: #5f7183; }
+    .pdp-kpi .k-sub   { font-size: 0.64rem; color: #9aa7b5; text-transform: uppercase; letter-spacing: .04em; }
+    .pdp-kpi .k-main  { font-weight: 700; font-size: 1.3rem; color: #1f2d3d; line-height: 1; font-variant-numeric: tabular-nums; }
+    .pdp-kpi .k-foot  { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pdp-kpi .k-badge { font-size: 0.72rem; font-weight: 700; }
+    .pdp-kpi .k-plan  { font-size: 0.72rem; color: #93a1b0; font-variant-numeric: tabular-nums; }
+
+    /* ── Section accordions ───────────────────────────────────────── */
+    .pdp-sections { display: flex; flex-direction: column; gap: 12px; }
+    .pdp-sec { background: #fff; border: 1px solid #e3e8ee; border-radius: 13px; overflow: hidden; box-shadow: 0 1px 2px rgba(20,40,70,.04); }
+    .pdp-sec-head {
+        width: 100%; border: none; background: #fff; cursor: pointer;
+        display: flex; align-items: center; gap: 12px; padding: 13px 16px; text-align: left;
+    }
+    .pdp-sec.is-open .pdp-sec-head { background: #f7f9fc; border-bottom: 1px solid #eef2f6; }
+    .pdp-sec-num {
+        width: 26px; height: 26px; border-radius: 7px; background: #2563eb; color: #fff;
+        display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.78rem; flex: none;
+    }
+    .pdp-sec-title { flex: 1; font-weight: 700; font-size: 0.95rem; color: #1f2d3d; }
+    .pdp-sec-chev  { color: #8593a3; font-size: 0.75rem; transition: transform .15s; }
+    .pdp-sec.is-open .pdp-sec-chev { transform: rotate(180deg); }
+    .pdp-sec-body  { display: none; overflow-x: auto; }
+    .pdp-sec.is-open .pdp-sec-body { display: block; }
+
+    /* ── Worksheet table ──────────────────────────────────────────── */
+    /* table-layout:fixed + a shared <colgroup> (render.colgroup()) keeps column
+       widths pixel-identical across every section's independently-rendered table. */
+    .pdp-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; table-layout: fixed; }
+    .pdp-table th {
+        padding: 8px 10px; font-weight: 600; font-size: 0.70rem; color: #5f7183;
+        background: #f1f4f8; border-bottom: 1px solid #dde4ec; white-space: nowrap;
+    }
+    /* fixed row height (2-line worth) shared by every data row across every section's table */
+    .pdp-table td { padding: 7px 10px; border-bottom: 1px solid #eef2f6; font-size: 0.76rem; white-space: nowrap; height: 42px; box-sizing: border-box; }
+    .pdp-table th.num, .pdp-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pdp-table th.grp { text-align: center; border-left: 1px solid #dde4ec; color: #1f2d3d; }
+    .pdp-table th.grp-before { background: #1A3FA0; color: #fff; }
+    .pdp-table th.grp-period { background: #2563C8; color: #fff; }
+    .pdp-table th.brd, .pdp-table td.brd { border-left: 1px solid #eef2f6; }
+    .pdp-table .th-actual { color: #0f8a5f; }
+    .pdp-desc { text-align: left; color: #1f2d3d; }
+    /* clamp to 2 lines only on data cells — a th needs to stay display:table-cell
+       (display:-webkit-box on the header broke its colspan/rowspan column tracking) */
+    td.pdp-desc {
+        white-space: normal; line-height: 1.25;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+        overflow: hidden; text-overflow: ellipsis;
+    }
+    .pdp-unit { text-align: left; color: #93a1b0; font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; }
+    .pdp-table tr.k-total td { background: #f6f8fb; font-weight: 700; }
+    .pdp-table tr.k-metric td { background: #fafbfd; font-weight: 700; }
+    .pdp-table tr.k-sub td {
+        background: #eaf1fb; border-top: 1px solid #d7e2f2; border-bottom: 1px solid #d7e2f2;
+        font-weight: 700; font-size: 0.78rem; color: #2563eb;
+    }
+    .pdp-actual  { color: #0f8a5f; font-weight: 600; }
+    .pdp-actual.empty { color: #c3ccd6; font-weight: 500; }
+    .pdp-in {
+        width: 100%; min-width: 84px; border: 1px solid #dbe2ea; border-radius: 6px; padding: 4px 7px;
+        text-align: right; font-size: 0.74rem; background: #f8fafc; font-weight: 500; font-variant-numeric: tabular-nums;
+    }
+    .pdp-in:focus { outline: 2px solid rgba(37,99,235,.35); outline-offset: -1px; background: #fff; }
+    .pdp-table tr.k-spacer td {
+        border: none !important;
+        background: transparent !important;
+        height: 18px;
+        padding: 0;
     }
 
-    /* ── Coming Soon Placeholder ── */
-    .placeholder-body {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 80px 24px;
-        gap: 16px;
-        color: #9aabb8;
-        text-align: center;
+    /* ── Comment column (same treatment as OTDashboard's trailing Comment column) ── */
+    .pdp-table th.grp-comment { background: #3d4a5e; color: #fff; }
+    .pdp-table td.pdp-cmt { text-align: left; padding: 4px 8px; }
+    .cmt-in {
+        width: 100%;
+        font-size: 0.74rem;
+        padding: 5px 8px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        color: #2a3446;
+        outline: none;
+        box-sizing: border-box;
+        transition: border-color .15s, background .15s;
     }
-    .placeholder-body .ph-icon {
-        font-size: 3rem;
-        opacity: 0.35;
+    .cmt-in:hover  { border-color: #dbe3ef; background: #fff; }
+    .cmt-in:focus  { border-color: #1A3FA0; background: #fff; box-shadow: 0 0 0 2px rgba(26,63,160,.1); }
+
+    /* ── Week date strip (beside the tabs) ───────────────────────────────────── */
+    .wk-strip { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .wk-chip {
+        font-size: 11.5px; font-weight: 600; color: #5b6981;
+        background: #f4f7fb; border: 1px solid #e4e9f0; border-radius: 6px;
+        padding: 4px 9px; white-space: nowrap; font-variant-numeric: tabular-nums;
     }
-    .placeholder-body .ph-title {
-        font-size: 1rem;
-        font-weight: 700;
-        color: #6b7a8f;
-        margin: 0;
+    .wk-chip .wk-chip-no { color: #1A3FA0; margin-right: 4px; }
+    .wk-chip.wk-chip-empty { color: #b3bcc9; border-style: dashed; background: #fff; }
+    .wk-chip.wk-chip-empty .wk-chip-no { color: #b3bcc9; }
+    .btn-set-weeks {
+        font-size: 11.5px; font-weight: 600; padding: 5px 11px;
+        border-radius: 6px; border: 1px solid #d4dbe6; background: #fff; color: #5b6981;
+        cursor: pointer; white-space: nowrap; transition: all .15s ease; outline: none;
     }
-    .placeholder-body .ph-sub {
-        font-size: 0.82rem;
-        color: #b0bec8;
-        margin: 0;
+    .btn-set-weeks:hover { border-color: #1A3FA0; color: #1A3FA0; }
+
+    /* ── Set Weeks modal ─────────────────────────────────────────────────────── */
+    .wkc-grid {
+        display: grid; grid-template-columns: 46px 1fr 14px 1fr 62px;
+        align-items: center; gap: 8px 10px; text-align: left;
     }
+    .wkc-grid label { font-size: 13px; font-weight: 700; color: #1A3FA0; margin: 0; }
+    .wkc-grid input[type="date"] {
+        width: 100%; font-family: inherit; font-size: 13px; padding: 7px 9px;
+        border: 1px solid #d4dbe6; border-radius: 7px; color: #1c2330;
+        outline: none; box-sizing: border-box;
+    }
+    .wkc-grid input[type="date"]:focus { border-color: #1A3FA0; }
+    .wkc-arrow { color: #b3bcc9; text-align: center; font-size: 12px; }
+    .wkc-days {
+        font-size: 12px; font-weight: 600; color: #5b6981; text-align: right;
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .wkc-days.wkc-days-bad { color: #C0392B; }
+    .wkc-total {
+        margin-top: 14px; padding-top: 10px; border-top: 1px solid #eef1f5;
+        font-size: 12.5px; color: #5b6981; text-align: right;
+    }
+    .wkc-total b { color: #1c2330; }
+    .wkc-hint { font-size: 12px; color: #8592a6; text-align: left; margin-bottom: 12px; }
 </style>
 
-<div class="d-flex justify-content-between align-items-start mb-3">
-    <div>
-        <div class="ac-page-breadcrumb">
-            <span>Budget Control</span>
-            <span class="bc-sep">›</span>
-            <span class="bc-active">PD Plan</span>
-        </div>
-        <h4 class="mb-0 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
-            <i class="bi bi-journal-text me-2" style="color:#2563eb; font-size:1.2rem;"></i>PD Plan
-        </h4>
+<div>
+    <div class="pdp-breadcrumb">
+        <span>Budget Control</span>
+        <span class="bc-sep">›</span>
+        <span class="bc-active">Sale &amp; PD Plan</span>
     </div>
+    <h4 class="mb-3 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
+        <i class="bi bi-clipboard-data me-2" style="color:#2563eb; font-size:1.2rem;"></i>Sale &amp; PD Plan
+    </h4>
 </div>
 
-<div class="ac-card">
-
-    <div class="ac-card-header">
+<div class="ot-card">
+    <div class="ot-card-header">
         <div>
-            <div class="ac-card-title">Personnel Development Plan</div>
-            <div class="ac-card-sub">Budget Control · PD Plan</div>
+            <div class="ot-card-title">Sale &amp; PD Plan</div>
+            <div class="ot-card-sub">แผนการขายและการผลิต · Monthly plan vs actual</div>
+        </div>
+
+        <div class="pdp-toolbar">
+            <div class="pdp-period">
+                <span class="pdp-period-label">Period</span>
+                <select class="pdp-select" id="pdpMonth">
+                    @{
+                        var months = new[] { "Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec" };
+                    }
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        if (m == currentMonth)
+                        {
+                            <option value="@m" selected>@months[m - 1]</option>
+                        }
+                        else
+                        {
+                            <option value="@m">@months[m - 1]</option>
+                        }
+                    }
+                </select>
+                <select class="pdp-select" id="pdpYear">
+                    @for (int y = currentYear + 1; y >= currentYear - 2; y--)
+                    {
+                        if (y == currentYear)
+                        {
+                            <option value="@y" selected>@y</option>
+                        }
+                        else
+                        {
+                            <option value="@y">@y</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="pdp-sync" id="pdpSync">
+                <span class="dot"></span>
+                <span id="pdpSyncText">Actuals synced from Odoo</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="pdpSave">Save Plan</button>
         </div>
     </div>
 
-    <div class="placeholder-body">
-        <i class="bi bi-tools ph-icon"></i>
-        <p class="ph-title">Under Construction</p>
-        <p class="ph-sub">This page is being developed. Content will appear here soon.</p>
-    </div>
+    <div class="pdp-body">
+        <div class="pdp-kpis" id="pdpKpis"></div>
+        <div class="pdp-tabs-row">
+            <div class="pdp-tabs" id="pdpTabs"></div>
 
+            <!-- Week date ranges for the selected month — set by Accounting, read-only for everyone else -->
+            <div class="wk-strip" id="pdpWeekStrip"></div>
+            @if (isAccounting)
+            {
+                <button type="button" class="btn-set-weeks" id="pdpSetWeeks" onclick="pdpOpenWeekConfig()">
+                    <i class="bi bi-gear me-1"></i>Set Weeks
+                </button>
+            }
+
+            <span style="flex:1"></span>
+            <button type="button" class="pdp-toggle-all" id="pdpToggleAll" onclick="pdpToggleAll()">
+                <i class="bi bi-arrows-collapse" id="pdpToggleAllIcon"></i>
+                <span id="pdpToggleAllText">Collapse All</span>
+            </button>
+        </div>
+        <div class="pdp-sections" id="pdpSections">
+            <div class="pdp-msg">กำลังโหลดข้อมูล...</div>
+        </div>
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        // ── Sale & PD Plan — behaviour ported from reference_component_logic.js ──
+        // (React DCLogic prototype → vanilla JS, project Namespace-Object pattern)
+        const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
+        const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+        const SalePdPlan = {
+            accent: '#2563eb',
+            state: {
+                data: null, tab: 'm', open: {}, edits: {},
+                // Comment is UI-only for now — PD Plan has no persistence yet, so the text lives
+                // here keyed "<r>:<tab>", which keeps Month Total and each week independent.
+                // It is cleared on reload / period change along with the rest of the state.
+                comments: {},
+                token: document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? ''
+            },
+
+            // ── pure helpers ────────────────────────────────────────────────
+            util: {
+                esc(v) {
+                    return String(v ?? '')
+                        .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+                        .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+                },
+                isPct(u)   { return u === '%NG' || /%/.test(u || ''); },
+                isPrice(u) { return /^(Price|Cost)/.test(u || ''); },
+                parseNum(s) { const n = parseFloat(String(s).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? null : n; },
+                fmt(v, u) {
+                    if (v == null || v === '') return '–';
+                    if (SalePdPlan.util.isPct(u))   return (v * 100).toFixed(1) + '%';
+                    if (SalePdPlan.util.isPrice(u)) { const per = (u.split('/')[1] || ''); return v.toFixed(2) + ' ฿/' + per; }
+                    return Math.round(v).toLocaleString('en-US');
+                },
+                fmtInt(v) { if (v == null) return ''; const r = Math.round(v); return (r === 0 ? 0 : r).toLocaleString('en-US'); },
+                fmtPct(v) { return (v == null) ? '–' : Math.round(v * 100) + '%'; },
+                // cell = [plan, actual, pct] for the active tab
+                period(row) {
+                    const V = row.values || {};
+                    const t = SalePdPlan.state.tab;
+                    return t === 'm' ? (V.m || [null, null, null]) : (V['w' + (Number(t) + 1)] || [null, null, null]);
+                },
+                rowTint(row) {
+                    if (row.color === 'ng')   return '#c0392b';
+                    if (row.color === 'baht') return SalePdPlan.accent;
+                    return '#334155';
+                },
+                editable(row) { return row.kind !== 'spacer' && row.kind !== 'sub' && !SalePdPlan.util.isPct(row.unit) && !SalePdPlan.util.isPrice(row.unit); },
+                // resolved plan value (respecting an in-progress edit) for row/field/tab
+                planVal(row, field) {
+                    const base = field === 'o' ? row.values.planOrg : SalePdPlan.util.period(row)[0];
+                    const key  = row.r + ':' + field + ':' + SalePdPlan.state.tab;
+                    const e    = SalePdPlan.state.edits[key];
+                    return { key, display: (e != null ? e : SalePdPlan.util.fmtInt(base)), num: (e != null ? SalePdPlan.util.parseNum(e) : base) };
+                },
+                byR() {
+                    const m = {};
+                    (SalePdPlan.state.data?.sections || []).forEach(s => s.rows.forEach(r => { m[r.r] = r; }));
+                    return m;
+                },
+                periodLabel() {
+                    const w = (SalePdPlan.state.data?.weeks || []).find(x => x.key === SalePdPlan.state.tab);
+                    if (!w) return 'Period';
+                    // A week whose dates Accounting hasn't set yet has no range — show the bare label.
+                    return (SalePdPlan.state.tab === 'm' || !w.range) ? w.label : (w.label + ' · ' + w.range);
+                },
+
+                year()  { return +document.getElementById('pdpYear').value; },
+                month() { return +document.getElementById('pdpMonth').value; },
+
+                // Last calendar day of the currently-selected month (day 0 of the next month).
+                monthLastDay() { return new Date(SalePdPlan.util.year(), SalePdPlan.util.month(), 0).getDate(); },
+
+                // "2026-07-01T00:00:00" → "2026-07-01" (what <input type="date"> expects)
+                dateInputValue(iso) { return iso ? String(iso).slice(0, 10) : ''; },
+
+                // Inclusive day count; 0 when either date is missing or the range is inverted.
+                dayCount(startStr, endStr) {
+                    if (!startStr || !endStr) return 0;
+                    const start = new Date(startStr), end = new Date(endStr);
+                    if (isNaN(start) || isNaN(end) || end < start) return 0;
+                    return Math.round((end - start) / 86400000) + 1;
+                }
+            },
+
+            // ── rendering ───────────────────────────────────────────────────
+            render: {
+                tabs() {
+                    const el = document.getElementById('pdpTabs');
+                    const weeks = SalePdPlan.state.data?.weeks || [];
+                    el.innerHTML = weeks.map(w => `
+                        <button type="button" class="pdp-tab ${w.key === SalePdPlan.state.tab ? 'is-active' : ''}"
+                                onclick="pdpSetTab('${w.key}')">
+                            <span class="t-label">${SalePdPlan.util.esc(w.label)}</span>
+                            <span class="t-range">${SalePdPlan.util.esc(w.range)}</span>
+                        </button>`).join('');
+                },
+
+                kpis() {
+                    const el = document.getElementById('pdpKpis');
+                    const byR = SalePdPlan.util.byR();
+                    const U = SalePdPlan.util;
+                    const defs = [
+                        { r: 13,  label: 'Sales',            sub: 'Baht',              kind: 'val', featured: true },
+                        { r: 12,  label: 'Sales',            sub: 'Pieces',            kind: 'val' },
+                        { r: 57,  label: 'PD Net Output',    sub: 'Pieces',            kind: 'val' },
+                        { r: 54,  label: 'Total NG / FM',    sub: '% of output',       kind: 'pct', inverse: true },
+                        { r: 102, label: 'Ending Inventory', sub: '% of sale plan',    kind: 'pct' },
+                        { r: 64,  label: 'Material Cost',    sub: '% of selling price',kind: 'pct', inverse: true },
+                    ];
+                    const tone = good => good ? '#0f9d76' : '#d98324';
+                    const pf   = x => x == null ? '–' : (x * 100).toFixed(1) + '%';
+
+                    el.innerHTML = defs.map(d => {
+                        const row  = byR[d.r];
+                        const p    = row ? U.period(row) : [null, null, null];
+                        const unit = row ? row.unit : '';
+                        const main = d.kind === 'pct' ? pf(p[1]) : U.fmt(p[1], unit);
+                        let badge = '', bt = '#8593a3', planTxt = '';
+                        if (d.kind === 'val') {
+                            if (p[0] != null) planTxt = 'Plan ' + U.fmt(p[0], unit);
+                            if (p[0] != null && p[1] != null && p[0] !== 0) {
+                                const a = p[1] / p[0]; const good = a >= 0.98;
+                                bt = tone(good); badge = (good ? '▲ ' : '▼ ') + Math.round(a * 100) + '%';
+                            }
+                        } else {
+                            if (p[0] != null) planTxt = 'Target ' + pf(p[0]);
+                            if (p[0] != null && p[1] != null) {
+                                const good = d.inverse ? (p[1] <= p[0]) : (p[1] >= p[0]);
+                                bt = tone(good); badge = (p[1] >= p[0] ? '▲' : '▼') + ' vs ' + pf(p[0]);
+                            }
+                        }
+                        return `
+                            <div class="pdp-kpi ${d.featured ? 'is-featured' : ''}">
+                                <div>
+                                    <div class="k-label">${U.esc(d.label)}</div>
+                                    <div class="k-sub">${U.esc(d.sub)}</div>
+                                </div>
+                                <div class="k-main">${main}</div>
+                                <div class="k-foot">
+                                    ${badge ? `<span class="k-badge" style="color:${bt}">${badge}</span>` : ''}
+                                    ${planTxt ? `<span class="k-plan">${planTxt}</span>` : ''}
+                                </div>
+                            </div>`;
+                    }).join('');
+                },
+
+                sections() {
+                    const el = document.getElementById('pdpSections');
+                    const secs = SalePdPlan.state.data?.sections || [];
+                    if (!secs.length) { el.innerHTML = '<div class="pdp-msg">ไม่พบข้อมูล</div>'; return; }
+                    el.innerHTML = secs.map(sec => {
+                        const isOpen = SalePdPlan.state.open[sec.id];
+                        const num = (sec.title.match(/^\d+/) || ['•'])[0];
+                        return `
+                            <div class="pdp-sec ${isOpen ? 'is-open' : ''}" data-sec="${SalePdPlan.util.esc(sec.id)}">
+                                <button type="button" class="pdp-sec-head" onclick="pdpToggle('${SalePdPlan.util.esc(sec.id)}')">
+                                    <span class="pdp-sec-num">${SalePdPlan.util.esc(num)}</span>
+                                    <span class="pdp-sec-title">${SalePdPlan.util.esc(sec.title)}</span>
+                                    <span class="pdp-sec-chev">▼</span>
+                                </button>
+                                <div class="pdp-sec-body">${SalePdPlan.render.table(sec)}</div>
+                            </div>`;
+                    }).join('');
+                    SalePdPlan.render.bindInputs();
+                },
+
+                // shared column widths — every section's table uses this same colgroup
+                // so widths stay pixel-identical regardless of that section's content
+                colgroup() {
+                    return `
+                        <colgroup>
+                            <col style="width:230px">
+                            <col style="width:150px">
+                            <col style="width:100px"><col style="width:100px"><col style="width:100px">
+                            <col style="width:100px"><col style="width:100px"><col style="width:100px">
+                            <col style="width:230px">
+                        </colgroup>`;
+                },
+
+                thead() {
+                    return `
+                        <thead>
+                            <tr>
+                                <th rowspan="2" class="pdp-desc">Description</th>
+                                <th rowspan="2" class="pdp-unit">Unit</th>
+                                <th colspan="3" class="grp grp-before">Before Revised</th>
+                                <th colspan="3" class="grp grp-period">${SalePdPlan.util.esc(SalePdPlan.util.periodLabel())}</th>
+                                <th rowspan="2" class="grp grp-comment">Comment</th>
+                            </tr>
+                            <tr>
+                                <th class="num brd">Plan</th>
+                                <th class="num">Diff</th>
+                                <th class="num">%</th>
+                                <th class="num brd">Plan</th>
+                                <th class="num th-actual">Actual</th>
+                                <th class="num">% Per Plan</th>
+                            </tr>
+                        </thead>`;
+                },
+
+                table(sec) {
+                    const rows = sec.rows.map(r => {
+                        if (r.kind === 'sub') return SalePdPlan.render.subRow(r);
+                        if (r.kind === 'spacer') return SalePdPlan.render.spacerRow(r);
+                        return SalePdPlan.render.dataRow(r);
+                    }).join('');
+                    return `<table class="pdp-table">${SalePdPlan.render.colgroup()}${SalePdPlan.render.thead()}<tbody>${rows}</tbody></table>`;
+                },
+
+                subRow(row) {
+                    return `<tr class="k-sub"><td colspan="9">${SalePdPlan.util.esc(row.label)}</td></tr>`;
+                },
+
+                spacerRow(row) {
+                    return `<tr class="k-spacer"><td colspan="9"></td></tr>`;
+                },
+
+                dataRow(row) {
+                    const U = SalePdPlan.util;
+                    const tint = U.rowTint(row);
+                    const editable = U.editable(row);
+                    const per = U.period(row);
+                    const muted = !row.label;
+                    const labelTxt = row.label; // muted sub-rows (Baht, Price/Pcs) show blank Description; unit stays in Unit column
+                    const pad = 10 + (row.indent + (muted ? 1 : 0)) * 14;
+                    const labelColor = muted ? '#93a1b0' : (row.color === 'ng' ? '#c0392b' : '#1f2d3d');
+                    const cls = row.kind === 'total' ? 'k-total' : (row.kind === 'metric' ? 'k-metric' : '');
+
+                    // Before-Revised group
+                    const orgCell = (editable && row.values.planOrg != null)
+                        ? SalePdPlan.render.input(row, 'o', tint)
+                        : U.fmt(row.values.planOrg, row.unit);
+                    const diff   = row.values.diff;
+                    const diffPct= row.values.diffPct;
+
+                    // Active period
+                    const planNum = (editable && per[0] != null) ? U.planVal(row, 'p').num : per[0];
+                    const actual  = per[1];
+                    let pct = per[2];
+                    if (planNum && actual != null) pct = actual / planNum;
+                    const planCell = (editable && per[0] != null)
+                        ? SalePdPlan.render.input(row, 'p', tint)
+                        : (per[0] != null ? U.fmt(per[0], row.unit) : '–');
+
+                    let pctColor = '#8593a3';
+                    if (pct != null && !U.isPct(row.unit) && !U.isPrice(row.unit) && per[0] != null) {
+                        pctColor = pct >= 0.98 ? '#0f9d76' : '#d98324';
+                    }
+                    const actualCls = actual != null ? 'pdp-actual' : 'pdp-actual empty';
+
+                    return `
+                        <tr class="${cls}" data-r="${row.r}">
+                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}">${U.esc(labelTxt)}</td>
+                            <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
+                            <td class="num brd" style="color:${tint}">${orgCell}</td>
+                            <td class="num" style="color:${(diff != null && diff < 0) ? '#c0392b' : '#5f7183'}">${diff != null ? U.fmtInt(diff) : '–'}</td>
+                            <td class="num" style="color:${(diffPct != null && diffPct < 0) ? '#c0392b' : '#5f7183'}">${U.fmtPct(diffPct)}</td>
+                            <td class="num brd" style="color:${tint}">${planCell}</td>
+                            <td class="num"><span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span></td>
+                            <td class="num pdp-pct" style="color:${pctColor}; font-weight:700">${(per[0] != null || per[1] != null) ? U.fmtPct(pct) : '–'}</td>
+                            <td class="pdp-cmt">${SalePdPlan.render.comment(row)}</td>
+                        </tr>`;
+                },
+
+                // Open to every viewer (no role gate) and scoped to the active tab, so a note left
+                // on Week 1 doesn't bleed into Week 2 or the Month Total.
+                comment(row) {
+                    const key = row.r + ':' + SalePdPlan.state.tab;
+                    const val = SalePdPlan.state.comments[key] ?? '';
+                    return `<input type="text" class="cmt-in" data-key="${SalePdPlan.util.esc(key)}"
+                                   value="${SalePdPlan.util.esc(val)}" placeholder="Add comment…" maxlength="255">`;
+                },
+
+                input(row, field, tint) {
+                    const pv = SalePdPlan.util.planVal(row, field);
+                    return `<input class="pdp-in" type="text" value="${SalePdPlan.util.esc(pv.display)}"
+                                   style="color:${tint}" data-r="${row.r}" data-field="${field}" data-key="${SalePdPlan.util.esc(pv.key)}">`;
+                },
+
+                bindInputs() {
+                    document.querySelectorAll('#pdpSections .pdp-in').forEach(inp => {
+                        inp.addEventListener('input', () => SalePdPlan.actions.onEdit(inp));
+                    });
+                    // Comment: commit on blur / Enter, mirroring OTDashboard's autosave — except
+                    // there is no endpoint to hit yet, so it only lands in state.comments.
+                    document.querySelectorAll('#pdpSections .cmt-in').forEach(inp => {
+                        inp.addEventListener('focusout', () => SalePdPlan.actions.onComment(inp));
+                        inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+                    });
+                },
+
+                weekStrip(cfgs) {
+                    const strip = document.getElementById('pdpWeekStrip');
+                    if (!strip) return;
+
+                    if (!cfgs.some(c => c.label)) {
+                        strip.innerHTML = `<span class="wk-chip wk-chip-empty">Weeks not configured</span>`;
+                        return;
+                    }
+
+                    strip.innerHTML = cfgs.map(c => c.label
+                        ? `<span class="wk-chip"><span class="wk-chip-no">Wk${c.weekNo}</span>${SalePdPlan.util.esc(c.label)} · ${c.days}d</span>`
+                        : `<span class="wk-chip wk-chip-empty"><span class="wk-chip-no">Wk${c.weekNo}</span>—</span>`
+                    ).join('');
+                },
+
+                toggleAllButton(isOpen) {
+                    const icon = document.getElementById('pdpToggleAllIcon');
+                    const text = document.getElementById('pdpToggleAllText');
+                    if (!icon || !text) return;
+                    icon.className = isOpen ? 'bi bi-arrows-collapse' : 'bi bi-arrows-expand';
+                    text.textContent = isOpen ? 'Collapse All' : 'Expand All';
+                }
+            },
+
+            // ── actions ─────────────────────────────────────────────────────
+            actions: {
+                async load() {
+                    const year  = document.getElementById('pdpYear').value;
+                    const month = document.getElementById('pdpMonth').value;
+                    const host  = document.getElementById('pdpSections');
+                    host.innerHTML = '<div class="pdp-msg">กำลังโหลดข้อมูล...</div>';
+                    try {
+                        const res = await fetch(`/api/budget/pd-plan?year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}`);
+                        if (!res.ok) { host.innerHTML = '<div class="pdp-msg text-danger">โหลดข้อมูลไม่สำเร็จ</div>'; return; }
+                        const data = await res.json();
+                        SalePdPlan.state.data  = data;
+                        SalePdPlan.state.edits = {};
+                        // Comments are UI-only, so a fresh period starts with a clean slate.
+                        SalePdPlan.state.comments = {};
+                        // default: all sections expanded (matches prototype)
+                        SalePdPlan.state.open = {};
+                        (data.sections || []).forEach(s => { SalePdPlan.state.open[s.id] = true; });
+                        SalePdPlan.render.toggleAllButton(true);
+                        if (data.actualsSyncedAt) {
+                            document.getElementById('pdpSyncText').textContent =
+                                `Actuals synced from Odoo · ${data.actualsSyncedAt}`;
+                        }
+                        SalePdPlan.render.weekStrip(data.weekConfigs || []);
+                        SalePdPlan.render.tabs();
+                        SalePdPlan.render.kpis();
+                        SalePdPlan.render.sections();
+                    } catch {
+                        host.innerHTML = '<div class="pdp-msg text-danger">Connection error</div>';
+                    }
+                },
+
+                setTab(key) {
+                    if (SalePdPlan.state.tab === key) return;
+                    SalePdPlan.state.tab = key;
+                    // rebuild period-dependent UI; edits are keyed by tab so they persist
+                    SalePdPlan.render.tabs();
+                    SalePdPlan.render.kpis();
+                    SalePdPlan.render.sections();
+                },
+
+                toggle(secId) {
+                    SalePdPlan.state.open[secId] = !SalePdPlan.state.open[secId];
+                    const el = document.querySelector(`.pdp-sec[data-sec="${CSS.escape(secId)}"]`);
+                    if (el) el.classList.toggle('is-open', SalePdPlan.state.open[secId]);
+                },
+
+                toggleAll() {
+                    const ids = (SalePdPlan.state.data?.sections || []).map(s => s.id);
+                    const anyOpen = ids.some(id => SalePdPlan.state.open[id]);
+                    ids.forEach(id => { SalePdPlan.state.open[id] = !anyOpen; });
+                    document.querySelectorAll('.pdp-sec').forEach(el => el.classList.toggle('is-open', !anyOpen));
+                    SalePdPlan.render.toggleAllButton(!anyOpen);
+                },
+
+                onEdit(inp) {
+                    SalePdPlan.state.edits[inp.dataset.key] = inp.value;
+                    // live-recompute the row's % Plan cell (plan-field edits only)
+                    if (inp.dataset.field === 'p') {
+                        const byR = SalePdPlan.util.byR();
+                        const row = byR[Number(inp.dataset.r)];
+                        const tr  = inp.closest('tr');
+                        if (row && tr) {
+                            const per = SalePdPlan.util.period(row);
+                            const planNum = SalePdPlan.util.planVal(row, 'p').num;
+                            const actual = per[1];
+                            const pctCell = tr.querySelector('.pdp-pct');
+                            if (pctCell) {
+                                let pct = per[2];
+                                if (planNum && actual != null) pct = actual / planNum;
+                                pctCell.textContent = (per[0] != null || per[1] != null) ? SalePdPlan.util.fmtPct(pct) : '–';
+                                let color = '#8593a3';
+                                if (pct != null && !SalePdPlan.util.isPct(row.unit) && !SalePdPlan.util.isPrice(row.unit) && per[0] != null) {
+                                    color = pct >= 0.98 ? '#0f9d76' : '#d98324';
+                                }
+                                pctCell.style.color = color;
+                            }
+                        }
+                    }
+                    // plan edits shift KPI attainment badges
+                    SalePdPlan.render.kpis();
+                },
+
+                onComment(inp) {
+                    const val = inp.value.trim();
+                    if (val) SalePdPlan.state.comments[inp.dataset.key] = val;
+                    else     delete SalePdPlan.state.comments[inp.dataset.key];
+                },
+
+                // ── Week Date Config (Accounting-owned, month-level) ─────────────
+                async openWeekConfig() {
+                    if (!IS_ACCOUNTING) return;
+
+                    const U     = SalePdPlan.util;
+                    const cfgs  = SalePdPlan.state.data?.weekConfigs || [];
+                    const year  = U.year();
+                    const month = U.month();
+                    const pad   = n => String(n).padStart(2, '0');
+                    const min   = `${year}-${pad(month)}-01`;
+                    const max   = `${year}-${pad(month)}-${pad(U.monthLastDay())}`;
+
+                    const rowsHtml = [1, 2, 3, 4].map(no => {
+                        const c = cfgs.find(x => x.weekNo === no);
+                        return `
+                            <label>Wk${no}</label>
+                            <input type="date" id="wkcStart${no}" min="${min}" max="${max}" value="${U.dateInputValue(c?.startDate)}">
+                            <span class="wkc-arrow">→</span>
+                            <input type="date" id="wkcEnd${no}" min="${min}" max="${max}" value="${U.dateInputValue(c?.endDate)}">
+                            <span class="wkc-days" id="wkcDays${no}">—</span>
+                        `;
+                    }).join('');
+
+                    const result = await Swal.fire({
+                        title: `Week dates — ${MONTH_NAMES[month - 1]} ${year}`,
+                        width: 620,
+                        html: `
+                            <div class="wkc-hint">Set the date range of each week. Ranges must stay inside the month and must not overlap. Leave a week blank to clear it.</div>
+                            <div class="wkc-grid">${rowsHtml}</div>
+                            <div class="wkc-total" id="wkcTotal"></div>
+                        `,
+                        showCancelButton: true,
+                        confirmButtonColor: '#1A3FA0',
+                        confirmButtonText: 'Save',
+                        cancelButtonText: 'Cancel',
+                        didOpen: () => {
+                            const refresh = () => SalePdPlan.actions.refreshWeekConfigDays();
+                            [1, 2, 3, 4].forEach(no => {
+                                document.getElementById(`wkcStart${no}`).addEventListener('change', refresh);
+                                document.getElementById(`wkcEnd${no}`).addEventListener('change', refresh);
+                            });
+                            refresh();
+                        },
+                        preConfirm: () => {
+                            const rows = [1, 2, 3, 4].map(no => ({
+                                WeekNo: no,
+                                StartDate: document.getElementById(`wkcStart${no}`).value || null,
+                                EndDate: document.getElementById(`wkcEnd${no}`).value || null
+                            }));
+
+                            // Mirror the server-side rules so the user is corrected before the round-trip.
+                            const err = SalePdPlan.actions.validateWeekConfig(rows);
+                            if (err) { Swal.showValidationMessage(err); return false; }
+                            return rows;
+                        }
+                    });
+
+                    if (!result.isConfirmed) return;
+                    await SalePdPlan.actions.saveWeekConfig(result.value);
+                },
+
+                refreshWeekConfigDays() {
+                    const U = SalePdPlan.util;
+                    let total = 0;
+                    [1, 2, 3, 4].forEach(no => {
+                        const s = document.getElementById(`wkcStart${no}`).value;
+                        const e = document.getElementById(`wkcEnd${no}`).value;
+                        const cell = document.getElementById(`wkcDays${no}`);
+                        const days = U.dayCount(s, e);
+
+                        cell.classList.toggle('wkc-days-bad', !!(s && e && days === 0));
+                        cell.textContent = (s && e) ? (days > 0 ? `${days} d` : 'invalid') : '—';
+                        total += days;
+                    });
+
+                    document.getElementById('wkcTotal').innerHTML =
+                        `Covered: <b>${total}</b> of ${U.monthLastDay()} days in ${MONTH_NAMES[U.month() - 1]}`;
+                },
+
+                validateWeekConfig(rows) {
+                    for (const r of rows) {
+                        if (!r.StartDate && !r.EndDate) continue;
+                        if (!r.StartDate || !r.EndDate) return `Wk${r.WeekNo}: both a start and an end date are required`;
+                        if (SalePdPlan.util.dayCount(r.StartDate, r.EndDate) === 0) return `Wk${r.WeekNo}: the end date must not be before the start date`;
+                    }
+
+                    const filled = rows.filter(r => r.StartDate && r.EndDate)
+                                       .sort((a, b) => a.StartDate.localeCompare(b.StartDate));
+                    for (let i = 1; i < filled.length; i++) {
+                        if (filled[i].StartDate <= filled[i - 1].EndDate) {
+                            return `Wk${filled[i - 1].WeekNo} and Wk${filled[i].WeekNo} overlap`;
+                        }
+                    }
+                    return null;
+                },
+
+                async saveWeekConfig(rows) {
+                    try {
+                        const resp = await fetch('/BudgetControl/SaveBudgetWeekConfig', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': SalePdPlan.state.token
+                            },
+                            // Week dates live on TrnBudgetWeek, so the server auto-creates placeholder
+                            // month/week rows for every active budget item to hold them.
+                            body: JSON.stringify({
+                                Year: SalePdPlan.util.year(),
+                                Month: SalePdPlan.util.month(),
+                                Weeks: rows
+                            })
+                        });
+                        const res = await resp.json();
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: 'Saved!', text: 'Week dates updated', timer: 1500, showConfirmButton: false });
+                            await SalePdPlan.actions.load();
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to save the week dates' });
+                    }
+                },
+
+                save() {
+                    const edits = SalePdPlan.state.edits;
+                    const keys = Object.keys(edits);
+                    if (!keys.length) { alert('ยังไม่มีการแก้ไขแผน'); return; }
+                    // Collect edits into a save payload (row r / field / tab / value).
+                    const items = keys.map(k => {
+                        const [r, field, tab] = k.split(':');
+                        return { r: Number(r), field, tab, value: SalePdPlan.util.parseNum(edits[k]) };
+                    });
+                    console.log('PD Plan edits ready to save:', items);
+                    // NOTE: persistence endpoint is not wired yet (data source is a mock).
+                    alert(`เตรียมบันทึกแผน ${items.length} รายการแล้ว\n(ยังไม่ได้เชื่อมต่อ endpoint บันทึกจริง — ข้อมูลเป็น mock)`);
+                }
+            },
+
+            init() {
+                document.getElementById('pdpYear').addEventListener('change', () => SalePdPlan.actions.load());
+                document.getElementById('pdpMonth').addEventListener('change', () => SalePdPlan.actions.load());
+                document.getElementById('pdpSave').addEventListener('click', () => SalePdPlan.actions.save());
+                SalePdPlan.actions.load();
+            }
+        };
+
+        // thin global wrappers for inline handlers
+        function pdpSetTab(key)     { SalePdPlan.actions.setTab(key); }
+        function pdpToggle(id)      { SalePdPlan.actions.toggle(id); }
+        function pdpToggleAll()     { SalePdPlan.actions.toggleAll(); }
+        function pdpOpenWeekConfig(){ SalePdPlan.actions.openWeekConfig(); }
+
+        document.addEventListener('DOMContentLoaded', () => SalePdPlan.init());
+    </script>
+}

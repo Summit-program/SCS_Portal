@@ -75,7 +75,7 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            return View("GLManagent");
+            return View("GLManagement");
         }
 
         // OT Plan's functionality (create/edit/revise plan) has moved into OTDashboard — keep the old
@@ -108,6 +108,13 @@ namespace SCS_Portal.Controllers
         public IActionResult PDPlan()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            // The page itself is open to everyone (comments are editable by any viewer); only the
+            // Accounting-owned "Set Weeks" control is gated — same rule as OTDashboard.
+            var deptCode = ViewData["deptCode"] as string;
+            var dept     = ViewData["dept"]     as string;
+            ViewData["isAccounting"] = (!string.IsNullOrEmpty(deptCode) && deptCode.Contains("AF"))
+                                    || dept == "บัญชีและการเงิน";
             return View();
         }
 
@@ -346,6 +353,22 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
+        // POST /BudgetControl/SaveOtWeekRemark — Weekly Wk1-4 tab "Comment" autosave
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveOtWeekRemark([FromBody] OtWeekRemarkSaveRow row)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR only." });
+
+            var (success, message) = await _budgetControlService.SaveOtWeekRemarkAsync(row, employeeId);
+            return Json(new { success, message });
+        }
+
         // ── OT Week Date Config (Accounting-owned) ────────────────────────────
 
         // POST /BudgetControl/SaveOtWeekConfig
@@ -361,6 +384,24 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekConfigAsync(request, employeeId);
+            return Json(new { success, message });
+        }
+
+        // ── Sale & PD Plan Week Date Config (Accounting-owned) ────────────────
+
+        // POST /BudgetControl/SaveBudgetWeekConfig
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveBudgetWeekConfig([FromBody] BudgetWeekConfigSaveRequest request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            var (success, message) = await _budgetControlService.SaveBudgetWeekConfigAsync(request, employeeId);
             return Json(new { success, message });
         }
 

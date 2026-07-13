@@ -25,6 +25,14 @@ namespace SCS_Portal.Services.BudgetControl
         Task<ExpensesPlanResponse> GetExpensesPlanAsync(ExpensesPlanParams p);
         Task<(bool success, string message)> CreateExpensesPlanAsync(CreateExpensesPlan request, string employeeId, string loginDeptCode);
 
+        // ── Sale & PD Plan (budget-vs-actual worksheet — MOCK data source for now) ──
+        Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p);
+
+        // ── Sale & PD Plan Week Date Config (Accounting-owned, month-level) ───
+        /// Always returns four entries (Wk1–Wk4); unconfigured weeks have null dates.
+        Task<List<BudgetWeekConfigDto>> GetBudgetWeekConfigsAsync(int year, int month);
+        Task<(bool success, string message)> SaveBudgetWeekConfigAsync(BudgetWeekConfigSaveRequest request, string employeeId);
+
         // ── Expense Actual (import from Odoo analytic lines) ──────────────────────
         Task<List<ExpenseActualPreviewRow>> PreviewExpenseActualAsync(int year, int month);
         Task<ExpenseActualImportResponseModel> ImportExpenseActualAsync(int year, int month, string employeeId);
@@ -59,6 +67,9 @@ namespace SCS_Portal.Services.BudgetControl
 
         // ── OT Comment Actual (Monthly Overview, autosave) ────────────────────
         Task<(bool success, string message)> SaveOtMonthRemarkAsync(OtMonthRemarkSaveRow row, string employeeId);
+
+        // ── OT Comment (Weekly Wk1-4 tab, autosave, auto-creates month/week) ──
+        Task<(bool success, string message)> SaveOtWeekRemarkAsync(OtWeekRemarkSaveRow row, string employeeId);
 
         // ── OT Revise (inline weekly-tab save — never auto-creates) ───────────
         Task<(bool success, string message)> SaveOtWeekReviseAsync(List<OtWeekReviseSaveRow> rows, string employeeId);

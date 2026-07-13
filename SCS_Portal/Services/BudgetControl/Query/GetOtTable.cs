@@ -73,6 +73,7 @@ namespace SCS_Portal.Services.BudgetControl
                 // Determine plan/actual from chosen tab
                 int     planMan, planOtMan, actMan;
                 decimal planHours, planAmount, actHours, actAmount;
+                string? weekRemark = null;
 
                 if (p.Week >= 1 && p.Week <= 4)
                 {
@@ -85,6 +86,7 @@ namespace SCS_Portal.Services.BudgetControl
                     actMan     = wk?.ot_week_actual_man   ?? 0;
                     actHours   = wk?.ot_week_actual_hours ?? 0;
                     actAmount  = wk?.ot_week_actual_amount ?? 0;
+                    weekRemark = wk?.ot_week_remark;
                 }
                 else
                 {
@@ -162,6 +164,7 @@ namespace SCS_Portal.Services.BudgetControl
                     DeltaAmtPct   = prevAmount > 0 ? Math.Round(deltaAmt / prevAmount * 100, 0)  : 0,
 
                     Remark        = m.ot_month_remark,
+                    WeekRemark    = weekRemark,
 
                     IsFrozen      = m.ot_month_isfrozen == true,
                     AvgMan        = weekCount > 0 ? Math.Round((decimal)actMan / weekCount, 1) : 0,
