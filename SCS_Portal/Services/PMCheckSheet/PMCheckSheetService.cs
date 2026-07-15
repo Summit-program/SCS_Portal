@@ -70,12 +70,22 @@ namespace SCS_Portal.Services.PMCheckSheet
             return $"Images/PMCheckSheetImages/Example/{dept}/{fileName}";
         }
 
-        // Mirrors DummyTrackingService.DeleteDummyImage: stored paths are "Images/..." relative
-        // to the D:\S1_Images mount, so strip the prefix to get the on-disk location.
+        // MasCheckItemImage holds two path formats (same two the views' imgUrl() JS normalizer
+        // handles): app-saved paths are "Images/..." with forward slashes; the seeded reference
+        // rows are "PMCheckSheetImages\Reference\..." with backslashes and no prefix. Both are
+        // relative to the D:\S1_Images mount once the optional "Images/" prefix is stripped.
+        private static string ResolveImageDiskPath(string relativePath)
+        {
+            var p = relativePath.Replace('\\', '/').TrimStart('/');
+            if (p.StartsWith("Images/", StringComparison.OrdinalIgnoreCase))
+                p = p.Substring("Images/".Length);
+            return Path.Combine(@"D:\S1_Images", p.Replace('/', Path.DirectorySeparatorChar));
+        }
+
         private void DeleteInspectionPhoto(string? relativePath)
         {
             if (string.IsNullOrEmpty(relativePath)) return;
-            var disk = Path.Combine(@"D:\S1_Images", relativePath.TrimStart('/').Substring("Images/".Length));
+            var disk = ResolveImageDiskPath(relativePath);
             if (File.Exists(disk)) File.Delete(disk);
         }
     }

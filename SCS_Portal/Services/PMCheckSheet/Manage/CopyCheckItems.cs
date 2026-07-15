@@ -41,7 +41,7 @@ namespace SCS_Portal.Services.PMCheckSheet
                 foreach (var img in sourceImages)
                 {
                     if (string.IsNullOrEmpty(img.check_item_image_path)) continue;
-                    var sourceDisk = Path.Combine(@"D:\S1_Images", img.check_item_image_path.TrimStart('/').Substring("Images/".Length));
+                    var sourceDisk = ResolveImageDiskPath(img.check_item_image_path);
                     if (!File.Exists(sourceDisk))
                     {
                         // Source file missing on disk — reuse the same path rather than failing the whole copy.
@@ -49,7 +49,7 @@ namespace SCS_Portal.Services.PMCheckSheet
                         continue;
                     }
                     var newRelative = $"Images/PMCheckSheetImages/Example/{deptEnum}/{Guid.NewGuid()}{Path.GetExtension(sourceDisk)}";
-                    var newDisk = Path.Combine(@"D:\S1_Images", newRelative.Substring("Images/".Length));
+                    var newDisk = ResolveImageDiskPath(newRelative);
                     Directory.CreateDirectory(Path.GetDirectoryName(newDisk)!);
                     File.Copy(sourceDisk, newDisk);
                     copiedFiles.Add(newRelative);

@@ -16,6 +16,7 @@ namespace SCS_Portal.Services.ScrapRecorder
         Task<(bool success, string message)> DeleteScrapAsync(int id);
         Task<(bool success, string message)> DeleteScrapReasonAsync(int id);
         Task<(bool success, string message, ScrapPrintModel? data)> GetScrapForPrintAsync(int scrapId);
+        Task<(byte[] bytes, string fileName)> GetMachineQrPdfAsync(string? dept = null, string? machine = null);
         Task<(bool success, string message)> UpdateScrapPrintStatusAsync(int scrapId, string employee_id);
     }
 }

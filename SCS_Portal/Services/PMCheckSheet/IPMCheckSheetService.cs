@@ -4,6 +4,7 @@ namespace SCS_Portal.Services.PMCheckSheet
     {
         Task<List<CheckItemDto>> GetCheckItemsAsync(string dept, int workCenterId);
         Task<List<CheckResultDto>> GetCheckResultsAsync();
+        Task<List<string>> GetDepartmentsAsync();
         Task<CheckSheetDatatableResponse> GetDatatableAsync(CheckSheetDatatableParams p);
         Task<(byte[] bytes, string fileName)> ExportExcelAsync(CheckSheetDatatableParams p);
         Task<CheckSheetDetailDto?> GetCheckSheetDetailAsync(int checkSheetId);

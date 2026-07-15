@@ -48,9 +48,6 @@
                 <label class="form-label mb-1" style="font-size:12px">Department</label>
                 <select id="filterDept" class="form-select form-select-sm">
                     <option value="">All Departments</option>
-                    <option value="FM">Forming (FM)</option>
-                    <option value="TP">Tapping (TP)</option>
-                    <option value="FI">Final Inspection (FI)</option>
                 </select>
             </div>
             <div class="col-6 col-md-3">
@@ -409,6 +406,17 @@ const PMCheckSheetSummary = {
             document.getElementById('approvedBadge').textContent = '0';
         },
 
+        // Departments come from the machine master (distinct) — same source as the Entry page.
+        async loadDepartments() {
+            try {
+                const resp = await fetch('/api/pmchecksheet/departments');
+                if (!resp.ok) return;
+                const depts = await resp.json();
+                document.getElementById('filterDept').innerHTML = '<option value="">All Departments</option>' +
+                    depts.map(d => `<option value="${PMCheckSheetSummary.util.esc(d)}">${PMCheckSheetSummary.util.esc(d)}</option>`).join('');
+            } catch {}
+        },
+
         async onDeptChange() {
             const dept = document.getElementById('filterDept').value;
             const machineSelect = document.getElementById('filterMachine');
@@ -632,6 +640,9 @@ const PMCheckSheetSummary = {
         });
 
         document.getElementById('filterDept').addEventListener('change', () => PMCheckSheetSummary.actions.onDeptChange());
+
+        // Dept options must exist before loadFilters() tries to re-select the saved one.
+        await PMCheckSheetSummary.actions.loadDepartments();
 
         // Restore whatever the user last left this session (like DummySummary). First-ever
         // visit has empty sessionStorage, so the page stays blank until Apply Filters.

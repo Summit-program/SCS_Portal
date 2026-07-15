@@ -8,6 +8,10 @@
     .page-card { background:#fff; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.1); padding:20px; margin-bottom:16px; }
     .section-title { font-size:14px; font-weight:600; color:#495057; border-bottom:2px solid #e9ecef; padding-bottom:6px; margin-bottom:14px; }
     .readonly-field { background:#f8f9fa !important; }
+    .qr-box { border:2px dashed #0d6efd; border-radius:10px; padding:20px; text-align:center; background:#f8f9ff; cursor:pointer; transition:background .2s; }
+    .qr-box:active { background:#e8f0fe; }
+    .qr-info-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .noqr-check-label { font-size:13px; font-weight:400; display:flex; align-items:center; gap:6px; margin-bottom:0; cursor:pointer; }
     .check-item-card { border:1px solid #dee2e6; border-radius:10px; padding:14px; margin-bottom:12px; background:#fafafa; }
     .check-item-title { font-size:13px; font-weight:700; color:#032737; margin-bottom:4px; }
     .check-item-standard { font-size:12px; color:#6c757d; margin-bottom:10px; }
@@ -29,31 +33,38 @@
 
 <div class="container-fluid px-3 py-3" style="max-width:700px">
 
-    <!-- Basic Info -->
+    <!-- QR Scan — like the Dummy page: scan-first, tick "No QR Code" to pick manually -->
     <div class="page-card">
-        <div class="section-title"><i class="bi bi-info-circle me-2"></i>Basic Info</div>
-        <div class="mb-3">
-            <label class="form-label mb-1" style="font-size:12px">Inspector (You)</label>
-            <input type="text" id="checkerInput" class="form-control form-control-sm readonly-field" readonly value="@(ViewData["name_en"] ?? "")">
+        <div class="section-title d-flex align-items-center justify-content-between">
+            <span><i class="bi bi-qr-code-scan me-2"></i>QR Scan</span>
+            <label class="noqr-check-label" id="noQrLabel">
+                <input type="checkbox" class="form-check-input" id="noQrCheck" onchange="toggleNoQr(this.checked)">
+                No QR Code
+            </label>
         </div>
-        <div class="mb-3">
-            <label class="form-label mb-1" style="font-size:12px">Date / Time</label>
-            <input type="text" id="dateTimeDisplay" class="form-control form-control-sm readonly-field" readonly>
+        <!-- Inspector & Date/Time are recorded server-side; kept hidden because edit mode still fills them. -->
+        <div class="d-none">
+            <input type="text" id="checkerInput" readonly value="@(ViewData["name_en"] ?? "")">
+            <input type="text" id="dateTimeDisplay" readonly>
         </div>
-        <div class="mb-3">
-            <label class="form-label mb-1" style="font-size:12px">Department <span class="text-danger">*</span></label>
-            <select id="deptSelect" class="form-select form-select-sm">
-                <option value="">-- Select Department --</option>
-                <option value="FM">Forming (FM)</option>
-                <option value="TP">Tapping (TP)</option>
-                <option value="FI">Final Inspection (FI)</option>
-            </select>
+        <div class="qr-box mb-3" id="qrTrigger" onclick="openQrScanner()">
+            <i class="bi bi-qr-code-scan" style="font-size:2rem;color:#0d6efd"></i>
+            <div class="mt-2" style="font-size:14px;color:#6c757d">Tap to scan Machine QR</div>
+            <div class="mt-1" style="font-size:11px;color:#adb5bd">สแกน QR ที่ติดบนเครื่อง เพื่อกรอกแผนก/เครื่องอัตโนมัติ</div>
         </div>
-        <div class="mb-3">
-            <label class="form-label mb-1" style="font-size:12px">Machine <span class="text-danger">*</span></label>
-            <select id="machineSelect" class="form-select form-select-sm" disabled>
-                <option value="">-- Select Department First --</option>
-            </select>
+        <div class="qr-info-row mt-2">
+            <div>
+                <label class="form-label mb-1" style="font-size:12px">Department <span class="text-danger">*</span></label>
+                <select id="deptSelect" class="form-select form-select-sm readonly-field" disabled>
+                    <option value="">-</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label mb-1" style="font-size:12px">Machine <span class="text-danger">*</span></label>
+                <select id="machineSelect" class="form-select form-select-sm readonly-field" disabled>
+                    <option value="">-</option>
+                </select>
+            </div>
         </div>
     </div>
 
@@ -74,6 +85,29 @@
         <button type="button" class="btn btn-primary flex-fill" id="saveBtn" onclick="saveCheckSheet()">
             <i class="bi bi-floppy me-1"></i><span id="saveBtnLabel">Save Check Sheet</span>
         </button>
+    </div>
+</div>
+
+<!-- QR Scanner Modal — scans the machine sticker (content "DEPT:MACHINE", e.g. FM:FM010)
+     and autofills Department + Machine. Fallback is the "No QR Code" checkbox (manual pick). -->
+<div class="modal fade" id="qrScannerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#032737;color:#fff">
+                <h5 class="modal-title"><i class="bi bi-qr-code-scan me-2"></i>Scan Machine QR</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2">
+                <div id="qrScanReader" style="width:100%"></div>
+                <div id="qrZoomWrapper" style="display:none; padding:8px 2px 0">
+                    <label style="font-size:12px;color:#6c757d"><i class="bi bi-zoom-in me-1"></i>Zoom</label>
+                    <input type="range" id="qrZoomSlider" class="form-range" oninput="setQrZoom(this.value)">
+                </div>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -100,10 +134,12 @@
 </div>
 
 @section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 const PMCheckSheetEntry = {
     state: {
         editId: Number('@ViewBag.EditId') || null,   // set when opened as CheckSheetEntry?id=N
+        manualMode: false,                           // true = "No QR Code" ticked: dept/machine picked by hand
         existingPhotos: {},                          // idx -> saved photo path (edit mode)
         photos: {},                                  // idx -> captured Blob (live camera only)
         results: [],       // [{symbol, name, can_produce}]
@@ -135,6 +171,96 @@ const PMCheckSheetEntry = {
             if (canProduce === false) return 'btn-outline-danger';
             if (symbol === 'P') return 'btn-outline-success';
             return 'btn-outline-warning';
+        }
+    },
+
+    // QR scanner (html5-qrcode): reads the machine sticker "DEPT:MACHINE" (e.g. FM:FM010)
+    // and autofills Department + Machine — the selects stay locked so scanned values can't
+    // be edited. Same HTTPS/localhost camera rule as photo capture. A damaged sticker never
+    // blocks an inspection: tick "No QR Code" to pick dept/machine manually instead.
+    scanner: {
+        instance: null,
+        _modal: null,
+        _handled: false,   // swallows the duplicate decode callbacks fired while the modal is fading out
+
+        async open() {
+            PMCheckSheetEntry.scanner._handled = false;
+            PMCheckSheetEntry.scanner._modal ??= new bootstrap.Modal(document.getElementById('qrScannerModal'));
+            PMCheckSheetEntry.scanner._modal.show();
+            try {
+                PMCheckSheetEntry.scanner.instance ??= new Html5Qrcode('qrScanReader');
+                await PMCheckSheetEntry.scanner.instance.start(
+                    { facingMode: 'environment' },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    text => PMCheckSheetEntry.scanner.onScan(text)
+                );
+                // Zoom slider only when the camera reports zoom capability (phones/tablets; PC webcams stay hidden).
+                try {
+                    const caps = PMCheckSheetEntry.scanner.instance.getRunningTrackCapabilities();
+                    if (caps && caps.zoom) {
+                        const slider = document.getElementById('qrZoomSlider');
+                        slider.min = caps.zoom.min;
+                        slider.max = caps.zoom.max;
+                        slider.step = caps.zoom.step || 0.1;
+                        slider.value = caps.zoom.min;
+                        document.getElementById('qrZoomWrapper').style.display = 'block';
+                    }
+                } catch {}
+            } catch {
+                PMCheckSheetEntry.scanner._modal.hide();
+                Swal.fire({ icon: 'error', title: 'Camera Error', text: 'Cannot open camera. Please allow camera access (HTTPS is required), or select Department/Machine manually.' });
+            }
+        },
+
+        // Called on modal hide (Cancel, X, or after a successful scan) — always release the camera.
+        async stop() {
+            try { await PMCheckSheetEntry.scanner.instance?.stop(); } catch {}
+            document.getElementById('qrZoomWrapper').style.display = 'none';
+            document.getElementById('qrZoomSlider').value = 1;
+        },
+
+        setZoom(value) {
+            try {
+                PMCheckSheetEntry.scanner.instance?.applyVideoConstraints({ advanced: [{ zoom: parseFloat(value) }] });
+            } catch {}
+        },
+
+        async onScan(text) {
+            // html5-qrcode keeps decoding (~10 fps) until stop() runs on the modal's hidden
+            // event, which waits for the fade animation — only the first callback counts.
+            if (PMCheckSheetEntry.scanner._handled) return;
+            PMCheckSheetEntry.scanner._handled = true;
+            PMCheckSheetEntry.scanner._modal?.hide();
+
+            const sep = (text ?? '').indexOf(':');
+            const dept = sep > 0 ? text.substring(0, sep).trim().toUpperCase() : '';
+            const machineName = sep > 0 ? text.substring(sep + 1).trim() : '';
+            if (!dept || !machineName) {
+                Swal.fire({ icon: 'error', title: 'Invalid QR', text: `QR นี้ไม่ใช่ QR เครื่องจักรของระบบ (อ่านได้: "${(text ?? '').substring(0, 60)}")` });
+                return;
+            }
+
+            const deptSelect = document.getElementById('deptSelect');
+            if (![...deptSelect.options].some(o => o.value === dept)) {
+                Swal.fire({ icon: 'error', title: 'Unknown Department', text: `ไม่พบแผนก "${dept}" ในระบบ` });
+                return;
+            }
+
+            // Re-scanning over a half-filled checklist resets it — ask first.
+            if (!await PMCheckSheetEntry.actions.confirmDiscard()) return;
+
+            // Autofill: set dept -> load that dept's machines -> select the scanned machine.
+            // Both selects stay disabled, so the scanned values can't be changed by hand.
+            deptSelect.value = dept;
+            await PMCheckSheetEntry.actions.onDeptChange();
+            const machineSelect = document.getElementById('machineSelect');
+            const match = [...machineSelect.options].find(o => o.textContent.trim().toLowerCase() === machineName.toLowerCase());
+            if (!match) {
+                Swal.fire({ icon: 'warning', title: 'Machine Not Found', text: `ไม่พบเครื่อง "${machineName}" ในแผนก ${dept} — ติ๊ก "No QR Code" เพื่อเลือกเครื่องเอง` });
+                return;
+            }
+            machineSelect.value = match.value;
+            await PMCheckSheetEntry.actions.onMachineChange();
         }
     },
 
@@ -239,6 +365,23 @@ const PMCheckSheetEntry = {
     },
 
     actions: {
+        // Departments come from the machine master (distinct) — not hardcoded, so adding a
+        // new department's first machine on Manage Machines makes it selectable here.
+        async loadDepartments() {
+            try {
+                const resp = await fetch('/api/pmchecksheet/departments');
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const depts = await resp.json();
+                const deptSelect = document.getElementById('deptSelect');
+                // Empty-option text is "-" in scan mode (Dummy style); toggleNoQr renames it for manual mode.
+                deptSelect.innerHTML = '<option value="">-</option>' +
+                    depts.map(d => `<option value="${PMCheckSheetEntry.util.esc(d)}">${PMCheckSheetEntry.util.esc(d)}</option>`).join('');
+            } catch {
+                await Swal.fire({ icon: 'error', title: 'Load Failed', text: 'Could not load the department list. Please check the connection, then retry.', confirmButtonText: 'Retry', allowOutsideClick: false });
+                return PMCheckSheetEntry.actions.loadDepartments();
+            }
+        },
+
         // Result buttons can't render without this master — so on failure, block with a
         // Retry popup instead of silently showing item cards that have no buttons.
         async loadResults() {
@@ -278,7 +421,53 @@ const PMCheckSheetEntry = {
             }
             machineSelect.innerHTML = '<option value="">-- Select Machine --</option>' +
                 machines.map(m => `<option value="${m.id}">${PMCheckSheetEntry.util.esc(m.name)}</option>`).join('');
-            machineSelect.disabled = false;
+            // Only manual mode unlocks the machine select — in scan mode the QR picks it.
+            machineSelect.disabled = !PMCheckSheetEntry.state.manualMode;
+        },
+
+        // True when the reset would destroy something the user entered: a selected result,
+        // a captured photo, or an item remark. (The header remark survives resets — not counted.)
+        isDirty() {
+            return Object.keys(PMCheckSheetEntry.state.photos).length > 0
+                || !!document.querySelector('#checkItemsSection .result-btn[data-selected="1"]')
+                || [...document.querySelectorAll('#checkItemsSection input[id^="itemRemark_"]')].some(i => i.value.trim() !== '');
+        },
+
+        // Confirm before a re-scan or mode switch wipes a half-filled checklist (same guard
+        // DummyRecord has on machine change). Resolves true when it's safe to proceed.
+        async confirmDiscard() {
+            if (!PMCheckSheetEntry.actions.isDirty()) return true;
+            const r = await Swal.fire({
+                icon: 'warning',
+                title: 'Discard entered data?',
+                text: 'ผลตรวจ รูปถ่าย และ Remark ที่กรอกไว้จะถูกล้าง ต้องการดำเนินการต่อหรือไม่?',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, continue',
+                cancelButtonText: 'Cancel'
+            });
+            return r.isConfirmed;
+        },
+
+        // "No QR Code" checkbox: swap between scan mode (selects locked, filled by QR) and
+        // manual mode (user picks Department/Machine). Values and check items reset on every
+        // switch so scanned and hand-picked data never mix.
+        async toggleNoQr(checked) {
+            if (!await PMCheckSheetEntry.actions.confirmDiscard()) {
+                document.getElementById('noQrCheck').checked = !checked;   // revert the tick
+                return;
+            }
+            PMCheckSheetEntry.state.manualMode = checked;
+            PMCheckSheetEntry.actions.resetChecklist();
+            const deptSelect = document.getElementById('deptSelect');
+            const machineSelect = document.getElementById('machineSelect');
+            deptSelect.value = '';
+            deptSelect.options[0].textContent = checked ? '-- Select Department --' : '-';
+            deptSelect.disabled = !checked;
+            deptSelect.classList.toggle('readonly-field', !checked);
+            machineSelect.innerHTML = `<option value="">${checked ? '-- Select Department First --' : '-'}</option>`;
+            machineSelect.disabled = true; // manual mode unlocks it after a dept is chosen
+            machineSelect.classList.toggle('readonly-field', !checked);
+            document.getElementById('qrTrigger').style.display = checked ? 'none' : 'block';
         },
 
         async onMachineChange() {
@@ -341,6 +530,9 @@ const PMCheckSheetEntry = {
 
             document.getElementById('pageTitle').innerHTML = `<i class="bi bi-pencil-square me-2"></i>EDIT PM CHECK SHEET #${id}`;
             document.getElementById('saveBtnLabel').textContent = 'Update Check Sheet';
+            // Dept/machine are locked in edit mode — scanning or manual pick would do nothing useful.
+            document.getElementById('qrTrigger').style.display = 'none';
+            document.getElementById('noQrLabel').style.display = 'none';
 
             const dt = new Date(d.check_sheet_datetime);
             const pad = n => String(n).padStart(2, '0');
@@ -348,6 +540,14 @@ const PMCheckSheetEntry = {
             if (d.inspector_name) document.getElementById('checkerInput').value = d.inspector_name;
 
             const deptSelect = document.getElementById('deptSelect');
+            // The sheet's dept may have dropped off the distinct list (e.g. its machines were
+            // deleted) — keep the saved value selectable so the locked dropdown still shows it.
+            if (![...deptSelect.options].some(o => o.value === d.dept)) {
+                const opt = document.createElement('option');
+                opt.value = d.dept;
+                opt.textContent = d.dept;
+                deptSelect.appendChild(opt);
+            }
             deptSelect.value = d.dept;
             deptSelect.disabled = true;
             const machineSelect = document.getElementById('machineSelect');
@@ -404,7 +604,7 @@ const PMCheckSheetEntry = {
         async save() {
             const dept = document.getElementById('deptSelect').value;
             const machineId = document.getElementById('machineSelect').value;
-            if (!dept || !machineId) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select Department and Machine.' }); return; }
+            if (!dept || !machineId) { Swal.fire({ icon: 'warning', title: 'Required', text: 'กรุณาสแกน QR เครื่องจักร หรือติ๊ก "No QR Code" เพื่อเลือก Department/Machine เอง' }); return; }
 
             const items = PMCheckSheetEntry.state.items;
             const missingResult = [];
@@ -473,10 +673,12 @@ const PMCheckSheetEntry = {
 
     async init() {
         document.getElementById('dateTimeDisplay').value = PMCheckSheetEntry.util.nowDisplay();
+        await PMCheckSheetEntry.actions.loadDepartments();
         await PMCheckSheetEntry.actions.loadResults();
         document.getElementById('deptSelect').addEventListener('change', () => PMCheckSheetEntry.actions.onDeptChange());
         document.getElementById('machineSelect').addEventListener('change', () => PMCheckSheetEntry.actions.onMachineChange());
         document.getElementById('cameraModal').addEventListener('hidden.bs.modal', () => PMCheckSheetEntry.camera.stop());
+        document.getElementById('qrScannerModal').addEventListener('hidden.bs.modal', () => PMCheckSheetEntry.scanner.stop());
         if (PMCheckSheetEntry.state.editId) await PMCheckSheetEntry.actions.loadForEdit(PMCheckSheetEntry.state.editId);
     }
 };
@@ -485,6 +687,9 @@ function selectResult(idx, symbol) { PMCheckSheetEntry.actions.selectResult(idx,
 function takeItemPhoto(idx) { PMCheckSheetEntry.camera.open(idx); }
 function capturePhoto() { PMCheckSheetEntry.camera.capture(); }
 function saveCheckSheet() { PMCheckSheetEntry.actions.save(); }
+function openQrScanner() { PMCheckSheetEntry.scanner.open(); }
+function setQrZoom(val) { PMCheckSheetEntry.scanner.setZoom(val); }
+function toggleNoQr(checked) { PMCheckSheetEntry.actions.toggleNoQr(checked); }
 
 document.addEventListener('DOMContentLoaded', () => PMCheckSheetEntry.init());
 </script>
