@@ -1178,18 +1178,19 @@
 
         // ── Render Top Indicators & Buttons ───────────────────────────────────
         renderSummary(data) {
-            const hasRows = data.rows && data.rows.length > 0;
-            
-            // Calc total metrics
-            const totalPlanMan   = hasRows ? data.totalPlanMan : 0;
-            const totalActualMan = hasRows ? data.totalActualMan : 0;
-            const totalActualHrs = hasRows ? data.totalActualHours : 0;
-            const totalPlanHrs   = hasRows ? data.totalPlanHours : 0;
-            const totalActualAmt = hasRows ? data.totalActualAmount : 0;
-            const totalPlanAmt   = hasRows ? data.totalPlanAmount : 0;
+            // Same rounded roll-up the Grand Total row uses — the server's raw totals are
+            // deliberately ignored here so the KPI strip and the table can't disagree.
+            const t = OTDash.computeTotals(data.rows);
 
-            const hp = totalPlanHrs > 0 ? Math.round(totalActualHrs / totalPlanHrs * 100) : null;
-            const bp = totalPlanAmt > 0 ? Math.round(totalActualAmt / totalPlanAmt * 100) : null;
+            const totalPlanMan   = t.planMan;
+            const totalActualMan = t.actMan;
+            const totalActualHrs = t.actHrs;
+            const totalPlanHrs   = t.planHrs;
+            const totalActualAmt = t.actAmt;
+            const totalPlanAmt   = t.planAmt;
+
+            const hp = OTDash.pct(totalActualHrs, totalPlanHrs);
+            const bp = OTDash.pct(totalActualAmt, totalPlanAmt);
 
             document.getElementById('kpiManPlan').textContent = OTDash.n(totalPlanMan);
             document.getElementById('kpiManAct').textContent = `Actual attendance ${OTDash.n(totalActualMan)}`;
@@ -1306,7 +1307,7 @@
                 const data = await resp.json();
                 const revData = data.revisions;
                 if (!revData || !revData.hasInitial) {
-                    badge.textContent = 'No Plan Yet';
+                    badge.textContent = 'No Plan';
                     badge.style.background = '#f1f5f9'; badge.style.color = '#475569'; badge.style.borderColor = '#e2e8f0';
                 } else if (!revData.hasRevision) {
                     badge.textContent = 'Initial';
@@ -1365,7 +1366,7 @@
                         <th class="th-sub">%Hrs</th>
                         <th class="th-sub">Baht</th>
                         <th class="th-sub">%Baht</th>
-                        <th class="th-sub" style="min-width:230px;">Actual</th>
+                        <th class="th-sub" style="min-width:230px;">&nbsp;</th>
                     </tr>
                 `;
             } else if (tab === 'weekly') {
@@ -1406,9 +1407,9 @@
                         <th class="th-sub">Man</th>
                         <th class="th-sub">Hrs</th>
                         <th class="th-sub">Baht</th>
-                        <th class="th-sub">Δ Hrs</th>
+                        <th class="th-sub">Hrs</th>
                         <th class="th-sub">%</th>
-                        <th class="th-sub">Δ Baht</th>
+                        <th class="th-sub">Baht</th>
                         <th class="th-sub">%</th>
                         <th class="th-sub" style="min-width:230px;">&nbsp;</th>
                     </tr>
@@ -1473,20 +1474,22 @@
                 }
 
                 rowsToRender.forEach(r => {
+                    // Hrs/Baht are rounded per row before being added up (see r0/computeTotals),
+                    // so this subtotal equals what the eye adds from the printed cells above it.
                     subPlanMan   += (r.planMan   || 0);
                     subPlanOtMan += (r.planOtMan || 0);
-                    subPlanHrs   += (r.planHours || 0);
-                    subPlanAmt   += (r.planAmount || 0);
+                    subPlanHrs   += OTDash.r0(r.planHours);
+                    subPlanAmt   += OTDash.r0(r.planAmount);
                     subReviseMan   += (r.reviseMan   || 0);
                     subReviseOtMan += (r.reviseOtMan || 0);
-                    subReviseHrs   += (r.reviseHours || 0);
-                    subReviseAmt   += (r.reviseAmount || 0);
+                    subReviseHrs   += OTDash.r0(r.reviseHours);
+                    subReviseAmt   += OTDash.r0(r.reviseAmount);
                     subActMan    += (r.actualMan || 0);
-                    subActHrs    += (r.actualHours || 0);
-                    subActAmt    += (r.actualAmount || 0);
+                    subActHrs    += OTDash.r0(r.actualHours);
+                    subActAmt    += OTDash.r0(r.actualAmount);
                     subAvgMan    += (r.avgMan || 0);
-                    subDeltaHrs  += (r.deltaHours || 0);
-                    subDeltaAmt  += (r.deltaAmount || 0);
+                    subDeltaHrs  += OTDash.r0(r.deltaHours);
+                    subDeltaAmt  += OTDash.r0(r.deltaAmount);
 
                     // Row output — always rendered into the DOM (never skipped) so that
                     // collapsing a group is a pure CSS show/hide (see applyGroupVisibility)
@@ -1527,44 +1530,44 @@
 
                         const editingActual = OTDash.state.isEditActual && rowEditable && r.otWeekId;
                         const manCell = editingActual
-                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-act-man" data-id="${r.otWeekId}" value="${r.actualMan || 0}">`
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-act-man" data-id="${r.otWeekId}" data-orig="${r.actualMan || 0}" value="${r.actualMan || 0}">`
                             : OTDash.n(r.actualMan);
                         const hrsCell = editingActual
-                            ? `<input type="text" inputmode="decimal" class="hc-in inp-act-hrs" data-id="${r.otWeekId}" value="${r.actualHours || 0}">`
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-act-hrs" data-id="${r.otWeekId}" data-orig="${r.actualHours || 0}" value="${r.actualHours || 0}">`
                             : OTDash.n(r.actualHours);
                         const bahtCell = editingActual
-                            ? `<input type="text" inputmode="decimal" class="hc-in inp-act-baht" data-id="${r.otWeekId}" value="${r.actualAmount || 0}">`
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-act-baht" data-id="${r.otWeekId}" data-orig="${r.actualAmount || 0}" value="${r.actualAmount || 0}">`
                             : OTDash.n(r.actualAmount);
 
                         // Plan — inline-editable (auto-creates the week on save if missing)
                         const editingPlan = OTDash.state.isEditPlan && rowEditable;
                         const planManCell = editingPlan
-                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-plan-man" data-dept="${r.deptCode}" value="${r.planMan || 0}">`
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-plan-man" data-dept="${r.deptCode}" data-orig="${r.planMan || 0}" value="${r.planMan || 0}">`
                             : OTDash.n(r.planMan);
                         const planOtManCell = editingPlan
-                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-plan-otman" data-dept="${r.deptCode}" value="${r.planOtMan || 0}">`
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-plan-otman" data-dept="${r.deptCode}" data-orig="${r.planOtMan || 0}" value="${r.planOtMan || 0}">`
                             : OTDash.n(r.planOtMan);
                         const planHrsCell = editingPlan
-                            ? `<input type="text" inputmode="decimal" class="hc-in inp-plan-hrs" data-dept="${r.deptCode}" value="${r.planHours || 0}">`
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-plan-hrs" data-dept="${r.deptCode}" data-orig="${r.planHours || 0}" value="${r.planHours || 0}">`
                             : OTDash.n(r.planHours);
                         const planBahtCell = editingPlan
-                            ? `<input type="text" inputmode="decimal" class="hc-in inp-plan-baht" data-dept="${r.deptCode}" value="${r.planAmount || 0}">`
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-plan-baht" data-dept="${r.deptCode}" data-orig="${r.planAmount || 0}" value="${r.planAmount || 0}">`
                             : OTDash.n(r.planAmount);
 
                         // Revise — inline-editable, but only once a Plan exists for this dept
                         // (Revise never auto-creates — see SaveOtWeekReviseAsync).
                         const editingRevise = OTDash.state.isEditRevise && rowEditable && r.otMonthId;
                         const reviseManCell = editingRevise
-                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-rev-man" data-dept="${r.deptCode}" value="${r.reviseMan || 0}">`
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-rev-man" data-dept="${r.deptCode}" data-orig="${r.reviseMan || 0}" value="${r.reviseMan || 0}">`
                             : OTDash.n(r.reviseMan);
                         const reviseOtManCell = editingRevise
-                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-rev-otman" data-dept="${r.deptCode}" value="${r.reviseOtMan || 0}">`
+                            ? `<input type="text" inputmode="numeric" class="hc-in hc-int inp-rev-otman" data-dept="${r.deptCode}" data-orig="${r.reviseOtMan || 0}" value="${r.reviseOtMan || 0}">`
                             : OTDash.n(r.reviseOtMan);
                         const reviseHrsCell = editingRevise
-                            ? `<input type="text" inputmode="decimal" class="hc-in inp-rev-hrs" data-dept="${r.deptCode}" value="${r.reviseHours || 0}">`
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-rev-hrs" data-dept="${r.deptCode}" data-orig="${r.reviseHours || 0}" value="${r.reviseHours || 0}">`
                             : OTDash.n(r.reviseHours);
                         const reviseBahtCell = editingRevise
-                            ? `<input type="text" inputmode="decimal" class="hc-in inp-rev-baht" data-dept="${r.deptCode}" value="${r.reviseAmount || 0}">`
+                            ? `<input type="text" inputmode="decimal" class="hc-in inp-rev-baht" data-dept="${r.deptCode}" data-orig="${r.reviseAmount || 0}" value="${r.reviseAmount || 0}">`
                             : (r.otMonthId ? OTDash.n(r.reviseAmount) : '–');
 
                         // Comment — per (year, month, week, dept); the week row is
@@ -1618,8 +1621,8 @@
 
                 // Group subtotal row
                 if (tab === 'overview') {
-                    const subHp = subPlanHrs > 0 ? Math.round(subActHrs / subPlanHrs * 100) : 0;
-                    const subBp = subPlanAmt > 0 ? Math.round(subActAmt / subPlanAmt * 100) : 0;
+                    const subHp = OTDash.pct(subActHrs, subPlanHrs) ?? 0;
+                    const subBp = OTDash.pct(subActAmt, subPlanAmt) ?? 0;
                     tbodyHtml += `
                         <tr class="tr-subtotal">
                             <td class="td-name">Total</td>
@@ -1637,8 +1640,8 @@
                         </tr>
                     `;
                 } else if (tab === 'weekly') {
-                    const subHp = subPlanHrs > 0 ? Math.round(subActHrs / subPlanHrs * 100) : 0;
-                    const subBp = subPlanAmt > 0 ? Math.round(subActAmt / subPlanAmt * 100) : 0;
+                    const subHp = OTDash.pct(subActHrs, subPlanHrs) ?? 0;
+                    const subBp = OTDash.pct(subActAmt, subPlanAmt) ?? 0;
                     tbodyHtml += `
                         <tr class="tr-subtotal">
                             <td class="td-name">Total</td>
@@ -1661,8 +1664,8 @@
                 } else if (tab === 'changes') {
                     const prevHrs = subPlanHrs - subDeltaHrs;
                     const prevAmt = subPlanAmt - subDeltaAmt;
-                    const subDeltaHrsPct = prevHrs > 0 ? Math.round(subDeltaHrs / prevHrs * 100) : 0;
-                    const subDeltaAmtPct = prevAmt > 0 ? Math.round(subDeltaAmt / prevAmt * 100) : 0;
+                    const subDeltaHrsPct = OTDash.pct(subDeltaHrs, prevHrs) ?? 0;
+                    const subDeltaAmtPct = OTDash.pct(subDeltaAmt, prevAmt) ?? 0;
 
                     tbodyHtml += `
                         <tr class="tr-subtotal">
@@ -1680,58 +1683,62 @@
                 }
             });
 
-            // 4. Grand Total Row
+            // 4. Grand Total Row — rolled up from the same rounded per-row figures the
+            // subtotals use, so Grand Total is exactly the sum of the subtotals above it.
+            // The server's raw totals (data.totalXxx) are intentionally not used here.
+            const gt = OTDash.computeTotals(data.rows);
+
             if (tab === 'overview') {
-                const ghp = data.totalPlanHours > 0 ? Math.round(data.totalActualHours / data.totalPlanHours * 100) : 0;
-                const gbp = data.totalPlanAmount > 0 ? Math.round(data.totalActualAmount / data.totalPlanAmount * 100) : 0;
+                const ghp = OTDash.pct(gt.actHrs, gt.planHrs) ?? 0;
+                const gbp = OTDash.pct(gt.actAmt, gt.planAmt) ?? 0;
                 tbodyHtml += `
                     <tr class="tr-grand">
                         <td class="td-name">Grand Total</td>
-                        <td class="td-cell">${OTDash.n(data.totalPlanMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalPlanOtMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalPlanHours)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalPlanAmount)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalAvgMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalActualMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalActualHours)}</td>
+                        <td class="td-cell">${OTDash.n(gt.planMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.planOtMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.planHrs)}</td>
+                        <td class="td-cell">${OTDash.n(gt.planAmt)}</td>
+                        <td class="td-cell">${OTDash.n(gt.avgMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.actMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.actHrs)}</td>
                         <td class="td-cell">${ghp}%</td>
-                        <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
+                        <td class="td-cell">${OTDash.n(gt.actAmt)}</td>
                         <td class="td-cell">${gbp}%</td>
                         <td class="td-cell td-comment"></td>
                     </tr>
                 `;
             } else if (tab === 'weekly') {
-                const ghp = data.totalPlanHours > 0 ? Math.round(data.totalActualHours / data.totalPlanHours * 100) : 0;
-                const gbp = data.totalPlanAmount > 0 ? Math.round(data.totalActualAmount / data.totalPlanAmount * 100) : 0;
+                const ghp = OTDash.pct(gt.actHrs, gt.planHrs) ?? 0;
+                const gbp = OTDash.pct(gt.actAmt, gt.planAmt) ?? 0;
                 tbodyHtml += `
                     <tr class="tr-grand">
                         <td class="td-name">Grand Total</td>
-                        <td class="td-cell">${OTDash.n(data.totalPlanMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalPlanOtMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalPlanHours)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalPlanAmount)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalReviseMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalReviseOtMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalReviseHours)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalReviseAmount)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalActualMan)}</td>
-                        <td class="td-cell">${OTDash.n(data.totalActualHours)}</td>
+                        <td class="td-cell">${OTDash.n(gt.planMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.planOtMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.planHrs)}</td>
+                        <td class="td-cell">${OTDash.n(gt.planAmt)}</td>
+                        <td class="td-cell">${OTDash.n(gt.reviseMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.reviseOtMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.reviseHrs)}</td>
+                        <td class="td-cell">${OTDash.n(gt.reviseAmt)}</td>
+                        <td class="td-cell">${OTDash.n(gt.actMan)}</td>
+                        <td class="td-cell">${OTDash.n(gt.actHrs)}</td>
                         <td class="td-cell">${ghp}%</td>
-                        <td class="td-cell">${OTDash.n(data.totalActualAmount)}</td>
+                        <td class="td-cell">${OTDash.n(gt.actAmt)}</td>
                         <td class="td-cell">${gbp}%</td>
                         <td class="td-cell td-comment"></td>
                     </tr>
                 `;
             } else if (tab === 'changes') {
-                const gPlanMan = data.totalPlanMan;
-                const gPlanHrs = data.totalPlanHours;
-                const gPlanAmt = data.totalPlanAmount;
-                const gDeltaHrs = data.totalDeltaHours;
-                const gDeltaAmt = data.totalDeltaAmount;
+                const gPlanMan = gt.planMan;
+                const gPlanHrs = gt.planHrs;
+                const gPlanAmt = gt.planAmt;
+                const gDeltaHrs = gt.deltaHrs;
+                const gDeltaAmt = gt.deltaAmt;
                 const gPrevHrs = gPlanHrs - gDeltaHrs;
                 const gPrevAmt = gPlanAmt - gDeltaAmt;
-                const gDeltaHrsPct = gPrevHrs > 0 ? Math.round(gDeltaHrs / gPrevHrs * 100) : 0;
-                const gDeltaAmtPct = gPrevAmt > 0 ? Math.round(gDeltaAmt / gPrevAmt * 100) : 0;
+                const gDeltaHrsPct = OTDash.pct(gDeltaHrs, gPrevHrs) ?? 0;
+                const gDeltaAmtPct = OTDash.pct(gDeltaAmt, gPrevAmt) ?? 0;
 
                 tbodyHtml += `
                     <tr class="tr-grand">
@@ -1807,18 +1814,21 @@
             if (!OTDash.validateNumericInputs()) return;
             const rows = [];
             document.querySelectorAll('.inp-act-man').forEach(inp => {
-                const id   = +inp.dataset.id;
-                const hrs  = OTDash.numVal(document.querySelector(`.inp-act-hrs[data-id="${id}"]`));
-                const baht = OTDash.numVal(document.querySelector(`.inp-act-baht[data-id="${id}"]`));
+                const id      = +inp.dataset.id;
+                const hrsEl   = document.querySelector(`.inp-act-hrs[data-id="${id}"]`);
+                const bahtEl  = document.querySelector(`.inp-act-baht[data-id="${id}"]`);
+                if (!OTDash.anyFieldChanged(inp, hrsEl, bahtEl)) return; // unchanged — skip entirely
+
                 rows.push({
                     otWeekId: id,
                     actualMan: OTDash.numValInt(inp),
-                    actualHours: hrs,
-                    actualAmount: baht
+                    actualHours: OTDash.numVal(hrsEl),
+                    actualAmount: OTDash.numVal(bahtEl)
                 });
             });
 
             if (rows.length === 0) {
+                OTDash.toast('info', 'No changes to save');
                 OTDash.cancelEditActual();
                 return;
             }
@@ -1857,19 +1867,25 @@
             // which Accounting owns via "Set Weeks".
             document.querySelectorAll('.inp-plan-man').forEach(inp => {
                 const deptCode = inp.dataset.dept;
+                const otManEl  = document.querySelector(`.inp-plan-otman[data-dept="${deptCode}"]`);
+                const hrsEl    = document.querySelector(`.inp-plan-hrs[data-dept="${deptCode}"]`);
+                const bahtEl   = document.querySelector(`.inp-plan-baht[data-dept="${deptCode}"]`);
+                if (!OTDash.anyFieldChanged(inp, otManEl, hrsEl, bahtEl)) return; // unchanged — skip entirely
+
                 rows.push({
                     Year: OTDash.state.year,
                     Month: OTDash.state.month,
                     DeptCode: deptCode,
                     WeekNo: week,
                     PlanMan: OTDash.numValInt(inp),
-                    PlanOtMan: OTDash.numValInt(document.querySelector(`.inp-plan-otman[data-dept="${deptCode}"]`)),
-                    PlanHours: OTDash.numVal(document.querySelector(`.inp-plan-hrs[data-dept="${deptCode}"]`)),
-                    PlanAmount: OTDash.numVal(document.querySelector(`.inp-plan-baht[data-dept="${deptCode}"]`))
+                    PlanOtMan: OTDash.numValInt(otManEl),
+                    PlanHours: OTDash.numVal(hrsEl),
+                    PlanAmount: OTDash.numVal(bahtEl)
                 });
             });
 
             if (rows.length === 0) {
+                OTDash.toast('info', 'No changes to save');
                 OTDash.cancelEditPlan();
                 return;
             }
@@ -1908,19 +1924,25 @@
             // this selector naturally skips departments that aren't eligible yet.
             document.querySelectorAll('.inp-rev-man').forEach(inp => {
                 const deptCode = inp.dataset.dept;
+                const otManEl  = document.querySelector(`.inp-rev-otman[data-dept="${deptCode}"]`);
+                const hrsEl    = document.querySelector(`.inp-rev-hrs[data-dept="${deptCode}"]`);
+                const bahtEl   = document.querySelector(`.inp-rev-baht[data-dept="${deptCode}"]`);
+                if (!OTDash.anyFieldChanged(inp, otManEl, hrsEl, bahtEl)) return; // unchanged — skip entirely
+
                 rows.push({
                     Year: OTDash.state.year,
                     Month: OTDash.state.month,
                     DeptCode: deptCode,
                     WeekNo: week,
                     RevPlanMan: OTDash.numValInt(inp),
-                    RevPlanOtMan: OTDash.numValInt(document.querySelector(`.inp-rev-otman[data-dept="${deptCode}"]`)),
-                    RevPlanHours: OTDash.numVal(document.querySelector(`.inp-rev-hrs[data-dept="${deptCode}"]`)),
-                    RevPlanAmount: OTDash.numVal(document.querySelector(`.inp-rev-baht[data-dept="${deptCode}"]`))
+                    RevPlanOtMan: OTDash.numValInt(otManEl),
+                    RevPlanHours: OTDash.numVal(hrsEl),
+                    RevPlanAmount: OTDash.numVal(bahtEl)
                 });
             });
 
             if (rows.length === 0) {
+                OTDash.toast('info', 'No changes to save');
                 OTDash.cancelEditRevise();
                 return;
             }
@@ -2036,14 +2058,58 @@
             return '#C0392B'; // red
         },
 
-        // Figures are stored with up to 4 decimals but the table always prints whole
-        // numbers. Subtotals/grand totals call this on the *summed* raw values, so the
-        // fractions are counted in the roll-up even though no individual cell shows them.
+        // Rounds an Hrs/Baht figure to a whole number, half away from zero: a first decimal
+        // of 5 or more goes up, anything less goes down. Math.round alone rounds -2.5 to -2
+        // (it breaks ties toward +∞), which would understate the negative deltas on the
+        // Changes tab — hence the sign/abs dance.
+        r0(v) {
+            const num = Number(v);
+            if (isNaN(num)) return 0;
+            return Math.sign(num) * Math.round(Math.abs(num));
+        },
+
+        pct(part, whole) {
+            return whole > 0 ? Math.round(part / whole * 100) : null;
+        },
+
+        // Single source of truth for every roll-up on the page (KPI strip + Grand Total).
+        // Hrs/Baht are rounded per row FIRST and only then summed, so a column's printed
+        // figures always add up to the total printed under it. Man/Man-Plan-OT are already
+        // whole numbers, and AvgMan is deliberately kept at 1 decimal, so neither is touched.
+        // The DB still stores the raw 4-decimal values — this rounding is display-only.
+        computeTotals(rows) {
+            const t = {
+                planMan: 0, planOtMan: 0, planHrs: 0, planAmt: 0,
+                reviseMan: 0, reviseOtMan: 0, reviseHrs: 0, reviseAmt: 0,
+                actMan: 0, actHrs: 0, actAmt: 0, avgMan: 0,
+                deltaHrs: 0, deltaAmt: 0
+            };
+            (rows || []).forEach(r => {
+                t.planMan     += (r.planMan     || 0);
+                t.planOtMan   += (r.planOtMan   || 0);
+                t.planHrs     += OTDash.r0(r.planHours);
+                t.planAmt     += OTDash.r0(r.planAmount);
+                t.reviseMan   += (r.reviseMan   || 0);
+                t.reviseOtMan += (r.reviseOtMan || 0);
+                t.reviseHrs   += OTDash.r0(r.reviseHours);
+                t.reviseAmt   += OTDash.r0(r.reviseAmount);
+                t.actMan      += (r.actualMan   || 0);
+                t.actHrs      += OTDash.r0(r.actualHours);
+                t.actAmt      += OTDash.r0(r.actualAmount);
+                t.avgMan      += (r.avgMan      || 0);
+                t.deltaHrs    += OTDash.r0(r.deltaHours);
+                t.deltaAmt    += OTDash.r0(r.deltaAmount);
+            });
+            return t;
+        },
+
+        // Prints a figure using the same rounding rule the roll-ups sum with (r0), so what
+        // the eye adds up and what the Total row shows can never drift apart.
         n(v) {
             if (v === null || v === undefined) return '–';
             const num = Number(v);
             if (isNaN(num) || num === 0) return '–';
-            return Math.round(num).toLocaleString('en-US');
+            return OTDash.r0(num).toLocaleString('en-US');
         },
 
         esc(str) {
@@ -2071,6 +2137,22 @@
             const n = Math.round(+el?.value);
             if (!el || isNaN(n) || n < 0) return 0;
             return n;
+        },
+
+        // True when an inline-edit input's current value differs from what it was loaded
+        // with (data-orig, set at render time). Reuses numVal/numValInt so formatting noise
+        // ("5" vs "5.0000") never counts as a change — only used to decide which department
+        // rows belong in a save payload, so unedited departments are never resent.
+        fieldChanged(el) {
+            if (!el) return false;
+            const isInt = el.matches('.hc-int');
+            const cur  = isInt ? OTDash.numValInt(el) : OTDash.numVal(el);
+            const orig = isInt ? OTDash.numValInt({ value: el.dataset.orig }) : OTDash.numVal({ value: el.dataset.orig });
+            return cur !== orig;
+        },
+
+        anyFieldChanged(...els) {
+            return els.some(el => OTDash.fieldChanged(el));
         },
 
         // Strips anything that isn't a digit or a single dot, then caps the fraction at

@@ -188,10 +188,20 @@
     }
     .sum-kpi .k-sub { font-size: 11.5px; color: #98a4b6; margin-top: 2px; }
 
-    .sum-kpi.is-featured { background: #1A3FA0; border-color: #1A3FA0; color: #fff; }
-    .sum-kpi.is-featured .k-label,
-    .sum-kpi.is-featured .k-sub  { color: #c3d1f2; }
-    .sum-kpi.is-featured .k-main { color: #fff; }
+    /* ไล่โทนน้ำเงินอ่อน → เข้ม ตามลำดับการ์ด */
+    .sum-kpi.k1 { background: #E8F1FC; border-color: #d3e3f7; }
+    .sum-kpi.k2 { background: #2563C8; border-color: #2563C8; }
+    .sum-kpi.k3 { background: #1A3FA0; border-color: #1A3FA0; }
+    .sum-kpi.k4 { background: #0F2A63; border-color: #0F2A63; }
+
+    .sum-kpi.is-dark .k-label,
+    .sum-kpi.is-dark .k-sub  { color: #c3d1f2; }
+    .sum-kpi.is-dark .k-main { color: #fff; }
+
+    /* สี sub-label บอกสถานะ — โทนสว่างเพื่อให้อ่านออกบนพื้นการ์ดเข้ม */
+    .sum-kpi.is-dark .k-sub.is-ok   { color: #A7F3D0; }
+    .sum-kpi.is-dark .k-sub.is-warn { color: #FCD9A0; }
+    .sum-kpi.is-dark .k-sub.is-bad  { color: #FEC8C8; }
 </style>
 
 <div class="d-flex justify-content-between align-items-start mb-3">
@@ -250,22 +260,22 @@
     </div>
 
     <div class="sum-kpis" id="sumKpis" style="display:none">
-        <div class="sum-kpi">
+        <div class="sum-kpi k1">
             <div class="k-label">Total Budget</div>
             <div class="k-main" id="kpiBudget">—</div>
             <div class="k-sub" id="kpiBudgetSub">—</div>
         </div>
-        <div class="sum-kpi">
+        <div class="sum-kpi k2 is-dark">
             <div class="k-label">Total Budget Rev.</div>
             <div class="k-main" id="kpiBudgetRev">—</div>
             <div class="k-sub" id="kpiBudgetRevSub">—</div>
         </div>
-        <div class="sum-kpi">
+        <div class="sum-kpi k3 is-dark">
             <div class="k-label">Total Actual</div>
             <div class="k-main" id="kpiActual">—</div>
             <div class="k-sub" id="kpiActualSub">—</div>
         </div>
-        <div class="sum-kpi is-featured" id="kpiDiffCard">
+        <div class="sum-kpi k4 is-dark" id="kpiDiffCard">
             <div class="k-label">Total Bgt rev. vs Total Act</div>
             <div class="k-main" id="kpiDiff">—</div>
             <div class="k-sub" id="kpiDiffSub">—</div>
@@ -337,10 +347,10 @@ const AccountCode = {
             if (n === 0) return '<span class="val-zero">0.00</span>';
             return `<span class="${n < 0 ? 'val-over' : 'val-ok'}">${n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
         },
-        pctColor(p) {
-            if (p >= 90 && p <= 110) return '#1B7F4B';
-            if ((p >= 75 && p < 90) || (p > 110 && p <= 125)) return '#B9770D';
-            return '#C0392B';
+        pctClass(p) {
+            if (p >= 90 && p <= 110) return 'is-ok';
+            if ((p >= 75 && p < 90) || (p > 110 && p <= 125)) return 'is-warn';
+            return 'is-bad';
         },
         periodLabel() {
             const m = AccountCode.state.month, y = AccountCode.state.year;
@@ -399,19 +409,19 @@ const AccountCode = {
             const revSub = document.getElementById('kpiBudgetRevSub');
             const bgtVsRev = +t.totalBgtVsRev || 0;
             revSub.textContent = `Bgt vs Rev ${u.numRaw(bgtVsRev)}`;
-            revSub.style.color = bgtVsRev < 0 ? '#C0392B' : '#1B7F4B';
+            revSub.className = `k-sub ${bgtVsRev < 0 ? 'is-bad' : 'is-ok'}`;
 
             document.getElementById('kpiActual').textContent = u.numRaw(t.totalActual);
             const actSub = document.getElementById('kpiActualSub');
             actSub.textContent = `${pct}% of Budget Rev.`;
-            actSub.style.color = u.pctColor(pct);
+            actSub.className = `k-sub ${u.pctClass(pct)}`;
 
             document.getElementById('kpiDiff').textContent = u.numRaw(t.totalBgtRevVsAct);
             document.getElementById('kpiDiffSub').textContent = `Used ${pct}% of Budget Rev. · ${period}`;
 
             // พื้นหลังการ์ดเด่นบอกสถานะการใช้งบ: เกินงบ / ใกล้เต็ม / ปกติ
             const diffCard = document.getElementById('kpiDiffCard');
-            diffCard.style.backgroundColor = pct > 100 ? '#a21caf' : (pct >= 90 ? '#1e3a8a' : '#1A3FA0');
+            diffCard.style.backgroundColor = pct > 100 ? '#a21caf' : (pct >= 90 ? '#1e3a8a' : '#0F2A63');
             diffCard.style.borderColor = diffCard.style.backgroundColor;
 
             document.getElementById('sumKpis').style.display = '';
