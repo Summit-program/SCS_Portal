@@ -88,6 +88,12 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> DeleteOtDeptGroupMappingAsync(int id, string employeeId);
         Task<(bool success, string message)> ToggleOtDeptGroupActiveAsync(int id, bool isActive, string employeeId);
 
+        // ── Budget Category ─────────────────────────────────────
+        Task<List<BudgetCategoryManagementModel>> GetBudgetCategoriesForManageAsync();
+        Task<(bool success, string message)> CreateBudgetCategoryAsync(string name, string employeeId);
+        Task<(bool success, string message)> CreateBudgetItemAsync(int categoryId, string name, string employeeId);
+        Task<(bool success, string message)> SaveBudgetCategorySettingsAsync(SaveBudgetCategorySettingsRequest request,string employeeId);
+
         // ── Person Budget Role (Accounting/HR check — ใช้ร่วมโดย BudgetControlApiController & OtApiController) ──
         Task<(string? DeptCode, string? DeptName)> GetPersonDeptCodeAsync(string employeeId);
         Task<bool> IsAccountingUserAsync(string employeeId);

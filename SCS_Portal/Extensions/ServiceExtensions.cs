@@ -79,6 +79,11 @@ namespace SCS_Portal.Extensions
 
             // Generic configurable dropdowns (cascading groups/items)
             services.AddScoped<IDropdownService, DropdownService>();
+
+            services.AddHttpClient<ICommentAiService, CommentAiService>(c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(30);
+            });
         }
     }
 }
