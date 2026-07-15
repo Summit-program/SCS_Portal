@@ -38,6 +38,7 @@ namespace SCS_Portal.Services.BudgetControl
 
     public class PdPlanSection
     {
+        public int CategoryId { get; set; }
         public string Id { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
         public List<PdPlanRow> Rows { get; set; } = new();
@@ -91,6 +92,7 @@ namespace SCS_Portal.Services.BudgetControl
             var dbCategories = await _s1context.MasBudgetCategory
                 .Where(c => c.budget_category_isactive)
                 .OrderBy(c => c.budget_category_displayorder)
+                .ThenBy(c => c.budget_category_id)
                 .ToListAsync();
 
             var dbItems = await _s1context.MasBudgetItem
@@ -120,12 +122,21 @@ namespace SCS_Portal.Services.BudgetControl
         // plain data row at the end of its section — see the loop after `sections`.
         private static List<PdPlanSection> BuildMockSections(List<MasBudgetCategoryModel> categories, List<MasBudgetItemModel> items)
         {
-            var c1 = categories.Count > 0 ? categories[0].budget_category_id : 1;
-            var c2 = categories.Count > 1 ? categories[1].budget_category_id : 2;
-            var c3 = categories.Count > 2 ? categories[2].budget_category_id : 3;
-            var c4 = categories.Count > 3 ? categories[3].budget_category_id : 4;
-            var c5 = categories.Count > 4 ? categories[4].budget_category_id : 5;
-            var c6 = categories.Count > 5 ? categories[5].budget_category_id : 6;
+            const int c1 = 1;
+            const int c2 = 2;
+            const int c3 = 3;
+            const int c4 = 4;
+            const int c5 = 5;
+            const int c6 = 6;
+
+            var categoryById = categories.ToDictionary(c => c.budget_category_id);
+
+            string CategoryName(int categoryId, string fallback)
+            {
+                return categoryById.TryGetValue(categoryId, out var category)
+                    ? category.budget_category_name
+                    : fallback;
+            }
 
             var itemsByCategory = items
                 .GroupBy(i => i.budget_category_id)
@@ -146,8 +157,9 @@ namespace SCS_Portal.Services.BudgetControl
             {
                 new PdPlanSection
                 {
-                    Id    = categories.Count > 0 ? categories[0].budget_category_name : "1. Sale Forecast",
-                    Title = categories.Count > 0 ? categories[0].budget_category_name : "1. Sale Forecast",
+                    CategoryId = c1,
+                    Id         = $"category-{c1}",
+                    Title      = CategoryName(c1, "Sale Forecast"),
                     Rows  = new()
                     {
                         new PdPlanRow { Label = Item(1), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 6, Values = new() },
@@ -163,8 +175,9 @@ namespace SCS_Portal.Services.BudgetControl
                 },
                 new PdPlanSection
                 {
-                    Id    = categories.Count > 1 ? categories[1].budget_category_name : "2. Purchase FG",
-                    Title = categories.Count > 1 ? categories[1].budget_category_name : "2. Purchase FG",
+                    CategoryId = c2,
+                    Id         = $"category-{c2}",
+                    Title      = CategoryName(c2, "Purchase FG"),
                     Rows  = new()
                     {
                         new PdPlanRow { Label = Item(4), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 17, Values = new() },
@@ -177,8 +190,9 @@ namespace SCS_Portal.Services.BudgetControl
                 },
                 new PdPlanSection
                 {
-                    Id    = categories.Count > 2 ? categories[2].budget_category_name : "3. PD Plan",
-                    Title = categories.Count > 2 ? categories[2].budget_category_name : "3. PD Plan",
+                    CategoryId = c3,
+                    Id         = $"category-{c3}",
+                    Title      = CategoryName(c3, "PD Plan"),
                     Rows  = new()
                     {
                         new PdPlanRow { Label = Item(6), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 25, Values = new() },
@@ -189,39 +203,38 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = Item(10), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 30, Values = new() },
                         new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 31, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 32, Values = new() },
-                        
                         new PdPlanRow { Label = Item(11), Unit = "", Kind = "sub", Color = null, Indent = 0, R = -33, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 33, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 34, Values = new() },
                         new PdPlanRow { Label = Item(12), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 35, Values = new() },
                         new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 36, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 37, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(13), Unit = "", Kind = "sub", Color = null, Indent = 0, R = -38, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 38, Values = new() },
                         new PdPlanRow { Label = Item(14), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 39, Values = new() },
                         new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 40, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(15), Unit = "", Kind = "sub", Color = null, Indent = 0, R = -41, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 41, Values = new() },
                         new PdPlanRow { Label = Item(16), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 42, Values = new() },
                         new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 43, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(17), Unit = "", Kind = "sub", Color = null, Indent = 0, R = -44, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 44, Values = new() },
                         new PdPlanRow { Label = Item(18), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 45, Values = new() },
                         new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 46, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(19), Unit = "Pcs", Kind = "sub", Color = "ng", Indent = 0, R = -47, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 47, Values = new() },
                         new PdPlanRow { Label = Item(20), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 48, Values = new() },
                         new PdPlanRow { Label = "", Unit = "% NG Rework", Kind = "data", Color = null, Indent = 0, R = 49, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(21), Unit = "Pcs", Kind = "sub", Color = null, Indent = 0, R = -50, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 50, Values = new() },
                         new PdPlanRow { Label = Item(22), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 51, Values = new() },
                         new PdPlanRow { Label = "", Unit = "% NG", Kind = "data", Color = null, Indent = 0, R = 52, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(23), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 53, Values = new() },
                         new PdPlanRow { Label = "", Unit = "% NG per FM", Kind = "data", Color = null, Indent = 0, R = 54, Values = new() },
                         new PdPlanRow { Label = Item(24), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 55, Values = new() },
@@ -238,8 +251,9 @@ namespace SCS_Portal.Services.BudgetControl
                 },
                 new PdPlanSection
                 {
-                    Id    = categories.Count > 3 ? categories[3].budget_category_name : "4.  Materials",
-                    Title = categories.Count > 3 ? categories[3].budget_category_name : "4.  Materials",
+                    CategoryId = c4,
+                    Id         = $"category-{c4}",
+                    Title      = CategoryName(c4, "Materials"),
                     Rows  = new()
                     {
                         new PdPlanRow { Label = Item(29), Unit = "Kgs", Kind = "data", Color = null, Indent = 1, R = 67, Values = new() },
@@ -256,9 +270,9 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 78, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Cost/Kgs", Kind = "data", Color = null, Indent = 0, R = 79, Values = new() },
                         new PdPlanRow { Label = Item(36), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 80, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 81, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(37), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 82, Values = new() },
                         new PdPlanRow { Label = Item(38), Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 83, Values = new() },
                         new PdPlanRow { Label = Item(39), Unit = "Baht", Kind = "metric", Color = "baht", Indent = 0, R = 84, Values = new() },
@@ -269,13 +283,13 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = Item(43), Unit = "Kgs", Kind = "total", Color = null, Indent = 0, R = 89, Values = new() },
                         new PdPlanRow { Label = Item(44), Unit = "Baht", Kind = "metric", Color = "baht", Indent = 0, R = 90, Values = new() },
                         new PdPlanRow { Label = Item(45), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 91, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 92, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(46), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 93, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 94, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(47), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 95, Values = new() },
                         new PdPlanRow { Label = Item(48), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 96, Values = new() },
                         new PdPlanRow { Label = Item(49), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 97, Values = new() },
@@ -284,14 +298,14 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = Item(52), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 100, Values = new() },
                         new PdPlanRow { Label = Item(53), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 101, Values = new() },
                         new PdPlanRow { Label = Item(54), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 102, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 103, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(55), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 104, Values = new() },
                         new PdPlanRow { Label = Item(56), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 105, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 106, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(57), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 107, Values = new() },
                         new PdPlanRow { Label = Item(58), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 108, Values = new() },
                         new PdPlanRow { Label = Item(59), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 109, Values = new() },
@@ -300,9 +314,9 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = Item(62), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 112, Values = new() },
                         new PdPlanRow { Label = Item(63), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 113, Values = new() },
                         new PdPlanRow { Label = Item(64), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 114, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 1145, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(65), Unit = "Pcs", Kind = "metric", Color = "ng", Indent = 0, R = 115, Values = new() },
                         new PdPlanRow { Label = Item(66), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 116, Values = new() },
                         new PdPlanRow { Label = Item(67), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 117, Values = new() },
@@ -314,8 +328,9 @@ namespace SCS_Portal.Services.BudgetControl
                 },
                 new PdPlanSection
                 {
-                    Id    = categories.Count > 4 ? categories[4].budget_category_name : "5. Factory expenses",
-                    Title = categories.Count > 4 ? categories[4].budget_category_name : "5. Factory expenses",
+                    CategoryId = c5,
+                    Id         = $"category-{c5}",
+                    Title      = CategoryName(c5, "Factory expenses"),
                     Rows  = new()
                     {
                         new PdPlanRow { Label = Item(72), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 124, Values = new() },
@@ -330,9 +345,9 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = Item(81), Unit = "", Kind = "total", Color = null, Indent = 0, R = 133, Values = new() },
                         new PdPlanRow { Label = Item(82), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 134, Values = new() },
                         new PdPlanRow { Label = Item(83), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 135, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 136, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(84), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 137, Values = new() },
                         new PdPlanRow { Label = Item(85), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 138, Values = new() },
                         new PdPlanRow { Label = Item(86), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 139, Values = new() },
@@ -346,15 +361,15 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = Item(81), Unit = "", Kind = "total", Color = null, Indent = 0, R = 147, Values = new() },
                         new PdPlanRow { Label = Item(82), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 148, Values = new() },
                         new PdPlanRow { Label = Item(83), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 149, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 150, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(81), Unit = "", Kind = "total", Color = null, Indent = 0, R = 151, Values = new() },
                         new PdPlanRow { Label = Item(82), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 152, Values = new() },
                         new PdPlanRow { Label = Item(83), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 153, Values = new() },
-                        
+
                         new PdPlanRow { Kind = "spacer", R = 154, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(94), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 155, Values = new() },
                         new PdPlanRow { Label = Item(95), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 156, Values = new() },
                         new PdPlanRow { Label = Item(96), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 157, Values = new() },
@@ -368,8 +383,9 @@ namespace SCS_Portal.Services.BudgetControl
                 },
                 new PdPlanSection
                 {
-                    Id    = categories.Count > 5 ? categories[5].budget_category_name : "6) Stock Tool",
-                    Title = categories.Count > 5 ? categories[5].budget_category_name : "6) Stock Tool",
+                    CategoryId = c6,
+                    Id         = $"category-{c6}",
+                    Title      = CategoryName(c6, "Stock Tool"),
                     Rows  = new()
                     {
                         new PdPlanRow { Label = Item(99), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 167, Values = new() },
@@ -384,7 +400,7 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 176, Values = new() },
                         new PdPlanRow { Label = Item(105), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 177, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 178, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(106), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 180, Values = new() },
                         new PdPlanRow { Label = Item(100), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 181, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 182, Values = new() },
@@ -397,7 +413,7 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 189, Values = new() },
                         new PdPlanRow { Label = Item(105), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 190, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 191, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(107), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 193, Values = new() },
                         new PdPlanRow { Label = Item(100), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 194, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 195, Values = new() },
@@ -407,7 +423,7 @@ namespace SCS_Portal.Services.BudgetControl
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 199, Values = new() },
                         new PdPlanRow { Label = Item(109), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 200, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 201, Values = new() },
-                        
+
                         new PdPlanRow { Label = Item(110), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 204, Values = new() },
                         new PdPlanRow { Label = Item(100), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 205, Values = new() },
                         new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 206, Values = new() },
@@ -423,32 +439,44 @@ namespace SCS_Portal.Services.BudgetControl
                 }
             };
 
-            // Support dynamically added categories from database (To Do requirement)
-            var sectionCategoryIds = new List<int> { c1, c2, c3, c4, c5, c6 };
-            if (categories.Count > 6)
+            var sectionByCategoryId = new Dictionary<int, PdPlanSection>
             {
-                for (int i = 6; i < categories.Count; i++)
+                [c1] = sections[0],
+                [c2] = sections[1],
+                [c3] = sections[2],
+                [c4] = sections[3],
+                [c5] = sections[4],
+                [c6] = sections[5]
+            };
+
+            var standardCategoryIds = sectionByCategoryId.Keys.ToHashSet();
+
+            foreach (var category in categories.Where(
+             c => !standardCategoryIds.Contains(c.budget_category_id)))
+            {
+                sectionByCategoryId[category.budget_category_id] = new PdPlanSection
                 {
-                    sections.Add(new PdPlanSection
-                    {
-                        Id = categories[i].budget_category_name,
-                        Title = categories[i].budget_category_name,
-                        Rows = new()
-                    });
-                    sectionCategoryIds.Add(categories[i].budget_category_id);
-                }
+                    CategoryId = category.budget_category_id,
+                    Id = $"category-{category.budget_category_id}",
+                    Title = category.budget_category_name,
+                    Rows = new()
+                };
             }
 
-            // Any active MasBudgetItem not matched above (added after this skeleton was written)
-            // gets appended as a plain data row at the end of its section — no code change needed
-            // to show a brand-new item, only Unit/Kind/Color/Indent for it would still need coding.
             var nextR = 9000;
-            for (int i = 0; i < sections.Count && i < sectionCategoryIds.Count; i++)
+
+            foreach (var pair in sectionByCategoryId)
             {
-                if (!itemsByCategory.TryGetValue(sectionCategoryIds[i], out var catItems)) continue;
-                foreach (var leftover in catItems.Where(x => !consumed.Contains(x.budget_item_id)))
+                var categoryId = pair.Key;
+                var section = pair.Value;
+
+                if (!itemsByCategory.TryGetValue(categoryId, out var categoryItems))
+                    continue;
+
+                foreach (var leftover in categoryItems.Where(
+                    item => !consumed.Contains(item.budget_item_id)))
                 {
-                    sections[i].Rows.Add(new PdPlanRow
+                    section.Rows.Add(new PdPlanRow
                     {
                         Label = leftover.budget_item_name,
                         Unit = "",
@@ -461,7 +489,12 @@ namespace SCS_Portal.Services.BudgetControl
                 }
             }
 
-            return sections;
+            return categories
+                .Where(c => sectionByCategoryId.ContainsKey(c.budget_category_id))
+                .OrderBy(c => c.budget_category_displayorder ?? int.MaxValue)
+                .ThenBy(c => c.budget_category_id)
+                .Select(c => sectionByCategoryId[c.budget_category_id])
+                .ToList();
         }
     }
 }

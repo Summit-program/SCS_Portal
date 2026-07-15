@@ -11,7 +11,7 @@ namespace SCS_Portal.Controllers
     public class BudgetControlController : BaseController
     {
         private readonly ApplicationDBContext _tigercontext;
-        private readonly IConfiguration     _config;
+        private readonly IConfiguration _config;
         private readonly S1DigitalizeDBContext _s1context;
         private readonly IBudgetControlService _budgetControlService;
 
@@ -90,8 +90,8 @@ namespace SCS_Portal.Controllers
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
             var deptCode = ViewData["deptCode"] as string;
-            var dept     = ViewData["dept"]     as string;
-            var isHr          = !string.IsNullOrEmpty(deptCode) && deptCode.Contains("HR");
+            var dept = ViewData["dept"] as string;
+            var isHr = !string.IsNullOrEmpty(deptCode) && deptCode.Contains("HR");
             var isAccounting = (!string.IsNullOrEmpty(deptCode) && deptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase))
                              || dept == "บัญชีและการเงิน";
 
@@ -100,21 +100,21 @@ namespace SCS_Portal.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
-            ViewData["isHr"]         = isHr;
+            ViewData["isHr"] = isHr;
             ViewData["isAccounting"] = isAccounting;
             return View();
         }
 
-        public IActionResult PDPlan()
+        public async Task<IActionResult> PDPlan()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            // The page itself is open to everyone (comments are editable by any viewer); only the
-            // Accounting-owned "Set Weeks" control is gated — same rule as OTDashboard.
-            var deptCode = ViewData["deptCode"] as string;
-            var dept     = ViewData["dept"]     as string;
-            ViewData["isAccounting"] = (!string.IsNullOrEmpty(deptCode) && deptCode.Contains("AF"))
-                                    || dept == "บัญชีและการเงิน";
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+
+            if (string.IsNullOrWhiteSpace(employeeId)) return RedirectToAction("Login", "Home");
+
+            ViewData["isAccounting"] = await _budgetControlService.IsAccountingUserAsync(employeeId);
+
             return View();
         }
 
@@ -405,8 +405,104 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
-    }
+        // GET /BudgetControl/GetBudgetCategoriesForManage
+        [HttpGet]
+        public async Task<IActionResult> GetBudgetCategoriesForManage()
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+            {
+                return Json(new { success = false, message = "Session expired." });
+            }
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            {
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+            }
 
+            var categories = await _budgetControlService.GetBudgetCategoriesForManageAsync();
+
+            return Json(new
+            {
+                success = true,
+                categories
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveBudgetCategorySettings([FromBody] SaveBudgetCategorySettingsRequest request)
+        {
+            var employeeId = HttpContext.Session
+                .GetString(Constants.SessionKeys.EmployeeId);
+
+            if (string.IsNullOrWhiteSpace(employeeId))
+            {
+                return Json(new { success = false, message = "Session expired." });
+            }
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            {
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+            }
+
+            var (success, message) =
+                await _budgetControlService.SaveBudgetCategorySettingsAsync(request, employeeId);
+
+            return Json(new
+            {
+                success,
+                message
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateBudgetCategory([FromBody] CreateBudgetCategoryRequest? request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+            {
+                return Json(new { success = false, message = "Session expired." });
+            }
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            {
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+            }
+
+            if (request == null)
+            {
+                return Json(new { success = false, message = "Invalid category request." });
+            }
+
+            var (success, message) = await _budgetControlService.CreateBudgetCategoryAsync(request.Name, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateBudgetItem([FromBody] CreateBudgetItemRequest? request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+            {
+                return Json(new { success = false, message = "Session expired." });
+            }
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            {
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+            }
+
+            if (request == null)
+            {
+                return Json(new { success = false, message = "Invalid item request." });
+            }
+
+            var (success, message) = await _budgetControlService.CreateBudgetItemAsync(request.CategoryId, request.Name, employeeId);
+            return Json(new { success, message });
+        }
+    }
     public class ToggleActiveRequest
     {
         public string AccountCode { get; set; } = string.Empty;

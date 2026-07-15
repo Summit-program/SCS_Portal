@@ -193,6 +193,269 @@
     }
     .btn-set-weeks:hover { border-color: #1A3FA0; color: #1A3FA0; }
 
+    .btn-category-save {
+        background: #198754;
+        border-color: #198754;
+        color: #fff;
+    }
+
+    .btn-category-save:hover {
+        background: #157347;
+        border-color: #146c43;
+        color: #fff;
+    }
+
+    .btn-category-cancel {
+        background: #fff;
+        border-color: #adb5bd;
+        color: #5b6981;
+    }
+
+    .btn-category-cancel:hover {
+        background: #f4f6f8;
+        border-color: #8592a6;
+        color: #374151;
+    }
+
+    .pdp-category-editor {
+        border: 1px solid #e1e6ee;
+        border-radius: 12px;
+        background: #fff;
+        overflow: hidden;
+    }
+
+    .pdp-category-editor-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        background: #f7f9fc;
+        border-bottom: 1px solid #e7ebf1;
+    }
+
+    .pdp-category-editor-title {
+        color: #1a2942;
+        font-size: .9rem;
+        font-weight: 700;
+    }
+
+    .pdp-category-editor-hint {
+        color: #8592a6;
+        font-size: .75rem;
+    }
+
+    .pdp-category-list {
+        padding: 8px;
+    }
+
+    .pdp-category-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        min-height: 54px;
+        margin-bottom: 6px;
+        padding: 8px 14px;
+        border: 1px solid #e3e8ef;
+        border-radius: 9px;
+        background: #fff;
+    }
+
+    .pdp-item-list {
+        flex: 0 0 100%;
+        padding: 4px 0 2px 52px;
+    }
+
+    .pdp-item-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        margin-top: 5px;
+        padding: 6px 10px;
+        border: 1px solid #e6eaf0;
+        border-radius: 7px;
+        background: #f9fbfd;
+    }
+
+    .pdp-item-row.is-inactive {
+        background: #f1f2f4;
+    }
+
+    .pdp-item-drag {
+        color: #a5afbd;
+        cursor: grab;
+    }
+
+    .pdp-item-drag:active {
+        cursor: grabbing;
+    }
+
+    .pdp-item-order {
+        width: 24px;
+        color: #667085;
+        font-size: .73rem;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .pdp-item-name {
+        flex: 1;
+        min-width: 0;
+        color: #344054;
+        font-size: .8rem;
+    }
+
+    .pdp-item-row.is-inactive .pdp-item-name {
+        color: #98a2b3;
+    }
+
+    .pdp-item-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0;
+        color: #596579;
+        font-size: .74rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .pdp-item-active {
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        accent-color: #198754;
+        cursor: pointer;
+    }
+
+    .pdp-item-placeholder {
+        height: 40px;
+        margin-top: 5px;
+        border: 2px dashed #9bb0d1;
+        border-radius: 7px;
+        background: #f1f5fb;
+    }
+
+    .pdp-item-empty {
+        padding: 8px 10px;
+        color: #98a2b3;
+        font-size: .75rem;
+        font-style: italic;
+    }
+
+    .pdp-category-row:last-child {
+        margin-bottom: 0;
+    }
+
+    .pdp-category-row.is-inactive {
+        background: #f7f7f8;
+    }
+
+    .pdp-category-drag {
+        color: #a5afbd;
+        cursor: grab;
+        font-size: 1rem;
+    }
+
+    .pdp-category-drag:active {
+        cursor: grabbing;
+    }
+
+    .pdp-category-order {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        flex: 0 0 28px;
+        border-radius: 7px;
+        background: #edf2ff;
+        color: #1A3FA0;
+        font-size: .78rem;
+        font-weight: 700;
+    }
+
+    .pdp-category-name {
+        flex: 1;
+        min-width: 0;
+        color: #24324a;
+        font-size: .86rem;
+        font-weight: 600;
+    }
+
+    .pdp-category-row.is-inactive .pdp-category-name {
+        color: #929baa;
+    }
+
+    .pdp-category-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0;
+        color: #596579;
+        font-size: .77rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .pdp-category-active {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: #198754;
+        cursor: pointer;
+    }
+
+    .pdp-category-placeholder {
+        height: 54px;
+        margin-bottom: 6px;
+        border: 2px dashed #9bb0d1;
+        border-radius: 9px;
+        background: #f1f5fb;
+    }
+
+    .pdp-category-add-item {
+        flex: 0 0 auto;
+        padding: 5px 9px;
+        border: 1px solid #cbd8ef;
+        border-radius: 7px;
+        background: #fff;
+        color: #2563eb;
+        font-size: .72rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .pdp-category-add-item:hover {
+        background: #edf3ff;
+        border-color: #2563eb;
+    }
+
+    .pdp-category-editor-actions {
+        padding: 10px 8px 12px;
+        border-top: 1px solid #e7ebf1;
+        background: #f7f9fc;
+    }
+
+    .pdp-category-add {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px dashed #9bb0d1;
+        border-radius: 9px;
+        background: #fff;
+        color: #2563eb;
+        font-size: .8rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .pdp-category-add:hover {
+        background: #edf3ff;
+        border-color: #2563eb;
+    }
+
     /* ── Set Weeks modal ─────────────────────────────────────────────────────── */
     .wkc-grid {
         display: grid; grid-template-columns: 46px 1fr 14px 1fr 62px;
@@ -290,6 +553,18 @@
                 <button type="button" class="btn-set-weeks" id="pdpSetWeeks" onclick="pdpOpenWeekConfig()">
                     <i class="bi bi-gear me-1"></i>Set Weeks
                 </button>
+
+                <button type="button" class="btn-set-weeks" id="pdpEditCategories">
+                    <i class="bi bi-pencil-square me-1"></i>Edit Categories
+                </button>
+
+                <button type="button" class="btn-set-weeks btn-category-save" id="pdpSaveCategories" style="display:none">
+                    <i class="bi bi-check-lg me-1"></i>Save Changes
+                </button>
+
+                <button type="button" class="btn-set-weeks btn-category-cancel" id="pdpCancelCategories" style="display:none">
+                    Cancel
+                </button>
             }
 
             <span style="flex:1"></span>
@@ -314,7 +589,7 @@
         const SalePdPlan = {
             accent: '#2563eb',
             state: {
-                data: null, tab: 'm', open: {}, edits: {},
+                data: null, tab: 'm', open: {}, edits: {}, categoryEditMode: false, categoryManagement: [], categorySettingsDirty: false,
                 // Comment is UI-only for now — PD Plan has no persistence yet, so the text lives
                 // here keyed "<r>:<tab>", which keeps Month Total and each week independent.
                 // It is cleared on reload / period change along with the rest of the state.
@@ -455,9 +730,9 @@
                     const el = document.getElementById('pdpSections');
                     const secs = SalePdPlan.state.data?.sections || [];
                     if (!secs.length) { el.innerHTML = '<div class="pdp-msg">ไม่พบข้อมูล</div>'; return; }
-                    el.innerHTML = secs.map(sec => {
+                    el.innerHTML = secs.map((sec, index) => {
                         const isOpen = SalePdPlan.state.open[sec.id];
-                        const num = (sec.title.match(/^\d+/) || ['•'])[0];
+                        const num = index + 1;
                         return `
                             <div class="pdp-sec ${isOpen ? 'is-open' : ''}" data-sec="${SalePdPlan.util.esc(sec.id)}">
                                 <button type="button" class="pdp-sec-head" onclick="pdpToggle('${SalePdPlan.util.esc(sec.id)}')">
@@ -469,6 +744,112 @@
                             </div>`;
                     }).join('');
                     SalePdPlan.render.bindInputs();
+                },
+
+                categoryEditor() {
+                    const host = document.getElementById('pdpSections');
+                    const categories = SalePdPlan.state.categoryManagement || [];
+
+                    if (!categories.length) {
+                        host.innerHTML =
+                            '<div class="pdp-msg">No categories found.</div>';
+                        return;
+                    }
+
+                    host.innerHTML = `
+                        <div class="pdp-category-editor">
+                            <div class="pdp-category-editor-head">
+                                <div class="pdp-category-editor-title">
+                                    Category Display Settings
+                                </div>
+                                <div class="pdp-category-editor-hint">
+                                    Drag categories to reorder them
+                                </div>
+                            </div>
+
+                            <div class="pdp-category-list" id="pdpCategoryList">
+                                ${categories.map((category, index) => `
+                                    <div class="pdp-category-row ${category.isActive ? '' : 'is-inactive'}"
+                                         data-category-id="${Number(category.categoryId)}">
+                                        <span class="pdp-category-drag"
+                                              title="Drag to reorder">
+                                            <i class="bi bi-grip-vertical"></i>
+                                        </span>
+
+                                        <span class="pdp-category-order">
+                                            ${index + 1}
+                                        </span>
+
+                                        <div class="pdp-category-name">
+                                            ${SalePdPlan.util.esc(category.categoryName)}
+                                        </div>
+
+                                        ${category.isActive ? `<button type="button" class="pdp-category-add-item" data-category-id="${Number(category.categoryId)}"> <i class="bi bi-plus-circle me-1"></i>Add Item</button>` : ''}
+
+                                        <label class="pdp-category-status">
+                                            <input type="checkbox"
+                                                class="pdp-category-active"
+                                                ${category.isActive ? 'checked' : ''}>
+                                            <span class="pdp-category-status-text">
+                                                ${category.isActive ? 'Active' : 'Inactive'}
+                                            </span>
+                                        </label>
+
+                                        <div class="pdp-item-list"  data-category-id="${Number(category.categoryId)}">
+                                            ${(category.items || []).length ? (category.items || []).map((item, itemIndex) => `
+                                                <div class="pdp-item-row ${item.isActive ? '' : 'is-inactive'}" data-item-id="${Number(item.itemId)}">
+                                                    <span class="pdp-item-drag" title="Drag to reorder item"> <i class="bi bi-grip-vertical"></i></span>
+                                                    <span class="pdp-item-order">${itemIndex + 1}</span>
+                                                    <div class="pdp-item-name">${SalePdPlan.util.esc(item.itemName)}</div>
+
+                                                    <label class="pdp-item-status">
+                                                        <input type="checkbox" class="pdp-item-active" ${item.isActive ? 'checked' : ''}>
+                                                        <span class="pdp-item-status-text"> ${item.isActive ? 'Active' : 'Inactive'} </span>
+                                                    </label>
+                                                </div>
+                                            `).join('')
+                                            : '<div class="pdp-item-empty">No items in this category.</div>'}
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div class="pdp-category-editor-actions">
+                                <button type="button" class="pdp-category-add" id="pdpAddCategory"> <i class="bi bi-plus-circle me-1"></i>Add Category </button>
+                            </div>
+                        </div>`;
+
+                    host.querySelectorAll('.pdp-category-active')
+                        .forEach(input => {
+                            input.addEventListener('change', () => {
+                                const row = input.closest('.pdp-category-row');
+                                const text = row.querySelector('.pdp-category-status-text');
+                                row.classList.toggle('is-inactive',!input.checked);
+                                text.textContent =input.checked ? 'Active' : 'Inactive';
+                                SalePdPlan.state.categorySettingsDirty = true;
+                            });
+                        });
+
+                    host.querySelectorAll('.pdp-item-active')
+                        .forEach(input => {
+                            input.addEventListener('change', () => {
+                                const row = input.closest('.pdp-item-row');
+                                const text = row.querySelector('.pdp-item-status-text');
+
+                                row.classList.toggle('is-inactive', !input.checked
+                                );
+
+                                text.textContent = input.checked ? 'Active' : 'Inactive';
+                                SalePdPlan.state.categorySettingsDirty = true;
+                            });
+                        });
+
+                    host.querySelectorAll('.pdp-category-add-item')
+                        .forEach(button => {button.addEventListener('click', () => {const categoryId = 
+                            Number(button.dataset.categoryId); 
+                            SalePdPlan.actions.createItem(categoryId);});
+                        });
+                    host.querySelector('#pdpAddCategory')
+                        ?.addEventListener('click', () => {SalePdPlan.actions.createCategory();});
                 },
 
                 // shared column widths — every section's table uses this same colgroup
@@ -492,7 +873,7 @@
                                 <th rowspan="2" class="pdp-unit">Unit</th>
                                 <th colspan="3" class="grp grp-before">Before Revised</th>
                                 <th colspan="3" class="grp grp-period">${SalePdPlan.util.esc(SalePdPlan.util.periodLabel())}</th>
-                                <th rowspan="2" class="grp grp-comment">Comment</th>
+                                <th class="grp grp-comment">Comment</th>
                             </tr>
                             <tr>
                                 <th class="num brd">Plan</th>
@@ -501,6 +882,7 @@
                                 <th class="num brd">Plan</th>
                                 <th class="num th-actual">Actual</th>
                                 <th class="num">% Per Plan</th>
+                                <th class="pdp-table" aria-hidden="true"></th>
                             </tr>
                         </thead>`;
                 },
@@ -846,13 +1228,219 @@
                     console.log('PD Plan edits ready to save:', items);
                     // NOTE: persistence endpoint is not wired yet (data source is a mock).
                     alert(`เตรียมบันทึกแผน ${items.length} รายการแล้ว\n(ยังไม่ได้เชื่อมต่อ endpoint บันทึกจริง — ข้อมูลเป็น mock)`);
+                },
+
+                setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpWeekStrip','pdpSetWeeks','pdpToggleAll','pdpKpis',  'pdpSave'];
+                    hideWhileEditing.forEach(id => {const element = document.getElementById(id); if (element) {element.style.display = editing ? 'none' : '';}});
+                    const editButton = document.getElementById('pdpEditCategories');
+                    const saveButton = document.getElementById('pdpSaveCategories');
+                    const cancelButton = document.getElementById('pdpCancelCategories');
+                    if (editButton) {editButton.style.display = editing ? 'none' : '';}
+
+                    if (saveButton) {saveButton.style.display = editing ? '' : 'none';}
+
+                    if (cancelButton) {cancelButton.style.display = editing ? '' : 'none';}
+
+                    document.getElementById('pdpYear').disabled = editing;
+                    document.getElementById('pdpMonth').disabled = editing;
+               },
+
+               updateCategoryOrderNumbers() { 
+                    document
+                        .querySelectorAll('#pdpCategoryList .pdp-category-row')
+                        .forEach((row, index) => {const order = row.querySelector('.pdp-category-order');
+                            if (order) {
+                                order.textContent = index + 1;
+                            }
+                        });
+               },
+
+            updateItemOrderNumbers(list) {
+                list.querySelectorAll('.pdp-item-row')
+                    .forEach((row, index) => {const order = row.querySelector('.pdp-item-order');
+                        if (order) {order.textContent = index + 1;}
+                    });
+            },
+
+            initializeItemSorting() {
+                if (typeof $.fn.sortable !== 'function') { return; }
+                $('.pdp-item-list').each(function () {
+                     const list = $(this);
+
+                     if (list.children('.pdp-item-row').length < 2) {
+                         return;
+                     }
+
+                     list.sortable({axis: 'y', items: '> .pdp-item-row', handle: '.pdp-item-drag', placeholder: 'pdp-item-placeholder', forcePlaceholderSize: true,
+                        update: () => {
+                            SalePdPlan.actions.updateItemOrderNumbers(list[0]);
+                            SalePdPlan.state.categorySettingsDirty = true;
+                        }
+                     });
+                });
+            },
+
+            initializeCategorySorting() {
+                const list = $('#pdpCategoryList');
+                if (!list.length) {return;}
+                if (typeof $.fn.sortable !== 'function') {Swal.fire({
+                    icon: 'error',
+                    title: 'Drag unavailable',
+                    text: 'The sorting library could not be loaded.'});
+                return;
                 }
+                list.sortable({axis: 'y', handle: '.pdp-category-drag', placeholder: 'pdp-category-placeholder', forcePlaceholderSize: true, update: () => {SalePdPlan.actions.updateCategoryOrderNumbers(); SalePdPlan.state.categorySettingsDirty = true;}});
+            },
+
+            async enterCategoryEditMode() {
+                if (!IS_ACCOUNTING) {return;}
+                const button = document.getElementById('pdpEditCategories');
+                if (button) {button.disabled = true;}
+                try {const response = await fetch('/BudgetControl/GetBudgetCategoriesForManage');
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {Swal.fire({icon: 'error',title: 'Unable to load categories',text: result.message || 'Please try again.'  });
+                    return;}
+
+                SalePdPlan.state.categoryManagement = result.categories || [];
+                SalePdPlan.state.categorySettingsDirty = false;
+                SalePdPlan.state.categoryEditMode = true;
+                SalePdPlan.actions.setCategoryEditUi(true);
+                SalePdPlan.render.categoryEditor();
+                SalePdPlan.actions.initializeCategorySorting();
+                SalePdPlan.actions.initializeItemSorting();
+                }
+
+                catch (error) {console.error(error);
+                    Swal.fire({icon: 'error',title: 'Connection Error',text: 'Unable to load category settings.'});
+                }
+
+                finally {if (button) {button.disabled = false;}}
+            },
+
+            cancelCategoryEditMode() {
+                if (!SalePdPlan.state.categoryEditMode) {return;}
+                const list = $('#pdpCategoryList');
+                if (list.hasClass('ui-sortable')) {list.sortable('destroy');}
+
+                SalePdPlan.state.categoryEditMode = false;
+                SalePdPlan.state.categoryManagement = [];
+                SalePdPlan.state.categorySettingsDirty = false;
+                SalePdPlan.actions.setCategoryEditUi(false);
+                SalePdPlan.render.sections();
+            },
+
+            categorySettingsCanRefresh() {
+                if (!SalePdPlan.state.categorySettingsDirty) {return true;}
+                Swal.fire({icon: 'warning', title: 'Unsaved category changes', text: 'Save or cancel your category order/status changes before adding new data.'});
+                return false;
+            },
+
+            async refreshCategoryEditor() {
+                await SalePdPlan.actions.load();
+                await SalePdPlan.actions.enterCategoryEditMode();
+            },
+
+            async createCategory() {
+                if (!IS_ACCOUNTING) {return;}
+                if (!SalePdPlan.actions.categorySettingsCanRefresh()) {return;}
+                const prompt = await Swal.fire({title: 'Add Category', input: 'text', inputLabel: 'Category name', inputPlaceholder: 'Enter category name', showCancelButton: true, confirmButtonText: 'Create', confirmButtonColor: '#1A3FA0', inputValidator: value => value?.trim() ? undefined : 'Category name is required.'});
+                if (!prompt.isConfirmed) {return;}
+                const button = document.getElementById('pdpAddCategory');
+                if (button) {button.disabled = true;}
+                try {const response = await fetch('/BudgetControl/CreateBudgetCategory', {method: 'POST', headers: {'Content-Type': 'application/json', 'RequestVerificationToken':SalePdPlan.state.token}, body: JSON.stringify({Name: prompt.value.trim()})});
+                const result = await response.json();
+                if (!response.ok || !result.success) {Swal.fire({icon: 'error',title: 'Unable to create category',text: result.message || 'Please try again.'});return;}
+                await SalePdPlan.actions.refreshCategoryEditor();
+                Swal.fire({icon: 'success',title: 'Category created', text: result.message, timer: 1500, showConfirmButton: false});}
+                catch (error) {console.error(error); Swal.fire({icon: 'error', title: 'Connection Error', text: 'Unable to create the category.'});}
+
+                finally {if (button) {button.disabled = false;}}
+            },
+
+            async createItem(categoryId) {
+                if (!IS_ACCOUNTING) {return;}
+                if (!Number.isInteger(categoryId)|| categoryId <= 0){return;}
+                if (!SalePdPlan.actions.categorySettingsCanRefresh()) {return;}
+                const prompt = await Swal.fire({title: 'Add Item', input: 'text', inputLabel: 'Item name', inputPlaceholder: 'Enter Item name', showCancelButton: true, confirmButtonText: 'Create', confirmButtonColor: '#1A3FA0', inputValidator: value => value?.trim() ? undefined : 'Item name is required.'});
+                if (!prompt.isConfirmed) {return;}
+                const button = document.querySelector(`.pdp-category-add-item[data-category-id="${categoryId}"]`);
+                if (button) {button.disabled = true;}
+                try {const response = await fetch('/BudgetControl/CreateBudgetItem', {method: 'POST', headers: {'Content-Type': 'application/json', 'RequestVerificationToken':SalePdPlan.state.token}, body: JSON.stringify({CategoryId: categoryId, Name: prompt.value.trim()})});
+                const result = await response.json();
+                if (!response.ok || !result.success) {Swal.fire({icon: 'error',title: 'Unable to create Item',text: result.message || 'Please try again.'});return;}
+                await SalePdPlan.actions.refreshCategoryEditor();
+                Swal.fire({icon: 'success',title: 'Item created', text: result.message, timer: 1500, showConfirmButton: false});}
+                catch (error) {console.error(error); Swal.fire({icon: 'error', title: 'Connection Error', text: 'Unable to create the Item.'});}
+                finally {if (button) {button.disabled = false;}}
+            },
+
+
+            async saveCategorySettings() {
+                if (!SalePdPlan.state.categoryEditMode) {return;}
+                const categoryRows = [...document.querySelectorAll('#pdpCategoryList .pdp-category-row')];
+
+                if (!categoryRows.length) {Swal.fire({icon: 'warning', title: 'No categories', text: 'There are no category settings to save.'});
+                    return;
+                }
+
+                const categories = categoryRows.map(row => {
+                    const itemRows = [...row.querySelectorAll('.pdp-item-list > .pdp-item-row')];
+                    return {
+                        CategoryId: Number(row.dataset.categoryId),
+                        IsActive: row.querySelector('.pdp-category-active').checked,
+                        Items: itemRows.map(itemRow => ({ItemId: Number(itemRow.dataset.itemId),IsActive: itemRow.querySelector('.pdp-item-active').checked}))
+                    };
+                });
+
+                if (categories.some(category => !Number.isInteger(category.CategoryId) ||category.CategoryId <= 0)) {Swal.fire({icon: 'error', title: 'Invalid category', text: 'Reload the page and try again.'});
+                    return;
+                }
+
+                const items = categories.flatMap(category => category.Items);
+                if (items.some(item =>
+                    !Number.isInteger(item.ItemId) || item.ItemId <= 0
+                )) {
+                    Swal.fire({icon: 'error', title: 'Invalid item', text: 'Reload the page and try again.'
+                    });
+                    return;
+                }
+
+
+                const button = document.getElementById('pdpSaveCategories');
+                if (button) {button.disabled = true;}
+
+                try {
+                    const response = await fetch('/BudgetControl/SaveBudgetCategorySettings',{
+                        method: 'POST',headers: {'Content-Type': 'application/json','RequestVerificationToken':SalePdPlan.state.token}, body: JSON.stringify({Categories: categories})});
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {Swal.fire({icon: 'error',title: 'Unable to save',text: result.message ||'Please try again.'});
+                        return;
+                    }
+
+                    SalePdPlan.state.categoryEditMode = false;
+                    SalePdPlan.state.categoryManagement = [];
+                    SalePdPlan.state.categorySettingsDirty = false;
+                    SalePdPlan.actions.setCategoryEditUi(false);
+                    await SalePdPlan.actions.load();
+                    Swal.fire({icon: 'success',title: 'Saved',text: result.message,timer: 1500,showConfirmButton: false});
+                }
+
+                catch (error) {console.error(error);
+                    Swal.fire({icon: 'error',title: 'Connection Error',text: 'Unable to save category settings.'});}
+
+                finally {if (button) {button.disabled = false;}
+                }
+            }
             },
 
             init() {
                 document.getElementById('pdpYear').addEventListener('change', () => SalePdPlan.actions.load());
                 document.getElementById('pdpMonth').addEventListener('change', () => SalePdPlan.actions.load());
                 document.getElementById('pdpSave').addEventListener('click', () => SalePdPlan.actions.save());
+                document.getElementById('pdpSaveCategories')?.addEventListener('click',() => SalePdPlan.actions.saveCategorySettings());
+                document.getElementById('pdpCancelCategories')?.addEventListener('click',() => SalePdPlan.actions.cancelCategoryEditMode());
+                document.getElementById('pdpEditCategories')?.addEventListener('click',() => SalePdPlan.actions.enterCategoryEditMode());
                 SalePdPlan.actions.load();
             }
         };
