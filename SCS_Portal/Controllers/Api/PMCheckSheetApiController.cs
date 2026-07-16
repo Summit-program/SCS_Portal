@@ -41,6 +41,12 @@ namespace SCS_Portal.Controllers.Api
             return Json(new { success = true, data = machines });
         }
 
+        [HttpGet("departments")]
+        public async Task<IActionResult> GetDepartments()
+        {
+            return Json(await _service.GetDepartmentsAsync());
+        }
+
         [HttpGet("check-items")]
         public async Task<IActionResult> GetCheckItems(string dept, int workCenterId)
         {

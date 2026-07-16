@@ -16,9 +16,6 @@
 <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
     <select class="form-select form-select-sm" id="filter-dept" style="width:auto;">
         <option value="">-- Department --</option>
-        <option value="FM">Forming (FM)</option>
-        <option value="TP">Tapping (TP)</option>
-        <option value="FI">Final Inspection (FI)</option>
     </select>
     <select class="form-select form-select-sm" id="filter-machine" style="width:auto;">
         <option value="">-- Machine --</option>
@@ -93,9 +90,6 @@
                 <label class="form-label">Department <span class="text-danger">*</span></label>
                 <select class="form-select" id="create-dept" required>
                     <option value="">-- เลือกแผนก --</option>
-                    <option value="FM">Forming (FM)</option>
-                    <option value="TP">Tapping (TP)</option>
-                    <option value="FI">Final Inspection (FI)</option>
                 </select>
             </div>
             <div class="col-md-6 mb-3">
@@ -155,9 +149,6 @@
             <div class="col-md-6 mb-3">
                 <label class="form-label">Department <span class="text-danger">*</span></label>
                 <select class="form-select" id="edit-dept" required>
-                    <option value="FM">Forming (FM)</option>
-                    <option value="TP">Tapping (TP)</option>
-                    <option value="FI">Final Inspection (FI)</option>
                 </select>
             </div>
             <div class="col-md-6 mb-3">
@@ -221,9 +212,6 @@
             <label class="form-label">Department <span class="text-danger">*</span></label>
             <select class="form-select" id="copy-dept" required>
                 <option value="">-- เลือกแผนก --</option>
-                <option value="FM">Forming (FM)</option>
-                <option value="TP">Tapping (TP)</option>
-                <option value="FI">Final Inspection (FI)</option>
             </select>
         </div>
         <div class="mb-3">
@@ -295,6 +283,26 @@
                 },
                 fail() {
                     Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' });
+                }
+            },
+
+            // Departments come from the machine master (distinct, /api/pmchecksheet/departments)
+            // — not hardcoded, same source as the Entry page.
+            depts: {
+                list: [],
+                async load() {
+                    try {
+                        const resp = await fetch('/api/pmchecksheet/departments');
+                        if (resp.ok) this.list = await resp.json();
+                    } catch { this.list = []; }
+                },
+                fillAll() {
+                    const opts = this.list.map(d =>
+                        `<option value="${ManageCheckItem.util.esc(d)}">${ManageCheckItem.util.esc(d)}</option>`).join('');
+                    document.getElementById('filter-dept').innerHTML = '<option value="">-- Department --</option>' + opts;
+                    document.getElementById('create-dept').innerHTML = '<option value="">-- เลือกแผนก --</option>' + opts;
+                    document.getElementById('edit-dept').innerHTML = opts;
+                    document.getElementById('copy-dept').innerHTML = '<option value="">-- เลือกแผนก --</option>' + opts;
                 }
             },
 
@@ -502,7 +510,7 @@
                     const machineSel = document.getElementById('edit-machine');
                     await ManageCheckItem.machines.fill(machineSel, item.dept, true);
                     machineSel.value = item.map_work_center_id ?? '';
-                    // Saved machine missing from the list (e.g. filtered-out work center):
+                    // Saved machine missing from the list (e.g. removed machine):
                     // keep it selectable so saving doesn't silently re-file the item as Default.
                     if (item.map_work_center_id != null && machineSel.value === '') {
                         const opt = document.createElement('option');
@@ -640,8 +648,11 @@
                 }
             },
 
-            init() {
+            async init() {
                 for (const r of this.data.rows) this.state.items[r.check_item_id] = r;
+                // Dept options must exist before filter.restore() re-selects the saved one.
+                await this.depts.load();
+                this.depts.fillAll();
                 this.filter.init();
                 this.filter.fillMachines();
                 this.filter.restore();
