@@ -365,3 +365,5 @@ FodyWeavers.xsd
 .claude/
 .agents/
 
+.claude/skills/
+docs/

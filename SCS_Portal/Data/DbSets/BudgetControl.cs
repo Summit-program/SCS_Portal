@@ -13,8 +13,10 @@ namespace SCS_Portal.Data
         public DbSet<MasExpensePlanFreezeModel> MasExpensePlanFreeze { get; set; }
 
         // ── Sale & PD Plan ────────────────────────────────────────────────────
-        public DbSet<TrnBudgetMonthModel>     TrnBudgetMonth     { get; set; }
-        public DbSet<TrnBudgetWeekModel>      TrnBudgetWeek      { get; set; }
+        public DbSet<TrnBudgetMonthModel>        TrnBudgetMonth        { get; set; }
+        public DbSet<TrnBudgetMonthVersionModel> TrnBudgetMonthVersion { get; set; }
+        public DbSet<TrnBudgetWeekModel>         TrnBudgetWeek         { get; set; }
+        public DbSet<TrnBudgetWeekVersionModel>  TrnBudgetWeekVersion  { get; set; }
 
         // ── OT ────────────────────────────────────────────────────────────────
         public DbSet<TrnOTMonthModel>        TrnOTMonth        { get; set; }

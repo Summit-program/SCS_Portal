@@ -99,8 +99,14 @@
     .pdp-sections { display: flex; flex-direction: column; gap: 12px; }
     .pdp-sec { background: #fff; border: 1px solid #e3e8ee; border-radius: 13px; overflow: hidden; box-shadow: 0 1px 2px rgba(20,40,70,.04); }
     .pdp-sec-head {
-        width: 100%; border: none; background: #fff; cursor: pointer;
-        display: flex; align-items: center; gap: 12px; padding: 13px 16px; text-align: left;
+        display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #fff;
+    }
+    .pdp-sec-toggle {
+        min-width: 0; flex: 1; border: none; background: transparent; cursor: pointer;
+        display: flex; align-items: center; gap: 12px; padding: 13px 0; text-align: left;
+    }
+    .pdp-sec-chevron-toggle {
+        border: none; background: transparent; cursor: pointer; padding: 13px 0 13px 4px;
     }
     .pdp-sec.is-open .pdp-sec-head { background: #f7f9fc; border-bottom: 1px solid #eef2f6; }
     .pdp-sec-num {
@@ -110,6 +116,7 @@
     .pdp-sec-title { flex: 1; font-weight: 700; font-size: 0.95rem; color: #1f2d3d; }
     .pdp-sec-chev  { color: #8593a3; font-size: 0.75rem; transition: transform .15s; }
     .pdp-sec.is-open .pdp-sec-chev { transform: rotate(180deg); }
+    .pdp-sec-edit-revise { font-size: 11.5px; padding: 4px 8px; }
     .pdp-sec-body  { display: none; overflow-x: auto; }
     .pdp-sec.is-open .pdp-sec-body { display: block; }
 
@@ -140,6 +147,11 @@
     .pdp-unit { text-align: left; color: #93a1b0; font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; }
     .pdp-table tr.k-total td { background: #f6f8fb; font-weight: 700; }
     .pdp-table tr.k-metric td { background: #fafbfd; font-weight: 700; }
+    /* WIP/FG sub-totals (Total WIP / Total FG / Total WIP & FG) — blue emphasis. */
+    .pdp-table tr.k-bluetotal td { background: #eaf1fb; font-weight: 700; }
+    .pdp-table tr.k-bluetotal .pdp-desc,
+    .pdp-table tr.k-bluetotal .num,
+    .pdp-table tr.k-bluetotal .pdp-pct { color: #1A3FA0 !important; }
     .pdp-table tr.k-sub td {
         background: #eaf1fb; border-top: 1px solid #d7e2f2; border-bottom: 1px solid #d7e2f2;
         font-weight: 700; font-size: 0.78rem; color: #2563eb;
@@ -147,8 +159,8 @@
     .pdp-actual  { color: #0f8a5f; font-weight: 600; }
     .pdp-actual.empty { color: #c3ccd6; font-weight: 500; }
     .pdp-in {
-        width: 100%; min-width: 84px; border: 1px solid #dbe2ea; border-radius: 6px; padding: 4px 7px;
-        text-align: right; font-size: 0.74rem; background: #f8fafc; font-weight: 500; font-variant-numeric: tabular-nums;
+        width: 100%; min-width: 84px; border: 2px solid #2563eb; border-radius: 6px; padding: 4px 7px;
+        text-align: right; font-size: 0.74rem; background: #eef4ff; font-weight: 500; font-variant-numeric: tabular-nums;
     }
     .pdp-in:focus { outline: 2px solid rgba(37,99,235,.35); outline-offset: -1px; background: #fff; }
     .pdp-table tr.k-spacer td {
@@ -176,16 +188,6 @@
     .cmt-in:hover  { border-color: #dbe3ef; background: #fff; }
     .cmt-in:focus  { border-color: #1A3FA0; background: #fff; box-shadow: 0 0 0 2px rgba(26,63,160,.1); }
 
-    /* ── Week date strip (beside the tabs) ───────────────────────────────────── */
-    .wk-strip { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-    .wk-chip {
-        font-size: 11.5px; font-weight: 600; color: #5b6981;
-        background: #f4f7fb; border: 1px solid #e4e9f0; border-radius: 6px;
-        padding: 4px 9px; white-space: nowrap; font-variant-numeric: tabular-nums;
-    }
-    .wk-chip .wk-chip-no { color: #1A3FA0; margin-right: 4px; }
-    .wk-chip.wk-chip-empty { color: #b3bcc9; border-style: dashed; background: #fff; }
-    .wk-chip.wk-chip-empty .wk-chip-no { color: #b3bcc9; }
     .btn-set-weeks {
         font-size: 11.5px; font-weight: 600; padding: 5px 11px;
         border-radius: 6px; border: 1px solid #d4dbe6; background: #fff; color: #5b6981;
@@ -310,6 +312,159 @@
     .pdp-item-row.is-inactive .pdp-item-name {
         color: #98a2b3;
     }
+
+    .pdp-item-name-ng {
+        color: #c0392b;
+        font-weight: 700;
+    }
+
+    .pdp-item-row.is-inactive .pdp-item-name-ng {
+        color: #d69490;
+    }
+
+    .pdp-item-name-wrap {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .pdp-item-name-edit {
+        flex: 0 0 auto;
+        width: 22px;
+        height: 22px;
+        border: none;
+        background: transparent;
+        color: #98a2b3;
+        cursor: pointer;
+        border-radius: 5px;
+        font-size: .72rem;
+    }
+
+    .pdp-item-name-edit:hover {
+        background: #eef2f7;
+        color: #2563eb;
+    }
+
+    .pdp-item-name-delete {
+        flex: 0 0 auto;
+        width: 22px;
+        height: 22px;
+        border: none;
+        background: transparent;
+        color: #98a2b3;
+        cursor: pointer;
+        border-radius: 5px;
+        font-size: .72rem;
+    }
+
+    .pdp-item-name-delete:hover {
+        background: #fdecea;
+        color: #c0392b;
+    }
+
+    .pdp-item-name-input {
+        flex: 1;
+        min-width: 0;
+        font-size: .8rem;
+        padding: 3px 7px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        color: #344054;
+    }
+
+    .pdp-item-name-fmt {
+        flex: 0 0 auto;
+        width: 24px;
+        height: 24px;
+        border: 1px solid #d4dbe6;
+        border-radius: 5px;
+        background: #fff;
+        color: #475569;
+        font-size: .72rem;
+        font-weight: 700;
+        cursor: pointer;
+        line-height: 1;
+    }
+
+    .pdp-item-name-fmt:hover { border-color: #2563eb; color: #2563eb; }
+    .pdp-item-name-fmt.is-active { background: #eef2f7; border-color: #2563eb; color: #2563eb; }
+    .pdp-item-name-fmt-red { color: #c0392b; }
+    .pdp-item-name-fmt-red:hover { border-color: #c0392b; color: #c0392b; }
+    .pdp-item-name-fmt-red.is-active { background: #fdecea; border-color: #c0392b; color: #c0392b; }
+
+    .pdp-item-name-restore {
+        flex: 0 0 auto;
+        width: 24px;
+        height: 24px;
+        border: 1px solid #d4dbe6;
+        border-radius: 5px;
+        background: #fff;
+        color: #475569;
+        font-size: .72rem;
+        cursor: pointer;
+        line-height: 1;
+    }
+    .pdp-item-name-restore:hover { border-color: #f0ad4e; color: #b8720a; }
+
+    .pdp-item-name-wrap.has-units-editor { flex-wrap: wrap; }
+
+    .pdp-item-units-editor {
+        flex: 1 0 100%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+        margin-left: 28px;
+    }
+
+    .pdp-item-units-label { font-size: .72rem; color: #8593a3; font-weight: 600; }
+
+    .pdp-item-unit-row { display: inline-flex; align-items: center; gap: 3px; }
+
+    .pdp-item-unit-select {
+        font-size: .74rem;
+        padding: 3px 5px;
+        border: 1px solid #cbd5e1;
+        border-radius: 5px;
+        color: #344054;
+        max-width: 150px;
+    }
+
+    .pdp-item-unit-remove,
+    .pdp-item-unit-add {
+        flex: 0 0 auto;
+        width: 20px;
+        height: 20px;
+        border: 1px solid #d4dbe6;
+        border-radius: 5px;
+        background: #fff;
+        color: #98a2b3;
+        font-size: .68rem;
+        cursor: pointer;
+        line-height: 1;
+    }
+
+    .pdp-item-unit-remove:hover { border-color: #c0392b; color: #c0392b; }
+    .pdp-item-unit-add:hover { border-color: #2563eb; color: #2563eb; }
+
+    .pdp-item-name-save,
+    .pdp-item-name-cancel {
+        flex: 0 0 auto;
+        width: 24px;
+        height: 24px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: .78rem;
+    }
+
+    .pdp-item-name-save { background: #198754; color: #fff; }
+    .pdp-item-name-save:hover { background: #157347; }
+    .pdp-item-name-cancel { background: #f1f2f4; color: #5b6981; }
+    .pdp-item-name-cancel:hover { background: #e5e7eb; }
 
     .pdp-item-status {
         display: inline-flex;
@@ -537,7 +692,6 @@
                 <span class="dot"></span>
                 <span id="pdpSyncText">Actuals synced from Odoo</span>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="pdpSave">Save Plan</button>
         </div>
     </div>
 
@@ -546,8 +700,6 @@
         <div class="pdp-tabs-row">
             <div class="pdp-tabs" id="pdpTabs"></div>
 
-            <!-- Week date ranges for the selected month — set by Accounting, read-only for everyone else -->
-            <div class="wk-strip" id="pdpWeekStrip"></div>
             @if (isAccounting)
             {
                 <button type="button" class="btn-set-weeks" id="pdpSetWeeks" onclick="pdpOpenWeekConfig()">
@@ -568,7 +720,30 @@
             }
 
             <span style="flex:1"></span>
-            <button type="button" class="pdp-toggle-all" id="pdpToggleAll" onclick="pdpToggleAll()">
+
+            <!-- "Before Revised" plan editing — Plan is edit-gated so cells stay read-only until toggled -->
+            <button type="button" class="btn-set-weeks" id="pdpEditPlan">
+                <i class="bi bi-pencil me-1"></i>Edit Plan
+            </button>
+            <button type="button" class="btn-set-weeks btn-category-save" id="pdpSavePlanBtn" style="display:none">
+                <i class="bi bi-check-lg me-1"></i>Save Plan
+            </button>
+            <button type="button" class="btn-set-weeks btn-category-cancel" id="pdpCancelPlan" style="display:none">
+                Cancel
+            </button>
+
+            <!-- Current-period plan editing (Week 1-4; Month Total is always computed) -->
+            <button type="button" class="btn-set-weeks ms-1" id="pdpEditRevise">
+                <i class="bi bi-arrow-repeat me-1"></i>Edit Revise
+            </button>
+            <button type="button" class="btn-set-weeks btn-category-save" id="pdpSaveReviseBtn" style="display:none">
+                <i class="bi bi-check-lg me-1"></i>Save Revise
+            </button>
+            <button type="button" class="btn-set-weeks btn-category-cancel" id="pdpCancelRevise" style="display:none">
+                Cancel
+            </button>
+
+            <button type="button" class="pdp-toggle-all ms-1" id="pdpToggleAll" onclick="pdpToggleAll()">
                 <i class="bi bi-arrows-collapse" id="pdpToggleAllIcon"></i>
                 <span id="pdpToggleAllText">Collapse All</span>
             </button>
@@ -585,11 +760,13 @@
         // (React DCLogic prototype → vanilla JS, project Namespace-Object pattern)
         const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
         const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        // Mirrors BudgetControlService.BudgetItemUnitOptions — the server re-validates regardless.
+        const PDP_UNIT_OPTIONS = ['Pcs','Baht','Kgs','Cost/Kgs','Cost/Pcs','Price/Pcs','%NG','% NG Rework','% NG per FM','% Cost per unit/Price (FM)','% Cost per unit/Price (TD)','% Pur TD/Sale TD','% Per cost mat /Selling price','% Ending Inv/Sale Plan(Qty)','% Per sale (Price/Unit)','% Stock Materials per sale'];
 
         const SalePdPlan = {
             accent: '#2563eb',
             state: {
-                data: null, tab: 'm', open: {}, edits: {}, categoryEditMode: false, categoryManagement: [], categorySettingsDirty: false,
+                data: null, tab: 'm', open: {}, edits: {}, isEditPlan: false, isEditRevise: false, editReviseSectionId: null, categoryEditMode: false, categoryManagement: [], categorySettingsDirty: false,
                 // Comment is UI-only for now — PD Plan has no persistence yet, so the text lives
                 // here keyed "<r>:<tab>", which keeps Month Total and each week independent.
                 // It is cleared on reload / period change along with the rest of the state.
@@ -604,9 +781,27 @@
                         .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
                         .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
                 },
+                // Escapes first, then turns the lightweight **bold** / !!red!! markers an item's
+                // name may carry (set via the Edit-Categories name editor) into real markup —
+                // safe against injection since the marker chars survive esc() untouched, so
+                // anything a user typed as literal < > & " ' is already neutralized beforehand.
+                richText(v) {
+                    return SalePdPlan.util.esc(v)
+                        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                        .replace(/!!(.+?)!!/g, '<span style="color:#c0392b">$1</span>');
+                },
                 isPct(u)   { return u === '%NG' || /%/.test(u || ''); },
                 isPrice(u) { return /^(Price|Cost)/.test(u || ''); },
                 parseNum(s) { const n = parseFloat(String(s).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? null : n; },
+                // Keystroke/paste filter for Plan <input>s — digits, a single leading '-', and a
+                // single '.' only, so garbage characters never make it into state.edits at all.
+                sanitizeNumInput(s) {
+                    let v = String(s).replace(/[^0-9.\-]/g, '');
+                    v = v[0] === '-' ? '-' + v.slice(1).replace(/-/g, '') : v.replace(/-/g, '');
+                    const dot = v.indexOf('.');
+                    if (dot !== -1) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '');
+                    return v;
+                },
                 fmt(v, u) {
                     if (v == null || v === '') return '–';
                     if (SalePdPlan.util.isPct(u))   return (v * 100).toFixed(1) + '%';
@@ -626,7 +821,9 @@
                     if (row.color === 'baht') return SalePdPlan.accent;
                     return '#334155';
                 },
-                editable(row) { return row.kind !== 'spacer' && row.kind !== 'sub' && !SalePdPlan.util.isPct(row.unit) && !SalePdPlan.util.isPrice(row.unit); },
+                // row.derived (set by deriveSection1) marks a cell as computed, not entered —
+                // e.g. Section 1's "Total" Pcs/Baht and every triplet's Price/Pcs.
+                editable(row) { return row.kind !== 'spacer' && row.kind !== 'sub' && !row.derived && !SalePdPlan.util.isPct(row.unit) && !SalePdPlan.util.isPrice(row.unit); },
                 // resolved plan value (respecting an in-progress edit) for row/field/tab
                 planVal(row, field) {
                     const base = field === 'o' ? row.values.planOrg : SalePdPlan.util.period(row)[0];
@@ -661,11 +858,933 @@
                     const start = new Date(startStr), end = new Date(endStr);
                     if (isNaN(start) || isNaN(end) || end < start) return 0;
                     return Math.round((end - start) / 86400000) + 1;
+                },
+
+                // Section 1 ("Sale Forecast") structural convention: every sub-group is a
+                // [Pcs, Baht, Price/Pcs] row triplet, and the final triplet (Pcs row with
+                // kind:"total") rolls up every group before it. Detected purely by row shape
+                // (unit sequence), not by category title, so it keeps working if Section 1
+                // gets renamed/reordered — only ever invoked for the first rendered section
+                // (see render.table), since this shape is specific to Sale Forecast.
+                section1Triplets(rows) {
+                    const list = rows.filter(r => r.kind !== 'spacer' && r.kind !== 'sub');
+                    const triplets = [];
+                    for (let i = 0; i + 2 < list.length; i++) {
+                        if (list[i].unit === 'Pcs' && list[i + 1].unit === 'Baht' && list[i + 2].unit === 'Price/Pcs') {
+                            triplets.push([list[i], list[i + 1], list[i + 2]]);
+                        }
+                    }
+                    return triplets;
+                },
+
+                // Overwrites the trailing "Total" triplet's Pcs/Baht (sum of every group before
+                // it) and every triplet's Price/Pcs (Baht ÷ Pcs) in place, across every period
+                // column that exists — so Section 1 never needs those numbers entered
+                // independently. Marks the derived rows `.derived` so util.editable() renders
+                // them read-only instead of as inputs. No-op if the section doesn't match the
+                // expected triplet shape.
+                deriveSection1(sec) {
+                    const U = SalePdPlan.util;
+                    const triplets = U.section1Triplets(sec.rows);
+                    if (triplets.length < 2) return;
+                    const totalTriplet = triplets[triplets.length - 1];
+                    if (totalTriplet[0].kind !== 'total') return;
+                    const components = triplets.slice(0, -1);
+
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const [totalPcs, totalBaht] = totalTriplet;
+
+                    // planOrg (Before Revised) is a bare number, not a [plan, actual, pct] triple.
+                    totalPcs.values.planOrg  = components.reduce((acc, [p]) => add(acc, p.values.planOrg), null);
+                    totalBaht.values.planOrg = components.reduce((acc, [, b]) => add(acc, b.values.planOrg), null);
+
+                    ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'].forEach(col => {
+                        const pcsArr  = components.map(([p]) => p.values[col] || [null, null, null]);
+                        const bahtArr = components.map(([, b]) => b.values[col] || [null, null, null]);
+                        totalPcs.values[col]  = [pcsArr.reduce((a, v) => add(a, v[0]), null), pcsArr.reduce((a, v) => add(a, v[1]), null), null];
+                        totalBaht.values[col] = [bahtArr.reduce((a, v) => add(a, v[0]), null), bahtArr.reduce((a, v) => add(a, v[1]), null), null];
+                    });
+
+                    // Diff/DiffPct mirror the server's own definition (Month current Plan − Before Revised).
+                    const diffFor = row => {
+                        const plan = row.values.planOrg, cur = row.values.m?.[0];
+                        if (plan == null || cur == null) return { diff: null, diffPct: null };
+                        const diff = cur - plan;
+                        return { diff, diffPct: plan !== 0 ? diff / plan : null };
+                    };
+                    Object.assign(totalPcs.values,  diffFor(totalPcs));
+                    Object.assign(totalBaht.values, diffFor(totalBaht));
+                    totalPcs.derived = true;
+                    totalBaht.derived = true;
+
+                    // Price/Pcs = Baht ÷ Pcs, for every triplet (components too — never
+                    // independently stored). Diff/DiffPct don't apply to a per-unit price.
+                    const div = (b, p) => (p ? b / p : null);
+                    triplets.forEach(([pcsRow, bahtRow, priceRow]) => {
+                        priceRow.values.planOrg = div(bahtRow.values.planOrg, pcsRow.values.planOrg);
+                        priceRow.values.diff = null;
+                        priceRow.values.diffPct = null;
+                        ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'].forEach(col => {
+                            const p = pcsRow.values[col] || [null, null, null];
+                            const b = bahtRow.values[col] || [null, null, null];
+                            priceRow.values[col] = [div(b[0], p[0]), div(b[1], p[1]), null];
+                        });
+                        priceRow.derived = true;
+                    });
+                },
+
+                // Section 2 ("Purchase FG") — Cost/Pcs = Baht ÷ Pcs using this section's own base
+                // rows (any interstitial charge row between them, e.g. "Import expenses", is
+                // skipped by requiring a blank label); both %-rows are ratios against Section 1's
+                // "-Trading part" group (its first triplet): % Cost per unit/Price (TD) =
+                // Cost/Pcs ÷ Trading part's Price/Pcs, % Pur TD/Sale TD = this section's Pcs ÷
+                // Trading part's Pcs. Detected via the two %-row units, which are unique to this
+                // block workbook-wide — not by section index/title. Depends on Section 1 already
+                // having been derived (see util.deriveAll).
+                deriveSection2(secs) {
+                    const U = SalePdPlan.util;
+                    const allRows = secs.flatMap(s => s.rows.filter(r => r.kind !== 'spacer' && r.kind !== 'sub'));
+
+                    const pctPurIdx = allRows.findIndex(r => r.unit === '% Pur TD/Sale TD');
+                    if (pctPurIdx < 2) return;
+                    const pctPurRow  = allRows[pctPurIdx];
+                    const pctCostRow = allRows[pctPurIdx - 1];
+                    const costRow    = allRows[pctPurIdx - 2];
+                    if (pctCostRow.unit !== '% Cost per unit/Price (TD)' || costRow.unit !== 'Cost/Pcs') return;
+
+                    // Walk back from Cost/Pcs to its own section's Baht row (blank label — skips
+                    // interstitial charge rows), then the Pcs row immediately before that.
+                    const costIdx = pctPurIdx - 2;
+                    let bahtRow = null;
+                    for (let i = costIdx - 1; i >= 0 && !bahtRow; i--) {
+                        if (allRows[i].unit === 'Baht' && !allRows[i].label) bahtRow = allRows[i];
+                    }
+                    const bahtIdx = bahtRow ? allRows.indexOf(bahtRow) : -1;
+                    const pcsRow = bahtIdx > 0 && allRows[bahtIdx - 1].unit === 'Pcs' ? allRows[bahtIdx - 1] : null;
+                    if (!bahtRow || !pcsRow) return;
+
+                    const trading = U.section1Triplets(secs[0]?.rows || [])[0]; // "-Trading part"
+                    if (!trading) return;
+                    const [tradingPcs, , tradingPrice] = trading;
+
+                    const div = (a, b) => (b ? a / b : null);
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+
+                    costRow.values.planOrg = div(bahtRow.values.planOrg, pcsRow.values.planOrg);
+                    cols.forEach(col => {
+                        const b = bahtRow.values[col] || [null, null, null];
+                        const p = pcsRow.values[col]  || [null, null, null];
+                        costRow.values[col] = [div(b[0], p[0]), div(b[1], p[1]), null];
+                    });
+
+                    pctCostRow.values.planOrg = div(costRow.values.planOrg, tradingPrice.values.planOrg);
+                    pctPurRow.values.planOrg  = div(pcsRow.values.planOrg, tradingPcs.values.planOrg);
+                    cols.forEach(col => {
+                        const c    = costRow.values[col]      || [null, null, null];
+                        const pr   = tradingPrice.values[col] || [null, null, null];
+                        const pcs  = pcsRow.values[col]       || [null, null, null];
+                        const tPcs = tradingPcs.values[col]   || [null, null, null];
+                        pctCostRow.values[col] = [div(c[0], pr[0]), div(c[1], pr[1]), null];
+                        pctPurRow.values[col]  = [div(pcs[0], tPcs[0]), div(pcs[1], tPcs[1]), null];
+                    });
+
+                    [costRow, pctCostRow, pctPurRow].forEach(r => { r.values.diff = null; r.values.diffPct = null; r.derived = true; });
+                },
+
+                // Runs every cross-row/cross-section derived-cell pass, in dependency order,
+                // once per render — Section 2 reads Section 1's already-derived Price/Pcs, so
+                // Section 1 must go first.
+                // Shared by every "3.x PD-Plan" NG-rate sub-block: NG [Pcs] = baseRow (Plan) ×
+                // rate, %NG (the blank-label row right after ngLabel) = NG ÷ baseRow. Plan-only
+                // (index 0) — rate is a planning assumption, so each row's real Actual (index 1,
+                // e.g. real Odoo defect counts once wired up) is left untouched, in place.
+                applyNgRate(allRows, baseRow, ngLabel, rate) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const ngLabels = Array.isArray(ngLabel) ? ngLabel : [ngLabel];
+                    const wantedLabels = ngLabels.map(normalizeLabel);
+                    // Callers with an unambiguous worksheet relationship can pass the NG row
+                    // itself. This prevents a generic label such as "NG" from binding to a
+                    // similarly named row in another item group.
+                    const ngRow = ngLabel && typeof ngLabel === 'object' && !Array.isArray(ngLabel)
+                        ? ngLabel
+                        : allRows.find(r => wantedLabels.includes(normalizeLabel(r.label)));
+                    if (!ngRow) return;
+                    // An NG row is always calculated, never entered. Mark it as derived before
+                    // resolving its dependencies so a malformed/missing companion %NG row can
+                    // never turn it into an editable field.
+                    ngRow.derived = true;
+                    if (!baseRow || baseRow.unit !== 'Pcs') return;
+                    const pctRow = allRows[allRows.indexOf(ngRow) + 1];
+
+                    const mulPlan = base => base != null ? base * rate : null;
+                    const divPlan = (a, b) => (b ? a / b : null);
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+
+                    ngRow.values.planOrg  = mulPlan(baseRow.values.planOrg);
+                    cols.forEach(col => {
+                        const basePcs = baseRow.values[col]?.[0] ?? null;
+                        const ngPlan  = mulPlan(basePcs);
+                        if (!ngRow.values[col])  ngRow.values[col]  = [null, null, null];
+                        ngRow.values[col][0]  = ngPlan;
+                    });
+
+                    const pctUnit = normalizeLabel(pctRow?.unit).replace(/\s/g, '');
+                    if (!pctRow || !pctUnit.startsWith('%ng')) return;
+                    pctRow.values.planOrg = divPlan(ngRow.values.planOrg, baseRow.values.planOrg);
+                    cols.forEach(col => {
+                        const basePcs = baseRow.values[col]?.[0] ?? null;
+                        const ngPlan  = ngRow.values[col]?.[0] ?? null;
+                        if (!pctRow.values[col]) pctRow.values[col] = [null, null, null];
+                        pctRow.values[col][0] = divPlan(ngPlan, basePcs);
+                    });
+                    pctRow.derived = true; // already read-only via isPct(), marked for consistency
+                },
+
+                // Each database item owns one or more worksheet rows.  Its name appears only on
+                // the first row, so a named header with Unit blank/Kgs can have its actual Pcs
+                // value on the next blank-label row.  Resolve the Pcs row structurally rather
+                // than assuming the named row itself carries the numeric value.
+                pcsRowForItem(allRows, itemRow) {
+                    if (!itemRow) return null;
+                    if (itemRow.unit === 'Pcs') return itemRow;
+                    for (let i = allRows.indexOf(itemRow) + 1; i < allRows.length; i++) {
+                        if (allRows[i].unit === 'Pcs') return allRows[i];
+                        if (allRows[i].label) return null;
+                    }
+                    return null;
+                },
+
+                // Same structural walk as pcsRowForItem, but resolves an item's Baht row —
+                // used for items where Baht is entered alongside Kgs/Pcs (e.g. Total used
+                // (Good+Setup), PD-Plan (EN)) rather than always being the second row.
+                bahtRowForItem(allRows, itemRow) {
+                    if (!itemRow) return null;
+                    if (itemRow.unit === 'Baht') return itemRow;
+                    for (let i = allRows.indexOf(itemRow) + 1; i < allRows.length; i++) {
+                        if (allRows[i].unit === 'Baht') return allRows[i];
+                        if (allRows[i].label) return null;
+                    }
+                    return null;
+                },
+
+                // General form of pcsRowForItem/bahtRowForItem — walks forward from any row
+                // (not just an item's first row) to the next row carrying the given unit,
+                // stopping at the next labeled row. Used for a unit that only ever trails
+                // another derived row (e.g. Cost/Pcs right after a Baht row).
+                rowAfterByUnit(allRows, anchor, unit) {
+                    if (!anchor) return null;
+                    for (let i = allRows.indexOf(anchor) + 1; i < allRows.length; i++) {
+                        if (allRows[i].unit === unit) return allRows[i];
+                        if (allRows[i].label) return null;
+                    }
+                    return null;
+                },
+
+                // Total NG is the plan/actual sum of every Pcs row whose label starts with NG.
+                // It intentionally discovers the component rows from the sheet, so adding a new
+                // NG line later cannot silently exclude it from the total.
+                applyNgTotal(allRows) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const compactLabel = value => normalizeLabel(value).replace(/\s/g, '');
+                    const totalItemRow = allRows.find(r => compactLabel(r.label) === 'totalng(fm&tp&fi&other)');
+                    const totalRow = SalePdPlan.util.pcsRowForItem(allRows, totalItemRow);
+                    if (!totalRow) return;
+
+                    totalRow.derived = true;
+                    const ngRows = allRows.filter(r => {
+                        const label = normalizeLabel(r.label);
+                        return r !== totalRow && r.unit === 'Pcs' && (label === 'ng' || label.startsWith('ng '));
+                    });
+                    if (!ngRows.length) return;
+
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    totalRow.values.planOrg = ngRows.reduce((sum, row) => add(sum, row.values.planOrg), null);
+                    cols.forEach(col => {
+                        if (!totalRow.values[col]) totalRow.values[col] = [null, null, null];
+                        totalRow.values[col][0] = ngRows.reduce((sum, row) => add(sum, row.values[col]?.[0] ?? null), null);
+                        totalRow.values[col][1] = ngRows.reduce((sum, row) => add(sum, row.values[col]?.[1] ?? null), null);
+                    });
+                    totalRow.values.diff = null;
+                    totalRow.values.diffPct = null;
+                },
+
+                // % NG per FM = Total NG ÷ (Total used (Good+Setup) [Pcs] +
+                // PD-Plan (EN) [Pcs]). The denominator rows are supplied structurally by
+                // deriveSection3, while this method discovers its output row by Unit so its
+                // display label may remain blank, like the source worksheet.
+                applyNgPerFm(allRows, totalUsedPcsRow, enPcsRow) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const compact = value => normalizeLabel(value).replace(/\s/g, '');
+                    const pctRow = allRows.find(r => compact(r.unit) === '%ngperfm');
+                    if (!pctRow) return;
+
+                    pctRow.derived = true;
+                    const totalNgRow = SalePdPlan.util.pcsRowForItem(
+                        allRows,
+                        allRows.find(r => compact(r.label) === 'totalng(fm&tp&fi&other)'));
+                    if (!totalNgRow || !totalUsedPcsRow || !enPcsRow) return;
+
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const div = (a, b) => a != null && b ? a / b : null;
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    pctRow.values.planOrg = div(
+                        totalNgRow.values.planOrg,
+                        add(totalUsedPcsRow.values.planOrg, enPcsRow.values.planOrg));
+                    cols.forEach(col => {
+                        if (!pctRow.values[col]) pctRow.values[col] = [null, null, null];
+                        const denominator = add(totalUsedPcsRow.values[col]?.[0] ?? null, enPcsRow.values[col]?.[0] ?? null);
+                        pctRow.values[col][0] = div(totalNgRow.values[col]?.[0] ?? null, denominator);
+                    });
+                    pctRow.values.diff = null;
+                    pctRow.values.diffPct = null;
+                },
+
+                // Net Output = Total used (Good+Setup) [Pcs] + PD-Plan (EN) [Pcs] +
+                // Less: Stock variance (By PD STD) + Less: Stock out other - Total NG.
+                // Every input is optional and defaults to 0 when blank — Net Output only stays
+                // blank ("–") when all five are unfilled, mirroring the null-safe add() pattern
+                // used elsewhere in this file (e.g. applyNgTotal).
+                netOutputValue(totalUsedPcs, enPcs, stockVariance, stockOutOther, totalNg) {
+                    if ([totalUsedPcs, enPcs, stockVariance, stockOutOther, totalNg].every(v => v == null)) return null;
+                    return (totalUsedPcs ?? 0) + (enPcs ?? 0) + (stockVariance ?? 0) + (stockOutOther ?? 0) - (totalNg ?? 0);
+                },
+
+                // Net Output [Baht] = "NG FM" Baht + "NG EN" Baht — both entered directly
+                // (unlike the Pcs side, no further deduction here). Blank only when both
+                // inputs are unfilled, same null-safe shape as netOutputValue.
+                netOutputBahtValue(ngFmBaht, ngEnBaht) {
+                    if (ngFmBaht == null && ngEnBaht == null) return null;
+                    return (ngFmBaht ?? 0) + (ngEnBaht ?? 0);
+                },
+
+                applyNetOutput(allRows, totalUsedPcsRow, enPcsRow) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = label => allRows.find(r => normalizeLabel(r.label) === normalizeLabel(label));
+                    const netOutputRow = SalePdPlan.util.pcsRowForItem(allRows, byLabel('Net Output'));
+                    if (!netOutputRow) return;
+
+                    netOutputRow.derived = true;
+                    const totalNgRow = SalePdPlan.util.pcsRowForItem(allRows, byLabel('Total NG (FM &TP&FI &Other)'));
+                    const stockVarianceRow = SalePdPlan.util.pcsRowForItem(allRows, byLabel('Less: Stock variance (By PD STD)'));
+                    const stockOutOtherRow = SalePdPlan.util.pcsRowForItem(allRows, byLabel('Less: Stock out other'));
+                    if (!totalNgRow || !totalUsedPcsRow || !enPcsRow) return;
+
+                    const value = (totalUsed, en, variance, stockOut, totalNg) =>
+                        SalePdPlan.util.netOutputValue(totalUsed, en, variance, stockOut, totalNg);
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    netOutputRow.values.planOrg = value(
+                        totalUsedPcsRow.values.planOrg,
+                        enPcsRow.values.planOrg,
+                        stockVarianceRow?.values.planOrg ?? null,
+                        stockOutOtherRow?.values.planOrg ?? null,
+                        totalNgRow.values.planOrg);
+                    cols.forEach(col => {
+                        if (!netOutputRow.values[col]) netOutputRow.values[col] = [null, null, null];
+                        netOutputRow.values[col][0] = value(
+                            totalUsedPcsRow.values[col]?.[0] ?? null,
+                            enPcsRow.values[col]?.[0] ?? null,
+                            stockVarianceRow?.values[col]?.[0] ?? null,
+                            stockOutOtherRow?.values[col]?.[0] ?? null,
+                            totalNgRow.values[col]?.[0] ?? null);
+                    });
+                    netOutputRow.values.diff = null;
+                    netOutputRow.values.diffPct = null;
+                },
+
+                // Net Output [Baht] = "NG FM" Baht + "NG EN" Baht — both already-existing entered
+                // fields (the monetary NG figures Accounting fills in directly), not the Pcs-side
+                // Total used/PD-Plan (EN) rows. No new rows/units needed for this one.
+                applyNetOutputBaht(allRows) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = label => allRows.find(r => normalizeLabel(r.label) === normalizeLabel(label));
+                    const U = SalePdPlan.util;
+                    const netOutputBahtRow = U.bahtRowForItem(allRows, byLabel('Net Output'));
+                    if (!netOutputBahtRow) return;
+
+                    netOutputBahtRow.derived = true;
+                    const ngFmBahtRow = U.bahtRowForItem(allRows, byLabel('NG FM'));
+                    const ngEnBahtRow = U.bahtRowForItem(allRows, byLabel('NG EN'));
+
+                    const value = (fm, en) => U.netOutputBahtValue(fm, en);
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    netOutputBahtRow.values.planOrg = value(ngFmBahtRow?.values.planOrg ?? null, ngEnBahtRow?.values.planOrg ?? null);
+                    cols.forEach(col => {
+                        if (!netOutputBahtRow.values[col]) netOutputBahtRow.values[col] = [null, null, null];
+                        netOutputBahtRow.values[col][0] = value(
+                            ngFmBahtRow?.values[col]?.[0] ?? null,
+                            ngEnBahtRow?.values[col]?.[0] ?? null);
+                    });
+                    netOutputBahtRow.values.diff = null;
+                    netOutputBahtRow.values.diffPct = null;
+                },
+
+                // Net Output [Cost/Pcs] = Net Output [Baht] ÷ Net Output [Pcs]. Net Output
+                // [% Cost per unit/Price (FM)] = that Cost/Pcs ÷ Section 1's "SCS Part" Price/Pcs
+                // (Sale Forecast's second triplet) — same shape as deriveSection2's own
+                // %-ratio-against-Section-1 rows. Both resolved by walking forward from Net
+                // Output's own rows (Cost/Pcs and %Cost trail Baht with no label of their own).
+                applyNetOutputCost(allRows, netOutputRow, netOutputBahtRow, secs) {
+                    if (!netOutputRow || !netOutputBahtRow) return;
+                    const U = SalePdPlan.util;
+                    const costRow = U.rowAfterByUnit(allRows, netOutputBahtRow, 'Cost/Pcs');
+                    if (!costRow) return;
+
+                    const div = (a, b) => (b ? a / b : null);
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    costRow.derived = true;
+                    costRow.values.planOrg = div(netOutputBahtRow.values.planOrg, netOutputRow.values.planOrg);
+                    cols.forEach(col => {
+                        const b = netOutputBahtRow.values[col] || [null, null, null];
+                        const p = netOutputRow.values[col] || [null, null, null];
+                        costRow.values[col] = [div(b[0], p[0]), div(b[1], p[1]), null];
+                    });
+
+                    const pctRow = U.rowAfterByUnit(allRows, costRow, '% Cost per unit/Price (FM)');
+                    const scsPart = U.section1Triplets(secs[0]?.rows || [])[1]; // "SCS Part"
+                    if (!pctRow || !scsPart) return;
+                    const [, , scsPrice] = scsPart;
+                    pctRow.derived = true;
+                    pctRow.values.planOrg = div(costRow.values.planOrg, scsPrice.values.planOrg);
+                    cols.forEach(col => {
+                        const c = costRow.values[col] || [null, null, null];
+                        const pr = scsPrice.values[col] || [null, null, null];
+                        pctRow.values[col] = [div(c[0], pr[0]), div(c[1], pr[1]), null];
+                    });
+                },
+
+                // Section 3's own "Total" row group — Total [Pcs] = Purchase FG [Pcs] + Net
+                // Output [Pcs], Total [Baht] = Purchase FG [Baht] + Net Output [Baht], Total
+                // [Cost/Pcs] = Total [Baht] ÷ Total [Pcs]. Resolved by walking forward from Net
+                // Output's own group to the next labeled row, not by label text — "Total" is
+                // reused verbatim by several other categories in this workbook.
+                // Returns the resolved Cost/Pcs row so applySection3CostRatio can chain off it.
+                applySection3Total(allRows, netOutputRow, netOutputBahtRow) {
+                    if (!netOutputRow || !netOutputBahtRow) return null;
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = label => allRows.find(r => normalizeLabel(r.label) === normalizeLabel(label));
+                    const U = SalePdPlan.util;
+
+                    let totalPcsRow = null;
+                    for (let i = allRows.indexOf(netOutputRow) + 1; i < allRows.length; i++) {
+                        if (allRows[i].label) { totalPcsRow = allRows[i]; break; }
+                    }
+                    if (!totalPcsRow || totalPcsRow.kind !== 'total') return null;
+                    const totalBahtRow = U.bahtRowForItem(allRows, totalPcsRow);
+                    if (!totalBahtRow) return null;
+                    const totalCostRow = U.rowAfterByUnit(allRows, totalBahtRow, 'Cost/Pcs');
+
+                    const purchaseFgItemRow = byLabel('Purchase FG');
+                    const purchaseFgPcsRow = U.pcsRowForItem(allRows, purchaseFgItemRow);
+                    const purchaseFgBahtRow = U.bahtRowForItem(allRows, purchaseFgItemRow);
+
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const div = (a, b) => (b ? a / b : null);
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+
+                    totalPcsRow.derived = true;
+                    totalBahtRow.derived = true;
+                    totalPcsRow.values.planOrg = add(purchaseFgPcsRow?.values.planOrg ?? null, netOutputRow.values.planOrg);
+                    totalBahtRow.values.planOrg = add(purchaseFgBahtRow?.values.planOrg ?? null, netOutputBahtRow.values.planOrg);
+                    cols.forEach(col => {
+                        if (!totalPcsRow.values[col]) totalPcsRow.values[col] = [null, null, null];
+                        if (!totalBahtRow.values[col]) totalBahtRow.values[col] = [null, null, null];
+                        totalPcsRow.values[col][0] = add(purchaseFgPcsRow?.values[col]?.[0] ?? null, netOutputRow.values[col]?.[0] ?? null);
+                        totalBahtRow.values[col][0] = add(purchaseFgBahtRow?.values[col]?.[0] ?? null, netOutputBahtRow.values[col]?.[0] ?? null);
+                    });
+                    totalPcsRow.values.diff = null;
+                    totalPcsRow.values.diffPct = null;
+                    totalBahtRow.values.diff = null;
+                    totalBahtRow.values.diffPct = null;
+
+                    if (totalCostRow) {
+                        totalCostRow.derived = true;
+                        totalCostRow.values.planOrg = div(totalBahtRow.values.planOrg, totalPcsRow.values.planOrg);
+                        cols.forEach(col => {
+                            const b = totalBahtRow.values[col] || [null, null, null];
+                            const p = totalPcsRow.values[col] || [null, null, null];
+                            totalCostRow.values[col] = [div(b[0], p[0]), div(b[1], p[1]), null];
+                        });
+                    }
+                    return totalCostRow;
+                },
+
+                // Section 3's trailing "% Per cost mat /Selling price" = Total [Cost/Pcs] ÷ Sale
+                // Forecast's own Total [Price/Pcs] (Section 1's last triplet). Resolved as the row
+                // immediately after Total's Cost/Pcs (kind:"metric", blank label/unit — the only
+                // row left in the group, so no unit/label match is needed to find it).
+                applySection3CostRatio(allRows, totalCostRow, secs) {
+                    if (!totalCostRow) return;
+                    const metricRow = allRows[allRows.indexOf(totalCostRow) + 1];
+                    if (!metricRow || metricRow.kind !== 'metric') return;
+
+                    const U = SalePdPlan.util;
+                    const triplets = U.section1Triplets(secs[0]?.rows || []);
+                    const saleTotal = triplets[triplets.length - 1]; // Sale Forecast's own "Total"
+                    if (!saleTotal || saleTotal[0].kind !== 'total') return;
+                    const [, , saleTotalPrice] = saleTotal;
+
+                    const div = (a, b) => (b ? a / b : null);
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    metricRow.derived = true;
+                    metricRow.values.planOrg = div(totalCostRow.values.planOrg, saleTotalPrice.values.planOrg);
+                    cols.forEach(col => {
+                        const c = totalCostRow.values[col] || [null, null, null];
+                        const pr = saleTotalPrice.values[col] || [null, null, null];
+                        metricRow.values[col] = [div(c[0], pr[0]), div(c[1], pr[1]), null];
+                    });
+                },
+
+                // Section 3, "3.1 PD-Plan (FM)" — Total used (Good+Setup) [Kgs] = PD output
+                // (Good+NG) + Setup (both Plan and Actual — a genuine additive total); NG FM =
+                // Total used (Good+Setup) Pcs (the blank-label Pcs row right after it) × 0.7% via
+                // util.applyNgRate. Matched by exact label text (each unique workbook-wide), not
+                // structural position.
+                //
+                // "3.2 PD-Plan (EN)" — same NG-rate shape: NG EN = PD-Plan (EN) Pcs (the
+                // blank-label Pcs row right after that sub-header) × 0.56%.
+                deriveSection3(secs) {
+                    const U = SalePdPlan.util;
+                    // Keeps kind:"sub" rows (e.g. the "3.2 PD-Plan (EN)" header) — several NG-rate
+                    // anchors are sub-headers, only true spacer rows are dead weight here.
+                    const allRows = secs.flatMap(s => s.rows.filter(r => r.kind !== 'spacer'));
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = (...labels) => {
+                        const wanted = labels.map(normalizeLabel);
+                        return allRows.find(r => wanted.includes(normalizeLabel(r.label)));
+                    };
+                    const byLabelContaining = label => {
+                        const wanted = normalizeLabel(label);
+                        return allRows.find(r => normalizeLabel(r.label).includes(wanted));
+                    };
+                    // Walks forward from an anchor row to the nearest Pcs row within the same
+                    // item group — some anchors (e.g. "3.2 PD-Plan (EN)") carry an extra
+                    // blank-label Kgs row between the header and its Pcs row, so a flat +1 isn't
+                    // reliable. Stops (returns null) if it hits another labeled row first.
+                    const pcsAfter = anchor => {
+                        if (!anchor) return null;
+                        for (let i = allRows.indexOf(anchor) + 1; i < allRows.length; i++) {
+                            if (allRows[i].unit === 'Pcs') return allRows[i];
+                            if (allRows[i].label) return null;
+                        }
+                        return null;
+                    };
+                    const pcsAtOrAfter = anchor => anchor?.unit === 'Pcs' ? anchor : pcsAfter(anchor);
+                    // Rework/Hold blocks have a stable worksheet shape: blank-label Pcs directly
+                    // before their NG row. Resolving from the NG row avoids coupling the formula
+                    // to a long category title that Accounting can rename independently.
+                    const pcsBefore = anchor => {
+                        if (!anchor) return null;
+                        for (let i = allRows.indexOf(anchor) - 1; i >= 0; i--) {
+                            if (allRows[i].unit === 'Pcs') return allRows[i];
+                            if (allRows[i].label) return null;
+                        }
+                        return null;
+                    };
+                    const rowBefore = (anchor, predicate) => {
+                        if (!anchor) return null;
+                        for (let i = allRows.indexOf(anchor) - 1; i >= 0; i--) {
+                            if (predicate(allRows[i])) return allRows[i];
+                        }
+                        return null;
+                    };
+
+                    const pdOutputRow  = byLabel('PD output (Good+NG)');
+                    const setupRow     = byLabel('Setup');
+                    const totalUsedRow = byLabel('Total used (Good+Setup)');
+                    const totalUsedPcsRow = pcsAtOrAfter(totalUsedRow);
+                    const enPcsRow = pcsAtOrAfter(byLabel('3.2 PD-Plan (EN)'));
+                    if (pdOutputRow && setupRow && totalUsedRow) {
+                        const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                        const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+
+                        // Total used — a genuine additive bookkeeping total, so both Plan and
+                        // Actual are summed (in place, so any stored %-Per-Plan fallback survives).
+                        totalUsedRow.values.planOrg = add(pdOutputRow.values.planOrg, setupRow.values.planOrg);
+                        cols.forEach(col => {
+                            const a = pdOutputRow.values[col] || [null, null, null];
+                            const b = setupRow.values[col]    || [null, null, null];
+                            if (!totalUsedRow.values[col]) totalUsedRow.values[col] = [null, null, null];
+                            totalUsedRow.values[col][0] = add(a[0], b[0]);
+                            totalUsedRow.values[col][1] = add(a[1], b[1]);
+                        });
+                        totalUsedRow.values.diff = null;
+                        totalUsedRow.values.diffPct = null;
+                        totalUsedRow.derived = true;
+
+                        U.applyNgRate(allRows, totalUsedPcsRow, 'NG FM', 0.007);
+                    }
+
+                    U.applyNgRate(allRows, enPcsRow, 'NG EN', 0.0056);
+                    U.applyNgRate(allRows, pcsAtOrAfter(byLabel('PD-Plan (TP)', '3.3 PD-Plan (TP)')), 'NG TP', 0.0003);
+                    U.applyNgRate(allRows, pcsAtOrAfter(byLabelContaining('PD-Plan (CT)')), 'NG CT', 0.0121);
+                    U.applyNgRate(allRows, pcsAtOrAfter(byLabelContaining('PD-Plan (FI)')), 'NG FI', 0.0062);
+                    U.applyNgRate(allRows, pcsBefore(byLabel('NG Rework')), 'NG Rework', 0.5);
+                    // The Hold NG line is the final generic "NG" Pcs row before Total NG.
+                    // Resolve it structurally so it stays tied to its own blank-label Pcs base
+                    // even if a user renames the Hold header or adds another NG row elsewhere.
+                    const holdNgRow = rowBefore(
+                        byLabel('Total NG (FM &TP&FI &Other)'),
+                        row => row.unit === 'Pcs' && normalizeLabel(row.label) === 'ng');
+                    U.applyNgRate(allRows, pcsBefore(holdNgRow), holdNgRow, 0.1);
+                    U.applyNgTotal(allRows);
+                    U.applyNgPerFm(allRows, totalUsedPcsRow, enPcsRow);
+                    U.applyNetOutput(allRows, totalUsedPcsRow, enPcsRow);
+                    U.applyNetOutputBaht(allRows);
+
+                    const netOutputItemRow = byLabel('Net Output');
+                    const netOutputRow = U.pcsRowForItem(allRows, netOutputItemRow);
+                    const netOutputBahtRow = U.bahtRowForItem(allRows, netOutputItemRow);
+                    U.applyNetOutputCost(allRows, netOutputRow, netOutputBahtRow, secs);
+                    const totalCostRow = U.applySection3Total(allRows, netOutputRow, netOutputBahtRow);
+                    U.applySection3CostRatio(allRows, totalCostRow, secs);
+                },
+
+                // ── shared roll-forward/derived-cell helpers (Sections 4-6) ──────
+                // Every Section 4-6 derived cell is Plan-side only: the roll-forward inputs
+                // (Beginning/Add/Less) are planning assumptions entered by hand until Odoo feeds
+                // real Actuals, so like applyNgRate we only ever write index 0 of each period
+                // triple (+ planOrg) and leave any stored Actual/% untouched. Matching is
+                // structural (label/unit), never by R — mirroring deriveSection1-3.
+
+                // Label key: collapses whitespace, strips a leading "-"/"–" bullet, lowercases —
+                // so "-Ending materials" and "Ending materials" resolve to the same anchor.
+                rowKey(value) { return String(value || '').replace(/\s+/g, ' ').trim().replace(/^[-–\s]+/, '').toLowerCase(); },
+
+                // First row in `rows` whose key matches any of `labels` (dash/space/case-tolerant).
+                byKeyIn(rows, labels) {
+                    const wanted = labels.map(SalePdPlan.util.rowKey);
+                    return rows.find(r => wanted.includes(SalePdPlan.util.rowKey(r.label))) || null;
+                },
+
+                // itemRow → its row carrying `unit` (itemRow itself, else the nearest blank-label
+                // row after it, stopping at the next labeled row). Generalises pcsRowForItem/
+                // bahtRowForItem to any unit (Kgs, Cost/Kgs, …).
+                unitRowForItem(rows, itemRow, unit) {
+                    if (!itemRow) return null;
+                    if (itemRow.unit === unit) return itemRow;
+                    for (let i = rows.indexOf(itemRow) + 1; i < rows.length; i++) {
+                        if (rows[i].unit === unit) return rows[i];
+                        if (rows[i].label) return null;
+                    }
+                    return null;
+                },
+
+                // Plan value of a source row for a period key ('planOrg' or 'w1'..'lastM').
+                planOf(row, key) {
+                    if (!row) return null;
+                    return key === 'planOrg' ? (row.values.planOrg ?? null) : (row.values[key]?.[0] ?? null);
+                },
+
+                // Writes a computed Plan across planOrg + every period column via fn(key)→number,
+                // marks the row derived (read-only) and clears Diff/DiffPct. No-op if row missing.
+                setDerivedPlan(row, fn) {
+                    if (!row) return;
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    row.derived = true;
+                    row.values.planOrg = fn('planOrg');
+                    cols.forEach(col => {
+                        if (!row.values[col]) row.values[col] = [null, null, null];
+                        row.values[col][0] = fn(col);
+                    });
+                    row.values.diff = null;
+                    row.values.diffPct = null;
+                },
+
+                // Section 4 · Materials (Excel rows 66-91) + Inventory WIP/FG (93-123). Depends on
+                // Sections 1-3 (reads Sale totals, Purchase FG, Net Output). Resolves everything
+                // inside the Materials category by label/unit, reaching cross-section only for the
+                // few explicit references (all unique workbook-wide).
+                deriveSection4(secs) {
+                    const U = SalePdPlan.util;
+                    const allRows = secs.flatMap(s => s.rows.filter(r => r.kind !== 'spacer'));
+                    // The Materials category owns both the raw-material roll-forward and the
+                    // Inventory WIP/FG block; scope intra-section lookups to it so labels that
+                    // repeat elsewhere (e.g. "-Less: Used in Month" also in Stock Tool) can't bind
+                    // across categories.
+                    const matSec = secs.find(s => s.rows.some(r => ['ending materials', 'stock beginning (erp)'].includes(U.rowKey(r.label))));
+                    if (!matSec) return;
+                    const mat = matSec.rows.filter(r => r.kind !== 'spacer');
+                    const P = U.planOf;
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const div = (a, b) => (b ? a / b : null);
+                    const neg = v => v == null ? null : -v;
+
+                    // Cross-section anchors (unique labels → search the full flattened list).
+                    const s1 = U.section1Triplets(secs[0]?.rows || []);
+                    const saleTotal = s1.length ? s1[s1.length - 1] : null;
+                    const saleTotalPcs = saleTotal ? saleTotal[0] : null;
+                    const saleTotalBaht = saleTotal ? saleTotal[1] : null;
+                    const purchaseItem = U.byKeyIn(allRows, ['purchase fg']);
+                    const purchaseFgPcs = U.pcsRowForItem(allRows, purchaseItem);
+                    const netOutputItem = U.byKeyIn(allRows, ['net output']);
+                    const netOutputPcs = U.pcsRowForItem(allRows, netOutputItem);
+                    const netOutputBaht = U.bahtRowForItem(allRows, netOutputItem);
+                    const totalUsedKgs = U.unitRowForItem(allRows, U.byKeyIn(allRows, ['total used (good+setup)']), 'Kgs');
+                    const enKgs = U.unitRowForItem(allRows, U.byKeyIn(allRows, ['3.2 pd-plan (en)']), 'Kgs');
+
+                    // ── Raw-material roll-forward (Kgs & Baht) ──────────────────────
+                    const beginItem = U.byKeyIn(mat, ['beginning raw material']);
+                    const addPdItem = U.byKeyIn(mat, ['add: purchase in month pd']);
+                    const addEngItem = U.byKeyIn(mat, ['add: purchase in month engineer']);
+                    const usedItem = U.byKeyIn(mat, ['less: used in month']);
+                    const endItem = U.byKeyIn(mat, ['ending materials']);
+                    const kgs = it => U.unitRowForItem(mat, it, 'Kgs');
+                    const baht = it => U.unitRowForItem(mat, it, 'Baht');
+
+                    const usedKgs = kgs(usedItem), usedBaht = baht(usedItem);
+                    // Less: Used = −(Total used (Good+Setup) Kgs + PD-Plan (EN) Kgs) ; Baht = −Net Output Baht.
+                    U.setDerivedPlan(usedKgs, k => neg(add(P(totalUsedKgs, k), P(enKgs, k))));
+                    U.setDerivedPlan(usedBaht, k => neg(P(netOutputBaht, k)));
+
+                    const endKgs = kgs(endItem), endBaht = baht(endItem);
+                    // Ending = Beginning + Add(PD) + Add(Engineer) + Used  (Used already negative).
+                    U.setDerivedPlan(endKgs, k => add(add(P(kgs(beginItem), k), P(kgs(addPdItem), k)), add(P(usedKgs, k), P(kgs(addEngItem), k))));
+                    U.setDerivedPlan(endBaht, k => add(add(P(baht(beginItem), k), P(baht(addPdItem), k)), add(P(usedBaht, k), P(baht(addEngItem), k))));
+                    // Cost/Kgs = Ending Baht ÷ Ending Kgs ; % Stock Materials per sale = Ending Baht ÷ Sale total Baht.
+                    U.setDerivedPlan(U.unitRowForItem(mat, endItem, 'Cost/Kgs'), k => div(P(endBaht, k), P(endKgs, k)));
+                    U.setDerivedPlan(U.byKeyIn(mat, ['% stock materials per sale']), k => div(P(endBaht, k), P(saleTotalBaht, k)));
+
+                    // ── Detail Stock RM: Total Kgs/Baht = Location Store + Location FM/TP + VAVE/Dead stock ──
+                    const rmTotalItem = U.byKeyIn(mat, ['total']); // the only bare "Total" inside Materials
+                    const rmParts = ['location store', 'location fm/tp', 'vave/dead stock'];
+                    const rmSum = unit => k => rmParts.reduce((acc, lbl) => add(acc, P(U.unitRowForItem(mat, U.byKeyIn(mat, [lbl]), unit), k)), null);
+                    U.setDerivedPlan(U.unitRowForItem(mat, rmTotalItem, 'Kgs'), rmSum('Kgs'));
+                    U.setDerivedPlan(U.unitRowForItem(mat, rmTotalItem, 'Baht'), rmSum('Baht'));
+
+                    // ── Inventory WIP/FG (all Pcs) ─────────────────────────────────
+                    const invRow = lbl => U.unitRowForItem(mat, U.byKeyIn(mat, [lbl]), 'Pcs');
+                    const stockBeginRow = invRow('stock beginning (erp)');   // input (kept editable)
+                    const addPurchaseFgRow = invRow('add : purchase fg');
+                    const addPdOutputRow = invRow('add : pd output');
+                    const totalInvRow = invRow('total inventory for sale');
+                    const lessSaleRow = invRow('less : sale in month');
+                    // "Less : Adj.Stock" carries no unit in the sheet (unit ""), so invRow's Pcs
+                    // lookup can't reach it — grab the item row itself. Excel's Ending Inventory =
+                    // SUM(Total Inv .. Adj.Stock), so omitting it inflates Ending and the % below.
+                    const adjStockRow = U.byKeyIn(mat, ['less : adj.stock']);
+                    const endingInvRow = invRow('ending inventory (erp)');
+                    // Its own item, not a Pcs-unit sibling of another item — this is a % row, so
+                    // invRow's hardcoded Pcs lookup would only work by coincidence (and breaks the
+                    // moment its Unit is corrected away from "Pcs" to an actual percent unit).
+                    const pctEndingRow = U.byKeyIn(mat, ['% ending inventory /sale plan (qty)']);
+                    const stockCountRow = invRow('stock count');
+                    const stockDiffRow = invRow('stock diff');               // input (kept editable)
+                    const totalWipRow = invRow('total wip');
+                    const totalFgRow = invRow('total fg');
+                    const totalWipFgRow = invRow('total wip & fg');
+                    const detailHeader = U.byKeyIn(mat, ['detail stock ending (stock count)']);
+
+                    // Sum every Pcs row strictly between two anchors — discovers WIP/FG component
+                    // lines from the sheet so a newly added line is included automatically.
+                    const sumPcsBetween = (startRow, endRow) => k => {
+                        if (!startRow || !endRow) return null;
+                        const lo = mat.indexOf(startRow), hi = mat.indexOf(endRow);
+                        if (lo < 0 || hi < 0) return null;
+                        let s = null;
+                        for (let i = lo + 1; i < hi; i++) if (mat[i].unit === 'Pcs') s = add(s, P(mat[i], k));
+                        return s;
+                    };
+
+                    U.setDerivedPlan(addPurchaseFgRow, k => P(purchaseFgPcs, k));
+                    U.setDerivedPlan(addPdOutputRow, k => P(netOutputPcs, k));
+                    U.setDerivedPlan(totalInvRow, k => add(add(P(stockBeginRow, k), P(addPurchaseFgRow, k)), P(addPdOutputRow, k)));
+                    U.setDerivedPlan(lessSaleRow, k => neg(P(saleTotalPcs, k)));
+                    // Ending Inventory rounds the Plan (Excel ROUND); leaves the value null-safe.
+                    U.setDerivedPlan(endingInvRow, k => { const t = add(add(P(totalInvRow, k), P(lessSaleRow, k)), P(adjStockRow, k)); return t == null ? null : Math.round(t); });
+                    U.setDerivedPlan(pctEndingRow, k => div(P(endingInvRow, k), P(saleTotalPcs, k)));
+                    U.setDerivedPlan(totalWipRow, sumPcsBetween(detailHeader, totalWipRow));
+                    U.setDerivedPlan(totalFgRow, sumPcsBetween(totalWipRow, totalFgRow));
+                    U.setDerivedPlan(totalWipFgRow, k => add(P(totalWipRow, k), P(totalFgRow, k)));
+                    U.setDerivedPlan(stockCountRow, k => add(P(endingInvRow, k), P(stockDiffRow, k)));
+                    // The three WIP/FG sub-totals get the same blue emphasis as a section Total row
+                    // (rendered via the k-bluetotal class) so they stand out from their inputs.
+                    [totalWipRow, totalFgRow, totalWipFgRow].forEach(r => { if (r) r.blueTotal = true; });
+
+                    // Excel's % column for the Inventory/Stock rows is Actual ÷ month Sale-plan Pcs
+                    // (BI$12), not Actual ÷ this row's own Plan — flag them so the renderer skips
+                    // its usual actual/plan override and uses this ratio instead. Value is filled
+                    // per column here; it stays "–" until Actuals arrive (all Actuals null today).
+                    const pctOfSaleRows = [stockBeginRow, addPurchaseFgRow, addPdOutputRow, totalInvRow, lessSaleRow,
+                        endingInvRow, stockCountRow, stockDiffRow, totalWipRow, totalFgRow, totalWipFgRow];
+                    const invBlockStart = mat.indexOf(U.byKeyIn(mat, ['inventory wip/fg']));
+                    // Also cover the individual WIP/FG detail lines (blank-label Pcs rows in the block).
+                    if (invBlockStart >= 0) mat.slice(invBlockStart).forEach(r => { if (r.unit === 'Pcs') pctOfSaleRows.push(r); });
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    [...new Set(pctOfSaleRows.filter(Boolean))].forEach(row => {
+                        row.pctOfSale = true;
+                        cols.forEach(col => {
+                            if (!row.values[col]) row.values[col] = [null, null, null];
+                            row.values[col][2] = div(row.values[col][1], P(saleTotalPcs, col));
+                        });
+                    });
+                },
+
+                // Section 5 · Factory expenses (Excel rows 124-154). The three "Total" groups
+                // (5.1 Tool, 5.2 Labor, grand COGS) and their Cost/Output + %-Per-sale metric rows
+                // repeat the same label, so they are resolved by kind ("total"/"metric") order
+                // within the category, not by text. A fourth Total (5.3 Sale & Admin expenses)
+                // follows with just its own %-Per-sale (no Cost/Output — that block isn't tied to
+                // output Pcs). Depends on Sections 1 & 3.
+                deriveSection5(secs) {
+                    const U = SalePdPlan.util;
+                    const allRows = secs.flatMap(s => s.rows.filter(r => r.kind !== 'spacer'));
+                    const facSec = secs.find(s => s.rows.some(r => U.rowKey(r.label).startsWith('5.1 tool')));
+                    if (!facSec) return;
+                    const fac = facSec.rows.filter(r => r.kind !== 'spacer');
+                    const P = U.planOf;
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const div = (a, b) => (b ? a / b : null);
+
+                    // Cross-section: Sale total Price/Pcs & Baht (S1) and PD-Plan grand Total Pcs/Baht (S3).
+                    const s1 = U.section1Triplets(secs[0]?.rows || []);
+                    const saleTotalPrice = s1.length ? s1[s1.length - 1][2] : null;
+                    const saleTotalBaht = s1.length ? s1[s1.length - 1][1] : null;
+                    const netOutput = U.pcsRowForItem(allRows, U.byKeyIn(allRows, ['net output']));
+                    let s3TotalPcs = null;
+                    if (netOutput) {
+                        for (let i = allRows.indexOf(netOutput) + 1; i < allRows.length; i++) {
+                            if (allRows[i].label) { if (allRows[i].kind === 'total') s3TotalPcs = allRows[i]; break; }
+                        }
+                    }
+                    const s3TotalBaht = U.bahtRowForItem(allRows, s3TotalPcs);
+
+                    // The three total rows in worksheet order: [5.1 Tool, 5.2 Labor, grand COGS].
+                    const totals = fac.filter(r => r.kind === 'total');
+                    if (totals.length < 3) return;
+                    const [tool, labor, cogs] = totals;
+
+                    // Baht components of a total = the Baht rows strictly above it, down to the
+                    // previous total (or the category start for the first one).
+                    const sumBahtAbove = (totalRow, prevTotal) => k => {
+                        const hi = fac.indexOf(totalRow);
+                        const lo = prevTotal ? fac.indexOf(prevTotal) : -1;
+                        let s = null;
+                        for (let i = lo + 1; i < hi; i++) if (fac[i].unit === 'Baht') s = add(s, P(fac[i], k));
+                        return s;
+                    };
+                    U.setDerivedPlan(tool, sumBahtAbove(tool, null));
+                    U.setDerivedPlan(labor, sumBahtAbove(labor, tool));
+                    // Grand COGS = S3 Total cost Baht + Tool total + Labor total.
+                    U.setDerivedPlan(cogs, k => add(add(P(s3TotalBaht, k), P(tool, k)), P(labor, k)));
+
+                    // Cost/Output = total ÷ S3 Total Pcs, % Per sale = Cost/Output ÷ Sale total
+                    // Price/Pcs. Resolved by label in the rows following each total (stopping at
+                    // the next total) — kind-tolerant, since the metric rows repeat verbatim per
+                    // block and may be configured as "metric" or plain data.
+                    const rowsAfterTotal = totalRow => {
+                        const out = [];
+                        for (let i = fac.indexOf(totalRow) + 1; i < fac.length; i++) {
+                            if (fac[i].kind === 'total') break;
+                            out.push(fac[i]);
+                        }
+                        return out;
+                    };
+                    [tool, labor, cogs].forEach(totalRow => {
+                        const after = rowsAfterTotal(totalRow);
+                        const costOut = after.find(r => U.rowKey(r.label) === 'cost/output');
+                        const pctSale = after.find(r => U.rowKey(r.label).startsWith('% per sale'));
+                        U.setDerivedPlan(costOut, k => div(P(totalRow, k), P(s3TotalPcs, k)));
+                        U.setDerivedPlan(pctSale, k => div(U.planOf(costOut, k), P(saleTotalPrice, k)));
+                    });
+
+                    // Fourth Total (5.3 Sale & Admin expenses): same "sum of Baht rows since the
+                    // previous Total" rule, but its %-Per-sale compares straight against Sale
+                    // Forecast Total Baht since there's no Cost/Output row for this block.
+                    const saleAdmin = totals[3];
+                    if (saleAdmin) {
+                        U.setDerivedPlan(saleAdmin, sumBahtAbove(saleAdmin, cogs));
+                        const pctSale = rowsAfterTotal(saleAdmin).find(r => U.rowKey(r.label).startsWith('% per sale'));
+                        U.setDerivedPlan(pctSale, k => div(P(saleAdmin, k), P(saleTotalBaht, k)));
+                    }
+                },
+
+                // Section 6 · Stock Tool (Excel rows 167-216) — four identical Beginning→Ending
+                // tool roll-forward blocks. Each block: Ending[unit] = Σ of that unit's rows in the
+                // block (Beginning + Adds + Less, Less already negative); Beginning's Actual mirrors
+                // its Plan (Excel BJ=BI) but stays editable. Purely structural — leans on the
+                // Beginning/Ending naming convention IsStockRollforwardLine already enforces.
+                deriveSection6(secs) {
+                    const U = SalePdPlan.util;
+                    const toolSec = secs.find(s => s.rows.some(r => U.rowKey(r.label).startsWith('ending tool')));
+                    if (!toolSec) return;
+                    const rows = toolSec.rows.filter(r => r.kind !== 'spacer');
+                    const P = U.planOf;
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+
+                    // Index of each Ending row; its block spans back to the nearest Beginning row.
+                    for (let e = 0; e < rows.length; e++) {
+                        if (!U.rowKey(rows[e].label).startsWith('ending tool')) continue;
+                        let b = e - 1;
+                        while (b >= 0 && !U.rowKey(rows[b].label).startsWith('beginning')) b--;
+                        if (b < 0) continue;
+
+                        // Ending row is an item with a Pcs row and a Baht row; sum each unit over the
+                        // block rows above it (exclude the Ending rows themselves).
+                        ['Pcs', 'Baht'].forEach(unit => {
+                            const endRow = U.unitRowForItem(rows, rows[e], unit);
+                            if (!endRow) return;
+                            const endIdx = rows.indexOf(endRow);
+                            U.setDerivedPlan(endRow, k => {
+                                let s = null;
+                                for (let i = b; i < endIdx; i++) if (rows[i].unit === unit) s = add(s, P(rows[i], k));
+                                return s;
+                            });
+                        });
+
+                        // Beginning Actual = Plan (BJ=BI), Plan itself stays user-entered.
+                        ['Pcs', 'Baht'].forEach(unit => {
+                            const beginRow = U.unitRowForItem(rows, rows[b], unit);
+                            if (!beginRow) return;
+                            cols.forEach(col => {
+                                if (!beginRow.values[col]) beginRow.values[col] = [null, null, null];
+                                beginRow.values[col][1] = beginRow.values[col][0];
+                            });
+                        });
+                    }
+                },
+
+                deriveAll(secs) {
+                    if (!secs.length) return;
+                    SalePdPlan.util.deriveSection1(secs[0]);
+                    SalePdPlan.util.deriveSection2(secs);
+                    SalePdPlan.util.deriveSection3(secs);
+                    // Sections 4-6 read Sections 1-3's derived totals, so they must run after them.
+                    SalePdPlan.util.deriveSection4(secs);
+                    SalePdPlan.util.deriveSection5(secs);
+                    SalePdPlan.util.deriveSection6(secs);
                 }
             },
 
             // ── rendering ───────────────────────────────────────────────────
             render: {
+                // One <select> + remove-button pair for the item-name editor's unit picker.
+                // Only Unit is user-editable — Kind/Color/Indent/R ride along unchanged in
+                // hidden data-attributes so saving never downgrades a migrated row's worksheet
+                // role (e.g. a "total"/"metric" kind or a pinned R) back to plain-data defaults.
+                // A freshly added row (rowConfig == null) carries no data-* overrides, so the
+                // server falls back to BudgetItemRowConfig's own defaults for it.
+                itemUnitRow(rowConfig) {
+                    const U = SalePdPlan.util;
+                    const selectedUnit = rowConfig?.unit || '';
+                    const options = PDP_UNIT_OPTIONS.map(u =>
+                        `<option value="${U.esc(u)}" ${u === selectedUnit ? 'selected' : ''}>${U.esc(u)}</option>`
+                    ).join('');
+                    const kindAttr = rowConfig?.kind != null ? ` data-kind="${U.esc(rowConfig.kind)}"` : '';
+                    const colorAttr = rowConfig?.color != null ? ` data-color="${U.esc(rowConfig.color)}"` : '';
+                    const indentAttr = rowConfig?.indent != null ? ` data-indent="${U.esc(rowConfig.indent)}"` : '';
+                    const rAttr = rowConfig?.r != null ? ` data-r="${U.esc(rowConfig.r)}"` : '';
+                    return `
+                        <span class="pdp-item-unit-row"${kindAttr}${colorAttr}${indentAttr}${rAttr}>
+                            <select class="pdp-item-unit-select">
+                                <option value=""${selectedUnit ? '' : ' selected'}>–</option>
+                                ${options}
+                            </select>
+                            <button type="button" class="pdp-item-unit-remove" title="Remove"><i class="bi bi-x"></i></button>
+                        </span>`;
+                },
+
                 tabs() {
                     const el = document.getElementById('pdpTabs');
                     const weeks = SalePdPlan.state.data?.weeks || [];
@@ -730,16 +1849,38 @@
                     const el = document.getElementById('pdpSections');
                     const secs = SalePdPlan.state.data?.sections || [];
                     if (!secs.length) { el.innerHTML = '<div class="pdp-msg">ไม่พบข้อมูล</div>'; return; }
+                    // Cross-row/cross-section derived cells (Section 1's Total/Price-Pcs,
+                    // Section 2's Cost/Pcs and its two %-rows) — recomputed once, up front, so
+                    // every section's table below reads already-derived values.
+                    SalePdPlan.util.deriveAll(secs);
                     el.innerHTML = secs.map((sec, index) => {
                         const isOpen = SalePdPlan.state.open[sec.id];
                         const num = index + 1;
+                        const canEditRevise = !SalePdPlan.state.isEditPlan && !SalePdPlan.state.isEditRevise && SalePdPlan.state.tab !== 'cmp';
+                        // The scoped per-section Edit Revise (this button) swaps for its own
+                        // Save/Cancel pair right here, instead of relying on the shared toolbar
+                        // pair at the top of the page — only for the one section being edited.
+                        const isEditingThisSection = SalePdPlan.state.isEditRevise && SalePdPlan.state.editReviseSectionId === sec.id;
                         return `
                             <div class="pdp-sec ${isOpen ? 'is-open' : ''}" data-sec="${SalePdPlan.util.esc(sec.id)}">
-                                <button type="button" class="pdp-sec-head" onclick="pdpToggle('${SalePdPlan.util.esc(sec.id)}')">
-                                    <span class="pdp-sec-num">${SalePdPlan.util.esc(num)}</span>
-                                    <span class="pdp-sec-title">${SalePdPlan.util.esc(sec.title)}</span>
-                                    <span class="pdp-sec-chev">▼</span>
-                                </button>
+                                <div class="pdp-sec-head">
+                                    <button type="button" class="pdp-sec-toggle" onclick="pdpToggle('${SalePdPlan.util.esc(sec.id)}')">
+                                        <span class="pdp-sec-num">${SalePdPlan.util.esc(num)}</span>
+                                        <span class="pdp-sec-title">${SalePdPlan.util.esc(sec.title)}</span>
+                                    </button>
+                                    <button type="button" class="btn-set-weeks pdp-sec-edit-revise" ${canEditRevise ? '' : 'style="display:none"'} onclick="SalePdPlan.actions.toggleEditRevise('${SalePdPlan.util.esc(sec.id)}')">
+                                        <i class="bi bi-arrow-repeat me-1"></i>Edit Revise
+                                    </button>
+                                    <button type="button" class="btn-set-weeks btn-category-save pdp-sec-edit-revise pdp-sec-save-revise" ${isEditingThisSection ? '' : 'style="display:none"'} onclick="SalePdPlan.actions.saveEditRevise()">
+                                        <i class="bi bi-check-lg me-1"></i>Save Revise
+                                    </button>
+                                    <button type="button" class="btn-set-weeks btn-category-cancel pdp-sec-edit-revise" ${isEditingThisSection ? '' : 'style="display:none"'} onclick="SalePdPlan.actions.cancelEditRevise()">
+                                        Cancel
+                                    </button>
+                                    <button type="button" class="pdp-sec-chevron-toggle" onclick="pdpToggle('${SalePdPlan.util.esc(sec.id)}')" aria-label="Toggle ${SalePdPlan.util.esc(sec.title)}">
+                                        <span class="pdp-sec-chev">▼</span>
+                                    </button>
+                                </div>
                                 <div class="pdp-sec-body">${SalePdPlan.render.table(sec)}</div>
                             </div>`;
                     }).join('');
@@ -796,18 +1937,38 @@
                                         </label>
 
                                         <div class="pdp-item-list"  data-category-id="${Number(category.categoryId)}">
-                                            ${(category.items || []).length ? (category.items || []).map((item, itemIndex) => `
+                                            ${(category.items || []).length ? (() => {
+                                                const catItems = category.items || [];
+                                                // Items can legitimately share a display name (e.g. several
+                                                // "Total" rows on the sheet) — tag duplicates with the sheet
+                                                // row they anchor so Active/Inactive toggles are unambiguous.
+                                                const nameCounts = {};
+                                                catItems.forEach(it => { nameCounts[it.itemName] = (nameCounts[it.itemName] || 0) + 1; });
+                                                return catItems.map((item, itemIndex) => {
+                                                    const displayName = (nameCounts[item.itemName] > 1 && item.anchorR != null)
+                                                        ? `${item.itemName} — R${item.anchorR}`
+                                                        : item.itemName;
+                                                    // Mirrors the worksheet's own NG-row treatment (rowTint/labelColor: color === 'ng'
+                                                    // → red) — any item carrying that flag on one of its rows stands out here too,
+                                                    // automatically, so nobody has to hand-format a name to get the same signal.
+                                                    const isNg = (item.rows || []).some(r => r.color === 'ng');
+                                                    return `
                                                 <div class="pdp-item-row ${item.isActive ? '' : 'is-inactive'}" data-item-id="${Number(item.itemId)}">
                                                     <span class="pdp-item-drag" title="Drag to reorder item"> <i class="bi bi-grip-vertical"></i></span>
                                                     <span class="pdp-item-order">${itemIndex + 1}</span>
-                                                    <div class="pdp-item-name">${SalePdPlan.util.esc(item.itemName)}</div>
+                                                    <div class="pdp-item-name-wrap" data-item-id="${Number(item.itemId)}" data-item-name="${SalePdPlan.util.esc(item.itemName)}" data-rows="${SalePdPlan.util.esc(JSON.stringify(item.rows || []))}">
+                                                        <div class="pdp-item-name${isNg ? ' pdp-item-name-ng' : ''}">${SalePdPlan.util.richText(displayName)}</div>
+                                                        <button type="button" class="pdp-item-name-delete" title="Delete item"><i class="bi bi-trash"></i></button>
+                                                        <button type="button" class="pdp-item-name-edit" title="Edit name"><i class="bi bi-pencil"></i></button>
+                                                    </div>
 
                                                     <label class="pdp-item-status">
                                                         <input type="checkbox" class="pdp-item-active" ${item.isActive ? 'checked' : ''}>
                                                         <span class="pdp-item-status-text"> ${item.isActive ? 'Active' : 'Inactive'} </span>
                                                     </label>
-                                                </div>
-                                            `).join('')
+                                                </div>`;
+                                                }).join('');
+                                            })()
                                             : '<div class="pdp-item-empty">No items in this category.</div>'}
                                         </div>
                                     </div>
@@ -843,6 +2004,22 @@
                             });
                         });
 
+                    host.querySelectorAll('.pdp-item-name-edit')
+                        .forEach(button => {
+                            button.addEventListener('click', () => {
+                                const wrap = button.closest('.pdp-item-name-wrap');
+                                if (wrap) SalePdPlan.actions.enterItemNameEditMode(wrap);
+                            });
+                        });
+
+                    host.querySelectorAll('.pdp-item-name-delete')
+                        .forEach(button => {
+                            button.addEventListener('click', () => {
+                                const wrap = button.closest('.pdp-item-name-wrap');
+                                if (wrap) SalePdPlan.actions.deleteItem(Number(wrap.dataset.itemId), wrap.dataset.itemName || '');
+                            });
+                        });
+
                     host.querySelectorAll('.pdp-category-add-item')
                         .forEach(button => {button.addEventListener('click', () => {const categoryId = 
                             Number(button.dataset.categoryId); 
@@ -854,12 +2031,14 @@
 
                 // shared column widths — every section's table uses this same colgroup
                 // so widths stay pixel-identical regardless of that section's content
-                colgroup() {
+                // includeBeforeRevised=false drops the 3 "Before Revised" <col>s — used on
+                // Week 1-4, where that group isn't rendered at all (see render.table).
+                colgroup(includeBeforeRevised = true) {
                     return `
                         <colgroup>
-                            <col style="width:230px">
+                            <col style="width:260px">
                             <col style="width:150px">
-                            <col style="width:100px"><col style="width:100px"><col style="width:100px">
+                            ${includeBeforeRevised ? '<col style="width:100px"><col style="width:100px"><col style="width:100px">' : ''}
                             <col style="width:100px"><col style="width:100px"><col style="width:100px">
                             <col style="width:230px">
                         </colgroup>`;
@@ -887,47 +2066,150 @@
                         </thead>`;
                 },
 
+                // Week 1-4 header — "Before Revised" (PlanOrg/Diff/DiffPct) is a month-level
+                // baseline that doesn't vary by week, so it's only shown once, on Month Total.
+                theadWeek() {
+                    return `
+                        <thead>
+                            <tr>
+                                <th rowspan="2" class="pdp-desc">Description</th>
+                                <th rowspan="2" class="pdp-unit">Unit</th>
+                                <th colspan="3" class="grp grp-period">${SalePdPlan.util.esc(SalePdPlan.util.periodLabel())}</th>
+                                <th class="grp grp-comment">Comment</th>
+                            </tr>
+                            <tr>
+                                <th class="num brd">Plan</th>
+                                <th class="num th-actual">Actual</th>
+                                <th class="num">% Per Plan</th>
+                                <th class="pdp-table" aria-hidden="true"></th>
+                            </tr>
+                        </thead>`;
+                },
+
                 table(sec) {
+                    const tab = SalePdPlan.state.tab;
+                    const isCompare = tab === 'cmp';
+                    const showBeforeRevised = !isCompare && tab === 'm';
+                    const colCount = (isCompare || showBeforeRevised) ? 9 : 6;
                     const rows = sec.rows.map(r => {
-                        if (r.kind === 'sub') return SalePdPlan.render.subRow(r);
-                        if (r.kind === 'spacer') return SalePdPlan.render.spacerRow(r);
-                        return SalePdPlan.render.dataRow(r);
+                        if (r.kind === 'sub') return SalePdPlan.render.subRow(r, colCount);
+                        if (r.kind === 'spacer') return SalePdPlan.render.spacerRow(r, colCount);
+                        return isCompare ? SalePdPlan.render.compareRow(r) : SalePdPlan.render.dataRow(r, showBeforeRevised, sec.id);
                     }).join('');
-                    return `<table class="pdp-table">${SalePdPlan.render.colgroup()}${SalePdPlan.render.thead()}<tbody>${rows}</tbody></table>`;
+                    const head = isCompare ? SalePdPlan.render.theadCompare() : (showBeforeRevised ? SalePdPlan.render.thead() : SalePdPlan.render.theadWeek());
+                    return `<table class="pdp-table">${SalePdPlan.render.colgroup(isCompare || showBeforeRevised)}${head}<tbody>${rows}</tbody></table>`;
                 },
 
-                subRow(row) {
-                    return `<tr class="k-sub"><td colspan="9">${SalePdPlan.util.esc(row.label)}</td></tr>`;
+                // "This Month vs Last Month" (tab 'cmp') — a read-only report, not an editing
+                // surface, so both column groups share the same Plan/Actual/%PerPlan shape
+                // (unlike the normal Before-Revised/period layout's Plan/Diff/% + Plan/Actual/%).
+                theadCompare() {
+                    const U = SalePdPlan.util;
+                    const thisLabel = (SalePdPlan.state.data?.weeks || []).find(w => w.key === 'm')?.range || 'This Month';
+                    const lastLabel = SalePdPlan.state.data?.lastMonthLabel || 'Last Month';
+                    return `
+                        <thead>
+                            <tr>
+                                <th rowspan="2" class="pdp-desc">Description</th>
+                                <th rowspan="2" class="pdp-unit">Unit</th>
+                                <th colspan="3" class="grp grp-before">Last Month · ${U.esc(lastLabel)}</th>
+                                <th colspan="3" class="grp grp-period">This Month · ${U.esc(thisLabel)}</th>
+                                <th class="grp grp-comment">Comment</th>
+                            </tr>
+                            <tr>
+                                <th class="num brd">Plan</th>
+                                <th class="num th-actual">Actual</th>
+                                <th class="num">% Per Plan</th>
+                                <th class="num brd">Plan</th>
+                                <th class="num th-actual">Actual</th>
+                                <th class="num">% Per Plan</th>
+                                <th class="pdp-table" aria-hidden="true"></th>
+                            </tr>
+                        </thead>`;
                 },
 
-                spacerRow(row) {
-                    return `<tr class="k-spacer"><td colspan="9"></td></tr>`;
+                compareRow(row) {
+                    const U = SalePdPlan.util;
+                    const muted = !row.label;
+                    const labelTxt = row.label;
+                    const pad = 10 + (row.indent + (muted ? 1 : 0)) * 24;
+                    const labelColor = muted ? '#93a1b0' : (row.color === 'ng' ? '#c0392b' : '#1f2d3d');
+                    let cls = row.kind === 'total' ? 'k-total' : (row.kind === 'metric' ? 'k-metric' : '');
+                    if (row.blueTotal) cls += ' k-bluetotal';
+
+                    const triad = (per) => {
+                        const plan = per[0], actual = per[1];
+                        let pct = per[2];
+                        if (!row.pctOfSale && plan && actual != null) pct = actual / plan;
+                        const actualCls = actual != null ? 'pdp-actual' : 'pdp-actual empty';
+                        return `
+                            <td class="num brd">${plan != null ? U.fmt(plan, row.unit) : '–'}</td>
+                            <td class="num"><span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span></td>
+                            <td class="num pdp-pct">${(plan != null || actual != null) ? U.fmtPct(pct) : '–'}</td>`;
+                    };
+
+                    return `
+                        <tr class="${cls}" data-r="${row.r}">
+                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}">${U.richText(labelTxt)}</td>
+                            <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
+                            ${triad(row.values.lastM || [null, null, null])}
+                            ${triad(row.values.m || [null, null, null])}
+                            <td class="pdp-cmt">${SalePdPlan.render.comment(row)}</td>
+                        </tr>`;
                 },
 
-                dataRow(row) {
+                subRow(row, colCount = 9) {
+                    return `<tr class="k-sub"><td colspan="${colCount}">${SalePdPlan.util.esc(row.label)}</td></tr>`;
+                },
+
+                spacerRow(row, colCount = 9) {
+                    return `<tr class="k-spacer"><td colspan="${colCount}"></td></tr>`;
+                },
+
+                // showBeforeRevised is false on Week 1-4 — that group's baseline (PlanOrg/Diff/
+                // DiffPct) is month-level and identical across weeks, so it's only rendered once,
+                // on Month Total (see render.table).
+                dataRow(row, showBeforeRevised, sectionId) {
                     const U = SalePdPlan.util;
                     const tint = U.rowTint(row);
                     const editable = U.editable(row);
                     const per = U.period(row);
+                    // Month Total's Plan is always computed (SUM of the four weeks), never
+                    // entered directly — so it renders read-only regardless of row.kind/unit.
+                    const planEditable = editable && SalePdPlan.state.tab !== 'm';
+                    // Cells only turn into inputs while their matching edit mode is active
+                    // ("Edit Plan" → Before Revised, "Edit Revise" → current-period Plan) —
+                    // otherwise every row (including ones with no plan saved yet) stays read-only.
+                    const orgEditing  = showBeforeRevised && SalePdPlan.state.isEditPlan && editable;
+                    const reviseScopeMatches = SalePdPlan.state.editReviseSectionId == null || SalePdPlan.state.editReviseSectionId === sectionId;
+                    const planEditing = SalePdPlan.state.isEditRevise && reviseScopeMatches && planEditable;
                     const muted = !row.label;
                     const labelTxt = row.label; // muted sub-rows (Baht, Price/Pcs) show blank Description; unit stays in Unit column
-                    const pad = 10 + (row.indent + (muted ? 1 : 0)) * 14;
+                    const pad = 10 + (row.indent + (muted ? 1 : 0)) * 24;
                     const labelColor = muted ? '#93a1b0' : (row.color === 'ng' ? '#c0392b' : '#1f2d3d');
-                    const cls = row.kind === 'total' ? 'k-total' : (row.kind === 'metric' ? 'k-metric' : '');
+                    let cls = row.kind === 'total' ? 'k-total' : (row.kind === 'metric' ? 'k-metric' : '');
+                    if (row.blueTotal) cls += ' k-bluetotal';
 
                     // Before-Revised group
-                    const orgCell = (editable && row.values.planOrg != null)
-                        ? SalePdPlan.render.input(row, 'o', tint)
-                        : U.fmt(row.values.planOrg, row.unit);
-                    const diff   = row.values.diff;
-                    const diffPct= row.values.diffPct;
+                    let beforeRevisedCells = '';
+                    if (showBeforeRevised) {
+                        const orgCell = orgEditing
+                            ? SalePdPlan.render.input(row, 'o', tint)
+                            : U.fmt(row.values.planOrg, row.unit);
+                        const diff    = row.values.diff;
+                        const diffPct = row.values.diffPct;
+                        beforeRevisedCells = `
+                            <td class="num brd" data-field="o" style="color:${tint}">${orgCell}</td>
+                            <td class="num" style="color:${(diff != null && diff < 0) ? '#c0392b' : '#5f7183'}">${diff != null ? U.fmtInt(diff) : '–'}</td>
+                            <td class="num" style="color:${(diffPct != null && diffPct < 0) ? '#c0392b' : '#5f7183'}">${U.fmtPct(diffPct)}</td>`;
+                    }
 
                     // Active period
-                    const planNum = (editable && per[0] != null) ? U.planVal(row, 'p').num : per[0];
+                    const planNum = planEditing ? U.planVal(row, 'p').num : per[0];
                     const actual  = per[1];
                     let pct = per[2];
-                    if (planNum && actual != null) pct = actual / planNum;
-                    const planCell = (editable && per[0] != null)
+                    if (!row.pctOfSale && planNum && actual != null) pct = actual / planNum;
+                    const planCell = planEditing
                         ? SalePdPlan.render.input(row, 'p', tint)
                         : (per[0] != null ? U.fmt(per[0], row.unit) : '–');
 
@@ -939,12 +2221,10 @@
 
                     return `
                         <tr class="${cls}" data-r="${row.r}">
-                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}">${U.esc(labelTxt)}</td>
+                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}">${U.richText(labelTxt)}</td>
                             <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
-                            <td class="num brd" style="color:${tint}">${orgCell}</td>
-                            <td class="num" style="color:${(diff != null && diff < 0) ? '#c0392b' : '#5f7183'}">${diff != null ? U.fmtInt(diff) : '–'}</td>
-                            <td class="num" style="color:${(diffPct != null && diffPct < 0) ? '#c0392b' : '#5f7183'}">${U.fmtPct(diffPct)}</td>
-                            <td class="num brd" style="color:${tint}">${planCell}</td>
+                            ${beforeRevisedCells}
+                            <td class="num brd" data-field="p" style="color:${tint}">${planCell}</td>
                             <td class="num"><span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span></td>
                             <td class="num pdp-pct" style="color:${pctColor}; font-weight:700">${(per[0] != null || per[1] != null) ? U.fmtPct(pct) : '–'}</td>
                             <td class="pdp-cmt">${SalePdPlan.render.comment(row)}</td>
@@ -962,7 +2242,7 @@
 
                 input(row, field, tint) {
                     const pv = SalePdPlan.util.planVal(row, field);
-                    return `<input class="pdp-in" type="text" value="${SalePdPlan.util.esc(pv.display)}"
+                    return `<input class="pdp-in" type="text" inputmode="decimal" autocomplete="off" value="${SalePdPlan.util.esc(pv.display)}"
                                    style="color:${tint}" data-r="${row.r}" data-field="${field}" data-key="${SalePdPlan.util.esc(pv.key)}">`;
                 },
 
@@ -978,27 +2258,34 @@
                     });
                 },
 
-                weekStrip(cfgs) {
-                    const strip = document.getElementById('pdpWeekStrip');
-                    if (!strip) return;
-
-                    if (!cfgs.some(c => c.label)) {
-                        strip.innerHTML = `<span class="wk-chip wk-chip-empty">Weeks not configured</span>`;
-                        return;
-                    }
-
-                    strip.innerHTML = cfgs.map(c => c.label
-                        ? `<span class="wk-chip"><span class="wk-chip-no">Wk${c.weekNo}</span>${SalePdPlan.util.esc(c.label)} · ${c.days}d</span>`
-                        : `<span class="wk-chip wk-chip-empty"><span class="wk-chip-no">Wk${c.weekNo}</span>—</span>`
-                    ).join('');
-                },
-
                 toggleAllButton(isOpen) {
                     const icon = document.getElementById('pdpToggleAllIcon');
                     const text = document.getElementById('pdpToggleAllText');
                     if (!icon || !text) return;
                     icon.className = isOpen ? 'bi bi-arrows-collapse' : 'bi bi-arrows-expand';
                     text.textContent = isOpen ? 'Collapse All' : 'Expand All';
+                },
+
+                // Edit Plan / Edit Revise triggers are mutually exclusive — entering one hides
+                // both triggers and shows only that mode's Save/Cancel pair.
+                editButtons() {
+                    const s = SalePdPlan.state;
+                    // "vs Last Month" is a read-only comparison report — nothing on it is
+                    // editable, so the Edit Plan/Revise triggers hide entirely on that tab.
+                    const showTriggers = !s.isEditPlan && !s.isEditRevise && s.tab !== 'cmp';
+                    const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
+                    // "Before Revised" only renders on Month Total, so its Edit Plan trigger is
+                    // scoped to that tab too — Week 1-4 has no such column to edit.
+                    set('pdpEditPlan',      showTriggers && s.tab === 'm');
+                    set('pdpEditRevise',    showTriggers);
+                    set('pdpSavePlanBtn',   s.isEditPlan);
+                    set('pdpCancelPlan',    s.isEditPlan);
+                    // Only the top-bar Save/Cancel Revise pair for the *global* "Edit Revise"
+                    // trigger (editReviseSectionId == null, editing every section at once) —
+                    // a scoped per-section edit shows its own pair inline instead (render.sections).
+                    const isGlobalRevise = s.isEditRevise && s.editReviseSectionId == null;
+                    set('pdpSaveReviseBtn', isGlobalRevise);
+                    set('pdpCancelRevise',  isGlobalRevise);
                 }
             },
 
@@ -1015,17 +2302,20 @@
                         const data = await res.json();
                         SalePdPlan.state.data  = data;
                         SalePdPlan.state.edits = {};
+                        SalePdPlan.state.isEditPlan   = false;
+                        SalePdPlan.state.isEditRevise = false;
+                        SalePdPlan.state.editReviseSectionId = null;
                         // Comments are UI-only, so a fresh period starts with a clean slate.
                         SalePdPlan.state.comments = {};
                         // default: all sections expanded (matches prototype)
                         SalePdPlan.state.open = {};
                         (data.sections || []).forEach(s => { SalePdPlan.state.open[s.id] = true; });
                         SalePdPlan.render.toggleAllButton(true);
+                        SalePdPlan.render.editButtons();
                         if (data.actualsSyncedAt) {
                             document.getElementById('pdpSyncText').textContent =
                                 `Actuals synced from Odoo · ${data.actualsSyncedAt}`;
                         }
-                        SalePdPlan.render.weekStrip(data.weekConfigs || []);
                         SalePdPlan.render.tabs();
                         SalePdPlan.render.kpis();
                         SalePdPlan.render.sections();
@@ -1037,9 +2327,23 @@
                 setTab(key) {
                     if (SalePdPlan.state.tab === key) return;
                     SalePdPlan.state.tab = key;
+                    if (key === 'cmp') {
+                        // Nothing renders as an <input> on the comparison tab — drop any
+                        // in-progress edit mode so its Save/Cancel pair doesn't linger.
+                        SalePdPlan.state.isEditPlan   = false;
+                        SalePdPlan.state.isEditRevise = false;
+                        SalePdPlan.state.editReviseSectionId = null;
+                        SalePdPlan.state.edits = {};
+                    } else if (key !== 'm' && SalePdPlan.state.isEditPlan) {
+                        // "Before Revised" only exists on Month Total — leaving it while editing
+                        // that column drops plan-edit mode so its Save/Cancel pair doesn't linger.
+                        SalePdPlan.state.isEditPlan = false;
+                        SalePdPlan.state.edits = {};
+                    }
                     // rebuild period-dependent UI; edits are keyed by tab so they persist
                     SalePdPlan.render.tabs();
                     SalePdPlan.render.kpis();
+                    SalePdPlan.render.editButtons();
                     SalePdPlan.render.sections();
                 },
 
@@ -1058,11 +2362,31 @@
                 },
 
                 onEdit(inp) {
-                    SalePdPlan.state.edits[inp.dataset.key] = inp.value;
+                    // Strip anything that isn't part of a number before it ever reaches
+                    // state.edits — covers typing, IME composition, and paste alike, since all
+                    // of them fire the same 'input' event.
+                    const cleaned = SalePdPlan.util.sanitizeNumInput(inp.value);
+                    if (cleaned !== inp.value) {
+                        const tail = inp.value.length - (inp.selectionStart ?? inp.value.length);
+                        inp.value = cleaned;
+                        const pos = Math.max(0, cleaned.length - tail);
+                        if (document.activeElement === inp) inp.setSelectionRange(pos, pos);
+                    }
+
+                    const byR = SalePdPlan.util.byR();
+                    const row = byR[Number(inp.dataset.r)];
+                    // Skip cells the user touched but left at their original value (e.g. typed
+                    // then backspaced back to the same number) — keeps state.edits, and so the
+                    // save payload, limited to cells that actually changed, avoiding a no-op
+                    // DB write/row for them.
+                    const base = row ? (inp.dataset.field === 'o' ? (row.values.planOrg ?? null) : SalePdPlan.util.period(row)[0]) : null;
+                    if (SalePdPlan.util.parseNum(inp.value) === base) {
+                        delete SalePdPlan.state.edits[inp.dataset.key];
+                    } else {
+                        SalePdPlan.state.edits[inp.dataset.key] = inp.value;
+                    }
                     // live-recompute the row's % Plan cell (plan-field edits only)
                     if (inp.dataset.field === 'p') {
-                        const byR = SalePdPlan.util.byR();
-                        const row = byR[Number(inp.dataset.r)];
                         const tr  = inp.closest('tr');
                         if (row && tr) {
                             const per = SalePdPlan.util.period(row);
@@ -1071,7 +2395,7 @@
                             const pctCell = tr.querySelector('.pdp-pct');
                             if (pctCell) {
                                 let pct = per[2];
-                                if (planNum && actual != null) pct = actual / planNum;
+                                if (!row.pctOfSale && planNum && actual != null) pct = actual / planNum;
                                 pctCell.textContent = (per[0] != null || per[1] != null) ? SalePdPlan.util.fmtPct(pct) : '–';
                                 let color = '#8593a3';
                                 if (pct != null && !SalePdPlan.util.isPct(row.unit) && !SalePdPlan.util.isPrice(row.unit) && per[0] != null) {
@@ -1081,8 +2405,459 @@
                             }
                         }
                     }
+                    // Section 1's Total/Price-Pcs, Section 2's Cost/Pcs + %-rows, and Section 3's
+                    // Total used/NG FM/%NG are derived from the component rows' Plan — preview
+                    // them live while typing too, not just after the next full render (tab
+                    // switch/Save/Cancel already re-derive via util.deriveAll).
+                    SalePdPlan.actions.refreshSection1Live();
+                    SalePdPlan.actions.refreshSection2Live();
+                    SalePdPlan.actions.refreshSection3Live();
+                    SalePdPlan.actions.refreshSection4Live();
                     // plan edits shift KPI attainment badges
                     SalePdPlan.render.kpis();
+                },
+
+                // See onEdit() above — patches displayed text only, never row.values, so it can
+                // never drift from the next full re-render's real (util.deriveSection1) numbers.
+                refreshSection1Live() {
+                    const field = SalePdPlan.state.isEditPlan ? 'o' : (SalePdPlan.state.isEditRevise ? 'p' : null);
+                    if (!field) return;
+                    const sec = (SalePdPlan.state.data?.sections || [])[0];
+                    if (!sec) return;
+
+                    const U = SalePdPlan.util;
+                    const triplets = U.section1Triplets(sec.rows);
+                    if (triplets.length < 2 || triplets[triplets.length - 1][0].kind !== 'total') return;
+
+                    const liveVal = row => U.planVal(row, field).num;
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const setCell = (row, val) => {
+                        const cell = document.querySelector(`tr[data-r="${row.r}"] td[data-field="${field}"]`);
+                        if (cell) cell.textContent = U.fmt(val, row.unit);
+                    };
+
+                    const components = triplets.slice(0, -1);
+                    const [totalPcs, totalBaht, totalPrice] = triplets[triplets.length - 1];
+                    const pcsSum  = components.reduce((acc, [p]) => add(acc, liveVal(p)), null);
+                    const bahtSum = components.reduce((acc, [, b]) => add(acc, liveVal(b)), null);
+
+                    setCell(totalPcs, pcsSum);
+                    setCell(totalBaht, bahtSum);
+                    setCell(totalPrice, pcsSum ? bahtSum / pcsSum : null);
+
+                    components.forEach(([pcsRow, bahtRow, priceRow]) => {
+                        const p = liveVal(pcsRow), b = liveVal(bahtRow);
+                        setCell(priceRow, p ? b / p : null);
+                    });
+                },
+
+                // Section 2's Cost/Pcs (÷ its own Pcs/Baht) and both %-rows (÷ Section 1's
+                // "-Trading part") — same live-preview approach as refreshSection1Live above,
+                // and depends on it for Trading part's own live Pcs/Baht.
+                refreshSection2Live() {
+                    const field = SalePdPlan.state.isEditPlan ? 'o' : (SalePdPlan.state.isEditRevise ? 'p' : null);
+                    if (!field) return;
+                    const secs = SalePdPlan.state.data?.sections || [];
+                    if (secs.length < 2) return;
+
+                    const U = SalePdPlan.util;
+                    const allRows = secs.flatMap(s => s.rows.filter(r => r.kind !== 'spacer' && r.kind !== 'sub'));
+                    const pctPurIdx = allRows.findIndex(r => r.unit === '% Pur TD/Sale TD');
+                    if (pctPurIdx < 2) return;
+                    const pctPurRow  = allRows[pctPurIdx];
+                    const pctCostRow = allRows[pctPurIdx - 1];
+                    const costRow    = allRows[pctPurIdx - 2];
+                    if (pctCostRow.unit !== '% Cost per unit/Price (TD)' || costRow.unit !== 'Cost/Pcs') return;
+
+                    const costIdx = pctPurIdx - 2;
+                    let bahtRow = null;
+                    for (let i = costIdx - 1; i >= 0 && !bahtRow; i--) {
+                        if (allRows[i].unit === 'Baht' && !allRows[i].label) bahtRow = allRows[i];
+                    }
+                    const bahtIdx = bahtRow ? allRows.indexOf(bahtRow) : -1;
+                    const pcsRow = bahtIdx > 0 && allRows[bahtIdx - 1].unit === 'Pcs' ? allRows[bahtIdx - 1] : null;
+                    if (!bahtRow || !pcsRow) return;
+
+                    const trading = U.section1Triplets(secs[0].rows)[0];
+                    if (!trading) return;
+                    const [tradingPcs, tradingBaht] = trading;
+
+                    const liveVal = row => U.planVal(row, field).num;
+                    const div = (a, b) => (b ? a / b : null);
+                    const setCell = (row, val) => {
+                        const cell = document.querySelector(`tr[data-r="${row.r}"] td[data-field="${field}"]`);
+                        if (cell) cell.textContent = U.fmt(val, row.unit);
+                    };
+
+                    const pcs = liveVal(pcsRow), baht = liveVal(bahtRow);
+                    const cost = div(baht, pcs);
+                    setCell(costRow, cost);
+
+                    const tPcs = liveVal(tradingPcs), tBaht = liveVal(tradingBaht);
+                    const tPrice = div(tBaht, tPcs);
+                    setCell(pctCostRow, div(cost, tPrice));
+                    setCell(pctPurRow, div(pcs, tPcs));
+                },
+
+                // Section 4's Inventory WIP/FG block: Total Inventory, Ending Inventory, its %,
+                // Stock Count and the three WIP/FG sub-totals are all computed from the editable
+                // inputs above them (Stock Beginning / Adj.Stock / Stock Diff / the WIP & FG detail
+                // lines). Mirrors util.deriveSection4's Inventory chain but reads live edit values
+                // and only patches on-screen text — matching refreshSection1-3Live. Rows resolved
+                // exactly like deriveSection4 so a null lookup there stays a no-op here too.
+                refreshSection4Live() {
+                    const field = SalePdPlan.state.isEditPlan ? 'o' : (SalePdPlan.state.isEditRevise ? 'p' : null);
+                    if (!field) return;
+                    const secs = SalePdPlan.state.data?.sections || [];
+                    if (!secs.length) return;
+
+                    const U = SalePdPlan.util;
+                    const matSec = secs.find(s => s.rows.some(r => ['ending materials', 'stock beginning (erp)'].includes(U.rowKey(r.label))));
+                    if (!matSec) return;
+                    const mat = matSec.rows.filter(r => r.kind !== 'spacer');
+
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const div = (a, b) => (b ? a / b : null);
+                    const liveVal = row => row ? U.planVal(row, field).num : null;
+                    const setCell = (row, val) => {
+                        if (!row) return;
+                        const cell = document.querySelector(`tr[data-r="${row.r}"] td[data-field="${field}"]`);
+                        if (cell) cell.textContent = (val != null ? U.fmt(val, row.unit) : '–');
+                    };
+
+                    const invRow = lbl => U.unitRowForItem(mat, U.byKeyIn(mat, [lbl]), 'Pcs');
+                    const stockBeginRow = invRow('stock beginning (erp)');
+                    const addPurchaseFgRow = invRow('add : purchase fg');
+                    const addPdOutputRow = invRow('add : pd output');
+                    const totalInvRow = invRow('total inventory for sale');
+                    const lessSaleRow = invRow('less : sale in month');
+                    const adjStockRow = U.byKeyIn(mat, ['less : adj.stock']);
+                    const endingInvRow = invRow('ending inventory (erp)');
+                    const pctEndingRow = U.byKeyIn(mat, ['% ending inventory /sale plan (qty)']);
+                    const stockCountRow = invRow('stock count');
+                    const stockDiffRow = invRow('stock diff');
+                    const totalWipRow = invRow('total wip');
+                    const totalFgRow = invRow('total fg');
+                    const totalWipFgRow = invRow('total wip & fg');
+                    const detailHeader = U.byKeyIn(mat, ['detail stock ending (stock count)']);
+
+                    // Sale total Pcs for the % row — from Section 1's grand total (read live too, in
+                    // case Section 1 is being edited in the same pass).
+                    const s1 = U.section1Triplets(secs[0]?.rows || []);
+                    const saleTotalPcsRow = s1.length ? s1[s1.length - 1][0] : null;
+                    const saleTotalPcs = liveVal(saleTotalPcsRow);
+
+                    const totalInv = add(add(liveVal(stockBeginRow), liveVal(addPurchaseFgRow)), liveVal(addPdOutputRow));
+                    setCell(totalInvRow, totalInv);
+                    const endingRaw = add(add(totalInv, liveVal(lessSaleRow)), liveVal(adjStockRow));
+                    const endingInv = endingRaw == null ? null : Math.round(endingRaw);
+                    setCell(endingInvRow, endingInv);
+                    setCell(pctEndingRow, div(endingInv, saleTotalPcs));
+                    setCell(stockCountRow, add(endingInv, liveVal(stockDiffRow)));
+
+                    const sumPcsBetween = (startRow, endRow) => {
+                        if (!startRow || !endRow) return null;
+                        const lo = mat.indexOf(startRow), hi = mat.indexOf(endRow);
+                        if (lo < 0 || hi < 0) return null;
+                        let s = null;
+                        for (let i = lo + 1; i < hi; i++) if (mat[i].unit === 'Pcs') s = add(s, liveVal(mat[i]));
+                        return s;
+                    };
+                    const totalWip = sumPcsBetween(detailHeader, totalWipRow);
+                    const totalFg = sumPcsBetween(totalWipRow, totalFgRow);
+                    setCell(totalWipRow, totalWip);
+                    setCell(totalFgRow, totalFg);
+                    setCell(totalWipFgRow, add(totalWip, totalFg));
+                },
+
+                // Shared by every "3.x PD-Plan" NG-rate sub-block — see util.applyNgRate for the
+                // formula; this only patches the on-screen text, matching refreshSection1Live.
+                liveApplyNgRate(allRows, field, baseRow, ngLabel, rate) {
+                    if (!baseRow || baseRow.unit !== 'Pcs') return null;
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const ngLabels = Array.isArray(ngLabel) ? ngLabel : [ngLabel];
+                    const wantedLabels = ngLabels.map(normalizeLabel);
+                    const ngRow = ngLabel && typeof ngLabel === 'object' && !Array.isArray(ngLabel)
+                        ? ngLabel
+                        : allRows.find(r => wantedLabels.includes(normalizeLabel(r.label)));
+                    if (!ngRow) return null;
+                    const pctRow = allRows[allRows.indexOf(ngRow) + 1];
+
+                    const U = SalePdPlan.util;
+                    const setCell = (row, val) => {
+                        const cell = document.querySelector(`tr[data-r="${row.r}"] td[data-field="${field}"]`);
+                        if (cell) cell.textContent = U.fmt(val, row.unit);
+                    };
+                    const div = (a, b) => (b ? a / b : null);
+
+                    const basePcs = U.planVal(baseRow, field).num;
+                    const ngPlan = basePcs != null ? basePcs * rate : null;
+                    setCell(ngRow, ngPlan);
+                    const pctUnit = normalizeLabel(pctRow?.unit).replace(/\s/g, '');
+                    if (pctRow && pctUnit.startsWith('%ng')) setCell(pctRow, div(ngPlan, basePcs));
+                    return { row: ngRow, value: ngPlan };
+                },
+
+                liveApplyNgTotal(allRows, field, liveNgValues) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const compactLabel = value => normalizeLabel(value).replace(/\s/g, '');
+                    const totalItemRow = allRows.find(r => compactLabel(r.label) === 'totalng(fm&tp&fi&other)');
+                    const totalRow = SalePdPlan.util.pcsRowForItem(allRows, totalItemRow);
+                    if (!totalRow) return null;
+
+                    const overrides = new Map((liveNgValues || []).filter(Boolean).map(x => [x.row.r, x.value]));
+                    const ngRows = allRows.filter(r => {
+                        const label = normalizeLabel(r.label);
+                        return r !== totalRow && r.unit === 'Pcs' && (label === 'ng' || label.startsWith('ng '));
+                    });
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const total = ngRows.reduce((sum, row) => add(sum, overrides.has(row.r) ? overrides.get(row.r) : SalePdPlan.util.planVal(row, field).num), null);
+                    const cell = document.querySelector(`tr[data-r="${totalRow.r}"] td[data-field="${field}"]`);
+                    if (cell) cell.textContent = SalePdPlan.util.fmt(total, totalRow.unit);
+                    return total;
+                },
+
+                liveApplyNgPerFm(allRows, field, totalNg, totalUsedPcsRow, enPcsRow) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const compact = value => normalizeLabel(value).replace(/\s/g, '');
+                    const pctRow = allRows.find(r => compact(r.unit) === '%ngperfm');
+                    if (!pctRow) return;
+
+                    const U = SalePdPlan.util;
+                    const totalUsedPcs = totalUsedPcsRow ? U.planVal(totalUsedPcsRow, field).num : null;
+                    const enPcs = enPcsRow ? U.planVal(enPcsRow, field).num : null;
+                    const denominator = (totalUsedPcs == null && enPcs == null) ? null : (totalUsedPcs ?? 0) + (enPcs ?? 0);
+                    const pct = totalNg != null && denominator ? totalNg / denominator : null;
+                    const cell = document.querySelector(`tr[data-r="${pctRow.r}"] td[data-field="${field}"]`);
+                    if (cell) cell.textContent = U.fmt(pct, pctRow.unit);
+                },
+
+                // Returns the computed value (not just DOM-patches it) so callers further down
+                // the live chain (Total Pcs, Cost/Pcs, …) can reuse it without re-deriving.
+                liveApplyNetOutput(allRows, field, totalNg, totalUsedPcsRow, enPcsRow) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = label => allRows.find(r => normalizeLabel(r.label) === normalizeLabel(label));
+                    const netOutputRow = SalePdPlan.util.pcsRowForItem(allRows, byLabel('Net Output'));
+                    if (!netOutputRow) return null;
+
+                    const U = SalePdPlan.util;
+                    const stockVarianceRow = U.pcsRowForItem(allRows, byLabel('Less: Stock variance (By PD STD)'));
+                    const stockOutOtherRow = U.pcsRowForItem(allRows, byLabel('Less: Stock out other'));
+                    const value = U.netOutputValue(
+                        totalUsedPcsRow ? U.planVal(totalUsedPcsRow, field).num : null,
+                        enPcsRow ? U.planVal(enPcsRow, field).num : null,
+                        stockVarianceRow ? U.planVal(stockVarianceRow, field).num : null,
+                        stockOutOtherRow ? U.planVal(stockOutOtherRow, field).num : null,
+                        totalNg);
+                    const cell = document.querySelector(`tr[data-r="${netOutputRow.r}"] td[data-field="${field}"]`);
+                    if (cell) cell.textContent = U.fmt(value, netOutputRow.unit);
+                    return value;
+                },
+
+                // Same "returns what it patched" shape as liveApplyNetOutput above.
+                liveApplyNetOutputBaht(allRows, field) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = label => allRows.find(r => normalizeLabel(r.label) === normalizeLabel(label));
+                    const U = SalePdPlan.util;
+                    const netOutputBahtRow = U.bahtRowForItem(allRows, byLabel('Net Output'));
+                    if (!netOutputBahtRow) return null;
+
+                    const ngFmBahtRow = U.bahtRowForItem(allRows, byLabel('NG FM'));
+                    const ngEnBahtRow = U.bahtRowForItem(allRows, byLabel('NG EN'));
+                    const value = U.netOutputBahtValue(
+                        ngFmBahtRow ? U.planVal(ngFmBahtRow, field).num : null,
+                        ngEnBahtRow ? U.planVal(ngEnBahtRow, field).num : null);
+                    const cell = document.querySelector(`tr[data-r="${netOutputBahtRow.r}"] td[data-field="${field}"]`);
+                    if (cell) cell.textContent = U.fmt(value, netOutputBahtRow.unit);
+                    return value;
+                },
+
+                // Net Output [Cost/Pcs] + [% Cost per unit/Price (FM)] live preview — same shape
+                // as applyNetOutputCost, but reuses the just-computed live Net Output Pcs/Baht
+                // (passed in) instead of re-deriving them, and only patches the active field cell.
+                liveApplyNetOutputCost(allRows, field, netOutputPcs, netOutputBaht, secs) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = label => allRows.find(r => normalizeLabel(r.label) === normalizeLabel(label));
+                    const U = SalePdPlan.util;
+                    const netOutputBahtRow = U.bahtRowForItem(allRows, byLabel('Net Output'));
+                    const costRow = U.rowAfterByUnit(allRows, netOutputBahtRow, 'Cost/Pcs');
+                    if (!costRow) return;
+
+                    const div = (a, b) => (b ? a / b : null);
+                    const setCell = (row, val) => {
+                        const cell = document.querySelector(`tr[data-r="${row.r}"] td[data-field="${field}"]`);
+                        if (cell) cell.textContent = U.fmt(val, row.unit);
+                    };
+                    const cost = div(netOutputBaht, netOutputPcs);
+                    setCell(costRow, cost);
+
+                    const pctRow = U.rowAfterByUnit(allRows, costRow, '% Cost per unit/Price (FM)');
+                    const scsPart = U.section1Triplets(secs[0]?.rows || [])[1]; // "SCS Part"
+                    if (!pctRow || !scsPart) return;
+                    const [scsPcs, scsBaht] = scsPart;
+                    const liveVal = row => U.planVal(row, field).num;
+                    const scsPrice = div(liveVal(scsBaht), liveVal(scsPcs));
+                    setCell(pctRow, div(cost, scsPrice));
+                },
+
+                // Total [Pcs]/[Baht]/[Cost/Pcs] live preview — same "Purchase FG + Net Output"
+                // shape as applySection3Total. Returns the live Total Cost/Pcs so
+                // liveApplySection3CostRatio can chain off it without re-deriving.
+                liveApplySection3Total(allRows, field, netOutputPcs, netOutputBaht) {
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = label => allRows.find(r => normalizeLabel(r.label) === normalizeLabel(label));
+                    const U = SalePdPlan.util;
+                    const netOutputRow = U.pcsRowForItem(allRows, byLabel('Net Output'));
+                    if (!netOutputRow) return null;
+
+                    let totalPcsRow = null;
+                    for (let i = allRows.indexOf(netOutputRow) + 1; i < allRows.length; i++) {
+                        if (allRows[i].label) { totalPcsRow = allRows[i]; break; }
+                    }
+                    if (!totalPcsRow || totalPcsRow.kind !== 'total') return null;
+                    const totalBahtRow = U.bahtRowForItem(allRows, totalPcsRow);
+                    if (!totalBahtRow) return null;
+                    const totalCostRow = U.rowAfterByUnit(allRows, totalBahtRow, 'Cost/Pcs');
+
+                    const purchaseFgItemRow = byLabel('Purchase FG');
+                    const purchaseFgPcsRow = U.pcsRowForItem(allRows, purchaseFgItemRow);
+                    const purchaseFgBahtRow = U.bahtRowForItem(allRows, purchaseFgItemRow);
+
+                    const liveVal = row => U.planVal(row, field).num;
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const div = (a, b) => (b ? a / b : null);
+                    const setCell = (row, val) => {
+                        const cell = document.querySelector(`tr[data-r="${row.r}"] td[data-field="${field}"]`);
+                        if (cell) cell.textContent = U.fmt(val, row.unit);
+                    };
+
+                    const totalPcs = add(purchaseFgPcsRow ? liveVal(purchaseFgPcsRow) : null, netOutputPcs);
+                    const totalBaht = add(purchaseFgBahtRow ? liveVal(purchaseFgBahtRow) : null, netOutputBaht);
+                    setCell(totalPcsRow, totalPcs);
+                    setCell(totalBahtRow, totalBaht);
+
+                    const totalCost = div(totalBaht, totalPcs);
+                    if (totalCostRow) setCell(totalCostRow, totalCost);
+                    return totalCost;
+                },
+
+                // Section 3's trailing "% Per cost mat /Selling price" live preview — mirrors
+                // applySection3CostRatio, recomputing Sale Forecast's Total Price/Pcs live from
+                // its components (that ratio is always derived, never entered — see
+                // refreshSection1Live's identical Total-triplet recompute).
+                liveApplySection3CostRatio(allRows, field, totalCost, secs) {
+                    if (totalCost == null) return;
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = label => allRows.find(r => normalizeLabel(r.label) === normalizeLabel(label));
+                    const U = SalePdPlan.util;
+                    const netOutputRow = U.pcsRowForItem(allRows, byLabel('Net Output'));
+                    if (!netOutputRow) return;
+
+                    let totalPcsRow = null;
+                    for (let i = allRows.indexOf(netOutputRow) + 1; i < allRows.length; i++) {
+                        if (allRows[i].label) { totalPcsRow = allRows[i]; break; }
+                    }
+                    const totalBahtRow = totalPcsRow ? U.bahtRowForItem(allRows, totalPcsRow) : null;
+                    const totalCostRow = totalBahtRow ? U.rowAfterByUnit(allRows, totalBahtRow, 'Cost/Pcs') : null;
+                    const metricRow = totalCostRow ? allRows[allRows.indexOf(totalCostRow) + 1] : null;
+                    if (!metricRow || metricRow.kind !== 'metric') return;
+
+                    const triplets = U.section1Triplets(secs[0]?.rows || []);
+                    const saleTotal = triplets[triplets.length - 1];
+                    if (!saleTotal || saleTotal[0].kind !== 'total') return;
+                    const components = triplets.slice(0, -1);
+
+                    const liveVal = row => U.planVal(row, field).num;
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const pcsSum = components.reduce((acc, [p]) => add(acc, liveVal(p)), null);
+                    const bahtSum = components.reduce((acc, [, b]) => add(acc, liveVal(b)), null);
+                    const saleTotalPrice = pcsSum ? bahtSum / pcsSum : null;
+
+                    const div = (a, b) => (b ? a / b : null);
+                    const cell = document.querySelector(`tr[data-r="${metricRow.r}"] td[data-field="${field}"]`);
+                    if (cell) cell.textContent = U.fmt(div(totalCost, saleTotalPrice), metricRow.unit);
+                },
+
+                // Section 3, "3.1 PD-Plan (FM)" — Total used [Kgs] = PD output + Setup (both
+                // fields, since it's a real total); NG FM/%NG via liveApplyNgRate (Plan only —
+                // 0.7% is a planning assumption, never applied to Actual).
+                //
+                // "3.2 PD-Plan (EN)" — NG EN/%NG via liveApplyNgRate too (0.56%).
+                refreshSection3Live() {
+                    const field = SalePdPlan.state.isEditPlan ? 'o' : (SalePdPlan.state.isEditRevise ? 'p' : null);
+                    if (!field) return;
+                    const secs = SalePdPlan.state.data?.sections || [];
+                    if (!secs.length) return;
+
+                    const U = SalePdPlan.util;
+                    // Keeps kind:"sub" rows — see deriveSection3's identical comment.
+                    const allRows = secs.flatMap(s => s.rows.filter(r => r.kind !== 'spacer'));
+                    const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const byLabel = (...labels) => {
+                        const wanted = labels.map(normalizeLabel);
+                        return allRows.find(r => wanted.includes(normalizeLabel(r.label)));
+                    };
+                    const byLabelContaining = label => {
+                        const wanted = normalizeLabel(label);
+                        return allRows.find(r => normalizeLabel(r.label).includes(wanted));
+                    };
+                    // See deriveSection3's identical helper for why a flat +1 isn't reliable.
+                    const pcsAfter = anchor => {
+                        if (!anchor) return null;
+                        for (let i = allRows.indexOf(anchor) + 1; i < allRows.length; i++) {
+                            if (allRows[i].unit === 'Pcs') return allRows[i];
+                            if (allRows[i].label) return null;
+                        }
+                        return null;
+                    };
+                    const pcsAtOrAfter = anchor => anchor?.unit === 'Pcs' ? anchor : pcsAfter(anchor);
+                    const pcsBefore = anchor => {
+                        if (!anchor) return null;
+                        for (let i = allRows.indexOf(anchor) - 1; i >= 0; i--) {
+                            if (allRows[i].unit === 'Pcs') return allRows[i];
+                            if (allRows[i].label) return null;
+                        }
+                        return null;
+                    };
+                    const rowBefore = (anchor, predicate) => {
+                        if (!anchor) return null;
+                        for (let i = allRows.indexOf(anchor) - 1; i >= 0; i--) {
+                            if (predicate(allRows[i])) return allRows[i];
+                        }
+                        return null;
+                    };
+
+                    const pdOutputRow  = byLabel('PD output (Good+NG)');
+                    const setupRow     = byLabel('Setup');
+                    const totalUsedRow = byLabel('Total used (Good+Setup)');
+                    const totalUsedPcsRow = pcsAtOrAfter(totalUsedRow);
+                    const enPcsRow = pcsAtOrAfter(byLabel('3.2 PD-Plan (EN)'));
+                    const liveNgValues = [];
+                    if (pdOutputRow && setupRow && totalUsedRow) {
+                        const liveVal = row => U.planVal(row, field).num;
+                        const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                        const cell = document.querySelector(`tr[data-r="${totalUsedRow.r}"] td[data-field="${field}"]`);
+                        if (cell) cell.textContent = U.fmt(add(liveVal(pdOutputRow), liveVal(setupRow)), totalUsedRow.unit);
+
+                        liveNgValues.push(SalePdPlan.actions.liveApplyNgRate(allRows, field, totalUsedPcsRow, 'NG FM', 0.007));
+                    }
+
+                    liveNgValues.push(SalePdPlan.actions.liveApplyNgRate(allRows, field, enPcsRow, 'NG EN', 0.0056));
+                    liveNgValues.push(SalePdPlan.actions.liveApplyNgRate(allRows, field, pcsAtOrAfter(byLabel('PD-Plan (TP)', '3.3 PD-Plan (TP)')), 'NG TP', 0.0003));
+                    liveNgValues.push(SalePdPlan.actions.liveApplyNgRate(allRows, field, pcsAtOrAfter(byLabelContaining('PD-Plan (CT)')), 'NG CT', 0.0121));
+                    liveNgValues.push(SalePdPlan.actions.liveApplyNgRate(allRows, field, pcsAtOrAfter(byLabelContaining('PD-Plan (FI)')), 'NG FI', 0.0062));
+                    liveNgValues.push(SalePdPlan.actions.liveApplyNgRate(allRows, field, pcsBefore(byLabel('NG Rework')), 'NG Rework', 0.5));
+                    const holdNgRow = rowBefore(
+                        byLabel('Total NG (FM &TP&FI &Other)'),
+                        row => row.unit === 'Pcs' && normalizeLabel(row.label) === 'ng');
+                    liveNgValues.push(SalePdPlan.actions.liveApplyNgRate(allRows, field, pcsBefore(holdNgRow), holdNgRow, 0.1));
+                    const liveTotalNg = SalePdPlan.actions.liveApplyNgTotal(allRows, field, liveNgValues);
+                    SalePdPlan.actions.liveApplyNgPerFm(allRows, field, liveTotalNg, totalUsedPcsRow, enPcsRow);
+                    const liveNetOutputPcs = SalePdPlan.actions.liveApplyNetOutput(allRows, field, liveTotalNg, totalUsedPcsRow, enPcsRow);
+                    const liveNetOutputBaht = SalePdPlan.actions.liveApplyNetOutputBaht(allRows, field);
+                    SalePdPlan.actions.liveApplyNetOutputCost(allRows, field, liveNetOutputPcs, liveNetOutputBaht, secs);
+                    const liveTotalCost = SalePdPlan.actions.liveApplySection3Total(allRows, field, liveNetOutputPcs, liveNetOutputBaht);
+                    SalePdPlan.actions.liveApplySection3CostRatio(allRows, field, liveTotalCost, secs);
                 },
 
                 onComment(inp) {
@@ -1216,22 +2991,121 @@
                     }
                 },
 
-                save() {
+                // ── Edit Plan (Before Revised — field 'o') ────────────────────────
+                toggleEditPlan() {
+                    SalePdPlan.state.isEditPlan   = true;
+                    SalePdPlan.state.isEditRevise = false;
+                    SalePdPlan.state.editReviseSectionId = null;
+                    SalePdPlan.render.editButtons();
+                    SalePdPlan.render.sections();
+                },
+
+                cancelEditPlan() {
+                    SalePdPlan.state.isEditPlan = false;
+                    SalePdPlan.state.edits = {};
+                    SalePdPlan.render.editButtons();
+                    SalePdPlan.render.sections();
+                },
+
+                async saveEditPlan() {
+                    await SalePdPlan.actions.commitEdits('#pdpSavePlanBtn', 'Before Revised plan saved', SalePdPlan.actions.cancelEditPlan);
+                },
+
+                // ── Edit Revise (current-period Plan — field 'p', Week 1-4 only) ──
+                toggleEditRevise(sectionId = null) {
+                    const sections = SalePdPlan.state.data?.sections || [];
+                    const ids = sections.map(section => section.id);
+                    if (sectionId != null && !ids.includes(sectionId)) return;
+
+                    SalePdPlan.state.isEditRevise = true;
+                    SalePdPlan.state.isEditPlan   = false;
+                    SalePdPlan.state.editReviseSectionId = sectionId;
+
+                    if (sectionId == null) {
+                        ids.forEach(id => { SalePdPlan.state.open[id] = true; });
+                        SalePdPlan.render.toggleAllButton(true);
+                    } else {
+                        SalePdPlan.state.open[sectionId] = true;
+                        SalePdPlan.render.toggleAllButton(ids.length > 0 && ids.every(id => SalePdPlan.state.open[id]));
+                    }
+
+                    SalePdPlan.render.editButtons();
+                    SalePdPlan.render.sections();
+                },
+
+                cancelEditRevise() {
+                    SalePdPlan.state.isEditRevise = false;
+                    SalePdPlan.state.editReviseSectionId = null;
+                    SalePdPlan.state.edits = {};
+                    SalePdPlan.render.editButtons();
+                    SalePdPlan.render.sections();
+                },
+
+                async saveEditRevise() {
+                    // Both the top-bar button and every per-section "Save Revise" button share
+                    // this one action — disable them all in-flight, not just whichever was clicked.
+                    await SalePdPlan.actions.commitEdits('#pdpSaveReviseBtn, .pdp-sec-save-revise', 'Plan saved', SalePdPlan.actions.cancelEditRevise);
+                },
+
+                // Shared POST for both Edit Plan and Edit Revise — state.edits only ever holds
+                // keys for whichever field the active mode rendered as an <input>, so no extra
+                // filtering by mode is needed here. `selector` may match several buttons (e.g.
+                // the top-bar Save Revise plus every section's own Save Revise button).
+                async commitEdits(selector, successText, onDone) {
                     const edits = SalePdPlan.state.edits;
                     const keys = Object.keys(edits);
-                    if (!keys.length) { alert('ยังไม่มีการแก้ไขแผน'); return; }
+                    if (!keys.length) { Swal.fire({ icon: 'info', title: 'No changes', text: 'ยังไม่มีการแก้ไข' }); return; }
                     // Collect edits into a save payload (row r / field / tab / value).
                     const items = keys.map(k => {
                         const [r, field, tab] = k.split(':');
-                        return { r: Number(r), field, tab, value: SalePdPlan.util.parseNum(edits[k]) };
+                        return { R: Number(r), Field: field, Tab: tab, Value: SalePdPlan.util.parseNum(edits[k]) };
                     });
-                    console.log('PD Plan edits ready to save:', items);
-                    // NOTE: persistence endpoint is not wired yet (data source is a mock).
-                    alert(`เตรียมบันทึกแผน ${items.length} รายการแล้ว\n(ยังไม่ได้เชื่อมต่อ endpoint บันทึกจริง — ข้อมูลเป็น mock)`);
+
+                    const btns = document.querySelectorAll(selector);
+                    btns.forEach(btn => { btn.disabled = true; });
+                    try {
+                        const resp = await fetch('/BudgetControl/SavePdPlan', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': SalePdPlan.state.token
+                            },
+                            body: JSON.stringify({
+                                Year: SalePdPlan.util.year(),
+                                Month: SalePdPlan.util.month(),
+                                Items: items
+                            })
+                        });
+                        const res = await resp.json();
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: 'Saved!', text: successText, timer: 1500, showConfirmButton: false });
+                            await SalePdPlan.actions.load();
+                            onDone();
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to save the PD Plan' });
+                    } finally {
+                        btns.forEach(btn => { btn.disabled = false; });
+                    }
                 },
 
-                setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpWeekStrip','pdpSetWeeks','pdpToggleAll','pdpKpis',  'pdpSave'];
+                setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpSetWeeks','pdpToggleAll','pdpKpis',
+                        'pdpEditPlan','pdpEditRevise'];
                     hideWhileEditing.forEach(id => {const element = document.getElementById(id); if (element) {element.style.display = editing ? 'none' : '';}});
+                    // Save/Cancel Plan/Revise must stay driven by isEditPlan/isEditRevise, not
+                    // force-shown here — editButtons() is the single source of truth for them
+                    // (leaving category-edit mode must never resurrect an unrelated edit mode's
+                    // Save/Cancel pair).
+                    if (editing) {
+                        ['pdpSavePlanBtn','pdpCancelPlan','pdpSaveReviseBtn','pdpCancelRevise'].forEach(id => {
+                            const el = document.getElementById(id); if (el) el.style.display = 'none';
+                        });
+                    } else {
+                        SalePdPlan.render.editButtons();
+                    }
                     const editButton = document.getElementById('pdpEditCategories');
                     const saveButton = document.getElementById('pdpSaveCategories');
                     const cancelButton = document.getElementById('pdpCancelCategories');
@@ -1274,10 +3148,25 @@
                      list.sortable({axis: 'y', items: '> .pdp-item-row', handle: '.pdp-item-drag', placeholder: 'pdp-item-placeholder', forcePlaceholderSize: true,
                         update: () => {
                             SalePdPlan.actions.updateItemOrderNumbers(list[0]);
+                            SalePdPlan.actions.syncItemOrderToState(list[0]);
                             SalePdPlan.state.categorySettingsDirty = true;
                         }
                      });
                 });
+            },
+
+            // Dragging only ever moved DOM nodes — state.categoryManagement kept its original
+            // order, so any later re-render (e.g. rerenderCategoryEditor() after saving a
+            // different item's name/formatting) rebuilt the list from that stale order and
+            // silently undid the drag. Writing the new order back here is what makes it stick.
+            syncItemOrderToState(listEl) {
+                const categoryId = Number(listEl.dataset.categoryId);
+                const category = (SalePdPlan.state.categoryManagement || []).find(c => Number(c.categoryId) === categoryId);
+                if (!category) return;
+
+                const orderedIds = [...listEl.querySelectorAll('.pdp-item-row')].map(row => Number(row.dataset.itemId));
+                const byId = new Map((category.items || []).map(item => [Number(item.itemId), item]));
+                category.items = orderedIds.map(id => byId.get(id)).filter(Boolean);
             },
 
             initializeCategorySorting() {
@@ -1289,7 +3178,19 @@
                     text: 'The sorting library could not be loaded.'});
                 return;
                 }
-                list.sortable({axis: 'y', handle: '.pdp-category-drag', placeholder: 'pdp-category-placeholder', forcePlaceholderSize: true, update: () => {SalePdPlan.actions.updateCategoryOrderNumbers(); SalePdPlan.state.categorySettingsDirty = true;}});
+                list.sortable({axis: 'y', handle: '.pdp-category-drag', placeholder: 'pdp-category-placeholder', forcePlaceholderSize: true, update: () => {
+                    SalePdPlan.actions.updateCategoryOrderNumbers();
+                    SalePdPlan.actions.syncCategoryOrderToState();
+                    SalePdPlan.state.categorySettingsDirty = true;
+                }});
+            },
+
+            // Same fix as syncItemOrderToState, one level up — category drag-reorder must also
+            // land in state.categoryManagement itself, not just the on-screen order numbers.
+            syncCategoryOrderToState() {
+                const orderedIds = [...document.querySelectorAll('#pdpCategoryList .pdp-category-row')].map(row => Number(row.dataset.categoryId));
+                const byId = new Map((SalePdPlan.state.categoryManagement || []).map(c => [Number(c.categoryId), c]));
+                SalePdPlan.state.categoryManagement = orderedIds.map(id => byId.get(id)).filter(Boolean);
             },
 
             async enterCategoryEditMode() {
@@ -1316,6 +3217,223 @@
                 }
 
                 finally {if (button) {button.disabled = false;}}
+            },
+
+            // Re-renders the editor from the in-memory state (no server round-trip), so it can be
+            // used as a "soft refresh" after a name edit/cancel without disturbing any other
+            // pending drag-order or Active/Inactive changes the user hasn't saved yet.
+            rerenderCategoryEditor() {
+                SalePdPlan.render.categoryEditor();
+                SalePdPlan.actions.initializeCategorySorting();
+                SalePdPlan.actions.initializeItemSorting();
+            },
+
+            enterItemNameEditMode(wrap) {
+                if (!IS_ACCOUNTING) return;
+                const U = SalePdPlan.util;
+                const itemId = Number(wrap.dataset.itemId);
+                const rawName = wrap.dataset.itemName || '';
+
+                let rows = [];
+                try { rows = JSON.parse(wrap.dataset.rows || '[]'); } catch (e) { rows = []; }
+                if (rows.length === 0) rows = [null];
+
+                wrap.classList.add('has-units-editor');
+
+                wrap.innerHTML = `
+                    <input type="text" class="pdp-item-name-input" value="${U.esc(rawName)}">
+                    <button type="button" class="pdp-item-name-fmt" data-fmt="b" title="Bold"><b>B</b></button>
+                    <button type="button" class="pdp-item-name-fmt pdp-item-name-fmt-red" data-fmt="red" title="Red text">A</button>
+                    <button type="button" class="pdp-item-name-restore" title="Restore default formatting"><i class="bi bi-arrow-counterclockwise"></i></button>
+                    <button type="button" class="pdp-item-name-save" title="Save"><i class="bi bi-check-lg"></i></button>
+                    <button type="button" class="pdp-item-name-cancel" title="Cancel"><i class="bi bi-x-lg"></i></button>
+                    <div class="pdp-item-units-editor">
+                        <span class="pdp-item-units-label">Units:</span>
+                        ${rows.map(r => SalePdPlan.render.itemUnitRow(r)).join('')}
+                        <button type="button" class="pdp-item-unit-add" title="Add sub-row"><i class="bi bi-plus-lg"></i></button>
+                    </div>
+                `;
+
+                const input = wrap.querySelector('.pdp-item-name-input');
+                const boldButton = wrap.querySelector('[data-fmt="b"]');
+                const redButton = wrap.querySelector('[data-fmt="red"]');
+                input.focus();
+                input.setSelectionRange(0, input.value.length);
+                SalePdPlan.actions.refreshItemNameFmtState(input, boldButton, redButton);
+
+                boldButton.addEventListener('click', () => SalePdPlan.actions.toggleItemNameMarker(input, '**', '**', boldButton, redButton));
+                redButton.addEventListener('click', () => SalePdPlan.actions.toggleItemNameMarker(input, '!!', '!!', boldButton, redButton));
+                wrap.querySelector('.pdp-item-name-restore').addEventListener('click', () => SalePdPlan.actions.restoreItemNameFormatting(input, boldButton, redButton));
+                wrap.querySelector('.pdp-item-name-save').addEventListener('click', () => SalePdPlan.actions.saveItemName(itemId, wrap, input.value));
+                wrap.querySelector('.pdp-item-name-cancel').addEventListener('click', () => SalePdPlan.actions.rerenderCategoryEditor());
+                input.addEventListener('keydown', e => {
+                    if (e.key === 'Enter') { e.preventDefault(); SalePdPlan.actions.saveItemName(itemId, wrap, input.value); }
+                    else if (e.key === 'Escape') { SalePdPlan.actions.rerenderCategoryEditor(); }
+                });
+                input.addEventListener('input', () => SalePdPlan.actions.refreshItemNameFmtState(input, boldButton, redButton));
+
+                SalePdPlan.actions.bindItemUnitsEditor(wrap);
+            },
+
+            // Adds a "+ Add sub-row" unit picker and wires its remove button — used both for
+            // the editor's initial rows and for rows appended later by the add button.
+            bindItemUnitsEditor(wrap) {
+                const editor = wrap.querySelector('.pdp-item-units-editor');
+                if (!editor) return;
+
+                editor.querySelectorAll('.pdp-item-unit-row').forEach(row => SalePdPlan.actions.wireItemUnitRemove(editor, row));
+
+                editor.querySelector('.pdp-item-unit-add').addEventListener('click', () => {
+                    const template = document.createElement('template');
+                    template.innerHTML = SalePdPlan.render.itemUnitRow(null).trim();
+                    const row = template.content.firstChild;
+                    editor.insertBefore(row, editor.querySelector('.pdp-item-unit-add'));
+                    SalePdPlan.actions.wireItemUnitRemove(editor, row);
+                });
+            },
+
+            // Removing the last remaining row just clears its selection instead of deleting it
+            // — saveItemName requires at least one unit row to exist.
+            wireItemUnitRemove(editor, row) {
+                row.querySelector('.pdp-item-unit-remove').addEventListener('click', () => {
+                    if (editor.querySelectorAll('.pdp-item-unit-row').length > 1) {
+                        row.remove();
+                    } else {
+                        row.querySelector('.pdp-item-unit-select').value = '';
+                    }
+                });
+            },
+
+            // Reads the current row list back as full BudgetItemRowConfig-shaped objects —
+            // Unit comes from the select, everything else (Kind/Color/Indent/R) comes from the
+            // row's data-attributes untouched, so a migrated row's worksheet role survives a
+            // rename/unit-only edit. A freshly added row has no data-* set, so those fields
+            // come back undefined and the server applies its own defaults for them.
+            collectItemRows(wrap) {
+                const editor = wrap.querySelector('.pdp-item-units-editor');
+                if (!editor) return [];
+                return [...editor.querySelectorAll('.pdp-item-unit-row')].map(row => {
+                    const config = { Unit: row.querySelector('.pdp-item-unit-select').value };
+                    if (row.dataset.kind != null) config.Kind = row.dataset.kind;
+                    if (row.dataset.color != null) config.Color = row.dataset.color;
+                    if (row.dataset.indent != null) config.Indent = Number(row.dataset.indent);
+                    if (row.dataset.r != null) config.R = Number(row.dataset.r);
+                    return config;
+                });
+            },
+
+            // Peels a marker's outer wrap off `str` if present — used so bold/red detection
+            // and toggling both work regardless of which marker was applied first (e.g.
+            // "**!!X!!**" and "!!**X**!!" must both be recognized as bold AND red).
+            peelOuterMarker(str, marker) {
+                if (str.startsWith(marker) && str.endsWith(marker) && str.length >= marker.length * 2) {
+                    return { peeled: true, inner: str.slice(marker.length, str.length - marker.length) };
+                }
+                return { peeled: false, inner: str };
+            },
+
+            // Toggles the given marker pair on the input's current text selection (or the whole
+            // value if nothing is selected): first click wraps it, a second click on the same
+            // range unwraps it again — one press each, press again to revert. The *other*
+            // marker's outer wrap (if any) is peeled off first so toggling one format never
+            // disturbs the other, no matter which was applied first.
+            toggleItemNameMarker(input, prefix, suffix, boldButton, redButton) {
+                const start = input.selectionStart ?? input.value.length;
+                const end = input.selectionEnd ?? input.value.length;
+                const val = input.value;
+                const range = start === end ? val : val.slice(start, end);
+                const rangeStart = start === end ? 0 : start;
+                const rangeEnd = start === end ? val.length : end;
+
+                const other = prefix === '**' ? '!!' : '**';
+                const peeledOther = SalePdPlan.actions.peelOuterMarker(range, other);
+                const core = peeledOther.inner;
+                const isWrapped = core.startsWith(prefix) && core.endsWith(suffix) && core.length >= prefix.length + suffix.length;
+
+                let newRange;
+                if (isWrapped) {
+                    const inner = core.slice(prefix.length, core.length - suffix.length);
+                    newRange = peeledOther.peeled ? other + inner + other : inner;
+                } else {
+                    newRange = prefix + range + suffix;
+                }
+                input.value = val.slice(0, rangeStart) + newRange + val.slice(rangeEnd);
+                input.focus();
+                input.setSelectionRange(rangeStart, rangeStart + newRange.length);
+                SalePdPlan.actions.refreshItemNameFmtState(input, boldButton, redButton);
+            },
+
+            // Strips all bold/red markers from the current input value, back to plain text —
+            // does not touch the typed content itself, only the formatting.
+            restoreItemNameFormatting(input, boldButton, redButton) {
+                input.value = input.value.replaceAll('**', '').replaceAll('!!', '');
+                input.focus();
+                SalePdPlan.actions.refreshItemNameFmtState(input, boldButton, redButton);
+            },
+
+            // Reflects whether the current value carries each marker as an "is-active" state on
+            // the corresponding toolbar button — peels the *other* marker's outer wrap first so
+            // both buttons light up correctly when a name is both bold AND red, regardless of
+            // which marker was applied first (nesting order).
+            refreshItemNameFmtState(input, boldButton, redButton) {
+                const val = input.value;
+                const isWrapped = (s, m) => s.startsWith(m) && s.endsWith(m) && s.length >= m.length * 2;
+                const coreForBold = SalePdPlan.actions.peelOuterMarker(val, '!!').inner;
+                const coreForRed  = SalePdPlan.actions.peelOuterMarker(val, '**').inner;
+                boldButton.classList.toggle('is-active', isWrapped(coreForBold, '**'));
+                redButton.classList.toggle('is-active', isWrapped(coreForRed, '!!'));
+            },
+
+            async saveItemName(itemId, wrap, rawValue) {
+                if (!IS_ACCOUNTING) return;
+                const name = (rawValue || '').trim();
+                if (!name) { Swal.fire({ icon: 'warning', title: 'Name required', text: 'Item name cannot be empty.' }); return; }
+
+                const rows = SalePdPlan.actions.collectItemRows(wrap);
+
+                const saveButton = wrap.querySelector('.pdp-item-name-save');
+                if (saveButton) { saveButton.disabled = true; }
+
+                try {
+                    const response = await fetch('/BudgetControl/RenameBudgetItem', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': SalePdPlan.state.token },
+                        body: JSON.stringify({ ItemId: itemId, Name: name })
+                    });
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        Swal.fire({ icon: 'error', title: 'Unable to rename', text: result.message || 'Please try again.' });
+                        return;
+                    }
+
+                    let savedRows = null;
+                    const rowsResponse = await fetch('/BudgetControl/UpdateBudgetItemUnits', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': SalePdPlan.state.token },
+                        body: JSON.stringify({ ItemId: itemId, Rows: rows })
+                    });
+                    const rowsResult = await rowsResponse.json();
+                    if (!rowsResponse.ok || !rowsResult.success) {
+                        Swal.fire({ icon: 'error', title: 'Name saved, units not saved', text: rowsResult.message || 'Please try again.' });
+                    } else {
+                        savedRows = rows;
+                    }
+
+                    (SalePdPlan.state.categoryManagement || []).forEach(category => {
+                        (category.items || []).forEach(item => {
+                            if (Number(item.itemId) === itemId) {
+                                item.itemName = name;
+                                if (savedRows) { item.rows = savedRows.map(r => ({ unit: r.Unit, kind: r.Kind, color: r.Color, indent: r.Indent, r: r.R })); }
+                            }
+                        });
+                    });
+                    SalePdPlan.actions.rerenderCategoryEditor();
+                } catch (error) {
+                    console.error(error);
+                    Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to rename the item.' });
+                } finally {
+                    if (saveButton) { saveButton.disabled = false; }
+                }
             },
 
             cancelCategoryEditMode() {
@@ -1373,6 +3491,42 @@
                 Swal.fire({icon: 'success',title: 'Item created', text: result.message, timer: 1500, showConfirmButton: false});}
                 catch (error) {console.error(error); Swal.fire({icon: 'error', title: 'Connection Error', text: 'Unable to create the Item.'});}
                 finally {if (button) {button.disabled = false;}}
+            },
+
+            // Hard delete, permanent — sub-rows (budget_item_rows) and spacer config go with
+            // the item since they live in the same DB row, not a separate table.
+            async deleteItem(itemId, itemName) {
+                if (!IS_ACCOUNTING) {return;}
+                if (!Number.isInteger(itemId) || itemId <= 0) {return;}
+                if (!SalePdPlan.actions.categorySettingsCanRefresh()) {return;}
+
+                const confirm = await Swal.fire({
+                    icon: 'warning',
+                    title: 'Delete item?',
+                    text: `Delete "${itemName}" permanently? This cannot be undone.`,
+                    showCancelButton: true,
+                    confirmButtonText: 'Delete',
+                    confirmButtonColor: '#c0392b'
+                });
+                if (!confirm.isConfirmed) {return;}
+
+                try {
+                    const response = await fetch('/BudgetControl/DeleteBudgetItem', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': SalePdPlan.state.token },
+                        body: JSON.stringify({ ItemId: itemId })
+                    });
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        Swal.fire({ icon: 'error', title: 'Unable to delete', text: result.message || 'Please try again.' });
+                        return;
+                    }
+                    await SalePdPlan.actions.refreshCategoryEditor();
+                    Swal.fire({ icon: 'success', title: 'Item deleted', timer: 1500, showConfirmButton: false });
+                } catch (error) {
+                    console.error(error);
+                    Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to delete the item.' });
+                }
             },
 
 
@@ -1437,7 +3591,12 @@
             init() {
                 document.getElementById('pdpYear').addEventListener('change', () => SalePdPlan.actions.load());
                 document.getElementById('pdpMonth').addEventListener('change', () => SalePdPlan.actions.load());
-                document.getElementById('pdpSave').addEventListener('click', () => SalePdPlan.actions.save());
+                document.getElementById('pdpEditPlan').addEventListener('click', () => SalePdPlan.actions.toggleEditPlan());
+                document.getElementById('pdpSavePlanBtn').addEventListener('click', () => SalePdPlan.actions.saveEditPlan());
+                document.getElementById('pdpCancelPlan').addEventListener('click', () => SalePdPlan.actions.cancelEditPlan());
+                document.getElementById('pdpEditRevise').addEventListener('click', () => SalePdPlan.actions.toggleEditRevise());
+                document.getElementById('pdpSaveReviseBtn').addEventListener('click', () => SalePdPlan.actions.saveEditRevise());
+                document.getElementById('pdpCancelRevise').addEventListener('click', () => SalePdPlan.actions.cancelEditRevise());
                 document.getElementById('pdpSaveCategories')?.addEventListener('click',() => SalePdPlan.actions.saveCategorySettings());
                 document.getElementById('pdpCancelCategories')?.addEventListener('click',() => SalePdPlan.actions.cancelCategoryEditMode());
                 document.getElementById('pdpEditCategories')?.addEventListener('click',() => SalePdPlan.actions.enterCategoryEditMode());
