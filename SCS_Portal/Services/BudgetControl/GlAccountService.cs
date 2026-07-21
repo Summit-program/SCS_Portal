@@ -9,10 +9,19 @@ using System.Threading.Tasks;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class GlAccountGroupRange
+    {
+        public int GroupId { get; set; }
+        public string GroupName { get; set; } = string.Empty;
+        public string CodePrefixStart { get; set; } = string.Empty;
+        public string CodePrefixEnd { get; set; } = string.Empty;
+    }
+
     public interface IGlAccountService
     {
         Task<(string? name, string? nameTh)> GetAccountNameAsync(string code);
         Task<Dictionary<string, (string? name, string? nameTh)>> GetAccountNamesAsync(List<string> codes, bool forceRefresh = false);
+        Task<List<GlAccountGroupRange>> GetAllAccountGroupRangesAsync(bool forceRefresh = false);
     }
 
     public class GlAccountService : IGlAccountService
@@ -26,6 +35,9 @@ namespace SCS_Portal.Services.BudgetControl
 
         // Cache key format for a single account's name lookup (scoped to this service only)
         private static string GlAccountNameCacheKey(string code) => $"GlAccountName_{code}";
+
+        // Cache key for the full GL group range list (one bulk fetch, not per-account)
+        private const string AllAccountGroupRangesCacheKey = "GlAccountGroupRanges_All";
 
         // Prevents multiple concurrent threads from authenticating simultaneously (double-check locking)
         private static readonly SemaphoreSlim _authLock = new(1, 1);
@@ -168,6 +180,61 @@ namespace SCS_Portal.Services.BudgetControl
             }
 
             return results;
+        }
+
+        // Every GL group Odoo has, each with its code range (code_prefix_start–code_prefix_end).
+        // Callers match a GL account's code against these ranges themselves — an account belongs
+        // to whichever group's range contains its code (Odoo's own grouping rule).
+        public async Task<List<GlAccountGroupRange>> GetAllAccountGroupRangesAsync(bool forceRefresh = false)
+        {
+            if (!forceRefresh && _cache.TryGetValue<List<GlAccountGroupRange>>(AllAccountGroupRangesCacheKey, out var cached) && cached != null)
+                return cached;
+
+            JsonElement result;
+            try
+            {
+                var odoo = await GetAuthenticatedClientAsync();
+                result = await odoo.SearchReadAsync(
+                    model  : "account.group",
+                    domain : Array.Empty<object>(),
+                    fields : new[] { "id", "name", "code_prefix_start", "code_prefix_end" }
+                );
+            }
+            catch
+            {
+                // Session may have expired on Odoo's side — retry with a fresh session
+                var odoo = await GetAuthenticatedClientAsync(invalidateCache: true);
+                result = await odoo.SearchReadAsync(
+                    model  : "account.group",
+                    domain : Array.Empty<object>(),
+                    fields : new[] { "id", "name", "code_prefix_start", "code_prefix_end" }
+                );
+            }
+
+            var ranges = new List<GlAccountGroupRange>();
+
+            if (result.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var record in result.EnumerateArray())
+                {
+                    var id = record.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.Number
+                        ? idProp.GetInt32()
+                        : 0;
+
+                    if (id <= 0) continue;
+
+                    ranges.Add(new GlAccountGroupRange
+                    {
+                        GroupId = id,
+                        GroupName = OdooRpcClient.Str(record, "name"),
+                        CodePrefixStart = OdooRpcClient.Str(record, "code_prefix_start"),
+                        CodePrefixEnd = OdooRpcClient.Str(record, "code_prefix_end")
+                    });
+                }
+            }
+
+            _cache.Set(AllAccountGroupRangesCacheKey, ranges, TimeSpan.FromHours(24));
+            return ranges;
         }
 
         // ── Private Helpers ───────────────────────────────────────────────────────

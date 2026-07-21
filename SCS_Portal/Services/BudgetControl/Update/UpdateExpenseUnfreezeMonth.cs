@@ -27,7 +27,16 @@ namespace SCS_Portal.Services.BudgetControl
                 return (false, "No expense records found.");
             }
 
-            foreach (var row in rows)
+            var frozenRows = rows
+                .Where(x => x.expense_isfrozen)
+                .ToList();
+
+            if (frozenRows.Count == 0)
+            {
+                return (true, "This month is already unfrozen.");
+            }
+
+            foreach (var row in frozenRows)
             {
                 row.expense_isfrozen = false;
                 row.expense_actual_freeze = null;
@@ -39,7 +48,7 @@ namespace SCS_Portal.Services.BudgetControl
 
             await _s1context.SaveChangesAsync();
 
-            return (true, $"Unfrozen {rows.Count} expense rows.");
+            return (true, $"Unfrozen {frozenRows.Count} expense rows.");
         }
     }
 }

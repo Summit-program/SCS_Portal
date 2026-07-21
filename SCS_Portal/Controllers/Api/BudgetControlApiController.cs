@@ -65,7 +65,7 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            var (deptCode, deptName) = await _service.GetPersonDeptCodeAsync(employeeId);
+            var (deptCode, deptName, _) = await _service.GetPersonDeptCodeAsync(employeeId);
             var isAccounting = (deptCode != null && deptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase))
                             || deptName == "บัญชีและการเงิน";
 
@@ -73,6 +73,20 @@ namespace SCS_Portal.Controllers.Api
                 p.DeptCode = deptCode ?? string.Empty;
 
             var result = await _service.GetExpensesTableAsync(p);
+            return Ok(result);
+        }
+
+        // GET api/budget/gl-group-summary?Year=2026&Month=3
+        [HttpGet("gl-group-summary")]
+        public async Task<IActionResult> GlGroupSummary([FromQuery] GlGroupSummaryParams p)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            var result = await _service.GetGlGroupSummaryAsync(p);
             return Ok(result);
         }
 
@@ -84,13 +98,13 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            var (deptCode, deptName) = await _service.GetPersonDeptCodeAsync(employeeId);
+            var (deptCode, _, deptNameE) = await _service.GetPersonDeptCodeAsync(employeeId);
 
             var p = new ExpensesPlanParams
             {
                 Year = year ?? DateTime.Now.Year,
                 DeptCode = deptCode ?? string.Empty,
-                DeptName = deptName ?? string.Empty
+                DeptName = deptNameE ?? string.Empty
             };
 
             return Ok(await _service.GetExpensesPlanAsync(p));
@@ -103,11 +117,30 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            var (deptCode, _) = await _service.GetPersonDeptCodeAsync(employeeId);
+            var (deptCode, _, _) = await _service.GetPersonDeptCodeAsync(employeeId);
             if (string.IsNullOrWhiteSpace(deptCode))
                 return Ok(new { success = false, message = "ไม่พบแผนกของผู้ใช้งาน" });
 
             var (success, message) = await _service.CreateExpensesPlanAsync(request, employeeId, deptCode);
+            return Ok(new { success, message });
+        }
+
+        // POST api/budget/expense-plan-freeze
+        [HttpPost("expense-plan-freeze")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetExpensePlanFreeze([FromBody] ExpensePlanFreezeRequest request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            var (success, message) = await _service.SetExpensePlanFreezeAsync(
+                request.Year,
+                request.IsPlanFrozen,
+                employeeId);
+
             return Ok(new { success, message });
         }
 
@@ -146,6 +179,15 @@ namespace SCS_Portal.Controllers.Api
 
             try
             {
+                if (await _service.IsExpenseMonthFrozenAsync(req.Year, req.Month))
+                {
+                    return Ok(new
+                    {
+                        success = false,
+                        message = "This month is frozen. Unfreeze it before syncing Actual."
+                    });
+                }
+
                 var result = await _service.ImportExpenseActualAsync(req.Year, req.Month, employeeId);
                 return Ok(new { success = true, result });
             }
@@ -249,9 +291,34 @@ namespace SCS_Portal.Controllers.Api
 
             var (success, message) = await _service.SaveRemarkAsync(
                 req.ExpenseId,
+                req.MapGlDeptId,
+                req.Year,
+                req.Month,
                 req.Remark,
                 employeeId
             );
+
+            return Ok(new { success, message });
+        }
+
+        [HttpPost("save-frozen-actual")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveFrozenActual([FromBody] SaveFrozenActualRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            var (success, message) = await _service.SaveFrozenActualAsync(
+                req.ExpenseId,
+                req.MapGlDeptId,
+                req.Year,
+                req.Month,
+                req.Actual,
+                employeeId);
 
             return Ok(new { success, message });
         }
@@ -265,9 +332,9 @@ namespace SCS_Portal.Controllers.Api
                 return Unauthorized();
 
             var (success, message) = await _service.SaveRevisionsAsync(
-                req.Revisions,
-                req.Remarks,
-                employeeId
+                req.RevisionItems,
+                employeeId,
+                req.BudgetPlans
             );
 
             return Ok(new { success, message });

@@ -10,6 +10,7 @@ namespace SCS_Portal.Data
         public DbSet<MasMapGlDeptModel>       MasMapGlDept       { get; set; }
         public DbSet<MasBudgetCategoryModel>  MasBudgetCategory  { get; set; }
         public DbSet<MasBudgetItemModel>      MasBudgetItem      { get; set; }
+        public DbSet<MasExpensePlanFreezeModel> MasExpensePlanFreeze { get; set; }
 
         // ── Sale & PD Plan ────────────────────────────────────────────────────
         public DbSet<TrnBudgetMonthModel>     TrnBudgetMonth     { get; set; }

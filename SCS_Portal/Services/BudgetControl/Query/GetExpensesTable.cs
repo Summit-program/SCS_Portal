@@ -55,6 +55,9 @@ namespace SCS_Portal.Services.BudgetControl
     {
         public List<ExpensesTableRow> Rows { get; set; } = new();
 
+        public bool IsMonthFrozen { get; set; }
+        public bool IsPlanFrozen { get; set; }
+
         public decimal TotalBudget { get; set; }
         public decimal TotalBudgetRev { get; set; }
 
@@ -101,6 +104,10 @@ namespace SCS_Portal.Services.BudgetControl
     {
         public async Task<ExpensesTableResponse> GetExpensesTableAsync(ExpensesTableParams p)
         {
+            var isMonthFrozen = p.Month > 0 &&
+                await IsExpenseMonthFrozenAsync(p.Year, p.Month);
+            var isPlanFrozen = await IsExpensePlanFrozenAsync(p.Year);
+
             /*
              * Current Phase:
              *
@@ -371,6 +378,8 @@ namespace SCS_Portal.Services.BudgetControl
             return new ExpensesTableResponse
             {
                 Rows = rows,
+                IsMonthFrozen = isMonthFrozen,
+                IsPlanFrozen = isPlanFrozen,
 
                 TotalBudget = totalBudget,
                 TotalBudgetRev = totalBudgetRev,

@@ -722,7 +722,7 @@
             <table class="table mb-0" id="expensesTable">
                 <thead>
                     <tr>
-                        <th class="sticky-exp-account">Account</th>
+                        <th class="sticky-exp-account">Account Code</th>
                         <th class="sticky-exp-desc resizable-desc">Description <span id="descResizeHandle" class="desc-resize-handle"></span></th>
                         <th class="text-end" style="min-width:110px">Budget</th>
                         <th class="text-end th-budgetrev" style="min-width:110px">Budget Rev.</th>
@@ -789,6 +789,8 @@
                 totals: null,
                 year: @currentYear,
                 month: @currentMonth,
+                isMonthFrozen: false,
+                isPlanFrozen: false,
                 isRevising: false,
                 viewMode: 'grid',
                 token: document.querySelector('input[name="__RequestVerificationToken"]')?.value
@@ -895,7 +897,11 @@
                 },
 
                 canRevise() {
-                    return this.selectedDeptCode() === USER_DEPT_CODE;
+                    return IS_ACCOUNTING || this.selectedDeptCode() === USER_DEPT_CODE;
+                },
+
+                canEditBudgetPlan() {
+                    return IS_ACCOUNTING && !BudgetExpenses.state.isPlanFrozen;
                 },
 
                 canFreeze() {
@@ -907,33 +913,43 @@
                 rowHtml(r) {
                     const u = BudgetExpenses.util;
                     const canRevise = BudgetExpenses.permission.canRevise();
-                    const revisionCommentHtml = BudgetExpenses.state.isRevising && canRevise && !r.isFrozen
+                    const actualRowKey = r.mapGlDeptId;
+                    const revisionCommentHtml = BudgetExpenses.state.isRevising && canRevise && !BudgetExpenses.state.isMonthFrozen
                         ? `<div class="comment-textarea-wrap">
                                <textarea class="comment-textarea form-control form-control-sm revision-comment-input"
-                                         data-id="${r.expenseId}"
+                                         data-expense-id="${r.expenseId}"
+                                         data-map-gl-dept-id="${r.mapGlDeptId}"
                                          data-original="${u.esc(r.revisionComment || '')}">${u.esc(r.revisionComment || '')}</textarea>
                                <button type="button" class="comment-ai-btn" title="AI Summary"
-                                       onclick="BudgetExpenses.comment.summarizeRevisionById(${r.expenseId}, this)"><i class="bi bi-stars"></i></button>
+                                       onclick="BudgetExpenses.comment.summarizeRevisionByMapId(${r.mapGlDeptId}, this)"><i class="bi bi-stars"></i></button>
                            </div>
-                           <div id="aiSummaryBox_revision_${r.expenseId}" class="ai-summary-box mt-2" style="display:none"></div>`
+                           <div id="aiSummaryBox_revision_${r.mapGlDeptId}" class="ai-summary-box mt-2" style="display:none"></div>`
                         : `<span class="revision-comment-display${!r.revisionComment ? ' empty' : ''}">${u.esc(r.revisionComment || '–')}</span>`;
                     const budgetCommentHtml = `<span class="budget-comment-display${!r.budgetComment ? ' empty' : ''}">${u.esc(r.budgetComment || '–')}</span>`;
                     const isFullYear = (BudgetExpenses.state.month === 0);
-                    const actualCommentHtml = r.isFrozen && !BudgetExpenses.state.isRevising && !isFullYear && canRevise
-                        ? `<span class="actual-comment-display${!r.actualComment ? ' empty' : ''}" onclick="BudgetExpenses.comment.startActualEdit(${r.expenseId})">${u.esc(r.actualComment || '–')}</span><div id="actualEditor_${r.expenseId}" style="display:none"></div>`
+                    const canAdjustActual = IS_ACCOUNTING && BudgetExpenses.state.isMonthFrozen &&
+                        !BudgetExpenses.state.isRevising && !isFullYear;
+                    const actualAmountHtml = canAdjustActual
+                        ? `<span class="actual-amount-display" role="button" title="Edit frozen Actual"
+                                 style="cursor:pointer;text-decoration:underline dotted"
+                                 onclick="BudgetExpenses.actualAdjustment.start(${actualRowKey})">${u.num(r.actual)}</span>
+                           <div id="actualAmountEditor_${actualRowKey}" style="display:none"></div>`
+                        : u.num(r.actual);
+                    const actualCommentHtml = BudgetExpenses.state.isMonthFrozen && !BudgetExpenses.state.isRevising && !isFullYear && canRevise
+                        ? `<span class="actual-comment-display${!r.actualComment ? ' empty' : ''}" onclick="BudgetExpenses.comment.startActualEdit(${actualRowKey})">${u.esc(r.actualComment || '–')}</span><div id="actualEditor_${actualRowKey}" style="display:none"></div>`
                         : `<span class="actual-comment-display${!r.actualComment ? ' empty' : ''}">${u.esc(r.actualComment || '–')}</span>`;
 
-                    return `<tr data-expense-id="${r.expenseId}">
+                    return `<tr data-expense-id="${r.expenseId}" data-map-gl-dept-id="${r.mapGlDeptId}">
                         <td class="td-account sticky-exp-account">${u.esc(r.accountCode)}</td>
                         <td class="sticky-exp-desc">
                             <div class="td-desc-en" id="desc_en_${u.esc(r.accountCode)}">${u.esc(r.accountDescription || r.accountCode)}</div>
                             <div class="td-desc-th" id="desc_th_${u.esc(r.accountCode)}">${u.esc(r.accountDescriptionTh || '')}</div>
                         </td>
-                        <td class="text-end">${u.num(r.budget)}</td>
-                        <td class="text-end" id="rev_td_${r.expenseId}"><span class="val-budgetrev">${u.numRaw(r.budgetRev)}</span></td>
+                        <td class="text-end" id="budget_td_${r.expenseId}">${u.num(r.budget)}</td>
+                        <td class="text-end" id="rev_td_${r.mapGlDeptId}"><span class="val-budgetrev">${u.numRaw(r.budgetRev)}</span></td>
                         <td class="text-end">${u.diffNum(r.bgtVsRev)}</td>
                         <td class="text-center">${u.pct(r.bgtVsRevPct)}</td>
-                        <td class="text-end">${u.num(r.actual)}</td>
+                        <td class="text-end actual-amount-cell">${actualAmountHtml}</td>
                         <td class="text-end">${u.diffNum(r.bgtVsAct)}</td>
                         <td class="text-center">${u.pct(r.bgtVsActPct)}</td>
                         <td class="text-end">${u.diffNum(r.bgtRevVsAct)}</td>
@@ -1017,21 +1033,25 @@
 
                         document.getElementById('hdrSync').textContent = `Actuals synced from Odoo · ${new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
 
+                        const isMonthFrozen = month > 0 && data.isMonthFrozen === true;
+                        BudgetExpenses.state.isMonthFrozen = isMonthFrozen;
+                        BudgetExpenses.state.isPlanFrozen = data.isPlanFrozen === true;
                         BudgetExpenses.render.table(data);
                         BudgetExpenses.report.loadDescriptions(data.rows ?? []);
 
                         if (data.rows && data.rows.length > 0) {
                             const isFullYear = BudgetExpenses.state.month === 0;
-                            const anyUnfrozen = data.rows.some(r => !r.isFrozen);
-                            const isMonthFrozen = data.rows.length > 0 && data.rows.every(r => r.isFrozen);
                             document.getElementById('tableActions').style.display = '';
                             const canRevise = BudgetExpenses.permission.canRevise();
+                            const canEditRevision = canRevise && !isMonthFrozen;
+                            const canEditBudgetPlan = BudgetExpenses.permission.canEditBudgetPlan();
                             const canFreeze = BudgetExpenses.permission.canFreeze();
-                            document.getElementById('btnRevise').style.display = (canRevise && !isFullYear && anyUnfrozen) ? '' : 'none';
+                            document.getElementById('btnRevise').style.display =
+                                (!isFullYear && (canEditRevision || canEditBudgetPlan)) ? '' : 'none';
                             document.getElementById('btnExportExcel').style.display = '';
                             const btnSyncActual = document.getElementById('btnSyncActual');
                             if (btnSyncActual) {
-                                btnSyncActual.style.display = (IS_ACCOUNTING && !isFullYear && anyUnfrozen) ? '' : 'none';
+                                btnSyncActual.style.display = (IS_ACCOUNTING && !isFullYear && !isMonthFrozen) ? '' : 'none';
                             }
                             const btnFreeze = document.getElementById('btnFreeze');
 
@@ -1089,7 +1109,11 @@
                 },
 
                     toggleRevise() {
-                        if (!BudgetExpenses.permission.canRevise()) {
+                        const canEditRevision = BudgetExpenses.permission.canRevise() &&
+                            !BudgetExpenses.state.isMonthFrozen;
+                        const canEditBudgetPlan = BudgetExpenses.permission.canEditBudgetPlan();
+
+                        if (!canEditRevision && !canEditBudgetPlan) {
                             return;
                         }
 
@@ -1117,10 +1141,20 @@
 
                     BudgetExpenses.state.rows.forEach(r => {
 
-                            const td = document.getElementById(`rev_td_${r.expenseId}`);
+                            if (canEditRevision) {
+                                const td = document.getElementById(`rev_td_${r.mapGlDeptId}`);
 
-                            if (td) {
-                               td.innerHTML = `<input type="text" inputmode="decimal" class="form-control form-control-sm text-end input-revise" data-id="${r.expenseId}" data-original="${r.budgetRev}" value="${r.budgetRev}" style="min-width:90px">`;
+                                if (td) {
+                                   td.innerHTML = `<input type="text" inputmode="decimal" class="form-control form-control-sm text-end input-revise" data-expense-id="${r.expenseId}" data-map-gl-dept-id="${r.mapGlDeptId}" data-original="${r.budgetRev}" value="${r.budgetRev}" style="min-width:90px">`;
+                                }
+                            }
+
+                            if (BudgetExpenses.permission.canEditBudgetPlan()) {
+                                const budgetTd = document.getElementById(`budget_td_${r.expenseId}`);
+
+                                if (budgetTd) {
+                                    budgetTd.innerHTML = `<input type="text" inputmode="decimal" class="form-control form-control-sm text-end input-budget-plan" data-id="${r.expenseId}" data-original="${r.budget}" value="${r.budget}" style="min-width:90px">`;
+                                }
                             }
                         }
                     );
@@ -1129,7 +1163,13 @@
                 cancelRevise() {
                     BudgetExpenses.state.isRevising = false;
 
-                    document.getElementById('btnRevise').style.display = '';
+                    const canEditRevision = BudgetExpenses.permission.canRevise() &&
+                        !BudgetExpenses.state.isMonthFrozen;
+                    const canEditBudgetPlan = BudgetExpenses.permission.canEditBudgetPlan();
+                    document.getElementById('btnRevise').style.display =
+                        (BudgetExpenses.state.month !== 0 && (canEditRevision || canEditBudgetPlan))
+                            ? ''
+                            : 'none';
                     document.getElementById('btnSaveRevise').style.display = 'none';
                     document.getElementById('btnCancelRevise').style.display = 'none';
                     document.getElementById('fMonth').disabled = false;
@@ -1144,26 +1184,32 @@
                     }
 
                     if (document.getElementById('btnSyncActual')) {
-                        const anyUnfrozen = BudgetExpenses.state.rows.some(r => !r.isFrozen);
-                        document.getElementById('btnSyncActual').style.display = (IS_ACCOUNTING && BudgetExpenses.state.month !== 0 && anyUnfrozen) ? '' : 'none';
+                        document.getElementById('btnSyncActual').style.display =
+                            (IS_ACCOUNTING && BudgetExpenses.state.month !== 0 && !BudgetExpenses.state.isMonthFrozen)
+                                ? ''
+                                : 'none';
                     }
 
                     BudgetExpenses.render.table(BudgetExpenses.state.totals);
                 },
 
                 async saveRevisions() {
-                    if (!BudgetExpenses.permission.canRevise()) {
+                    const canEditRevision = BudgetExpenses.permission.canRevise() &&
+                        !BudgetExpenses.state.isMonthFrozen;
+                    const canEditBudgetPlan = BudgetExpenses.permission.canEditBudgetPlan();
+
+                    if (!canEditRevision && !canEditBudgetPlan) {
                         return;
                     }
                     const inputs = document.querySelectorAll('.input-revise');
-                    const revisions = {};
-                    const remarks = {};
+                    const revisionItems = [];
 
                 let validationMessage = '';
                 let focusTarget = null;
 
                 inputs.forEach(inp => {
-                    const expenseId = inp.dataset.id;
+                    const expenseId = parseInt(inp.dataset.expenseId || '0', 10);
+                    const mapGlDeptId = parseInt(inp.dataset.mapGlDeptId || '0', 10);
                     const rawValue = inp.value.trim();
                     if (rawValue !== '' && !/^\d+(\.\d+)?$/.test(rawValue) && !validationMessage) {
                         validationMessage = 'ยอด Revise ต้องเป็นตัวเลข 0 ขึ้นไปเท่านั้น';
@@ -1173,7 +1219,7 @@
                     const newValue = rawValue === '' ? 0 : Number(rawValue);
                     const originalValue = Number(inp.dataset.original || 0);
 
-                    const revisionCommentInput = document.querySelector(`.revision-comment-input[data-id="${expenseId}"]`);
+                    const revisionCommentInput = document.querySelector(`.revision-comment-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
                     const revisionComment = revisionCommentInput ? revisionCommentInput.value.trim() : '';
                     const originalComment = revisionCommentInput ? (revisionCommentInput.dataset.original || '').trim() : '';
 
@@ -1193,8 +1239,39 @@
                     }
 
                     if (amountChanged || commentChanged) {
-                        revisions[expenseId] = newValue;
-                        remarks[expenseId] = revisionComment || null;
+                        revisionItems.push({
+                            expenseId,
+                            mapGlDeptId,
+                            year: BudgetExpenses.state.year,
+                            month: BudgetExpenses.state.month,
+                            amount: newValue,
+                            remark: revisionComment || null
+                        });
+                    }
+                });
+
+                const budgetPlanInputs = document.querySelectorAll('.input-budget-plan');
+                const budgetPlans = {};
+
+                budgetPlanInputs.forEach(inp => {
+                    const expenseId = inp.dataset.id;
+                    const rawValue = inp.value.trim();
+                    if (rawValue !== '' && !/^\d+(\.\d+)?$/.test(rawValue) && !validationMessage) {
+                        validationMessage = 'ยอด Budget Plan ต้องเป็นตัวเลข 0 ขึ้นไปเท่านั้น';
+                        focusTarget = inp;
+                        return;
+                    }
+                    const newValue = rawValue === '' ? 0 : Number(rawValue);
+                    const originalValue = Number(inp.dataset.original || 0);
+
+                    if (newValue < 0 && !validationMessage) {
+                        validationMessage = 'ยอด Budget Plan ห้ามติดลบ';
+                        focusTarget = inp;
+                        return;
+                    }
+
+                    if (newValue !== originalValue) {
+                        budgetPlans[expenseId] = newValue;
                     }
                 });
 
@@ -1211,7 +1288,7 @@
                         return;
                     }
 
-                    if (Object.keys(revisions).length === 0) {
+                    if (revisionItems.length === 0 && Object.keys(budgetPlans).length === 0) {
                         BudgetExpenses.report.cancelRevise();
                         return;
                     }
@@ -1231,8 +1308,8 @@
                                 'RequestVerificationToken': BudgetExpenses.state.token
                             },
                             body: JSON.stringify({
-                                Revisions: revisions,
-                                Remarks: remarks
+                                RevisionItems: revisionItems,
+                                BudgetPlans: budgetPlans
                             })
                         });
 
@@ -1688,33 +1765,33 @@
                     }
                 },
 
-                saveActualById(expenseId) {
-                    const ta = document.querySelector(`.actual-comment-input[data-id="${expenseId}"]`);
+                saveActualByMapId(mapGlDeptId) {
+                    const ta = document.querySelector(`.actual-comment-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
                     if (!ta) return;
                     return BudgetExpenses.comment.saveActual(ta);
                 },
 
-                summarizeRevisionById(expenseId, button) {
-                    const ta = document.querySelector(`.revision-comment-input[data-id="${expenseId}"]`);
+                summarizeRevisionByMapId(mapGlDeptId, button) {
+                    const ta = document.querySelector(`.revision-comment-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
                     if (!ta) return;
                     return BudgetExpenses.comment.requestSummary({
-                        expenseId,
+                        expenseId: ta.dataset.expenseId,
                         textarea: ta,
                         button,
                         commentType: 'RevisionComment',
-                        boxId: `aiSummaryBox_revision_${expenseId}`
+                        boxId: `aiSummaryBox_revision_${mapGlDeptId}`
                     });
                 },
 
-                summarizeActualById(expenseId, button) {
-                    const ta = document.querySelector(`.actual-comment-input[data-id="${expenseId}"]`);
+                summarizeActualByMapId(mapGlDeptId, button) {
+                    const ta = document.querySelector(`.actual-comment-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
                     if (!ta) return;
                     return BudgetExpenses.comment.requestSummary({
-                        expenseId,
+                        expenseId: ta.dataset.expenseId,
                         textarea: ta,
                         button,
                         commentType: 'ActualComment',
-                        boxId: `aiSummaryBox_actual_${expenseId}`
+                        boxId: `aiSummaryBox_actual_${mapGlDeptId}`
                     });
                 },
 
@@ -1775,16 +1852,17 @@
                     }
                 },
 
-                startActualEdit(expenseId) {
-                    const cell = document.querySelector(`tr[data-expense-id="${expenseId}"] .actual-comment-cell`);
+                startActualEdit(mapGlDeptId) {
+                    const cell = document.querySelector(`tr[data-map-gl-dept-id="${mapGlDeptId}"] .actual-comment-cell`);
                     if (!cell) return;
 
                     const displayEl = cell.querySelector('.actual-comment-display');
-                    const editor = document.getElementById(`actualEditor_${expenseId}`);
-                    const row = BudgetExpenses.state.rows.find(r => r.expenseId == expenseId);
+                    const editor = document.getElementById(`actualEditor_${mapGlDeptId}`);
+                    const row = BudgetExpenses.state.rows.find(r => r.mapGlDeptId == mapGlDeptId);
 
                     if (!editor) return;
 
+                    const expenseId = row?.expenseId ?? 0;
                     const originalText = row?.actualComment ?? '';
 
                     if (displayEl) {
@@ -1795,24 +1873,25 @@
                     editor.innerHTML = `
                         <div class="comment-textarea-wrap">
                             <textarea class="comment-textarea form-control form-control-sm actual-comment-input"
-                                        data-id="${expenseId}"></textarea>
+                                        data-expense-id="${expenseId}"
+                                        data-map-gl-dept-id="${mapGlDeptId}"></textarea>
                             <button type="button" class="comment-ai-btn" title="AI Summary"
-                                    onclick="BudgetExpenses.comment.summarizeActualById(${expenseId}, this)"><i class="bi bi-stars"></i></button>
+                                    onclick="BudgetExpenses.comment.summarizeActualByMapId(${mapGlDeptId}, this)"><i class="bi bi-stars"></i></button>
                         </div>
                         <div class="d-flex align-items-center gap-2 mt-1">
                             <button type="button"
                                     class="btn btn-sm btn-primary"
-                                    onclick="BudgetExpenses.comment.saveActualById(${expenseId})">
+                                    onclick="BudgetExpenses.comment.saveActualByMapId(${mapGlDeptId})">
                                 Save
                             </button>
                             <button type="button"
                                     class="btn btn-sm btn-outline-secondary"
-                                    onclick="BudgetExpenses.comment.cancelActual(${expenseId})">
+                                    onclick="BudgetExpenses.comment.cancelActual(${mapGlDeptId})">
                                 Cancel
                             </button>
-                            <span id="cmtSpinner_${expenseId}" class="spinner-border spinner-border-sm" style="display:none"></span>
+                            <span id="cmtSpinner_${mapGlDeptId}" class="spinner-border spinner-border-sm" style="display:none"></span>
                         </div>
-                        <div id="aiSummaryBox_actual_${expenseId}" class="ai-summary-box mt-2" style="display:none"></div>`;
+                        <div id="aiSummaryBox_actual_${mapGlDeptId}" class="ai-summary-box mt-2" style="display:none"></div>`;
 
                     const ta = editor.querySelector('.actual-comment-input');
                     if (ta) {
@@ -1863,13 +1942,13 @@
                     });
                 },
 
-                cancelActual(expenseId) {
-                    const cell = document.querySelector(`tr[data-expense-id="${expenseId}"] .actual-comment-cell`);
+                cancelActual(mapGlDeptId) {
+                    const cell = document.querySelector(`tr[data-map-gl-dept-id="${mapGlDeptId}"] .actual-comment-cell`);
                     if (!cell) return;
 
                     const displayEl = cell.querySelector('.actual-comment-display');
-                    const editor = document.getElementById(`actualEditor_${expenseId}`);
-                    const ta = cell.querySelector(`.actual-comment-input[data-id="${expenseId}"]`);
+                    const editor = document.getElementById(`actualEditor_${mapGlDeptId}`);
+                    const ta = cell.querySelector(`.actual-comment-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
                     const originalText = ta?.dataset.original ?? '';
 
                     if (displayEl) {
@@ -1885,16 +1964,17 @@
                 },
 
                 async saveActual(ta) {
-                    if (!BudgetExpenses.permission.canRevise()) {
+                    if (!BudgetExpenses.permission.canRevise() || !BudgetExpenses.state.isMonthFrozen) {
                         ta.value = ta.dataset.original ?? '';
                         return;
                     }
-                    const expenseId = ta.dataset.id;
+                    const expenseId = parseInt(ta.dataset.expenseId || '0', 10);
+                    const mapGlDeptId = parseInt(ta.dataset.mapGlDeptId || '0', 10);
                     const newVal = ta.value.trim();
                     const origVal = ta.dataset.original ?? '';
 
                     if (newVal === origVal) {
-                        BudgetExpenses.comment.cancelActual(expenseId);
+                        BudgetExpenses.comment.cancelActual(mapGlDeptId);
                         return;
                     }
 
@@ -1904,7 +1984,7 @@
                         return;
                     }
 
-                    const spinner = document.getElementById(`cmtSpinner_${expenseId}`);
+                    const spinner = document.getElementById(`cmtSpinner_${mapGlDeptId}`);
 
                     if (spinner) {
                         spinner.style.display = '';
@@ -1918,7 +1998,10 @@
                                 'RequestVerificationToken': BudgetExpenses.state.token
                             },
                             body: JSON.stringify({
-                                expenseId: parseInt(expenseId),
+                                expenseId,
+                                mapGlDeptId,
+                                year: BudgetExpenses.state.year,
+                                month: BudgetExpenses.state.month,
                                 remark: newVal || null
                             })
                         });
@@ -1926,26 +2009,7 @@
                         const json = await resp.json();
 
                         if (json.success) {
-                            ta.dataset.original = newVal;
-
-                            const row = BudgetExpenses.state.rows.find(r => r.expenseId == expenseId);
-
-                            if (row) {
-                                row.actualComment = newVal || null;
-                            }
-
-                            const cell = ta.closest('.actual-comment-cell');
-                            const displayEl = cell?.querySelector('.actual-comment-display');
-                            const editor = document.getElementById(`actualEditor_${expenseId}`);
-                            if (displayEl) {
-                                displayEl.textContent = newVal || '–';
-                                displayEl.classList.toggle('empty', !newVal);
-                                displayEl.style.display = '';
-                            }
-                            if (editor) {
-                                editor.style.display = 'none';
-                                editor.innerHTML = '';
-                            }
+                            await BudgetExpenses.report.load();
                         } else {
                             ta.value = origVal;
                             alert('Failed to save actual comment: ' + json.message);
@@ -1958,6 +2022,132 @@
                         if (spinner) {
                             spinner.style.display = 'none';
                         }
+                    }
+                }
+            },
+
+            actualAdjustment: {
+                start(mapGlDeptId) {
+                    if (!IS_ACCOUNTING ||
+                        !BudgetExpenses.state.isMonthFrozen ||
+                        BudgetExpenses.state.isRevising ||
+                        BudgetExpenses.state.month === 0) {
+                        return;
+                    }
+
+                    const cell = document.querySelector(`tr[data-map-gl-dept-id="${mapGlDeptId}"] .actual-amount-cell`);
+                    const row = BudgetExpenses.state.rows.find(r => r.mapGlDeptId == mapGlDeptId);
+                    const editor = document.getElementById(`actualAmountEditor_${mapGlDeptId}`);
+                    if (!cell || !row || !editor) return;
+
+                    const displayEl = cell.querySelector('.actual-amount-display');
+                    if (displayEl) displayEl.style.display = 'none';
+
+                    editor.style.display = '';
+                    editor.innerHTML = `
+                        <div class="d-flex align-items-center justify-content-end gap-1">
+                            <input type="text" inputmode="decimal"
+                                   class="form-control form-control-sm text-end frozen-actual-input"
+                                   style="min-width:110px"
+                                   data-expense-id="${row.expenseId || 0}"
+                                   data-map-gl-dept-id="${mapGlDeptId}"
+                                   data-original="${row.actual}"
+                                   value="${row.actual}">
+                            <button type="button" class="btn btn-sm btn-primary"
+                                    onclick="BudgetExpenses.actualAdjustment.saveByMapId(${mapGlDeptId})">Save</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    onclick="BudgetExpenses.actualAdjustment.cancel(${mapGlDeptId})">Cancel</button>
+                            <span id="actualSpinner_${mapGlDeptId}" class="spinner-border spinner-border-sm" style="display:none"></span>
+                        </div>`;
+
+                    editor.querySelector('.frozen-actual-input')?.focus();
+                },
+
+                cancel(mapGlDeptId) {
+                    const cell = document.querySelector(`tr[data-map-gl-dept-id="${mapGlDeptId}"] .actual-amount-cell`);
+                    if (!cell) return;
+
+                    const displayEl = cell.querySelector('.actual-amount-display');
+                    const editor = document.getElementById(`actualAmountEditor_${mapGlDeptId}`);
+                    if (displayEl) displayEl.style.display = '';
+                    if (editor) {
+                        editor.style.display = 'none';
+                        editor.innerHTML = '';
+                    }
+                },
+
+                saveByMapId(mapGlDeptId) {
+                    const input = document.querySelector(`.frozen-actual-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
+                    if (!input) return;
+                    return BudgetExpenses.actualAdjustment.save(input);
+                },
+
+                async save(input) {
+                    if (!IS_ACCOUNTING ||
+                        !BudgetExpenses.state.isMonthFrozen ||
+                        BudgetExpenses.state.month === 0) {
+                        return;
+                    }
+
+                    const rawValue = input.value.trim();
+                    if (!/^-?\d+(\.\d+)?$/.test(rawValue)) {
+                        input.setCustomValidity('Actual must be a valid number.');
+                        input.reportValidity();
+                        input.addEventListener('input', function clearValidation() {
+                            this.setCustomValidity('');
+                            this.removeEventListener('input', clearValidation);
+                        }, { once: true });
+                        return;
+                    }
+
+                    const actual = Number(rawValue);
+                    const original = Number(input.dataset.original || 0);
+                    const expenseId = parseInt(input.dataset.expenseId || '0', 10);
+                    const mapGlDeptId = parseInt(input.dataset.mapGlDeptId || '0', 10);
+
+                    if (!Number.isFinite(actual)) {
+                        input.setCustomValidity('Actual must be a valid number.');
+                        input.reportValidity();
+                        return;
+                    }
+
+                    if (actual === original) {
+                        BudgetExpenses.actualAdjustment.cancel(mapGlDeptId);
+                        return;
+                    }
+
+                    const spinner = document.getElementById(`actualSpinner_${mapGlDeptId}`);
+                    if (spinner) spinner.style.display = '';
+                    input.disabled = true;
+
+                    try {
+                        const resp = await fetch('/api/budget/save-frozen-actual', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': BudgetExpenses.state.token
+                            },
+                            body: JSON.stringify({
+                                expenseId,
+                                mapGlDeptId,
+                                year: BudgetExpenses.state.year,
+                                month: BudgetExpenses.state.month,
+                                actual
+                            })
+                        });
+
+                        const json = await resp.json();
+                        if (json.success) {
+                            await BudgetExpenses.report.load();
+                        } else {
+                            alert('Failed to update frozen Actual: ' + json.message);
+                        }
+                    } catch (err) {
+                        console.error('save frozen actual error:', err);
+                        alert('Connection error');
+                    } finally {
+                        input.disabled = false;
+                        if (spinner) spinner.style.display = 'none';
                     }
                 }
             },

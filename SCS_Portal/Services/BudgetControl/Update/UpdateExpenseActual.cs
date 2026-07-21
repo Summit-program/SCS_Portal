@@ -78,16 +78,33 @@ namespace SCS_Portal.Services.BudgetControl
             {
                 if (!expenseDict.TryGetValue(item.MapGlDeptId, out var expense))
                 {
-                    response.SkippedNotFoundCount++;
-                    response.Messages.Add($"MapGlDeptId {item.MapGlDeptId}: TrnExpense not found.");
-                    continue;
+                    expense = new TrnExpensesModel
+                    {
+                        expense_year = year,
+                        expense_month = month,
+                        map_gl_dept_id = item.MapGlDeptId,
+                        expense_plan = 0,
+                        expense_actual = 0,
+                        expense_actual_freeze = null,
+                        expense_isfrozen = false,
+                        expense_isactive = true,
+                        expense_remark = null,
+                        created_by = employeeId,
+                        created_date = now,
+                        modified_by = employeeId,
+                        modified_date = now
+                    };
+                    _s1context.TrnExpenses.Add(expense);
+                    expenseDict[item.MapGlDeptId] = expense;
+
+                    response.Messages.Add($"MapGlDeptId {item.MapGlDeptId}: TrnExpense created because actual exists without plan.");
                 }
 
                 if (expense.expense_isfrozen)
                 {
-                    response.SkippedFrozenCount++;
-                    response.Messages.Add($"ExpenseId {expense.expense_id}: skipped because frozen.");
-                    continue;
+                response.SkippedFrozenCount++;
+                response.Messages.Add($"ExpenseId {expense.expense_id}: skipped because frozen.");
+                continue;
                 }
 
                 expense.expense_actual = item.ActualAmount;

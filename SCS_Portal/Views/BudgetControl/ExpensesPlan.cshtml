@@ -1,6 +1,9 @@
 @{
     ViewData["Title"] = "Expenses Plan";
     var currentYear = DateTime.Now.Year;
+    var userDeptName = ViewData["dept"] as string ?? "";
+    var userDeptCode = ViewData["deptCode"] as string ?? "";
+    var isAccounting = userDeptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase) || userDeptName == "บัญชีและการเงิน";
 }
 
 <style>
@@ -332,6 +335,13 @@
         </div>
 
         <div class="plan-toolbar">
+            <span class="badge text-bg-success align-self-center" id="planFreezeStatus">Annual Plan Open</span>
+            @if (isAccounting)
+            {
+                <button type="button" class="btn btn-outline-danger" id="btnTogglePlanFreeze">
+                    <i class="bi bi-lock-fill me-1"></i>Freeze Annual Plan
+                </button>
+            }
             <button type="button" class="btn btn-primary" id="btnEditPlan">
                 วางแผน
             </button>
@@ -378,7 +388,7 @@
             <table class="table plan-table" id="planTable">
                 <thead>
                     <tr>
-                        <th class="sticky-account">Account</th>
+                        <th class="sticky-account">Account Code</th>
                         <th class="sticky-desc">Description</th>
                         <th class="text-center month-col">Jan</th>
                         <th class="text-center month-col">Feb</th>
@@ -429,8 +439,11 @@
 
 @section Scripts {
     <script>
+        const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
+
         const ExpensesPlanPage = {
             isEditMode: false,
+            isPlanFrozen: false,
             rows: [],
 
             init() {
@@ -441,6 +454,7 @@
                 document.getElementById('btnEditPlan').addEventListener('click', () => {ExpensesPlanPage.setEditMode(true); });
                 document.getElementById('btnCancelPlan').addEventListener('click', () => {ExpensesPlanPage.setEditMode(false); ExpensesPlanPage.renderRows(); ExpensesPlanPage.renderTotals(); });
                 document.getElementById('btnSavePlan').addEventListener('click', () => {ExpensesPlanPage.create(); });
+                document.getElementById('btnTogglePlanFreeze')?.addEventListener('click', () => {ExpensesPlanPage.togglePlanFreeze(); });
 
                 ExpensesPlanPage.load();
             },
@@ -472,6 +486,7 @@
                     const data = await response.json();
                     document.getElementById('deptCodeText').textContent = data.deptName || data.deptCode || '-';
                     this.rows = data.rows || [];
+                    this.isPlanFrozen = data.isPlanFrozen === true;
                     this.isEditMode = false;
                     this.renderRows();
                     this.renderTotals(data);
@@ -489,6 +504,13 @@
 
             async create() {
                 this.clearPlanMessage();
+
+                if (this.isPlanFrozen) {
+                    this.showPlanMessage('The Annual Plan is frozen for this Budget Year. Please use Revision.');
+                    this.setEditMode(false);
+                    return;
+                }
+
                 const year = parseInt(document.getElementById('budgetYear').value || new Date().getFullYear());
                 const items = [];
 
@@ -679,20 +701,22 @@
             },
 
             setEditMode(isEdit) {
-                this.isEditMode = isEdit;
-                document.getElementById('btnEditPlan').classList.toggle('d-none', isEdit);
-                document.getElementById('btnSavePlan').classList.toggle('d-none', !isEdit);
-                document.getElementById('btnCancelPlan').classList.toggle('d-none', !isEdit);
+                this.isEditMode = Boolean(isEdit && !this.isPlanFrozen);
+                document.getElementById('btnEditPlan').classList.toggle(
+                    'd-none',
+                    this.isEditMode || this.isPlanFrozen);
+                document.getElementById('btnSavePlan').classList.toggle('d-none', !this.isEditMode);
+                document.getElementById('btnCancelPlan').classList.toggle('d-none', !this.isEditMode);
 
                 document.querySelectorAll('.plan-input').forEach(input => {
-                    if (isEdit) {
+                    if (this.isEditMode) {
                         input.removeAttribute('readonly');
                     } else {
                         input.setAttribute('readonly', 'readonly');
                     }
                 });
                 document.querySelectorAll('.plan-remark').forEach(textarea => {
-                    if (isEdit) {
+                    if (this.isEditMode) {
                         textarea.removeAttribute('readonly');
                     } else {
                         textarea.setAttribute('readonly', 'readonly');
@@ -700,8 +724,79 @@
                 });
 
                 document.querySelectorAll('.plan-remark-ai-btn').forEach(btn => {
-                        btn.style.display = isEdit ? '' : 'none';
+                        btn.style.display = this.isEditMode ? '' : 'none';
                 });
+
+                this.updatePlanFreezeUi();
+            },
+
+            updatePlanFreezeUi() {
+                const status = document.getElementById('planFreezeStatus');
+
+                if (status) {
+                    status.textContent = this.isPlanFrozen ? 'Annual Plan Frozen' : 'Annual Plan Open';
+                    status.classList.toggle('text-bg-danger', this.isPlanFrozen);
+                    status.classList.toggle('text-bg-success', !this.isPlanFrozen);
+                }
+
+                const button = document.getElementById('btnTogglePlanFreeze');
+
+                if (button) {
+                    button.innerHTML = this.isPlanFrozen
+                        ? '<i class="bi bi-unlock-fill me-1"></i>Unfreeze Annual Plan'
+                        : '<i class="bi bi-lock-fill me-1"></i>Freeze Annual Plan';
+                    button.classList.toggle('btn-outline-success', this.isPlanFrozen);
+                    button.classList.toggle('btn-outline-danger', !this.isPlanFrozen);
+                }
+            },
+
+            async togglePlanFreeze() {
+                if (!IS_ACCOUNTING) return;
+
+                const year = parseInt(document.getElementById('budgetYear').value || new Date().getFullYear());
+                const nextFrozenState = !this.isPlanFrozen;
+                const action = nextFrozenState ? 'freeze' : 'unfreeze';
+                const confirmed = confirm(
+                    `Are you sure you want to ${action} the Annual Plan for ${year}?\n\n` +
+                    'This applies to every department and all 12 months in this Budget Year.');
+
+                if (!confirmed) return;
+
+                const button = document.getElementById('btnTogglePlanFreeze');
+                if (button) button.disabled = true;
+
+                try {
+                    const response = await fetch('/api/budget/expense-plan-freeze', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                        },
+                        body: JSON.stringify({
+                            year: year,
+                            isPlanFrozen: nextFrozenState
+                        })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(response.status === 403
+                            ? 'Only Accounting can freeze or unfreeze the Annual Plan.'
+                            : 'Unable to update Annual Plan status.');
+                    }
+
+                    const result = await response.json();
+
+                    if (!result.success) {
+                        throw new Error(result.message || 'Unable to update Annual Plan status.');
+                    }
+
+                    await this.load();
+                    alert(result.message);
+                } catch (error) {
+                    this.showPlanMessage(error.message || 'Connection error');
+                } finally {
+                    if (button) button.disabled = false;
+                }
             },
 
             async summarizePlanRemark(button) {

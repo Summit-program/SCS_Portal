@@ -71,6 +71,19 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        // Company-wide rollup by Odoo GL group — Accounting only, same scope as AccountCodeManage.
+        public async Task<IActionResult> COGS()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+
+            if (string.IsNullOrWhiteSpace(employeeId) || !await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return RedirectToAction("Index", "Home");
+
+            return View();
+        }
+
         public IActionResult AccountCodeManage()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
@@ -129,7 +142,13 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            var (success, message) = await _budgetControlService.SaveRemarkAsync(req.ExpenseId, req.Remark, employeeId);
+            var (success, message) = await _budgetControlService.SaveRemarkAsync(
+                req.ExpenseId,
+                req.MapGlDeptId,
+                req.Year,
+                req.Month,
+                req.Remark,
+                employeeId);
             return Json(new { success, message });
         }
 
@@ -142,7 +161,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            var (success, message) = await _budgetControlService.SaveRevisionsAsync(req.Revisions, req.Remarks, employeeId);
+            var (success, message) = await _budgetControlService.SaveRevisionsAsync(req.RevisionItems, employeeId, req.BudgetPlans);
             return Json(new { success, message });
         }
 
@@ -154,6 +173,9 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.FreezeMonthAsync(req.Year, req.Month, employeeId);
             return Json(new { success, message });
@@ -167,6 +189,9 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.UnfreezeMonthAsync(req.Year, req.Month, employeeId);
             return Json(new { success, message });

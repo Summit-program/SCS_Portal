@@ -53,6 +53,7 @@ namespace SCS_Portal.Services.BudgetControl
         public int Year { get; set; }
         public string DeptCode { get; set; } = string.Empty;
         public string DeptName { get; set; } = string.Empty;
+        public bool IsPlanFrozen { get; set; }
 
         public List<ExpensesPlanRow> Rows { get; set; } = new();
 
@@ -84,6 +85,8 @@ namespace SCS_Portal.Services.BudgetControl
     {
         public async Task<ExpensesPlanResponse> GetExpensesPlanAsync(ExpensesPlanParams p)
         {
+            var isPlanFrozen = await IsExpensePlanFrozenAsync(p.Year);
+
             var masterRows = await _s1context.MasMapGlDept
                 .AsNoTracking()
                 .Where(x => x.map_gl_dept_isactive)
@@ -277,6 +280,7 @@ namespace SCS_Portal.Services.BudgetControl
                 Year = p.Year,
                 DeptCode = p.DeptCode ?? string.Empty,
                 DeptName = p.DeptName,
+                IsPlanFrozen = isPlanFrozen,
 
                 Rows = rows,
 

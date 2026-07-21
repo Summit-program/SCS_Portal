@@ -27,6 +27,21 @@ namespace SCS_Portal.Services.BudgetControl
 
     public partial class BudgetControlService
     {
+        // Accounts with no cost center in account.analytic.line — pulled from account.move.line
+        // instead and fixed to a specific dept, rather than resolved per-line like normal rows are.
+        // RequirePartner: some GLs (e.g. 63200) post lines with no partner_id at all, so the
+        // partner_id != false filter would zero them out — only apply it where it's known to hold.
+        private static readonly Dictionary<string, (string DeptShortName, bool RequirePartner)> MoveLineOnlyAccountConfig = new()
+        {
+            ["12100"] = ("PN", true),  // Planning
+            ["12201"] = ("PN", true),  // Planning
+            ["63200"] = ("GA", false), // General Affairs — no partner_id on its lines
+        };
+
+        // Accounts that always attribute to a fixed dept regardless of the Odoo source dept
+        // (e.g. BOI/NON SCS entries whose Odoo dept name doesn't resolve to any known short name).
+        private static readonly string[] AccountsForcedToEn = { "62101" };
+
         public async Task<List<ExpenseActualPreviewRow>> PreviewExpenseActualAsync(int year, int month)
         {
             if (year <= 0 || month < 1 || month > 12)
@@ -34,11 +49,8 @@ namespace SCS_Portal.Services.BudgetControl
                 return new List<ExpenseActualPreviewRow>();
             }
 
-            var dateFrom = month == 1
-                ? new DateTime(year - 1, 12, 26)
-                : new DateTime(year, month - 1, 26);
-
-            var dateTo = new DateTime(year, month, 25);
+            var dateFrom = new DateTime(year, month, 1);
+            var dateTo = new DateTime(year, month, DateTime.DaysInMonth(year, month));
 
             var dateFromText = dateFrom.ToString("yyyy-MM-dd");
             var dateToText = dateTo.ToString("yyyy-MM-dd");
@@ -88,17 +100,26 @@ namespace SCS_Portal.Services.BudgetControl
             );
 
             var accountIds = new List<int>();
+            var moveLineOnlyAccounts = new Dictionary<string, (int Id, string Name)>();
 
             if (accountRecords.ValueKind == JsonValueKind.Array)
             {
                 foreach (var record in accountRecords.EnumerateArray())
                 {
                     var accountId = ReadInt(record, "id");
-
-                    if (accountId > 0)
+                    if (accountId <= 0)
                     {
-                        accountIds.Add(accountId);
+                        continue;
                     }
+
+                    var code = NormalizeMapPart(OdooRpcClient.Str(record, "code"));
+                    if (MoveLineOnlyAccountConfig.ContainsKey(code))
+                    {
+                        moveLineOnlyAccounts[code] = (accountId, OdooRpcClient.Str(record, "name"));
+                        continue; // handled separately via account.move.line below
+                    }
+
+                    accountIds.Add(accountId);
                 }
             }
             accountIds = accountIds
@@ -211,7 +232,7 @@ namespace SCS_Portal.Services.BudgetControl
                 var account = ReadMany2One(item, "general_account_id");
 
                 var sourceAmount = ReadDecimal(item, "amount");
-                var actualAmount = sourceAmount * -1;
+                var actualAmount = Math.Max(0m, sourceAmount * -1);
 
                 var accountCode = ExtractAccountCode(account.Name);
                 var accountName = ExtractAccountName(account.Name);
@@ -223,7 +244,22 @@ namespace SCS_Portal.Services.BudgetControl
                 var isMapped = false;
                 var mapMessage = string.Empty;
 
-                if (dept.Id <= 0)
+                if (AccountsForcedToEn.Contains(accountCode))
+                {
+                    var mapKey = BuildMapKey(accountCode, "EN");
+
+                    if (mapDict.TryGetValue(mapKey, out var foundMapGlDeptId))
+                    {
+                        mapGlDeptId = foundMapGlDeptId;
+                        isMapped = true;
+                        mapMessage = "Matched MasMapGlDept (forced to EN regardless of source dept)";
+                    }
+                    else
+                    {
+                        mapMessage = $"MasMapGlDept not found for key: {mapKey}";
+                    }
+                }
+                else if (dept.Id <= 0)
                 {
                     mapMessage = "Odoo row has no department";
                 }
@@ -233,7 +269,9 @@ namespace SCS_Portal.Services.BudgetControl
                 }
                 else
                 {
-                    var mapKey = BuildMapKey(accountCode, deptShortName);
+                    var targetDeptShortName = ResolveActualTargetDept(accountCode, deptShortName);
+
+                    var mapKey = BuildMapKey(accountCode, targetDeptShortName);
 
                     if (mapDict.TryGetValue(mapKey, out var foundMapGlDeptId))
                     {
@@ -261,6 +299,85 @@ namespace SCS_Portal.Services.BudgetControl
                     IsMapped = isMapped,
                     MapMessage = mapMessage
                 });
+            }
+
+            if (moveLineOnlyAccounts.Count > 0)
+            {
+                var balanceByAccountId = new Dictionary<int, decimal>();
+
+                async Task FetchMoveLineBalancesAsync(string[] codes, bool requirePartner)
+                {
+                    if (codes.Length == 0)
+                    {
+                        return;
+                    }
+
+                    var domain = new List<object?>
+                    {
+                        new object[] { "account_id.code", "in", codes },
+                        new object[] { "date", ">=", dateFromText },
+                        new object[] { "date", "<=", dateToText },
+                        new object[] { "parent_state", "=", "posted" }
+                    };
+                    if (requirePartner)
+                    {
+                        domain.Add(new object[] { "partner_id", "!=", false });
+                    }
+
+                    var moveLineResult = await odoo.ReadGroupAsync(
+                        "account.move.line",
+                        domain.ToArray(),
+                        new[] { "balance:sum" },
+                        new[] { "account_id" }
+                    );
+
+                    if (moveLineResult.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var group in moveLineResult.EnumerateArray())
+                        {
+                            var account = ReadMany2One(group, "account_id");
+                            if (account.Id > 0)
+                            {
+                                balanceByAccountId[account.Id] = ReadDecimal(group, "balance");
+                            }
+                        }
+                    }
+                }
+
+                var partnerRequiredCodes = moveLineOnlyAccounts.Keys
+                    .Where(c => MoveLineOnlyAccountConfig[c].RequirePartner)
+                    .ToArray();
+                var partnerNotRequiredCodes = moveLineOnlyAccounts.Keys
+                    .Where(c => !MoveLineOnlyAccountConfig[c].RequirePartner)
+                    .ToArray();
+
+                await FetchMoveLineBalancesAsync(partnerRequiredCodes, requirePartner: true);
+                await FetchMoveLineBalancesAsync(partnerNotRequiredCodes, requirePartner: false);
+
+                foreach (var (accountCode, info) in moveLineOnlyAccounts)
+                {
+                    var deptShortName = MoveLineOnlyAccountConfig[accountCode].DeptShortName;
+                    var balance = balanceByAccountId.TryGetValue(info.Id, out var b) ? b : 0m;
+                    var mapKey = BuildMapKey(accountCode, deptShortName);
+                    var isMapped = mapDict.TryGetValue(mapKey, out var mapGlDeptId);
+
+                    rows.Add(new ExpenseActualPreviewRow
+                    {
+                        AccountCode = accountCode,
+                        AccountName = info.Name,
+                        SourceAccountId = info.Id,
+                        SourceDeptId = 0,
+                        SourceDeptName = $"{deptShortName} (account.move.line — no cost center)",
+                        DeptShortName = deptShortName,
+                        MapGlDeptId = isMapped ? mapGlDeptId : null,
+                        SourceAmount = balance,
+                        ActualAmount = Math.Max(0m, balance),
+                        IsMapped = isMapped,
+                        MapMessage = isMapped
+                            ? $"Matched MasMapGlDept (account.move.line, GL fixed to {deptShortName})"
+                            : $"MasMapGlDept not found for key: {mapKey}"
+                    });
+                }
             }
 
             return rows
@@ -404,18 +521,44 @@ namespace SCS_Portal.Services.BudgetControl
             var value = deptName.Trim().ToUpperInvariant();
 
             value = System.Text.RegularExpressions.Regex.Replace(value, @"^\d+\s*-\s*", "");
+            value = value.Replace("&", "AND");
+            value = System.Text.RegularExpressions.Regex.Replace(value, @"\s+", " ").Trim();
+
 
             return value switch
             {
-                "PLANNING" => "PN",
-                "ACCOUNTING AND FINANCE" => "AF",
-                "ACCOUNTING & FINANCE" => "AF",
+                "SAFETY ENVIRONMENT" => "SE",
+                "SAFETY AND ENVIRONMENT" => "SE",
+                "SAFETY HEALTH AND ENVIRONMENT" => "SE",
+
+                "QUALITY ASSURANCE AND QUALITY CONTROL" => "QA",
+                "ENGINEERING AND TOOLING" => "EN",
+                "TAPPING AND CUTTING" => "TP",
+                
+                "WAREHOUSE AND DELIVERY" => "WH",
                 "DELIVERY AND WAREHOUSE" => "WH",
-                "GENERAL AFFAIRS" => "GA",
-                "HUMAN RESOURCES" => "HR",
-                "SALES AND MARKETING" => "MK",
                 _ => null
             };
+        }
+
+        private static readonly string[] AccountsRedirectedToHr =
+        {
+            "51100", "51200", "51300",
+            "51101", "51201",
+            "51102", "51202", "51301", "51302"
+        };
+
+        private static string? ResolveActualTargetDept(
+            string accountCode,
+            string? sourceDeptShortName)
+        {
+            if (AccountsRedirectedToHr.Contains(accountCode) &&
+                sourceDeptShortName is "FM" or "TP" or "FI")
+            {
+                return "HR";
+            }
+
+            return sourceDeptShortName;
         }
     }
 }

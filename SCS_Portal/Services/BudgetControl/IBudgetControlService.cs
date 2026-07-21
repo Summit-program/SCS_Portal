@@ -12,18 +12,25 @@ namespace SCS_Portal.Services.BudgetControl
         // ── Expenses Table (report view) ──────────────────────────────────────────
         Task<ExpensesTableResponse> GetExpensesTableAsync(ExpensesTableParams p);
 
+        // ── GL Group Summary (company-wide rollup by Odoo GL group) ───────────────
+        Task<GlGroupSummaryResponse> GetGlGroupSummaryAsync(GlGroupSummaryParams p);
+
         // ── Inline Comment ────────────────────────────────────────────────────────
-        Task<(bool success, string message)> SaveRemarkAsync(int expenseId, string? remark, string employeeId);
+        Task<(bool success, string message)> SaveRemarkAsync(int expenseId, int mapGlDeptId, int year, int month, string? remark, string employeeId);
+        Task<(bool success, string message)> SaveFrozenActualAsync(int expenseId, int mapGlDeptId, int year, int month, decimal actual, string employeeId);
 
         // ── Revisions & Freezing ──────────────────────────────────────────────────
-        Task<(bool success, string message)> SaveRevisionsAsync(Dictionary<int, decimal> revisions, Dictionary<int, string?> remarks, string employeeId);
+        Task<(bool success, string message)> SaveRevisionsAsync(List<RevisionSaveItem> revisionItems, string employeeId, Dictionary<int, decimal>? budgetPlans = null);
 
         Task<(bool success, string message)> FreezeMonthAsync(int year, int month, string employeeId);
         Task<(bool success, string message)> UnfreezeMonthAsync(int year, int month, string employeeId);
+        Task<bool> IsExpenseMonthFrozenAsync(int year, int month);
 
         // ── Expense Plan (annual plan grid) ───────────────────────────────────────
         Task<ExpensesPlanResponse> GetExpensesPlanAsync(ExpensesPlanParams p);
         Task<(bool success, string message)> CreateExpensesPlanAsync(CreateExpensesPlan request, string employeeId, string loginDeptCode);
+        Task<bool> IsExpensePlanFrozenAsync(int year);
+        Task<(bool success, string message)> SetExpensePlanFreezeAsync(int year, bool isPlanFrozen, string employeeId);
 
         // ── Sale & PD Plan (budget-vs-actual worksheet — MOCK data source for now) ──
         Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p);
@@ -95,7 +102,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> SaveBudgetCategorySettingsAsync(SaveBudgetCategorySettingsRequest request,string employeeId);
 
         // ── Person Budget Role (Accounting/HR check — ใช้ร่วมโดย BudgetControlApiController & OtApiController) ──
-        Task<(string? DeptCode, string? DeptName)> GetPersonDeptCodeAsync(string employeeId);
+        Task<(string? DeptCode, string? DeptName, string? DeptNameE)> GetPersonDeptCodeAsync(string employeeId);
         Task<bool> IsAccountingUserAsync(string employeeId);
         Task<bool> IsHrUserAsync(string employeeId);
 

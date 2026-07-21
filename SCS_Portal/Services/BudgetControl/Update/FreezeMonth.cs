@@ -10,8 +10,6 @@ namespace SCS_Portal.Services.BudgetControl
         {
             try
             {
-                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
-
                 // 1. Find all active expenses for this year/month
                 var expensesToFreeze = await _s1context.TrnExpenses
                     .Where(e => e.expense_year == year
@@ -24,17 +22,29 @@ namespace SCS_Portal.Services.BudgetControl
                     return (false, "No active expenses found for this period.");
                 }
 
-                foreach (var e in expensesToFreeze)
+                var unfrozenExpenses = expensesToFreeze
+                    .Where(e => !e.expense_isfrozen)
+                    .ToList();
+
+                if (unfrozenExpenses.Count == 0)
+                {
+                    return (true, "This month is already frozen.");
+                }
+
+                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                var frozenDate = DateTimeHelper.NowUnspecified;
+
+                foreach (var e in unfrozenExpenses)
                 {
                     e.expense_isfrozen = true;
                     e.frozen_by = modifierName;
-                    e.frozen_date = DateTimeHelper.NowUnspecified;
+                    e.frozen_date = frozenDate;
                     
                     // Snapshot the actuals so they don't change if Odoo numbers change later
                     e.expense_actual_freeze = e.expense_actual;
 
                     e.modified_by = modifierName;
-                    e.modified_date = DateTimeHelper.NowUnspecified;
+                    e.modified_date = frozenDate;
                 }
 
                 await _s1context.SaveChangesAsync();

@@ -14,6 +14,8 @@ namespace SCS_Portal.Models.TigerEHR
         public string? deptCode { get; set; }
         [Column("Cmb2NameT")]
         public string? deptName { get; set; }
+        [Column("Cmb2NameE")]
+        public string? deptNameE { get; set; }
 
     }
 }
