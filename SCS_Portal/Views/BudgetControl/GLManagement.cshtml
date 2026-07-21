@@ -371,7 +371,7 @@ const MappingManage = {
                 const resp = await fetch('/api/budget/manage/accounts');
                 if (!resp.ok) {
                     if (resp.status === 403 || resp.status === 401) {
-                        alert('Unauthorized. Only Accounting & Finance department has access.');
+                        Swal.fire({ icon: 'error', title: 'Unauthorized', text: 'Only the Accounting & Finance department has access.' });
                         return;
                     }
                     throw new Error('Failed to fetch mappings');
@@ -511,7 +511,16 @@ const MappingManage = {
 
         async toggleCodeActive(accountCode, isActive) {
             const statusText = isActive ? 'Active' : 'Inactive';
-            if (!confirm(`Are you sure you want to make Account Code ${accountCode} ${statusText} for all departments?\n(InActive codes are hidden from Summary)`)) return;
+            const confirmed = await Swal.fire({
+                icon: isActive ? 'question' : 'warning',
+                title: `Make Account Code ${accountCode} ${statusText}?`,
+                html: `This will set the account code to <b>${statusText}</b> for all departments.<br><span style="font-size:0.85rem;color:#6b7a8f">InActive codes are hidden from the Summary page.</span>`,
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                confirmButtonText: `Yes, make ${statusText}`,
+                cancelButtonText: 'Cancel'
+            });
+            if (!confirmed.isConfirmed) return;
 
             try {
                 const resp = await fetch('/BudgetControl/ToggleAccountCodeActive', {
@@ -521,17 +530,27 @@ const MappingManage = {
                 });
                 const res = await resp.json();
                 if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Updated!', text: `Account Code ${accountCode} is now ${statusText}.`, timer: 1500, showConfirmButton: false });
                     MappingManage.report.load();
                 } else {
-                    alert('Error: ' + res.message);
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
                 }
             } catch (err) {
-                alert('Connection error');
+                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to update the account code status.' });
             }
         },
 
         async deleteMapping(id) {
-            if (!confirm('Are you sure you want to delete this account code mapping?\nThis will completely remove the relationship.')) return;
+            const confirmed = await Swal.fire({
+                icon: 'warning',
+                title: 'Delete this mapping?',
+                html: `This will completely remove the account code &ndash; department relationship.<br><span style="font-size:0.85rem;color:#6b7a8f">This action cannot be undone.</span>`,
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Yes, delete it',
+                cancelButtonText: 'Cancel'
+            });
+            if (!confirmed.isConfirmed) return;
 
             try {
                 const resp = await fetch('/BudgetControl/DeleteMapping', {
@@ -541,12 +560,13 @@ const MappingManage = {
                 });
                 const res = await resp.json();
                 if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Deleted!', text: 'The mapping has been removed.', timer: 1500, showConfirmButton: false });
                     MappingManage.report.load();
                 } else {
-                    alert('Error: ' + res.message);
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
                 }
             } catch (err) {
-                alert('Connection error');
+                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to delete the mapping.' });
             }
         }
     },
@@ -618,12 +638,13 @@ const MappingManage = {
                 const res = await resp.json();
                 if (res.success) {
                     MappingManage.modal.getBootstrapModal().hide();
+                    Swal.fire({ icon: 'success', title: 'Saved!', text: 'The mapping has been saved.', timer: 1500, showConfirmButton: false });
                     MappingManage.report.load();
                 } else {
-                    alert('Error: ' + res.message);
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
                 }
             } catch (err) {
-                alert('Connection error');
+                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to save the mapping.' });
             } finally {
                 btn.innerHTML = orig;
                 btn.disabled = false;

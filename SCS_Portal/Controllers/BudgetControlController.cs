@@ -118,6 +118,13 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        public IActionResult ExecutiveSummary()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            return View();
+        }
+
         // ── Expenses CRUD (moved from BudgetControlApiController per README: CRUD stays in the MVC controller) ──
 
         // POST /BudgetControl/SaveRemark
@@ -387,6 +394,21 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
+        // ── Sale & PD Plan — inline Plan save (open to every viewer of the page) ──
+
+        // POST /BudgetControl/SavePdPlan
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SavePdPlan([FromBody] SavePdPlanRequest request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            var (success, message) = await _budgetControlService.SavePdPlanAsync(request, employeeId);
+            return Json(new { success, message });
+        }
+
         // ── Sale & PD Plan Week Date Config (Accounting-owned) ────────────────
 
         // POST /BudgetControl/SaveBudgetWeekConfig
@@ -500,6 +522,78 @@ namespace SCS_Portal.Controllers
             }
 
             var (success, message) = await _budgetControlService.CreateBudgetItemAsync(request.CategoryId, request.Name, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RenameBudgetItem([FromBody] RenameBudgetItemRequest? request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+            {
+                return Json(new { success = false, message = "Session expired." });
+            }
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            {
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+            }
+
+            if (request == null)
+            {
+                return Json(new { success = false, message = "Invalid item request." });
+            }
+
+            var (success, message) = await _budgetControlService.RenameBudgetItemAsync(request.ItemId, request.Name, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateBudgetItemUnits([FromBody] UpdateBudgetItemUnitsRequest? request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+            {
+                return Json(new { success = false, message = "Session expired." });
+            }
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            {
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+            }
+
+            if (request == null)
+            {
+                return Json(new { success = false, message = "Invalid item request." });
+            }
+
+            var (success, message) = await _budgetControlService.UpdateBudgetItemUnitsAsync(request.ItemId, request.Rows, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteBudgetItem([FromBody] DeleteBudgetItemRequest? request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+            {
+                return Json(new { success = false, message = "Session expired." });
+            }
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            {
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+            }
+
+            if (request == null)
+            {
+                return Json(new { success = false, message = "Invalid item request." });
+            }
+
+            var (success, message) = await _budgetControlService.DeleteBudgetItemAsync(request.ItemId, employeeId);
             return Json(new { success, message });
         }
     }

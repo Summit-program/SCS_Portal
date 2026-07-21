@@ -23,6 +23,10 @@ namespace SCS_Portal.Services.BudgetControl
         public double?[] W3 { get; set; } = { null, null, null };
         public double?[] W4 { get; set; } = { null, null, null };
         public double?[] M { get; set; } = { null, null, null };
+
+        /// Last month's Month Total [Plan, Actual, %PerPlan] — for the "This Month vs Last
+        /// Month" comparison tab only. Actual is always null until Odoo actuals are wired up.
+        public double?[] LastM { get; set; } = { null, null, null };
     }
 
     public class PdPlanRow
@@ -33,6 +37,12 @@ namespace SCS_Portal.Services.BudgetControl
         public string? Color { get; set; }             // null | "baht" | "ng"
         public int Indent { get; set; }
         public int R { get; set; }
+        // The budget_item_id that owns this row for Active/Inactive purposes — the row itself
+        // if it carries a Label, or the nearest preceding labeled row's item if this is one of
+        // its blank-label detail rows (e.g. the Baht/Price rows under a Pcs total). Reset to
+        // null at every spacer so a group never bleeds into the next one. Null means the row is
+        // never hidden by an Active/Inactive toggle.
+        public int? ParentItemId { get; set; }
         public PdPlanValues Values { get; set; } = new();
     }
 
@@ -56,6 +66,7 @@ namespace SCS_Portal.Services.BudgetControl
         public int Year { get; set; }
         public int Month { get; set; }
         public string PeriodLabel { get; set; } = string.Empty;   // e.g. "Jun 2026"
+        public string LastMonthLabel { get; set; } = string.Empty;   // e.g. "May 2026" — for the comparison tab
         public string ActualsSyncedAt { get; set; } = string.Empty;
         public List<PdPlanWeek> Weeks { get; set; } = new();
 
@@ -74,6 +85,11 @@ namespace SCS_Portal.Services.BudgetControl
 
             var monthName = new DateTime(year, month, 1).ToString("MMM", CultureInfo.InvariantCulture);
 
+            var lastMonthDate = new DateTime(year, month, 1).AddMonths(-1);
+            var lastYear = lastMonthDate.Year;
+            var lastMonth = lastMonthDate.Month;
+            var lastMonthLabel = lastMonthDate.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+
             // Week ranges are Accounting-owned (the "Set Weeks" dialog) — a week that hasn't been
             // configured yet simply shows no date range, rather than a guessed 1–7 / 8–14 / … span.
             var weekConfigs = await GetBudgetWeekConfigsAsync(year, month);
@@ -88,412 +104,272 @@ namespace SCS_Portal.Services.BudgetControl
                 .ToList();
 
             weeks.Add(new PdPlanWeek { Key = "m", Label = "Month Total", Range = $"{monthName} {year}" });
+            weeks.Add(new PdPlanWeek { Key = "cmp", Label = "This Month vs Last Month", Range = $"{lastMonthLabel} vs {monthName} {year}" });
 
+            // BuildSectionsFromDb filters active-only internally (activeOnly: true below) — it
+            // needs every category/item, not just active ones, so an Inactive item's spacer
+            // count can still roll forward onto the next visible item. See its own comment.
             var dbCategories = await _s1context.MasBudgetCategory
-                .Where(c => c.budget_category_isactive)
                 .OrderBy(c => c.budget_category_displayorder)
                 .ThenBy(c => c.budget_category_id)
                 .ToListAsync();
 
             var dbItems = await _s1context.MasBudgetItem
-                .Where(i => i.budget_item_isactive)
                 .OrderBy(i => i.budget_category_id)
                 .ThenBy(i => i.budget_item_displayorder)
                 .ToListAsync();
+
+            var itemIds = dbItems.Select(i => i.budget_item_id).ToList();
+            var valuesByRow = await BuildPdPlanValuesAsync(itemIds, year, month);
+            await ApplyLastMonthPlanAsync(valuesByRow, itemIds, lastYear, lastMonth);
 
             var response = new PdPlanResponse
             {
                 Year = year,
                 Month = month,
                 PeriodLabel = $"{monthName} {year}",
+                LastMonthLabel = lastMonthLabel,
                 ActualsSyncedAt = DateTime.Now.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture),
                 Weeks = weeks,
                 WeekConfigs = weekConfigs,
-                Sections = BuildMockSections(dbCategories, dbItems),
+                Sections = BuildSectionsFromDb(dbCategories, dbItems, activeOnly: true, valuesByRow),
             };
 
             return response;
         }
 
-        // Row shape (Unit/Kind/Color/Indent/R) stays hardcoded below — the display name is 100%
-        // DB-driven (MasBudgetItem.budget_item_id is a stable reference, so renaming in the DB
-        // shows up with no code change and no hardcoded text to keep in sync). Any active item
-        // not referenced by id below (i.e. added after this code was written) is appended as a
-        // plain data row at the end of its section — see the loop after `sections`.
-        private static List<PdPlanSection> BuildMockSections(List<MasBudgetCategoryModel> categories, List<MasBudgetItemModel> items)
+        // Plan figures per worksheet row, keyed by (budget_item_id, budget_item_row_r) — each
+        // row of a multi-row item (e.g. a Pcs main row plus its blank-label Baht/Price
+        // sub-rows) has its own TrnBudgetMonth row and therefore its own figures, never shared.
+        // "Before Revised" (PlanOrg) is the plain TrnBudgetMonth plan — set once, never touched
+        // by ordinary Plan saves — while the "current" Plan shown per tab (M / W1-4) comes from
+        // each row's current TrnBudgetMonthVersion/TrnBudgetWeekVersion, which SavePdPlanAsync
+        // keeps current. Diff/DiffPct compare the month's current Plan against that same
+        // baseline and, like the client, don't vary by tab.
+        private async Task<Dictionary<(int ItemId, int RowR), PdPlanValues>> BuildPdPlanValuesAsync(List<int> itemIds, int year, int month)
         {
-            const int c1 = 1;
-            const int c2 = 2;
-            const int c3 = 3;
-            const int c4 = 4;
-            const int c5 = 5;
-            const int c6 = 6;
+            var months = await _s1context.TrnBudgetMonth.AsNoTracking()
+                .Where(m => itemIds.Contains(m.budget_item_id)
+                         && m.budget_year == year
+                         && m.budget_month_no == month
+                         && m.budget_month_isactive)
+                .ToListAsync();
 
-            var categoryById = categories.ToDictionary(c => c.budget_category_id);
+            var monthIds = months.Select(m => m.budget_month_id).ToList();
 
-            string CategoryName(int categoryId, string fallback)
+            var monthVersionByMonthId = await _s1context.TrnBudgetMonthVersion.AsNoTracking()
+                .Where(v => monthIds.Contains(v.budget_month_id) && v.budget_month_version_iscurrent)
+                .ToDictionaryAsync(v => v.budget_month_id);
+
+            var weeks = await _s1context.TrnBudgetWeek.AsNoTracking()
+                .Where(w => monthIds.Contains(w.budget_month_id) && w.budget_week_isactive)
+                .ToListAsync();
+
+            var weekIds = weeks.Select(w => w.budget_week_id).ToList();
+
+            var weekVersionByWeekId = await _s1context.TrnBudgetWeekVersion.AsNoTracking()
+                .Where(v => weekIds.Contains(v.budget_week_id) && v.budget_week_version_iscurrent)
+                .ToDictionaryAsync(v => v.budget_week_id);
+
+            var result = new Dictionary<(int ItemId, int RowR), PdPlanValues>();
+
+            foreach (var m in months)
             {
-                return categoryById.TryGetValue(categoryId, out var category)
-                    ? category.budget_category_name
-                    : fallback;
+                var planOrg = (double?)m.budget_month_plan;
+                double? monthCurrentPlan = monthVersionByMonthId.TryGetValue(m.budget_month_id, out var mv)
+                    ? (double?)mv.budget_month_version_plan
+                    : null;
+
+                var values = new PdPlanValues
+                {
+                    PlanOrg = planOrg,
+                    M = new double?[] { monthCurrentPlan, null, null },
+                };
+
+                if (planOrg != null && monthCurrentPlan != null)
+                {
+                    values.Diff = monthCurrentPlan - planOrg;
+                    values.DiffPct = planOrg != 0 ? values.Diff / planOrg : null;
+                }
+
+                foreach (var w in weeks.Where(w => w.budget_month_id == m.budget_month_id))
+                {
+                    double? weekCurrentPlan = weekVersionByWeekId.TryGetValue(w.budget_week_id, out var wv)
+                        ? (double?)wv.budget_week_version_plan
+                        : null;
+                    var arr = new double?[] { weekCurrentPlan, null, null };
+                    switch (w.budget_week_no)
+                    {
+                        case 1: values.W1 = arr; break;
+                        case 2: values.W2 = arr; break;
+                        case 3: values.W3 = arr; break;
+                        case 4: values.W4 = arr; break;
+                    }
+                }
+
+                result[(m.budget_item_id, m.budget_item_row_r)] = values;
             }
 
+            return result;
+        }
+
+        // Fills in LastM (last month's Month Total Plan) for the "This Month vs Last Month"
+        // comparison tab. Only Plan is sourced — Actual has no data source anywhere yet, so it
+        // stays null (renders as "–") until Odoo actuals are wired up. Mutates valuesByRow in
+        // place, adding an entry for any (item, row) that had a plan last month but not this month.
+        private async Task ApplyLastMonthPlanAsync(Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow, List<int> itemIds, int lastYear, int lastMonth)
+        {
+            var lastMonths = await _s1context.TrnBudgetMonth.AsNoTracking()
+                .Where(m => itemIds.Contains(m.budget_item_id)
+                         && m.budget_year == lastYear
+                         && m.budget_month_no == lastMonth
+                         && m.budget_month_isactive)
+                .ToListAsync();
+
+            if (lastMonths.Count == 0) return;
+
+            var lastMonthIds = lastMonths.Select(m => m.budget_month_id).ToList();
+
+            var lastMonthVersionByMonthId = await _s1context.TrnBudgetMonthVersion.AsNoTracking()
+                .Where(v => lastMonthIds.Contains(v.budget_month_id) && v.budget_month_version_iscurrent)
+                .ToDictionaryAsync(v => v.budget_month_id);
+
+            foreach (var m in lastMonths)
+            {
+                double? lastPlan = lastMonthVersionByMonthId.TryGetValue(m.budget_month_id, out var mv)
+                    ? (double?)mv.budget_month_version_plan
+                    : null;
+
+                var key = (m.budget_item_id, m.budget_item_row_r);
+                if (!valuesByRow.TryGetValue(key, out var values))
+                {
+                    values = new PdPlanValues();
+                    valuesByRow[key] = values;
+                }
+
+                values.LastM = new double?[] { lastPlan, null, null };
+            }
+        }
+
+        // Builds every PD Plan section purely from MasBudgetCategory/MasBudgetItem —
+        // budget_item_rows (Unit/Kind/Color/Indent/R per row) and budget_item_spacer_after
+        // drive the whole worksheet layout uniformly, no hardcoded row list anywhere.
+        //
+        // Always takes every category/item and filters internally via activeOnly, rather than
+        // relying on the caller to pre-filter — because a spacer is positional/unconditional,
+        // independent of any item's active state. When activeOnly is true and an item is
+        // Inactive, its spacer count doesn't just vanish — it rolls forward
+        // (pendingSpacers) onto the next *visible* item in the category, or flushes at the
+        // category's end if none follows. That reproduces the old behaviour where, say, an
+        // entire block of Inactive items sandwiched between two hardcoded spacers still leaves
+        // both spacers on screen once the block is filtered out.
+        //
+        // R (dataset.r on the frontend) is load-bearing for real data rows — the KPI strip, the
+        // live % Plan recompute, and now Plan storage itself (TrnBudgetMonth.budget_item_row_r)
+        // all look rows up by exact R — so a row's stored R (non-null) is always reused
+        // verbatim, never regenerated. A row with no stored R gets `item_id*100 + row-index`
+        // instead of a shared counter, so it resolves to the exact same R on every request
+        // (stable enough to key Plan storage by, without needing a one-off DB backfill) —
+        // distinct from spacer rows, whose R is purely a render artifact never looked up
+        // anywhere, so they draw from a separate range (nextR) that can't collide with it.
+        // Category 4 ("Beginning raw material" → "Add: …" → "Less: …" → "Ending materials")
+        // and every Category 6 Tool block ("Beginning Tool" → "Add: …" → "Less: …" →
+        // "Ending Tool…") establish the sheet's one consistent naming convention for a stock
+        // rollforward line — indent one level, regardless of Kind (data or metric). New items
+        // matching this naming get the same treatment automatically, so nobody has to remember
+        // to patch budget_item_rows by hand every time one is added (as Category 4's "Inventory
+        // WIP/FG" block — Stock Beginning/Add : Purchase FG/…/Ending Inventory — had to be,
+        // since it used the same convention but was never configured to match it).
+        private static bool IsStockRollforwardLine(string itemName)
+        {
+            var name = itemName.TrimStart();
+            return name.StartsWith("Beginning", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Ending", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Add:", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Add :", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Add/Less:", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Less:", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Less :", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static List<PdPlanSection> BuildSectionsFromDb(List<MasBudgetCategoryModel> categories, List<MasBudgetItemModel> items, bool activeOnly, Dictionary<(int ItemId, int RowR), PdPlanValues>? valuesByRow = null)
+        {
             var itemsByCategory = items
                 .GroupBy(i => i.budget_category_id)
-                .ToDictionary(g => g.Key, g => g.OrderBy(i => i.budget_item_displayorder).ToList());
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderBy(i => i.budget_item_displayorder ?? int.MaxValue).ThenBy(i => i.budget_item_id).ToList());
 
-            var itemsById = items.ToDictionary(i => i.budget_item_id);
-            var consumed = new HashSet<int>();
-
-            // No fallback text: if itemId isn't found (item deactivated/deleted in DB), the row
-            // just shows a blank Description — the name lives only in MasBudgetItem now.
-            string Item(int itemId)
-            {
-                consumed.Add(itemId);
-                return itemsById.TryGetValue(itemId, out var it) ? it.budget_item_name : "";
-            }
-
-            var sections = new List<PdPlanSection>
-            {
-                new PdPlanSection
-                {
-                    CategoryId = c1,
-                    Id         = $"category-{c1}",
-                    Title      = CategoryName(c1, "Sale Forecast"),
-                    Rows  = new()
-                    {
-                        new PdPlanRow { Label = Item(1), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 6, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 7, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Price/Pcs", Kind = "data", Color = null, Indent = 0, R = 8, Values = new() },
-                        new PdPlanRow { Label = Item(2), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 9, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 10, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Price/Pcs", Kind = "data", Color = null, Indent = 0, R = 11, Values = new() },
-                        new PdPlanRow { Label = Item(3), Unit = "Pcs", Kind = "total", Color = null, Indent = 0, R = 12, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 13, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Price/Pcs", Kind = "data", Color = null, Indent = 0, R = 14, Values = new() },
-                    }
-                },
-                new PdPlanSection
-                {
-                    CategoryId = c2,
-                    Id         = $"category-{c2}",
-                    Title      = CategoryName(c2, "Purchase FG"),
-                    Rows  = new()
-                    {
-                        new PdPlanRow { Label = Item(4), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 17, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 18, Values = new() },
-                        new PdPlanRow { Label = Item(5), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 19, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Cost/Pcs", Kind = "data", Color = null, Indent = 0, R = 20, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "% Cost per unit/Price (TD)", Kind = "data", Color = null, Indent = 0, R = 21, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "% Pur TD/Sale TD", Kind = "data", Color = null, Indent = 0, R = 22, Values = new() },
-                    }
-                },
-                new PdPlanSection
-                {
-                    CategoryId = c3,
-                    Id         = $"category-{c3}",
-                    Title      = CategoryName(c3, "PD Plan"),
-                    Rows  = new()
-                    {
-                        new PdPlanRow { Label = Item(6), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 25, Values = new() },
-                        new PdPlanRow { Label = Item(7), Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 26, Values = new() },
-                        new PdPlanRow { Label = Item(8), Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 27, Values = new() },
-                        new PdPlanRow { Label = Item(9), Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 28, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 29, Values = new() },
-                        new PdPlanRow { Label = Item(10), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 30, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 31, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 32, Values = new() },
-                        new PdPlanRow { Label = Item(11), Unit = "", Kind = "sub", Color = null, Indent = 0, R = -33, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 33, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 34, Values = new() },
-                        new PdPlanRow { Label = Item(12), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 35, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 36, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 37, Values = new() },
-
-                        new PdPlanRow { Label = Item(13), Unit = "", Kind = "sub", Color = null, Indent = 0, R = -38, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 38, Values = new() },
-                        new PdPlanRow { Label = Item(14), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 39, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 40, Values = new() },
-
-                        new PdPlanRow { Label = Item(15), Unit = "", Kind = "sub", Color = null, Indent = 0, R = -41, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 41, Values = new() },
-                        new PdPlanRow { Label = Item(16), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 42, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 43, Values = new() },
-
-                        new PdPlanRow { Label = Item(17), Unit = "", Kind = "sub", Color = null, Indent = 0, R = -44, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 44, Values = new() },
-                        new PdPlanRow { Label = Item(18), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 45, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "%NG", Kind = "data", Color = "ng", Indent = 0, R = 46, Values = new() },
-
-                        new PdPlanRow { Label = Item(19), Unit = "Pcs", Kind = "sub", Color = "ng", Indent = 0, R = -47, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 47, Values = new() },
-                        new PdPlanRow { Label = Item(20), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 48, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "% NG Rework", Kind = "data", Color = null, Indent = 0, R = 49, Values = new() },
-
-                        new PdPlanRow { Label = Item(21), Unit = "Pcs", Kind = "sub", Color = null, Indent = 0, R = -50, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 50, Values = new() },
-                        new PdPlanRow { Label = Item(22), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 51, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "% NG", Kind = "data", Color = null, Indent = 0, R = 52, Values = new() },
-
-                        new PdPlanRow { Label = Item(23), Unit = "Pcs", Kind = "data", Color = "ng", Indent = 0, R = 53, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "% NG per FM", Kind = "data", Color = null, Indent = 0, R = 54, Values = new() },
-                        new PdPlanRow { Label = Item(24), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 55, Values = new() },
-                        new PdPlanRow { Label = Item(25), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 56, Values = new() },
-                        new PdPlanRow { Label = Item(26), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 57, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 58, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Cost/Pcs", Kind = "data", Color = null, Indent = 0, R = 59, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "% Cost per unit/Price (FM)", Kind = "data", Color = null, Indent = 0, R = 60, Values = new() },
-                        new PdPlanRow { Label = Item(27), Unit = "Pcs", Kind = "total", Color = null, Indent = 0, R = 61, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 62, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Cost/Pcs", Kind = "data", Color = null, Indent = 0, R = 63, Values = new() },
-                        new PdPlanRow { Label = Item(28), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 64, Values = new() },
-                    }
-                },
-                new PdPlanSection
-                {
-                    CategoryId = c4,
-                    Id         = $"category-{c4}",
-                    Title      = CategoryName(c4, "Materials"),
-                    Rows  = new()
-                    {
-                        new PdPlanRow { Label = Item(29), Unit = "Kgs", Kind = "data", Color = null, Indent = 1, R = 67, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 68, Values = new() },
-                        new PdPlanRow { Label = Item(30), Unit = "Kgs", Kind = "data", Color = null, Indent = 1, R = 69, Values = new() },
-                        new PdPlanRow { Label = Item(31), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 70, Values = new() },
-                        new PdPlanRow { Label = Item(30), Unit = "Kgs", Kind = "data", Color = null, Indent = 1, R = 71, Values = new() },
-                        new PdPlanRow { Label = Item(32), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 72, Values = new() },
-                        new PdPlanRow { Label = Item(33), Unit = "Kgs", Kind = "data", Color = null, Indent = 1, R = 73, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 74, Values = new() },
-                        new PdPlanRow { Label = Item(34), Unit = "Kgs", Kind = "data", Color = null, Indent = 1, R = 75, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 76, Values = new() },
-                        new PdPlanRow { Label = Item(35), Unit = "Kgs", Kind = "data", Color = null, Indent = 1, R = 77, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 78, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Cost/Kgs", Kind = "data", Color = null, Indent = 0, R = 79, Values = new() },
-                        new PdPlanRow { Label = Item(36), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 80, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 81, Values = new() },
-
-                        new PdPlanRow { Label = Item(37), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 82, Values = new() },
-                        new PdPlanRow { Label = Item(38), Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 83, Values = new() },
-                        new PdPlanRow { Label = Item(39), Unit = "Baht", Kind = "metric", Color = "baht", Indent = 0, R = 84, Values = new() },
-                        new PdPlanRow { Label = Item(40), Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 85, Values = new() },
-                        new PdPlanRow { Label = Item(41), Unit = "Baht", Kind = "metric", Color = "baht", Indent = 0, R = 86, Values = new() },
-                        new PdPlanRow { Label = Item(42), Unit = "Kgs", Kind = "data", Color = null, Indent = 0, R = 87, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 88, Values = new() },
-                        new PdPlanRow { Label = Item(43), Unit = "Kgs", Kind = "total", Color = null, Indent = 0, R = 89, Values = new() },
-                        new PdPlanRow { Label = Item(44), Unit = "Baht", Kind = "metric", Color = "baht", Indent = 0, R = 90, Values = new() },
-                        new PdPlanRow { Label = Item(45), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 91, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 92, Values = new() },
-
-                        new PdPlanRow { Label = Item(46), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 93, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 94, Values = new() },
-
-                        new PdPlanRow { Label = Item(47), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 95, Values = new() },
-                        new PdPlanRow { Label = Item(48), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 96, Values = new() },
-                        new PdPlanRow { Label = Item(49), Unit = "Pcs", Kind = "data", Color = null, Indent = 0, R = 97, Values = new() },
-                        new PdPlanRow { Label = Item(50), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 98, Values = new() },
-                        new PdPlanRow { Label = Item(51), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 99, Values = new() },
-                        new PdPlanRow { Label = Item(52), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 100, Values = new() },
-                        new PdPlanRow { Label = Item(53), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 101, Values = new() },
-                        new PdPlanRow { Label = Item(54), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 102, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 103, Values = new() },
-
-                        new PdPlanRow { Label = Item(55), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 104, Values = new() },
-                        new PdPlanRow { Label = Item(56), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 105, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 106, Values = new() },
-
-                        new PdPlanRow { Label = Item(57), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 107, Values = new() },
-                        new PdPlanRow { Label = Item(58), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 108, Values = new() },
-                        new PdPlanRow { Label = Item(59), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 109, Values = new() },
-                        new PdPlanRow { Label = Item(60), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 110, Values = new() },
-                        new PdPlanRow { Label = Item(61), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 111, Values = new() },
-                        new PdPlanRow { Label = Item(62), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 112, Values = new() },
-                        new PdPlanRow { Label = Item(63), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 113, Values = new() },
-                        new PdPlanRow { Label = Item(64), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 114, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 1145, Values = new() },
-
-                        new PdPlanRow { Label = Item(65), Unit = "Pcs", Kind = "metric", Color = "ng", Indent = 0, R = 115, Values = new() },
-                        new PdPlanRow { Label = Item(66), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 116, Values = new() },
-                        new PdPlanRow { Label = Item(67), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 117, Values = new() },
-                        new PdPlanRow { Label = Item(68), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 118, Values = new() },
-                        new PdPlanRow { Label = Item(69), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 119, Values = new() },
-                        new PdPlanRow { Label = Item(70), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 120, Values = new() },
-                        new PdPlanRow { Label = Item(71), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 121, Values = new() },
-                    }
-                },
-                new PdPlanSection
-                {
-                    CategoryId = c5,
-                    Id         = $"category-{c5}",
-                    Title      = CategoryName(c5, "Factory expenses"),
-                    Rows  = new()
-                    {
-                        new PdPlanRow { Label = Item(72), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 124, Values = new() },
-                        new PdPlanRow { Label = Item(73), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 125, Values = new() },
-                        new PdPlanRow { Label = Item(74), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 126, Values = new() },
-                        new PdPlanRow { Label = Item(75), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 127, Values = new() },
-                        new PdPlanRow { Label = Item(76), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 128, Values = new() },
-                        new PdPlanRow { Label = Item(77), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 129, Values = new() },
-                        new PdPlanRow { Label = Item(78), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 130, Values = new() },
-                        new PdPlanRow { Label = Item(79), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 131, Values = new() },
-                        new PdPlanRow { Label = Item(80), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 132, Values = new() },
-                        new PdPlanRow { Label = Item(81), Unit = "", Kind = "total", Color = null, Indent = 0, R = 133, Values = new() },
-                        new PdPlanRow { Label = Item(82), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 134, Values = new() },
-                        new PdPlanRow { Label = Item(83), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 135, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 136, Values = new() },
-
-                        new PdPlanRow { Label = Item(84), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 137, Values = new() },
-                        new PdPlanRow { Label = Item(85), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 138, Values = new() },
-                        new PdPlanRow { Label = Item(86), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 139, Values = new() },
-                        new PdPlanRow { Label = Item(87), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 140, Values = new() },
-                        new PdPlanRow { Label = Item(88), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 141, Values = new() },
-                        new PdPlanRow { Label = Item(89), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 142, Values = new() },
-                        new PdPlanRow { Label = Item(90), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 143, Values = new() },
-                        new PdPlanRow { Label = Item(91), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 144, Values = new() },
-                        new PdPlanRow { Label = Item(92), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 145, Values = new() },
-                        new PdPlanRow { Label = Item(93), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 146, Values = new() },
-                        new PdPlanRow { Label = Item(81), Unit = "", Kind = "total", Color = null, Indent = 0, R = 147, Values = new() },
-                        new PdPlanRow { Label = Item(82), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 148, Values = new() },
-                        new PdPlanRow { Label = Item(83), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 149, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 150, Values = new() },
-
-                        new PdPlanRow { Label = Item(81), Unit = "", Kind = "total", Color = null, Indent = 0, R = 151, Values = new() },
-                        new PdPlanRow { Label = Item(82), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 152, Values = new() },
-                        new PdPlanRow { Label = Item(83), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 153, Values = new() },
-
-                        new PdPlanRow { Kind = "spacer", R = 154, Values = new() },
-
-                        new PdPlanRow { Label = Item(94), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 155, Values = new() },
-                        new PdPlanRow { Label = Item(95), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 156, Values = new() },
-                        new PdPlanRow { Label = Item(96), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 157, Values = new() },
-                        new PdPlanRow { Label = Item(89), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 158, Values = new() },
-                        new PdPlanRow { Label = Item(97), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 159, Values = new() },
-                        new PdPlanRow { Label = Item(92), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 160, Values = new() },
-                        new PdPlanRow { Label = Item(93), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 161, Values = new() },
-                        new PdPlanRow { Label = Item(81), Unit = "", Kind = "total", Color = null, Indent = 0, R = 162, Values = new() },
-                        new PdPlanRow { Label = Item(98), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 163, Values = new() },
-                    }
-                },
-                new PdPlanSection
-                {
-                    CategoryId = c6,
-                    Id         = $"category-{c6}",
-                    Title      = CategoryName(c6, "Stock Tool"),
-                    Rows  = new()
-                    {
-                        new PdPlanRow { Label = Item(99), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 167, Values = new() },
-                        new PdPlanRow { Label = Item(100), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 168, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 169, Values = new() },
-                        new PdPlanRow { Label = Item(101), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 170, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 171, Values = new() },
-                        new PdPlanRow { Label = Item(102), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 172, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 173, Values = new() },
-                        new PdPlanRow { Label = Item(103), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 174, Values = new() },
-                        new PdPlanRow { Label = Item(104), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 175, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 176, Values = new() },
-                        new PdPlanRow { Label = Item(105), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 177, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 178, Values = new() },
-
-                        new PdPlanRow { Label = Item(106), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 180, Values = new() },
-                        new PdPlanRow { Label = Item(100), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 181, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 182, Values = new() },
-                        new PdPlanRow { Label = Item(101), Unit = "Pcs", Kind = "metric", Color = null, Indent = 0, R = 183, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 184, Values = new() },
-                        new PdPlanRow { Label = Item(102), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 185, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 186, Values = new() },
-                        new PdPlanRow { Label = Item(103), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 187, Values = new() },
-                        new PdPlanRow { Label = Item(104), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 188, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 189, Values = new() },
-                        new PdPlanRow { Label = Item(105), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 190, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 191, Values = new() },
-
-                        new PdPlanRow { Label = Item(107), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 193, Values = new() },
-                        new PdPlanRow { Label = Item(100), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 194, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 195, Values = new() },
-                        new PdPlanRow { Label = Item(108), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 196, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 197, Values = new() },
-                        new PdPlanRow { Label = Item(104), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 198, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 199, Values = new() },
-                        new PdPlanRow { Label = Item(109), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 200, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 201, Values = new() },
-
-                        new PdPlanRow { Label = Item(110), Unit = "", Kind = "sub", Color = null, Indent = 0, R = 204, Values = new() },
-                        new PdPlanRow { Label = Item(100), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 205, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 206, Values = new() },
-                        new PdPlanRow { Label = Item(111), Unit = "", Kind = "metric", Color = null, Indent = 0, R = 207, Values = new() },
-                        new PdPlanRow { Label = Item(102), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 209, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 210, Values = new() },
-                        new PdPlanRow { Label = Item(112), Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 211, Values = new() },
-                        new PdPlanRow { Label = Item(104), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 212, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 213, Values = new() },
-                        new PdPlanRow { Label = Item(113), Unit = "Pcs", Kind = "data", Color = null, Indent = 1, R = 214, Values = new() },
-                        new PdPlanRow { Label = "", Unit = "Baht", Kind = "data", Color = "baht", Indent = 0, R = 215, Values = new() },
-                    }
-                }
-            };
-
-            var sectionByCategoryId = new Dictionary<int, PdPlanSection>
-            {
-                [c1] = sections[0],
-                [c2] = sections[1],
-                [c3] = sections[2],
-                [c4] = sections[3],
-                [c5] = sections[4],
-                [c6] = sections[5]
-            };
-
-            var standardCategoryIds = sectionByCategoryId.Keys.ToHashSet();
-
-            foreach (var category in categories.Where(
-             c => !standardCategoryIds.Contains(c.budget_category_id)))
-            {
-                sectionByCategoryId[category.budget_category_id] = new PdPlanSection
-                {
-                    CategoryId = category.budget_category_id,
-                    Id = $"category-{category.budget_category_id}",
-                    Title = category.budget_category_name,
-                    Rows = new()
-                };
-            }
-
-            var nextR = 9000;
-
-            foreach (var pair in sectionByCategoryId)
-            {
-                var categoryId = pair.Key;
-                var section = pair.Value;
-
-                if (!itemsByCategory.TryGetValue(categoryId, out var categoryItems))
-                    continue;
-
-                foreach (var leftover in categoryItems.Where(
-                    item => !consumed.Contains(item.budget_item_id)))
-                {
-                    section.Rows.Add(new PdPlanRow
-                    {
-                        Label = leftover.budget_item_name,
-                        Unit = "",
-                        Kind = "data",
-                        Color = null,
-                        Indent = 0,
-                        R = nextR++,
-                        Values = new()
-                    });
-                }
-            }
+            var nextR = 10_000_000;
 
             return categories
-                .Where(c => sectionByCategoryId.ContainsKey(c.budget_category_id))
+                .Where(c => !activeOnly || c.budget_category_isactive)
                 .OrderBy(c => c.budget_category_displayorder ?? int.MaxValue)
                 .ThenBy(c => c.budget_category_id)
-                .Select(c => sectionByCategoryId[c.budget_category_id])
+                .Select(category =>
+                {
+                    var section = new PdPlanSection
+                    {
+                        CategoryId = category.budget_category_id,
+                        Id = $"category-{category.budget_category_id}",
+                        Title = category.budget_category_name,
+                        Rows = new()
+                    };
+
+                    if (!itemsByCategory.TryGetValue(category.budget_category_id, out var categoryItems))
+                        return section;
+
+                    // Every item's own trailing spacer count is deferred into pendingSpacers
+                    // rather than emitted immediately: a spacer's real position is *between*
+                    // the item that owns it and whatever item follows, so it can only be
+                    // flushed once we know what that next VISIBLE item actually is (there may
+                    // be several invisible items — each contributing their own spacer count —
+                    // in between). Flushing happens right before that next visible item's own
+                    // rows, or at the category's end if none follows.
+                    var pendingSpacers = 0;
+
+                    foreach (var item in categoryItems)
+                    {
+                        if (activeOnly && !item.budget_item_isactive)
+                        {
+                            pendingSpacers += item.budget_item_spacer_after ?? 0;
+                            continue;
+                        }
+
+                        for (var s = 0; s < pendingSpacers; s++)
+                            section.Rows.Add(new PdPlanRow { Kind = "spacer", ParentItemId = null, R = nextR++, Values = new() });
+                        pendingSpacers = 0;
+
+                        var rows = ParseBudgetItemRows(item.budget_item_rows);
+                        if (rows.Count == 0) rows.Add(new BudgetItemRowConfig { Unit = "", Kind = "data" });
+
+                        for (var i = 0; i < rows.Count; i++)
+                        {
+                            var rowConfig = rows[i];
+                            var r = rowConfig.R ?? (item.budget_item_id * 100 + i);
+                            var indent = (i == 0 && IsStockRollforwardLine(item.budget_item_name)) ? 1 : rowConfig.Indent;
+                            var rowValues = valuesByRow != null && valuesByRow.TryGetValue((item.budget_item_id, r), out var v) ? v : new PdPlanValues();
+                            section.Rows.Add(new PdPlanRow
+                            {
+                                Label = i == 0 ? item.budget_item_name : "",
+                                ParentItemId = item.budget_item_id,
+                                Unit = rowConfig.Unit,
+                                Kind = rowConfig.Kind,
+                                Color = rowConfig.Color,
+                                Indent = indent,
+                                R = r,
+                                Values = rowValues
+                            });
+                        }
+
+                        pendingSpacers += item.budget_item_spacer_after ?? 0;
+                    }
+
+                    for (var s = 0; s < pendingSpacers; s++)
+                        section.Rows.Add(new PdPlanRow { Kind = "spacer", ParentItemId = null, R = nextR++, Values = new() });
+
+                    return section;
+                })
                 .ToList();
         }
     }

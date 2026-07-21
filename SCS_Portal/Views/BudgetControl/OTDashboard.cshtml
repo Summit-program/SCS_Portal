@@ -67,6 +67,15 @@
         box-shadow: 0 6px 18px rgba(0,0,0,.10);
         transform: translateY(-2px);
     }
+    .ot-k-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .ot-k-col-select {
+        border: none; background: transparent; outline: none; cursor: pointer;
+        font-size: 11px; font-weight: 600; color: #8592a6;
+        max-width: 96px; padding: 1px 2px;
+    }
+    .ot-k-col-select option { color: #1a2942; }
 
     /* ── Dropdowns ───────────────────────────────────────────── */
     .period-select {
@@ -636,25 +645,37 @@
         <!-- KPI STRIP -->
         <div style="padding:18px 24px 0">
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
-                <div class="ot-kpi-card">
-                    <div style="font-size:12px;color:#8592a6;font-weight:500">Planned Headcount (Man)</div>
-                    <div id="kpiManPlan" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
-                    <div id="kpiManAct" style="font-size:11.5px;color:#98a4b6;margin-top:2px">Actual attendance —</div>
+                <div class="ot-kpi-card" id="kpiCard1">
+                    <div class="ot-k-head">
+                        <span id="kpiLabel1" style="font-size:12px;color:#8592a6;font-weight:500">—</span>
+                        <select id="kpiSelect1" class="ot-k-col-select" onchange="onOtKpiColChange(1, this.value)"></select>
+                    </div>
+                    <div id="kpiMain1" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
+                    <div id="kpiSub1" style="font-size:11.5px;color:#98a4b6;margin-top:2px">—</div>
                 </div>
-                <div class="ot-kpi-card">
-                    <div style="font-size:12px;color:#8592a6;font-weight:500">Working Hours (Hrs)</div>
-                    <div id="kpiHrsAct" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
-                    <div style="font-size:11.5px;margin-top:2px"><span style="color:#98a4b6">/ plan <span id="kpiHrsPlan">—</span> · </span><span id="kpiHrsPct" style="font-weight:700;">—</span></div>
+                <div class="ot-kpi-card" id="kpiCard2">
+                    <div class="ot-k-head">
+                        <span id="kpiLabel2" style="font-size:12px;color:#8592a6;font-weight:500">—</span>
+                        <select id="kpiSelect2" class="ot-k-col-select" onchange="onOtKpiColChange(2, this.value)"></select>
+                    </div>
+                    <div id="kpiMain2" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
+                    <div id="kpiSub2" style="font-size:11.5px;color:#98a4b6;margin-top:2px">—</div>
                 </div>
-                <div class="ot-kpi-card">
-                    <div style="font-size:12px;color:#8592a6;font-weight:500">Hour Budget (Baht)</div>
-                    <div id="kpiBahtAct" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
-                    <div style="font-size:11.5px;margin-top:2px"><span style="color:#98a4b6">/ plan <span id="kpiBahtPlan">—</span> · </span><span id="kpiBahtPct" style="font-weight:700;">—</span></div>
+                <div class="ot-kpi-card" id="kpiCard3">
+                    <div class="ot-k-head">
+                        <span id="kpiLabel3" style="font-size:12px;color:#8592a6;font-weight:500">—</span>
+                        <select id="kpiSelect3" class="ot-k-col-select" onchange="onOtKpiColChange(3, this.value)"></select>
+                    </div>
+                    <div id="kpiMain3" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
+                    <div id="kpiSub3" style="font-size:11.5px;color:#98a4b6;margin-top:2px">—</div>
                 </div>
-                <div id="kpiBahtPctCard" class="ot-kpi-card" style="background:#1A3FA0;color:#fff;">
-                    <div style="font-size:12px;color:#c3d1f2;font-weight:500">Total % per Plan (Baht)</div>
-                    <div id="kpiTotalBahtPct" style="font-size:28px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
-                    <div id="kpiPeriodNote" style="font-size:11.5px;color:#c3d1f2;margin-top:2px">—</div>
+                <div class="ot-kpi-card" id="kpiCard4">
+                    <div class="ot-k-head">
+                        <span id="kpiLabel4" style="font-size:12px;color:#8592a6;font-weight:500">—</span>
+                        <select id="kpiSelect4" class="ot-k-col-select" onchange="onOtKpiColChange(4, this.value)"></select>
+                    </div>
+                    <div id="kpiMain4" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
+                    <div id="kpiSub4" style="font-size:11.5px;color:#98a4b6;margin-top:2px">—</div>
                 </div>
             </div>
         </div>
@@ -808,7 +829,53 @@
             isEditPlan   : false,
             isEditRevise : false,
             collapsed    : {},         // { groupKey: true/false }
-            token        : document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? ''
+            token        : document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '',
+            kpiCols      : ['planMan', 'actHrs', 'actBaht', 'pctBaht']
+        },
+
+        kpiStorageKey: 'OTDashboardKpiCols',
+
+        kpiDefs: {
+            planMan: {
+                label: 'Planned Headcount (Man)',
+                value: c => c.planMan,
+                sub: c => ({ text: `Actual attendance ${OTDash.n(c.actMan)}`, color: '' })
+            },
+            actMan: {
+                label: 'Actual Headcount (Man)',
+                value: c => c.actMan,
+                sub: c => ({ text: `Plan ${OTDash.n(c.planMan)}`, color: '' })
+            },
+            planHrs: {
+                label: 'Planned Hours (Hrs)',
+                value: c => c.planHrs,
+                sub: c => ({ text: `Actual ${OTDash.n(c.actHrs)} · ${OTDash.pctText(c.hp)}`, color: OTDash.pctColor(c.hp) })
+            },
+            actHrs: {
+                label: 'Working Hours (Hrs)',
+                value: c => c.actHrs,
+                sub: c => ({ text: `/ plan ${OTDash.n(c.planHrs)} · ${OTDash.pctText(c.hp)}`, color: OTDash.pctColor(c.hp) })
+            },
+            planBaht: {
+                label: 'Planned Budget (Baht)',
+                value: c => c.planAmt,
+                sub: c => ({ text: `Actual ${OTDash.n(c.actAmt)} · ${OTDash.pctText(c.bp)}`, color: OTDash.pctColor(c.bp) })
+            },
+            actBaht: {
+                label: 'Hour Budget (Baht)',
+                value: c => c.actAmt,
+                sub: c => ({ text: `/ plan ${OTDash.n(c.planAmt)} · ${OTDash.pctText(c.bp)}`, color: OTDash.pctColor(c.bp) })
+            },
+            pctHrs: {
+                label: '% Hrs of Plan',
+                value: c => c.hp, isPct: true, mainColored: true,
+                sub: c => ({ text: `Actual ${OTDash.n(c.actHrs)} / Plan ${OTDash.n(c.planHrs)}`, color: '' })
+            },
+            pctBaht: {
+                label: 'Total % per Plan (Baht)',
+                value: c => c.bp, isPct: true, dynamicBg: true,
+                sub: c => ({ text: `${MONTH_NAMES[OTDash.state.month - 1]} ${OTDash.state.year} · ${OTDash.state.data?.isFrozen ? 'Period closed' : 'Entering Actual'}`, color: '' })
+            }
         },
 
         async init() {
@@ -877,6 +944,7 @@
                 if (e.key === 'Enter' && e.target.matches('.cmt-in')) e.target.blur();
             });
 
+            OTDash.state.kpiCols = OTDash.loadKpiCols();
             await OTDash.load();
         },
 
@@ -897,6 +965,31 @@
             OTDash.state.year  = +document.getElementById('fYear').value;
             OTDash.cancelAllEdits();
             OTDash.load();
+        },
+
+        // ── KPI Card column picker ────────────────────────────────────────────
+        loadKpiCols() {
+            const DEFAULT = ['planMan', 'actHrs', 'actBaht', 'pctBaht'];
+            try {
+                const raw = localStorage.getItem(OTDash.kpiStorageKey);
+                if (raw) {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr) && arr.length === 4 &&
+                        arr.every(k => OTDash.kpiDefs[k]) &&
+                        new Set(arr).size === 4) {
+                        return arr;
+                    }
+                }
+            } catch (err) { /* ignore corrupt/blocked storage, fall back to default */ }
+            return DEFAULT;
+        },
+
+        onKpiColChange(slot, newKey) {
+            OTDash.state.kpiCols[slot - 1] = newKey;
+            try {
+                localStorage.setItem(OTDash.kpiStorageKey, JSON.stringify(OTDash.state.kpiCols));
+            } catch (err) { /* storage unavailable — selection just won't persist */ }
+            if (OTDash.state.data) OTDash.renderSummary(OTDash.state.data);
         },
 
         // ── Tabs Switching ────────────────────────────────────────────────────
@@ -1181,61 +1274,62 @@
             // Same rounded roll-up the Grand Total row uses — the server's raw totals are
             // deliberately ignored here so the KPI strip and the table can't disagree.
             const t = OTDash.computeTotals(data.rows);
+            const hp = OTDash.pct(t.actHrs, t.planHrs);
+            const bp = OTDash.pct(t.actAmt, t.planAmt);
+            const ctx = {
+                planMan: t.planMan, actMan: t.actMan,
+                planHrs: t.planHrs, actHrs: t.actHrs,
+                planAmt: t.planAmt, actAmt: t.actAmt,
+                hp, bp
+            };
 
-            const totalPlanMan   = t.planMan;
-            const totalActualMan = t.actMan;
-            const totalActualHrs = t.actHrs;
-            const totalPlanHrs   = t.planHrs;
-            const totalActualAmt = t.actAmt;
-            const totalPlanAmt   = t.planAmt;
+            OTDash.state.kpiCols.forEach((key, i) => {
+                const slot = i + 1;
+                const def = OTDash.kpiDefs[key];
+                const card = document.getElementById(`kpiCard${slot}`);
+                const labelEl = document.getElementById(`kpiLabel${slot}`);
+                const mainEl = document.getElementById(`kpiMain${slot}`);
+                const subEl = document.getElementById(`kpiSub${slot}`);
 
-            const hp = OTDash.pct(totalActualHrs, totalPlanHrs);
-            const bp = OTDash.pct(totalActualAmt, totalPlanAmt);
+                labelEl.textContent = def.label;
 
-            document.getElementById('kpiManPlan').textContent = OTDash.n(totalPlanMan);
-            document.getElementById('kpiManAct').textContent = `Actual attendance ${OTDash.n(totalActualMan)}`;
+                const val = def.value(ctx);
+                mainEl.textContent = def.isPct ? OTDash.pctText(val) : OTDash.n(val);
 
-            document.getElementById('kpiHrsAct').textContent = OTDash.n(totalActualHrs);
-            document.getElementById('kpiHrsPlan').textContent = OTDash.n(totalPlanHrs);
-            const hrsPctSpan = document.getElementById('kpiHrsPct');
-            if (hp === null) {
-                hrsPctSpan.textContent = '–';
-                hrsPctSpan.style.color = '#98a4b6';
-            } else {
-                hrsPctSpan.textContent = hp + '%';
-                hrsPctSpan.style.color = OTDash.pctColor(hp);
-            }
+                const sub = def.sub(ctx);
+                subEl.textContent = sub.text;
 
-            document.getElementById('kpiBahtAct').textContent = OTDash.n(totalActualAmt);
-            document.getElementById('kpiBahtPlan').textContent = OTDash.n(totalPlanAmt);
-            const bahtPctSpan = document.getElementById('kpiBahtPct');
-            if (bp === null) {
-                bahtPctSpan.textContent = '–';
-                bahtPctSpan.style.color = '#98a4b6';
-            } else {
-                bahtPctSpan.textContent = bp + '%';
-                bahtPctSpan.style.color = OTDash.pctColor(bp);
-            }
-
-            const totalBahtPctDiv = document.getElementById('kpiTotalBahtPct');
-            const pctCard = document.getElementById('kpiBahtPctCard');
-            if (bp === null) {
-                totalBahtPctDiv.textContent = '–';
-                pctCard.style.backgroundColor = '#1A3FA0';
-            } else {
-                totalBahtPctDiv.textContent = bp + '%';
-                // Adjust colors based on percentage
-                if (bp > 100) {
-                    pctCard.style.backgroundColor = '#a21caf'; // purple alert
-                } else if (bp >= 90) {
-                    pctCard.style.backgroundColor = '#1e3a8a'; // strong blue
+                // การ์ดที่แสดง "Total % per Plan (Baht)" ได้พื้นหลังไดนามิกม่วง/น้ำเงินเข้มตาม %
+                // ส่วนการ์ดอื่นเป็นพื้นขาวปกติ เสมอ ไม่ว่าจะอยู่ตำแหน่งไหน
+                if (def.dynamicBg) {
+                    const bg = (val === null || val === undefined) ? '#1A3FA0'
+                             : (val > 100 ? '#a21caf' : (val >= 90 ? '#1e3a8a' : '#1A3FA0'));
+                    card.style.backgroundColor = bg;
+                    card.style.color = '#fff';
+                    labelEl.style.color = '#c3d1f2';
+                    mainEl.style.color = '#fff';
+                    subEl.style.color = '#c3d1f2';
                 } else {
-                    pctCard.style.backgroundColor = '#1A3FA0'; // main primary
+                    card.style.backgroundColor = '';
+                    card.style.color = '';
+                    labelEl.style.color = '#8592a6';
+                    mainEl.style.color = def.mainColored ? OTDash.pctColor(val) : '#161d2b';
+                    subEl.style.color = sub.color || '#98a4b6';
                 }
-            }
 
-            const monthStr = MONTH_NAMES[OTDash.state.month - 1];
-            document.getElementById('kpiPeriodNote').textContent = `${monthStr} ${OTDash.state.year} · ${data.isFrozen ? 'Period closed' : 'Entering Actual'}`;
+                OTDash.kpiSelectOptions(slot);
+            });
+        },
+
+        kpiSelectOptions(slot) {
+            const cols = OTDash.state.kpiCols;
+            const current = cols[slot - 1];
+            const usedElsewhere = new Set(cols.filter((_, idx) => idx !== slot - 1));
+            const sel = document.getElementById(`kpiSelect${slot}`);
+            sel.innerHTML = Object.keys(OTDash.kpiDefs)
+                .filter(k => k === current || !usedElsewhere.has(k))
+                .map(k => `<option value="${k}"${k === current ? ' selected' : ''}>${OTDash.kpiDefs[k].label}</option>`)
+                .join('');
         },
 
         renderHeaderControls(data) {
@@ -2072,6 +2166,10 @@
             return whole > 0 ? Math.round(part / whole * 100) : null;
         },
 
+        pctText(p) {
+            return (p === null || p === undefined || isNaN(p)) ? '–' : p + '%';
+        },
+
         // Single source of truth for every roll-up on the page (KPI strip + Grand Total).
         // Hrs/Baht are rounded per row FIRST and only then summed, so a column's printed
         // figures always add up to the total printed under it. Man/Man-Plan-OT are already
@@ -2242,6 +2340,10 @@
             return true;
         }
     };
+
+    function onOtKpiColChange(slot, val) {
+        OTDash.onKpiColChange(slot, val);
+    }
 
     document.addEventListener('DOMContentLoaded', () => OTDash.init());
 </script>

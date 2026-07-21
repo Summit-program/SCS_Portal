@@ -25,8 +25,11 @@ namespace SCS_Portal.Services.BudgetControl
         Task<ExpensesPlanResponse> GetExpensesPlanAsync(ExpensesPlanParams p);
         Task<(bool success, string message)> CreateExpensesPlanAsync(CreateExpensesPlan request, string employeeId, string loginDeptCode);
 
-        // ── Sale & PD Plan (budget-vs-actual worksheet — MOCK data source for now) ──
+        // ── Sale & PD Plan (budget-vs-actual worksheet) ───────────────────────
         Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p);
+
+        // ── Sale & PD Plan — inline Plan save (Before Revised + current-period Plan) ──
+        Task<(bool success, string message)> SavePdPlanAsync(SavePdPlanRequest request, string employeeId);
 
         // ── Sale & PD Plan Week Date Config (Accounting-owned, month-level) ───
         /// Always returns four entries (Wk1–Wk4); unconfigured weeks have null dates.
@@ -93,6 +96,9 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> CreateBudgetCategoryAsync(string name, string employeeId);
         Task<(bool success, string message)> CreateBudgetItemAsync(int categoryId, string name, string employeeId);
         Task<(bool success, string message)> SaveBudgetCategorySettingsAsync(SaveBudgetCategorySettingsRequest request,string employeeId);
+        Task<(bool success, string message)> RenameBudgetItemAsync(int itemId, string name, string employeeId);
+        Task<(bool success, string message)> UpdateBudgetItemUnitsAsync(int itemId, List<BudgetItemRowConfig> rows, string employeeId);
+        Task<(bool success, string message)> DeleteBudgetItemAsync(int itemId, string employeeId);
 
         // ── Person Budget Role (Accounting/HR check — ใช้ร่วมโดย BudgetControlApiController & OtApiController) ──
         Task<(string? DeptCode, string? DeptName)> GetPersonDeptCodeAsync(string employeeId);

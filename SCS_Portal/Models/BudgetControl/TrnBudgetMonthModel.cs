@@ -20,6 +20,12 @@ namespace SCS_Portal.Models.BudgetControl
         /// FK → MasBudgetItem
         public int budget_item_id { get; set; }
 
+        /// Which worksheet row (PdPlanRow.R) of the item this Plan value belongs to — items
+        /// with multiple editable rows (e.g. Pcs + Baht + Price sub-rows) get one TrnBudgetMonth
+        /// row per R instead of sharing a single value across all of them. 0 = legacy rows
+        /// saved before this column existed (no specific row).
+        public int budget_item_row_r { get; set; }
+
         public decimal? budget_month_plan { get; set; }
         public decimal? budget_month_actual { get; set; }
         public decimal? budget_month_actual_freeze { get; set; }
