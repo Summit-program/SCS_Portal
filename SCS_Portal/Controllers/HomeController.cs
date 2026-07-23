@@ -140,22 +140,6 @@ namespace SCS_Portal.Controllers
                 }
             }
 
-            // Check Remember Me cookie
-            if (HttpContext.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieEmployeeId)
-                && !string.IsNullOrEmpty(cookieEmployeeId))
-            {
-                var employee = _context.PNT_Person.FirstOrDefault(e => e.PersonCode == cookieEmployeeId && e.ResignStatus == true);
-                if (employee != null)
-                {
-                    HttpContext.Session.SetString(SessionKeys.EmployeeId, cookieEmployeeId);
-                    return RedirectToAction("Index", "Home");
-                }
-                else
-                {
-                    Response.Cookies.Delete(SessionKeys.EmployeeId);
-                }
-            }
-
             ViewBag.activeList = "active";
             return View();
         }
@@ -179,7 +163,7 @@ namespace SCS_Portal.Controllers
 
             var user = _context.PNT_Person.FirstOrDefault(u => u.PersonCode == empID);
 
-            if (user == null || user.PersonCode == null || user.ResignStatus == false)
+            if (user == null || user.PersonCode == null || user.ResignStatus == false || user.ChkDeletePerson == false)
             {
                 await _homeService.LogLoginAsync(empID, false, user == null ? "User not found" : "Account inactive", ip, ua);
                 return Json(new { success = false, message = "User not found or inactive" });
@@ -210,17 +194,6 @@ namespace SCS_Portal.Controllers
                     IsPersistent = rememberMe,
                     ExpiresUtc = rememberMe ? DateTimeOffset.UtcNow.AddDays(30) : null
                 });
-
-            if (rememberMe)
-            {
-                Response.Cookies.Append(SessionKeys.EmployeeId, user.PersonCode, new CookieOptions
-                {
-                    Expires = DateTimeOffset.Now.AddDays(30),
-                    HttpOnly = false,
-                    Secure = true,
-                    SameSite = SameSiteMode.Lax
-                });
-            }
 
             await _homeService.LogLoginAsync(user.PersonCode, true, null, ip, ua);
             return Json(new { success = true, employee_id = user.PersonCode });

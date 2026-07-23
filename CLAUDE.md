@@ -7,70 +7,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - If unsure about a requirement or intended behavior, ask for clarification instead of guessing.
 - Always show the implementation flow first before writing any code, and wait for confirmation before proceeding.
 
-## Commands
-
-```bash
-# Run the app (development)
-dotnet run --project SCS_Portal/SCS_Portal.csproj
-
-# Build only
-dotnet build SCS_Portal/SCS_Portal.csproj
-
-# Run on specific URL
-dotnet run --project SCS_Portal/SCS_Portal.csproj --launch-profile https
-```
-
-Local URLs: `http://localhost:5028` / `https://localhost:7162`
-
-No test project exists in this repository.
-
-## Architecture Overview
-
-ASP.NET Core 10 MVC application (**.NET 10**, `net10.0`) targeting internal company use. No JavaScript framework — server-rendered Razor views with vanilla JS/fetch calls to API controllers.
-
-### Two Database Contexts
-
-| Context | Connection String Key | Purpose |
-|---|---|---|
-| `ApplicationDBContext` | `TigerE-HR` | Read-only HR data (employees, departments, positions) from legacy Tiger E-HR system |
-| `S1DigitalizeDBContext` | `S1Digitalize` / `S1Digitalize-Dev` | All app-owned data: bookings, permissions, menus, scrap records, etc. |
-
-Both use SQL Server. `S1DigitalizeDBContext` is a `partial class` split across files in `Data/DbSets/` — each domain adds its own `DbSet<>` properties there. Entity configurations live in `Data/Configurations/` and are applied via `ApplyConfigurationsFromAssembly`.
-
-### Authentication & Authorization
-
-- Cookie auth scheme: `SCSPortalAuth` (30-day sliding expiration). Login at `/Home/Login`.
-- Session key `employee_id` (see `SessionKeys.EmployeeId`) holds the logged-in person code. A middleware in `Program.cs` restores the session from cookie if the session is empty.
-- Permission system lives in `BaseController.EnsurePermsLoaded()` — called lazily on first access. It performs 4 DB queries to build two `HashSet<string>`: `AllowedPerms` and `DeniedPerms`:
-  1. Tiger: fetch `PersonID`, derive role flags (IsGA, IsApprover, IsScrapChecker) from dept/position/approvegroup
-  2. S1: fetch explicit `role_id` from `MasAuthorize`
-  3. S1: load all `MasRolePermission` rows for all applicable role IDs
-  4. S1: load `MasPersonPermission` overrides (grants and denies, including `item:X` menu blocks)
-- `HasPermission(code)` → allowed if in `AllowedPerms` AND not in `DeniedPerms`.
-- `OnActionExecuting` in `BaseController` enforces this automatically for every non-Home controller action by looking up `MasMenuItem` by controller+action name.
-
-### Menu & Sidebar
-
-The sidebar is database-driven. `MasMenuModule` → `MasMenuItem` defines modules and their items. Each item has a `menu_item_permission_code` and `menu_item_controller`/`menu_item_view` that match the MVC route. `BuildSidebar()` in `BaseController` filters items by permission and assembles `ViewData["SidebarMenu"]`.
-
-### Controller Pattern
-
-All feature controllers inherit `BaseController`, which provides:
-- `_tigercontext` (HR DB)
-- `_s1context` (App DB)
-- `_config` (appsettings)
-- `SetLoginNameInViewData()` — call at the top of every page action; returns `true` if the user is not logged in (redirect to Login in that case)
-- `SendEmail()` — SMTP via settings in `EmailSettings`
-- `NotificationService` — lazy-resolved via DI
-
-API controllers live in `Controllers/Api/` and are protected by `ApiKeyAuthFilter` (`X-Api-Key: <ApiKeys:N8n>` header).
+## Code Standards
 
 ### Service Layer
 
 All services are registered in `Extensions/ServiceExtensions.cs` as `Scoped`.
 
 **Two types of interfaces:**
-- `Services/ServiceInterfaces/` — shared across multiple domains (e.g. `IDataTableService`, `IEmployeeLookupService`, `INotificationService`). Never put feature-specific interfaces here.
+- `Services/ServiceInterfaces/` — shared across multiple domains. Never put feature-specific interfaces here.
 - `Services/<Domain>/<Feature>/IXxxService.cs` — co-located with the implementation for feature-specific services.
 
 **Service structure — one file per operation, `partial class`:**
@@ -92,45 +36,60 @@ Services/<Domain>/<Feature>/
 
 Each operation file is a `partial class` in the same namespace. Request/response DTOs are defined in the same file as the operation that uses them.
 
-**Shared services to inject — never re-implement:**
-- `IEmployeeLookupService.GetEmployeeNameAsync(personCode)` — get full name from Tiger HR by person code
-- `IEmployeeLookupService.GetDeptMap()` — cached `Dictionary<name, deptName>` from Tiger HR (1-hour expiry)
-- `IDataTableService.Query(...)` — pagination + sorting
+**Reuse shared services — never re-implement** the cross-domain services exposed under `Services/ServiceInterfaces/` (employee/department lookups, datatable pagination, notifications, etc.). Inject them instead of duplicating their logic.
 
 **Cache keys:** always use `AppConstants.CacheKeys.*` constants — never bare string literals.
-
-**Datatable pattern:** The `GetDatatable` service method owns all filter logic and projection. The API controller is a one-liner: `Json(_service.GetDatatable(p))`. Params and response types live in `Query/GetDatatable.cs`.
-
-**API controllers vs MVC controllers:**
-- `Controllers/Api/` — datatable queries and Odoo lookups only. One-liner per endpoint.
-- `Controllers/` — page renders + CRUD actions (`[ValidateAntiForgeryToken]`). Session check at the top, delegate to service, return `Json(new { success, message })`.
-
-**View naming:** page-render actions and their `.cshtml` views are named after the feature, **never `Index`** (e.g. `Report/CarReport`, `RPACS/RpaSO`, `Odoo/DailyDeliveryReport`). The action name must match the view file name so default view resolution works, and it must match `MasMenuItem.menu_item_view` for permission/menu lookup.
-
-**Controllers only route.** No DTO/column/Excel-config blocks in controller bodies — that work lives in the service (e.g. `IDailyDeliveryReportService.ExportAsync()` returns `(byte[] bytes, string fileName)`; the controller just `return File(...)`).
-
-**Page JS — Namespace Object pattern:** non-trivial view scripts are one object literal named after the feature (`const DailyDeliveryReport = { state, util, render, <actions>, init }`), not loose globals. All mutable state lives in `state`; methods are grouped into sub-objects by role (`util` pure helpers, `render` DOM building, an actions group like `report`/`actions`); `init()` runs once on `DOMContentLoaded`. Reference siblings by full path (`Feature.util.esc`) so they survive being passed as callbacks; inline `onclick=`s call thin global wrapper functions that delegate to the object. Reference: `Views/MeetingRoomBooking/ManageApproval.cshtml`, `Views/Odoo/DailyDeliveryReport.cshtml`.
 
 **Return types:**
 - Mutating operations: `Task<(bool success, string message)>`
 - Query operations: strongly-typed result class — never `object?` or anonymous types from service methods
 - Import preview: `Task<(bool success, List<PreviewImportRow>? rows, string message)>`
 
-### Odoo Integration
+### Datatable pattern — pick by data kind
 
-`OdooRpcClient` in `Services/Odoo/` wraps Odoo's JSON-RPC API (`/web/session/authenticate` + `/web/dataset/call_kw`). Services under `Services/Odoo/` (Invoice, SaleOrder, Product, Customer, InvoiceReport, DailyDeliveryReport) construct an `OdooRpcClient` per request using the `"Odoo"` named `HttpClient`. Odoo credentials and base URL come from `appsettings.json` under the `Odoo` section. All date helpers assume UTC+7 (Bangkok time).
+- **Transaction data → server-side `<datatable-server>`.** The `GetDatatable` service method owns all filter logic and projection; the API/MVC datatable action is a one-liner: `Json(_service.GetDatatable(p))`. Params and response types live in `Query/GetDatatable.cs`. Use for high-volume / growing tables.
+- **Master data → client-side `<datatable>`.** The page action passes the full list as `@model IEnumerable<TModel>` (service exposes `List<TModel> GetAll()`), rows render server-side in `<dt-tbody>`, filtering is client-side via `tableId_filter(fn)`, and CRUD does `location.reload()`. Use for small, bounded reference tables.
 
-**Odoo field notes:** `sale.order.line.scs_part_product` is a `product.template` Many2one (not `product.product`) — query `product.template` for its `default_code` / `qty_available`. The delivery date lives on `sale.order.line.commitment_date` (the SO-header `commitment_date` is usually empty), so filter SO lines by date directly (see `SaleOrderService` / InvoiceViewer). A SO line `name` is `"[REF] code\ndescription"` — the description is the part after the newline; strip a many2one's `[REF]` prefix with `OdooRpcClient.StripOdooRef`.
+### Controllers
 
-### Static Files
+- **API controllers** (`Controllers/Api/`) — datatable queries and external lookups only. One-liner per endpoint.
+- **MVC controllers** (`Controllers/`) — page renders + CRUD actions (`[ValidateAntiForgeryToken]`). Session check at the top, delegate to service, return `Json(new { success, message })`.
+- **Controllers only route.** No DTO/column/export-config blocks in controller bodies — that work lives in the service (e.g. an `ExportAsync()` returns `(byte[] bytes, string fileName)`; the controller just `return File(...)`).
 
-Images are also served from `D:\S1_Images` on the host machine, mounted at the `/Images` request path.
+### View naming
 
-### Key NuGet Packages
+Page-render actions and their `.cshtml` views are named after the feature, **never `Index`**. The action name must match the view file name so default view resolution works, and it must match the menu/permission lookup key.
 
-| Package | Use |
-|---|---|
-| `ClosedXML` | Excel export |
-| `iTextSharp.LGPLv2.Core` | PDF generation |
-| `SixLabors.ImageSharp` | Image processing |
-| `Npgsql.EntityFrameworkCore.PostgreSQL` | Present in csproj but both contexts currently use SQL Server |
+### Page JS — Namespace Object pattern
+
+Non-trivial view scripts are one object literal named after the feature (`const Feature = { state, util, render, <actions>, init }`), not loose globals. All mutable state lives in `state`; methods are grouped into sub-objects by role (`util` pure helpers, `render` DOM building, an actions group); `init()` runs once on `DOMContentLoaded`. Reference siblings by full path (`Feature.util.esc`) so they survive being passed as callbacks; inline `onclick=`s call thin global wrapper functions that delegate to the object.
+
+### Notifications & sidebar badges (data-driven — "option B")
+
+Counts are DB-driven, resolved by reflection — **adding a notification is 1 method + 1 DB row, no code wiring**:
+- `notification_controller` (e.g. `VisitorRequest`) → class `VisitorRequestNotiLogic` (class name **minus `NotiLogic`**). It is **not** an MVC controller.
+- `notification_action` → a `public int Method(NotiContext ctx, IReadOnlyDictionary<string,int> computed)` on that class.
+- `notification_code` is the glue: the sidebar shows the count on whichever menu item has `menu_item_notification == notification_code` (the item's own controller/permission are irrelevant to the badge).
+- `INotiLogic` classes are **auto-registered** by an assembly scan in `ServiceExtensions` — do **not** add a manual `AddScoped<INotiLogic,…>` line.
+- **Module badges auto-sum** their visible child items' counts (`BaseController.BuildSidebar`) — don't create aggregate methods or assign `menu_module_notification` (it's a hidden legacy fallback only).
+- **Dispatch** (`/api/notification/dispatch` → `BuildResponsibleEmails`) ignores `permission_code` entirely (system mode); recipients come from `MasNotificationResponsible` / `MasNotificationResponsibleDept`, filtered to **company (`scseira`) emails only**.
+
+### Email
+
+`BaseController.SendEmail(dear, to, cc, subject, content, systemName)` wraps `content` in the shared branded shell `BuildEmailHtml(dear, content)` and sends via SMTP (`EmailSettings:*`). Domain code passes only the inner `content`; never duplicate the shell. Sends are best-effort (`try/catch` + `writeEventLog`) so a mail failure never fails the operation. For a browser preview of an email, return `Content(banner + BuildEmailHtml(...), "text/html; charset=utf-8")` — **`charset=utf-8` is required** or Thai renders as mojibake.
+
+### Config & DI
+
+Config-bound registrations (`Configure<TOptions>`, `AddHttpClient`) live in `ServiceExtensions.AddProjectServices(IConfiguration)`, **not** `Program.cs`. Keep `Program.cs` to the single `AddProjectServices(builder.Configuration)` call.
+
+### Tiger HR data access (`ApplicationDBContext` / `_tigercontext`)
+
+Read-only HR source. Key tables (model name → real table): `PNT_Person`, `PNT_PersonDetail` (`Email`), `PNM_Dept` = `PNM_Cmb2` (`Cmb2ID`/`Cmb2Code`/`Cmb2NameT`), `PNM_Group` = `PNM_Cmb4` (`Cmb4ID`/`Cmb4NameT`), `TAM_ApproveGroup` (`groupcode` → `personid1`). On `PNT_Person`: `deptID` = `Cmb2ID`, `GroupCode` = `Cmb4ID`. **Active employee = `ResignStatus == true && ChkDeletePerson == true`.** Company addresses **contain `scseira`** — filter recipient/count queries by `Email.ToLower().Contains("scseira")`.
+
+### Scheduled jobs
+
+No in-app scheduler/`BackgroundService`. Recurring work is a Windows Task Scheduler `.bat` that `curl`s API endpoints authed with header `X-Api-Key` (`ApiKeyAuthFilter`): notification dispatch, employee sync, and the visitor LINE digest (`/api/visitor-digest/visitor-notify`). `VisitorDigest:RunTime` is only a **logical marker** of that scheduled time (used by `ClassifyTiming` + cancel-notify), not an actual scheduler — keep it in sync with the Task Scheduler time. LINE push is **per-group dry-run** (logs, no send) whenever the token or that group's `GroupId` is empty.
+
+### Build note
+
+`dotnet build` reports `MSB3027`/`MSB3021` (locked `apphost.exe`/`.exe`) when the app is already running — that's **not** a compile error. Check real errors with `... | Select-String "error CS"`.

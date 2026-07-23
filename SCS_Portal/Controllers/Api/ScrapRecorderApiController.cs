@@ -71,9 +71,18 @@ namespace SCS_Portal.Controllers.Api
                     .Union(scraps.Where(s => !string.IsNullOrEmpty(s.scrap_emp_id_checker)).Select(s => s.scrap_emp_id_checker!))
                     .Distinct()
                     .ToList();
+                // Tiger HR can hold duplicate/ghost rows per PersonCode; de-dup preferring the
+                // active row so ToDictionary can't throw on a duplicate key.
                 var employees = _tigercontext.PNT_Person
                     .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
-                    .ToDictionary(p => p.PersonCode!, p => (p.FnameE + " " + p.LnameE).Trim());
+                    .Select(p => new { p.PersonCode, FullName = (p.FnameE + " " + p.LnameE).Trim(), p.ResignStatus, p.ChkDeletePerson })
+                    .AsEnumerable()
+                    .GroupBy(p => p.PersonCode!)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.OrderByDescending(x => x.ChkDeletePerson)
+                              .ThenByDescending(x => x.ResignStatus)
+                              .First().FullName);
 
                 var culture = System.Globalization.CultureInfo.InvariantCulture;
                 var data = scraps.Select(s => new

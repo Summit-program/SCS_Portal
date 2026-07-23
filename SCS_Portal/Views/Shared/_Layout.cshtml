@@ -21,6 +21,94 @@
     #ontop {
         display: none;
     }
+
+    /* ---- Odoo-style top app bar ---- */
+    .app-bar { min-height: 52px; }
+    .app-bar .container-fluid { gap: .25rem; min-height: 52px; }
+
+    .appbar-apps {
+        flex-shrink: 0;
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 42px; height: 42px;
+        border-radius: 8px;
+        color: #036986;
+        font-size: 1.25rem;
+        text-decoration: none;
+        transition: background .15s;
+    }
+    .appbar-apps:hover { background: #e7f5fa; color: #036986; }
+    .appbar-apps-badge { position: absolute; top: 2px; right: 0; font-size: .6rem; }
+
+    .appbar-module {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+        font-weight: 700;
+        color: #036986;
+        padding: 0 .5rem 0 .35rem;
+        margin-right: .25rem;
+        border-right: 1px solid #e6e6e6;
+        white-space: nowrap;
+    }
+
+    .appbar-menu {
+        flex: 0 1 auto;          /* content width; shrinks only when items reach the profile */
+        min-width: 0;
+        position: relative;
+        /* NOT overflow:hidden — that clips the sub-module dropdowns. The pre-collapse flash is
+           already handled by .appbar-measuring (visibility:hidden until the first layout runs),
+           and overflow items are removed with d-none, so nothing spills after layout. */
+        overflow: visible;
+        flex-wrap: nowrap;
+        margin: 0;
+    }
+    /* hidden (but still measurable) until the first layout() runs — prevents the
+       full row flashing before overflow items collapse into More */
+    .appbar-menu.appbar-measuring { visibility: hidden; }
+    .appbar-menu .nav-link {
+        white-space: nowrap;
+        color: #4d4d4d;
+        padding: .5rem .75rem;
+        border-bottom: 2px solid transparent;
+    }
+    .appbar-menu .nav-link:hover { color: #036986; }
+    .appbar-menu .nav-link.active {
+        color: #036986;
+        font-weight: 600;
+        border-bottom-color: #19A6CE;
+    }
+    /* sub-module dropdowns: drop Bootstrap's cramped default caret for a spaced chevron */
+    .appbar-sub .dropdown-toggle::after { display: none; }
+    .appbar-sub .dropdown-toggle .appbar-sub-caret { font-size: .72em; margin-left: .35rem; opacity: .75; }
+
+    .appbar-more { flex-shrink: 0; }
+    .appbar-more-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        white-space: nowrap;
+        color: #4d4d4d;
+        padding: .5rem .75rem;
+        cursor: pointer;
+    }
+    .appbar-more-toggle:hover { color: #036986; }
+    .appbar-more-toggle::after { display: none; }   /* kill Bootstrap's default caret */
+    .appbar-more-toggle .bi { font-size: .8em; }
+    .appbar-more .dropdown-item.active { background: #19A6CE; color: #fff; }
+    .appbar-more .dropdown-menu {
+        max-width: calc(100vw - 24px);
+        max-height: 75vh;
+        overflow-y: auto;
+    }
+    .appbar-more .dropdown-item { white-space: normal; }   /* wrap long labels instead of clipping */
+
+    @@media (max-width: 575.98px) {
+        .appbar-module-label { display: none; }
+    }
 </style>
 <body class="m-0">
 
@@ -78,69 +166,99 @@
                 var sidebarMenu = ViewData["SidebarMenu"] as List<SCS_Portal.Models.Shared.SidebarModuleVM> ?? new List<SCS_Portal.Models.Shared.SidebarModuleVM>();
                 var currentCtrl   = ViewContext.RouteData.Values["controller"]?.ToString();
                 var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+                bool ItemMatches(SCS_Portal.Models.Shared.SidebarItemVM i) => i.Controller == currentCtrl && i.Action == currentAction;
+                // the active big module is the one holding the current page — directly, or inside a sub-module
+                var activeModule = sidebarMenu.FirstOrDefault(m => m.Items.Any(ItemMatches) || m.SubModules.Any(s => s.Items.Any(ItemMatches)));
+                SCS_Portal.Models.Shared.SidebarModuleVM activeSub = null;
+                var activeItem = activeModule?.Items.FirstOrDefault(ItemMatches);
+                if (activeModule != null && activeItem == null)
+                {
+                    activeSub  = activeModule.SubModules.FirstOrDefault(s => s.Items.Any(ItemMatches));
+                    activeItem = activeSub?.Items.FirstOrDefault(ItemMatches);
+                }
+                var totalNoti = sidebarMenu.Sum(m => m.NotiCount);
             }
-            <nav id="sidebar" class="bg-navbar">
-                <div class="sidebar-header text-center">
-                    <a asp-controller="Home" asp-action="Index">
-                        <img src="~/images/scs_logo.png" class="logo" style="cursor: pointer;" />
-                    </a>
-                </div>
-     
-                <ul class="list-unstyled components">
-
-                    @foreach (var module in sidebarMenu)
-                    {
-                        var isModuleActive = module.Items.Any(i => i.Controller == currentCtrl && i.Action == currentAction);
-                        <ul class="list-unstyled components">
-                            <li class="dd-btn list @(isModuleActive ? "active" : "")">
-                                <span class="nav-link p-2">
-                                    <i class="@module.Icon ms-3"></i>
-                                    <span class="ps-2">
-                                        @module.Label
-                                        @if (module.NotiCount > 0)
-                                        {
-                                            <span class="badge text-bg-danger px-2">@module.NotiCount</span>
-                                        }
-                                        <i class="bi bi-chevron-down icons"></i>
-                                    </span>
-                                </span>
-                            </li>
-                            <div class="dd-list" style="@(isModuleActive ? "display: block;" : "display: none;")">
-                                <ul>
-                                    @foreach (var item in module.Items)
-                                    {
-                                        var isItemActive = item.Controller == currentCtrl && item.Action == currentAction;
-                                        <li class="listli ms-3 m-2 @(isItemActive ? "active" : "")">
-                                            <a class="nav-link p-0" asp-controller="@item.Controller" asp-action="@item.Action">
-                                                <span class="ps-2">
-                                                    @item.Label
-                                                    @if (item.NotiCount > 0)
-                                                    {
-                                                        <span class="badge text-bg-danger px-2">@item.NotiCount</span>
-                                                    }
-                                                </span>
-                                            </a>
-                                        </li>
-                                    }
-                                </ul>
-                            </div>
-                        </ul>
-                    }
-
-                    <div class="position-absolute width250 bottom-0 start-0 px-4 mb-4 mt-0 text-center">
-                        <hr>
-                        <span class="userDept">@ViewData["dept"]</span>
-                        <hr>
-                    </div>
-            </nav>
 
             <div id="content" class="bg-background @(ViewBag.Organization == "active" ? "overflow-x-auto" : "")">
-                <nav class="navbar bg-white shadow-sm p-0">
-                    <div class="container-fluid">
-                        <button type="button" id="sidebarCollapse" class="button-toggle-menu">
-                            <i class="bi bi-list fs-3"></i>
-                        </button>
-                        <div class="dropdown">
+                <nav class="navbar app-bar bg-white shadow-sm p-0">
+                    <div class="container-fluid d-flex align-items-center flex-nowrap">
+                        <!-- Apps launcher -->
+                        <a asp-controller="Home" asp-action="Index" class="appbar-apps" title="Apps" aria-label="Apps">
+                            <i class="bi bi-grid-3x3-gap-fill"></i>
+                            @if (totalNoti > 0)
+                            {
+                                <span class="badge rounded-pill text-bg-danger appbar-apps-badge">@totalNoti</span>
+                            }
+                        </a>
+
+                        @if (activeModule != null)
+                        {
+                            <span class="appbar-module">
+                                <i class="@activeModule.Icon"></i>
+                                <span class="appbar-module-label">@activeModule.Label</span>
+                            </span>
+
+                            <ul class="nav appbar-menu flex-nowrap appbar-measuring" id="appbarMenu">
+                                @* direct items (a big module with no sub-modules renders flat, exactly like before) *@
+                                @foreach (var item in activeModule.Items)
+                                {
+                                    var isItemActive = item.Controller == currentCtrl && item.Action == currentAction;
+                                    <li class="nav-item appbar-item">
+                                        <a class="nav-link @(isItemActive ? "active" : "")" asp-controller="@item.Controller" asp-action="@item.Action">
+                                            @item.Label
+                                            @if (item.NotiCount > 0)
+                                            {
+                                                <span class="badge rounded-pill text-bg-danger ms-1">@item.NotiCount</span>
+                                            }
+                                        </a>
+                                    </li>
+                                }
+                                @* small modules render as dropdown menus (Odoo-style) *@
+                                @foreach (var sub in activeModule.SubModules)
+                                {
+                                    var subActive = sub.Items.Any(i => i.Controller == currentCtrl && i.Action == currentAction);
+                                    <li class="nav-item appbar-item dropdown appbar-sub" data-sub-label="@sub.Label">
+                                        <a class="nav-link dropdown-toggle @(subActive ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                            @if (!string.IsNullOrEmpty(sub.Icon))
+                                            {
+                                                <i class="@sub.Icon me-1"></i>
+                                            }
+                                            @sub.Label
+                                            @if (sub.NotiCount > 0)
+                                            {
+                                                <span class="badge rounded-pill text-bg-danger ms-1">@sub.NotiCount</span>
+                                            }
+                                            <i class="bi bi-chevron-down appbar-sub-caret"></i>
+                                        </a>
+                                        <ul class="dropdown-menu">
+                                            @foreach (var item in sub.Items)
+                                            {
+                                                var isItemActive = item.Controller == currentCtrl && item.Action == currentAction;
+                                                <li>
+                                                    <a class="dropdown-item @(isItemActive ? "active" : "")" asp-controller="@item.Controller" asp-action="@item.Action">
+                                                        @item.Label
+                                                        @if (item.NotiCount > 0)
+                                                        {
+                                                            <span class="badge rounded-pill text-bg-danger ms-1">@item.NotiCount</span>
+                                                        }
+                                                    </a>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </li>
+                                }
+                            </ul>
+
+                            <!-- overflow items get moved here by JS -->
+                            <div class="dropdown appbar-more d-none" id="appbarMore">
+                                <a href="#" class="nav-link appbar-more-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <span>More</span><i class="bi bi-chevron-down"></i>
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end" id="appbarMoreMenu"></ul>
+                            </div>
+                        }
+
+                        <div class="dropdown ms-auto flex-shrink-0" id="appbarProfile">
                             <a href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" class="d-flex font-black-two profile p-2" style="cursor: pointer; text-decoration: none;">
                                 <span class="p-2">
                                     <img src="@Url.Action("Photo", "Home", new { empId = ViewData["employee_id"] })" alt="Employee photo" width="32" class="rounded-circle">
@@ -174,15 +292,15 @@
                         </div>
                     </div>
                 </nav>
-                @{
-                    var activeModule = sidebarMenu.FirstOrDefault(m => m.Items.Any(i => i.Controller == currentCtrl && i.Action == currentAction));
-                    var activeItem   = activeModule?.Items.FirstOrDefault(i => i.Controller == currentCtrl && i.Action == currentAction);
-                }
                 @if (activeModule != null && activeItem != null)
                 {
                     <nav aria-label="breadcrumb" class="px-4 pt-3 pb-0">
                         <ol class="breadcrumb mb-0" style="--bs-breadcrumb-divider: '>'">
                             <li class="breadcrumb-item text-muted">@activeModule.Label</li>
+                            @if (activeSub != null)
+                            {
+                                <li class="breadcrumb-item text-muted">@activeSub.Label</li>
+                            }
                             <li class="breadcrumb-item" aria-current="page" style="color: var(--bs-link-color);">@activeItem.Label</li>
                         </ol>
                     </nav>
@@ -387,6 +505,113 @@
                 });
             }
         });
+    </script>
+    <script>
+        // Odoo-style app bar: move items that don't fit into a "More ▾" dropdown (priority nav).
+        (function () {
+            var menu = document.getElementById('appbarMenu');
+            var moreWrap = document.getElementById('appbarMore');
+            var moreMenu = document.getElementById('appbarMoreMenu');
+            if (!menu || !moreWrap || !moreMenu) return;
+
+            var items = Array.prototype.slice.call(menu.querySelectorAll('.appbar-item'));
+            if (!items.length) return;
+
+            function cloneItem(a, extraClass) {
+                var li = document.createElement('li');
+                var na = document.createElement('a');
+                na.className = 'dropdown-item' + (extraClass || '') + (a.classList.contains('active') ? ' active' : '');
+                na.href = a.href;
+                na.innerHTML = a.innerHTML;
+                li.appendChild(na);
+                moreMenu.appendChild(li);
+            }
+
+            function addToMore(el) {
+                // a sub-module folds into More as a labeled group (header + its items), not a nested dropdown
+                if (el.classList.contains('appbar-sub')) {
+                    var hli = document.createElement('li');
+                    var h = document.createElement('h6');
+                    h.className = 'dropdown-header';
+                    h.textContent = el.getAttribute('data-sub-label') || '';
+                    hli.appendChild(h);
+                    moreMenu.appendChild(hli);
+                    el.querySelectorAll('.dropdown-menu .dropdown-item').forEach(function (a) { cloneItem(a, ' ps-4'); });
+                    return;
+                }
+                cloneItem(el.querySelector('a'), '');
+            }
+
+            var profile = document.getElementById('appbarProfile');
+
+            // Position the More menu with Popper's "fixed" strategy so it's bounded only by the
+            // viewport — otherwise ancestors with overflow:hidden (e.g. .wrapper on mobile) clip it.
+            var moreToggle = moreWrap.querySelector('.appbar-more-toggle');
+            if (moreToggle && window.bootstrap && bootstrap.Dropdown) {
+                bootstrap.Dropdown.getOrCreateInstance(moreToggle, {
+                    boundary: 'viewport',
+                    popperConfig: function (defaultConfig) {
+                        return Object.assign({}, defaultConfig, { strategy: 'fixed' });
+                    }
+                });
+            }
+
+            // Sub-module dropdowns live inside .appbar-menu (overflow:hidden), so bound them to the
+            // viewport with the same fixed strategy — otherwise their menus get clipped.
+            if (window.bootstrap && bootstrap.Dropdown) {
+                menu.querySelectorAll('.appbar-sub > .dropdown-toggle').forEach(function (tgl) {
+                    bootstrap.Dropdown.getOrCreateInstance(tgl, {
+                        boundary: 'viewport',
+                        popperConfig: function (dc) { return Object.assign({}, dc, { strategy: 'fixed' }); }
+                    });
+                });
+            }
+
+            function layout() {
+                // reset to "all visible"
+                items.forEach(function (el) { el.classList.remove('d-none'); });
+                moreMenu.innerHTML = '';
+                moreWrap.classList.add('d-none');
+
+                // real available space = gap between the menu's start and the profile
+                var avail = (profile ? profile.getBoundingClientRect().left : menu.parentElement.getBoundingClientRect().right)
+                          - menu.getBoundingClientRect().left - 8;
+
+                // total natural width of all items
+                var total = 0;
+                items.forEach(function (el) { total += el.offsetWidth; });
+                if (total <= avail) return;   // everything fits before the profile
+
+                // need the More button — reserve room for it
+                moreWrap.classList.remove('d-none');
+                var reserve = moreWrap.offsetWidth + 8;
+                var used = 0, overflow = false;
+                items.forEach(function (el) {
+                    used += el.offsetWidth;
+                    if (!overflow && used > (avail - reserve)) overflow = true;
+                    if (overflow) { el.classList.add('d-none'); addToMore(el); }
+                });
+            }
+
+            // Reveal the bar only after the first accurate layout, so the collapse into
+            // More never flashes on screen (the menu starts hidden via .appbar-measuring).
+            function reveal() { menu.classList.remove('appbar-measuring'); }
+
+            var t;
+            window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(layout, 120); });
+            window.addEventListener('load', function () { layout(); reveal(); });
+
+            // Measure once icon/web fonts finish loading — before that the items measure
+            // narrower than final. Keep the bar hidden until then to avoid a visible reflow.
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(function () { layout(); reveal(); });
+                setTimeout(function () { layout(); reveal(); }, 1500);   // safety fallback
+            } else {
+                layout(); reveal();
+            }
+
+            layout();   // immediate pass (instant when fonts are already cached)
+        })();
     </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

@@ -1,0 +1,552 @@
+@{
+    ViewData["Title"] = "Dummy Record";
+    var editId = ViewBag.EditId as int?;
+}
+@Html.AntiForgeryToken()
+
+<style>
+    .page-card { background:#fff; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.1); padding:20px; margin-bottom:16px; }
+    .section-title { font-size:14px; font-weight:600; color:#495057; border-bottom:2px solid #e9ecef; padding-bottom:6px; margin-bottom:14px; }
+    .qr-box { border:2px dashed #0d6efd; border-radius:10px; padding:20px; text-align:center; background:#f8f9ff; cursor:pointer; transition:background .2s; }
+    .qr-box:active { background:#e8f0fe; }
+    .qr-info-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+    .cam-card { border:1px solid #dee2e6; border-radius:10px; padding:14px; margin-bottom:12px; background:#fafafa; }
+    .cam-title { font-size:13px; font-weight:600; color:#0d6efd; margin-bottom:10px; }
+    .cam-photo-btn { display:inline-block; }
+    .cam-photo-btn input[type=file] { display:none; }
+    .cam-preview { width:100%; max-height:180px; object-fit:cover; border-radius:6px; margin-top:8px; display:none; }
+    .cam-check-label { font-size:13px; display:flex; align-items:center; gap:6px; margin-bottom:4px; cursor:pointer; }
+    #qrScanner { width:100%; max-width:400px; margin:0 auto; }
+    .readonly-field { background:#f8f9fa !important; }
+</style>
+
+
+<div class="container-fluid px-3 py-3" style="max-width:700px">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <a href="/DummyTracking/DummySummary" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i>
+        </a>
+        <h5 class="mb-0 fw-bold" id="pageTitle">New Dummy Record</h5>
+        <span id="statusBadge" class="ms-2"></span>
+    </div>
+
+    <!-- QR Scan -->
+    <div class="page-card">
+        <div class="section-title d-flex align-items-center justify-content-between">
+            <span><i class="bi bi-qr-code-scan me-2"></i>QR Scan</span>
+            <label class="cam-check-label mb-0" style="font-weight:400" id="noQrLabel">
+                <input type="checkbox" class="form-check-input" id="noQrCheck" onchange="toggleNoQr(this.checked)">
+                No QR Code
+            </label>
+        </div>
+        <div class="qr-box mb-3" id="qrTrigger" onclick="openScanner()">
+            <i class="bi bi-qr-code-scan" style="font-size:2rem;color:#0d6efd"></i>
+            <div class="mt-2" style="font-size:14px;color:#6c757d">Tap to scan QR Code</div>
+        </div>
+        <div id="qrScannerWrapper" style="display:none">
+            <div id="qrScanner"></div>
+            <div id="zoomWrapper" style="display:none; padding:8px 2px 0">
+                <label style="font-size:12px;color:#6c757d"><i class="bi bi-zoom-in me-1"></i>Zoom</label>
+                <input type="range" id="zoomSlider" class="form-range" oninput="setZoom(this.value)">
+            </div>
+            <button class="btn btn-outline-secondary btn-sm mt-2 w-100" onclick="closeScanner()">
+                <i class="bi bi-x-lg me-1"></i>Cancel Scan
+            </button>
+        </div>
+        <div class="qr-info-row mt-2">
+            <div>
+                <label class="form-label mb-1" style="font-size:12px">Part</label>
+                <input type="text" id="partInput" class="form-control form-control-sm readonly-field" readonly placeholder="-">
+            </div>
+            <div>
+                <label class="form-label mb-1" style="font-size:12px">Lot</label>
+                <input type="text" id="lotInput" class="form-control form-control-sm readonly-field" readonly placeholder="-">
+            </div>
+            <div>
+                <label class="form-label mb-1" style="font-size:12px">Qty</label>
+                <input type="text" id="qtyInput" class="form-control form-control-sm readonly-field" readonly placeholder="-">
+            </div>
+        </div>
+    </div>
+
+    <!-- Basic Info -->
+    <div class="page-card">
+        <div class="section-title"><i class="bi bi-info-circle me-2"></i>Basic Info</div>
+        <div class="mb-3">
+            <label class="form-label mb-1" style="font-size:12px">Department</label>
+            <input type="text" class="form-control form-control-sm readonly-field" readonly value="FI">
+        </div>
+        <div class="mb-3">
+            <label class="form-label mb-1" style="font-size:12px">Adjuster (You)</label>
+            <input type="text" id="adjusterInput" class="form-control form-control-sm readonly-field" readonly value="@(ViewData["name_en"] ?? "")">
+        </div>
+        <div class="mb-3">
+            <label class="form-label mb-1" style="font-size:12px">Date / Time</label>
+            <input type="text" id="trackingDateDisplay" class="form-control form-control-sm readonly-field" readonly>
+        </div>
+        <div class="mb-3">
+            <label class="form-label mb-1" style="font-size:12px">Work Center <span class="text-danger">*</span></label>
+            <search-picker id="workCenterPicker"
+                           name="workCenterPickerHidden"
+                           none-text="-- Select Work Center --"
+                           placeholder="Search work center..."
+                           items="@((IEnumerable<SelectListItem>)ViewBag.WorkCenters)"></search-picker>
+        </div>
+        <div class="mb-3">
+            <label class="form-label mb-1" style="font-size:12px">Operator (FI) <span class="text-danger">*</span></label>
+            <search-picker id="operatorPicker"
+                           name="operatorPickerHidden"
+                           none-text="-- Select Operator --"
+                           placeholder="Search operator..."
+                           items="@((IEnumerable<SelectListItem>)ViewBag.Operators)"></search-picker>
+        </div>
+    </div>
+
+    <!-- Camera Sections -->
+    <div class="page-card">
+        <div class="section-title"><i class="bi bi-camera me-2"></i>Camera Inspection</div>
+        <div id="cameraSection"></div>
+    </div>
+
+    <!-- Remark -->
+    <div class="page-card" id="remarkSection">
+        <div class="section-title"><i class="bi bi-chat-left-text me-2"></i>Remark</div>
+        <textarea id="remarkInput" class="form-control form-control-sm" rows="2" placeholder="Optional remark..."></textarea>
+    </div>
+
+    <!-- Save -->
+    <div class="d-flex gap-2 mb-4" id="saveSection">
+        <button type="button" class="btn btn-primary flex-fill" id="saveBtn" onclick="saveDummyRecord()">
+            <i class="bi bi-floppy me-1"></i>Save
+        </button>
+        <a href="/DummyTracking/DummySummary" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+const DummyRecord = {
+    state: {
+        editId: @(editId.HasValue ? editId.Value.ToString() : "null"),
+        qrScanner: null,
+        qty: null,
+        manualMode: false,  // true = "No QR Code" ticked: user keys Part/Lot/Qty in manually
+        cameras: [],        // from /api/dummy/cameras — drives the camera sections
+        lastWcId: ''        // work center the camera sections are currently rendered for
+    },
+
+    util: {
+        esc(s) {
+            return (s ?? '').toString().replace(/[&<>"]/g, c =>
+                ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        },
+        token() {
+            return document.querySelector('input[name=__RequestVerificationToken]').value;
+        },
+        nowDisplay() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        },
+        parseQr(raw) {
+            const parts = raw.split('|');
+            if (parts.length >= 4) {
+                return { part: parts[1].trim(), qty: Math.round(parseFloat(parts[2]) || 0), lot: parts[3].trim() };
+            }
+            return null;
+        },
+
+        // Shrink a photo in the browser before upload (max 1280px, JPEG ~0.82) so we send a few hundred KB
+        // instead of several MB — this is what makes the phone save fast. Honours EXIF orientation;
+        // on ANY failure it returns the original file unchanged, so saving never breaks.
+        async compressImage(file, maxDim = 1280, quality = 0.82) {
+            try {
+                const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+                const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+                const w = Math.round(bitmap.width * scale);
+                const h = Math.round(bitmap.height * scale);
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h);
+                if (bitmap.close) bitmap.close();
+                const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality));
+                return (blob && blob.size < file.size) ? blob : file;
+            } catch {
+                return file;
+            }
+        }
+    },
+
+    render: {
+        // Cameras for the given machine: active + not excluded. In edit mode a camera that has
+        // since been removed from the machine still shows when the saved record holds its photo
+        // or one of its reasons, so nothing on an old record gets hidden.
+        camerasForMachine(wcId, editData) {
+            return DummyRecord.state.cameras.filter(cam => {
+                const hasIt = cam.isactive && (!wcId || !cam.excluded_work_center_ids.includes(parseInt(wcId)));
+                if (hasIt) return true;
+                if (!editData) return false;
+                const savedPhoto = editData[`image${cam.image_slot}`];
+                const savedReason = (editData.reason_cam_ids || []).some(id => cam.reasons.some(r => r.reason_cam_id === id));
+                return !!savedPhoto || savedReason;
+            });
+        },
+
+        cameraSections(cameras, editData) {
+            const html = cameras.map(cam => {
+                // Active reasons always; an inactive reason only when the record being edited
+                // has it ticked — it stays visible/kept there but can't be picked on new records.
+                const camReasons = cam.reasons.filter(r =>
+                    r.isactive || (editData && (editData.reason_cam_ids || []).includes(r.reason_cam_id)));
+                const checkboxes = camReasons.map(r => `
+                    <label class="cam-check-label ${r.isactive ? '' : 'text-muted'}">
+                        <input type="checkbox" class="form-check-input reason-check" value="${r.reason_cam_id}" data-cam="${DummyRecord.util.esc(cam.name)}">
+                        ${DummyRecord.util.esc(r.reason_cam_desc)}${r.isactive ? '' : ' <small>(inactive)</small>'}
+                    </label>`).join('');
+                return `
+                <div class="cam-card" id="camCard_${cam.camera_id}">
+                    <div class="cam-title"><i class="bi bi-camera-fill me-1"></i>${DummyRecord.util.esc(cam.name)}</div>
+                    <div class="cam-photo-btn">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="takePhoto(${cam.image_slot})">
+                            <i class="bi bi-camera me-1"></i>Take Photo
+                        </button>
+                        <input type="file" accept="image/*" capture="environment" id="imgFile${cam.image_slot}"
+                            onchange="onPhotoChange(this, ${cam.image_slot})">
+                    </div>
+                    <img id="imgPreview${cam.image_slot}" class="cam-preview" alt="${DummyRecord.util.esc(cam.name)} photo">
+                    <div class="mt-2">${checkboxes || '<small class="text-muted">No NG reasons defined</small>'}</div>
+                </div>`;
+            }).join('');
+            document.getElementById('cameraSection').innerHTML =
+                html || '<small class="text-muted">No cameras for this machine</small>';
+        },
+
+        statusBadge(status) {
+            const map = { pending:'warning', approved:'success', rejected:'danger' };
+            const color = map[status] || 'secondary';
+            document.getElementById('statusBadge').innerHTML =
+                `<span class="badge bg-${color} text-${color==='warning'?'dark':'white'}">${status}</span>`;
+        }
+    },
+
+    actions: {
+        openScanner() {
+            document.getElementById('qrScannerWrapper').style.display = 'block';
+            document.getElementById('qrTrigger').style.display = 'none';
+            DummyRecord.state.qrScanner = new Html5Qrcode('qrScanner');
+            DummyRecord.state.qrScanner.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                (decodedText) => DummyRecord.actions.onQrScanned(decodedText),
+                () => {}
+            ).then(() => {
+                try {
+                    const caps = DummyRecord.state.qrScanner.getRunningTrackCapabilities();
+                    if (caps && caps.zoom) {
+                        const slider = document.getElementById('zoomSlider');
+                        slider.min = caps.zoom.min;
+                        slider.max = caps.zoom.max;
+                        slider.step = caps.zoom.step || 0.1;
+                        slider.value = caps.zoom.min;
+                        document.getElementById('zoomWrapper').style.display = 'block';
+                    }
+                } catch(e) {}
+            }).catch(() => {
+                Swal.fire({ icon: 'error', title: 'Camera Error', text: 'Cannot open camera. Please allow camera access.' });
+                DummyRecord.actions.closeScanner();
+            });
+        },
+
+        closeScanner() {
+            if (DummyRecord.state.qrScanner) {
+                DummyRecord.state.qrScanner.stop().then(() => { DummyRecord.state.qrScanner = null; }).catch(() => {});
+            }
+            document.getElementById('qrScannerWrapper').style.display = 'none';
+            document.getElementById('zoomWrapper').style.display = 'none';
+            document.getElementById('zoomSlider').value = 1;
+            document.getElementById('qrTrigger').style.display = 'block';
+        },
+
+        // "No QR Code" checkbox: swap between scan mode (readonly, filled by QR)
+        // and manual mode (user types Part/Lot/Qty). Fields are cleared on every
+        // switch so scanned and typed data can never mix.
+        toggleNoQr(checked) {
+            DummyRecord.state.manualMode = checked;
+            DummyRecord.state.qty = null;
+            const part = document.getElementById('partInput');
+            const lot  = document.getElementById('lotInput');
+            const qty  = document.getElementById('qtyInput');
+            if (checked) {
+                DummyRecord.actions.closeScanner();                       // stop camera if running
+                document.getElementById('qrTrigger').style.display = 'none';
+                [part, lot, qty].forEach(el => { el.readOnly = false; el.classList.remove('readonly-field'); el.value = ''; });
+                part.placeholder = 'Part'; lot.placeholder = 'Lot';
+                qty.type = 'number'; qty.min = '1'; qty.placeholder = 'pcs';
+                part.focus();
+            } else {
+                document.getElementById('qrTrigger').style.display = 'block';
+                [part, lot, qty].forEach(el => { el.readOnly = true; el.classList.add('readonly-field'); el.value = ''; el.placeholder = '-'; });
+                qty.type = 'text';
+            }
+        },
+
+        setZoom(value) {
+            if (!DummyRecord.state.qrScanner) return;
+            try {
+                DummyRecord.state.qrScanner.applyVideoConstraints({ advanced: [{ zoom: parseFloat(value) }] });
+            } catch(e) {}
+        },
+
+        onQrScanned(text) {
+            DummyRecord.actions.closeScanner();
+            const parsed = DummyRecord.util.parseQr(text);
+            if (!parsed) { Swal.fire({ icon: 'warning', title: 'Invalid QR', text: 'Invalid QR format.' }); return; }
+            document.getElementById('partInput').value = parsed.part;
+            document.getElementById('lotInput').value = parsed.lot;
+            DummyRecord.state.qty = parsed.qty;
+            document.getElementById('qtyInput').value = parsed.qty != null ? parsed.qty.toLocaleString() + ' pcs' : '';
+        },
+
+        onPhotoChange(input, idx) {
+            const file = input.files[0];
+            if (!file) return;
+            const preview = document.getElementById(`imgPreview${idx}`);
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = 'block';
+        },
+
+        takePhoto(idx) {
+            if (navigator.maxTouchPoints === 0) {
+                Swal.fire({ icon: 'warning', title: 'Mobile Only', text: 'Photos must be taken on a mobile device.' });
+                return;
+            }
+            document.getElementById(`imgFile${idx}`).click();
+        },
+
+        async save() {
+            if (DummyRecord.state.manualMode) {
+                // Manual mode: all 3 fields typed in, qty must be a whole number > 0
+                const part = document.getElementById('partInput').value.trim();
+                const lot  = document.getElementById('lotInput').value.trim();
+                const qtyVal = Math.round(parseFloat(document.getElementById('qtyInput').value));
+                if (!part || !lot || !(qtyVal > 0)) {
+                    Swal.fire({ icon: 'warning', title: 'Required', text: 'Please fill in Part, Lot and Qty (Qty must be more than 0).' });
+                    return;
+                }
+                DummyRecord.state.qty = qtyVal;
+            }
+            else if (!document.getElementById('partInput').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please scan the QR code before saving.' }); return; }
+            if (!document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select a Work Center.' }); return; }
+            if (!document.getElementById('operatorPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select an Operator.' }); return; }
+
+            const hasPhoto = [1,2,3,4,5,6].some(i => {
+                const preview = document.getElementById(`imgPreview${i}`);
+                const input = document.getElementById(`imgFile${i}`);
+                return (preview && preview.style.display !== 'none' && preview.src) ||
+                       (input && input.files && input.files.length > 0);
+            });
+            if (!hasPhoto) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please take at least 1 photo.' }); return; }
+
+            // Block save if a camera has an NG reason selected but no photo for that same camera.
+            const camsMissingPhoto = [];
+            document.querySelectorAll('.cam-card').forEach(card => {
+                if (!card.querySelector('.reason-check:checked')) return;
+                const fileInput = card.querySelector('input[type="file"]');
+                const preview = card.querySelector('.cam-preview');
+                const camHasPhoto = (fileInput && fileInput.files && fileInput.files.length > 0) ||
+                                    (preview && preview.style.display !== 'none' && preview.src);
+                if (!camHasPhoto) camsMissingPhoto.push(card.querySelector('.cam-title').textContent.trim());
+            });
+            if (camsMissingPhoto.length) {
+                Swal.fire({ icon: 'warning', title: 'Photo Required',
+                    text: `Please add a photo for ${camsMissingPhoto.join(', ')} — an NG reason is selected but no photo was taken for it.` });
+                return;
+            }
+
+            const state = DummyRecord.state;
+            const btn = document.getElementById('saveBtn');
+            btnLoad.start(btn);   // show loading immediately on tap — compression + upload happen below
+
+            const form = new FormData();
+            form.append('__RequestVerificationToken', DummyRecord.util.token());
+            form.append('map_work_center_id', document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value);
+            form.append('part', document.getElementById('partInput').value);
+            form.append('lot', document.getElementById('lotInput').value);
+            form.append('qty', state.qty != null ? state.qty : '');
+            form.append('operator_id', document.getElementById('operatorPicker').querySelector('input[type="hidden"]').value);
+            form.append('remark', document.getElementById('remarkInput').value);
+
+            // Compress all selected photos in parallel before upload — the browser decodes/encodes images off the
+            // main thread, so doing the 6 together is far faster than one-by-one. Result keeps its slot index.
+            const compressJobs = [];
+            for (let i = 1; i <= 6; i++) {
+                const file = document.getElementById(`imgFile${i}`)?.files[0];
+                if (file) compressJobs.push(
+                    DummyRecord.util.compressImage(file).then(blob => ({ i, blob }))
+                );
+            }
+            (await Promise.all(compressJobs)).forEach(({ i, blob }) =>
+                form.append(`image${i}`, blob, `image${i}.jpg`));
+            document.querySelectorAll('.reason-check:checked').forEach(cb => form.append('reason_cam_ids', cb.value));
+
+            const url = state.editId ? '/DummyTracking/UpdateDummyTracking' : '/DummyTracking/CreateDummyTracking';
+            if (state.editId) form.append('dummy_tracking_id', state.editId);
+
+            try {
+                const resp = await fetch(url, { method: 'POST', body: form });
+                const raw = await resp.text();
+                let data = null;
+                try { data = JSON.parse(raw); } catch {}
+                if (!data) {
+                    // Server didn't return JSON (e.g. 413 too large, 500 crash) — surface the real cause.
+                    Swal.fire({ icon: 'error', title: `Save failed (HTTP ${resp.status})`,
+                        text: (raw && raw.trim()) ? raw.substring(0, 400) : 'Server returned an empty/non-JSON response.' });
+                    return;
+                }
+                if (data.success) {
+                    await Swal.fire({ icon: 'success', title: 'Saved', text: data.message, timer: 1500, showConfirmButton: false });
+                    window.location.href = '/DummyTracking/DummySummary';
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'An error occurred.' });
+                }
+            } catch (err) {
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Network error: ' + (err?.message || err) });
+            } finally {
+                btnLoad.stop(btn);
+            }
+        },
+
+        async loadCameras() {
+            const resp = await fetch('/api/dummy/cameras');
+            DummyRecord.state.cameras = await resp.json();
+        },
+
+        // Fires when the user picks a work center — cameras differ per machine, so the
+        // section re-renders. Anything already entered below is reset, hence the confirm.
+        onWorkCenterChange() {
+            const wcId = document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value;
+            if (wcId === DummyRecord.state.lastWcId) return;
+
+            const dirty = document.querySelector('.reason-check:checked') ||
+                [1, 2, 3, 4, 5, 6].some(i => {
+                    const f = document.getElementById(`imgFile${i}`);
+                    const p = document.getElementById(`imgPreview${i}`);
+                    return (f && f.files.length > 0) || (p && p.style.display !== 'none' && p.src);
+                });
+
+            const apply = () => {
+                DummyRecord.state.lastWcId = wcId;
+                DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(wcId, null));
+            };
+            if (!dirty) { apply(); return; }
+
+            Swal.fire({
+                icon: 'warning',
+                title: 'Change machine?',
+                text: 'Photos and NG reasons below will be reset for the new machine.',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, change',
+                cancelButtonText: 'Cancel'
+            }).then(res => {
+                if (res.isConfirmed) apply();
+                else SearchPicker.setValue('workCenterPicker', DummyRecord.state.lastWcId || '');
+            });
+        },
+
+        async loadEditData() {
+            const id = DummyRecord.state.editId;
+            if (!id) return;
+
+            const resp = await fetch(`/api/dummy/record/${id}`);
+            if (!resp.ok) { Swal.fire({ icon: 'error', title: 'Error', text: 'Record not found.' }); return; }
+
+            const d = await resp.json();
+            document.getElementById('pageTitle').textContent = `Edit Dummy Record #${id}`;
+            DummyRecord.render.statusBadge(d.status);
+            if (d.adjuster_name) document.getElementById('adjusterInput').value = d.adjuster_name;
+            if (d.tracking_date) {
+                const dt = new Date(d.tracking_date);
+                const pad = n => String(n).padStart(2, '0');
+                document.getElementById('trackingDateDisplay').value =
+                    `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+            }
+
+            SearchPicker.setValue('workCenterPicker', d.map_work_center_id.toString());
+
+            // Rebuild the camera sections for this record's machine before filling photos/reasons.
+            DummyRecord.state.lastWcId = d.map_work_center_id.toString();
+            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(d.map_work_center_id, d), d);
+
+            document.getElementById('partInput').value = d.part || '';
+            document.getElementById('lotInput').value = d.lot || '';
+            DummyRecord.state.qty = d.qty;
+            document.getElementById('qtyInput').value = d.qty != null ? d.qty.toLocaleString() + ' pcs' : '';
+            SearchPicker.setValue('operatorPicker', d.operator_id);
+            document.getElementById('remarkInput').value = d.remark || '';
+
+            const imgs = [d.image1, d.image2, d.image3, d.image4, d.image5, d.image6];
+            imgs.forEach((src, i) => {
+                if (src) {
+                    const preview = document.getElementById(`imgPreview${i + 1}`);
+                    if (preview) { preview.src = '/' + src; preview.style.display = 'block'; }
+                }
+            });
+
+            d.reason_cam_ids.forEach(camId => {
+                const cb = document.querySelector(`.reason-check[value="${camId}"]`);
+                if (cb) cb.checked = true;
+            });
+
+            const isPending = d.status === 'pending';
+
+            if (!isPending) {
+                const saveSection = document.getElementById('saveSection');
+                saveSection.classList.remove('d-flex');
+                saveSection.classList.add('d-none');
+                document.getElementById('qrTrigger').style.display = 'none';
+                document.getElementById('noQrLabel').style.display = 'none';
+                document.getElementById('remarkSection').querySelector('textarea').disabled = true;
+                ['workCenterPicker', 'operatorPicker'].forEach(id =>
+                    document.getElementById(id).querySelector('input[type="text"]').disabled = true
+                );
+                document.querySelectorAll('.cam-photo-btn button').forEach(el => el.disabled = true);
+                document.querySelectorAll('.reason-check').forEach(el => el.disabled = true);
+            }
+        }
+    },
+
+    async init() {
+        document.getElementById('trackingDateDisplay').value = DummyRecord.util.nowDisplay();
+
+        await DummyRecord.actions.loadCameras();
+
+        if (DummyRecord.state.editId) {
+            await DummyRecord.actions.loadEditData();
+        } else {
+            // No machine picked yet — show all active cameras (same as before); the section
+            // narrows down as soon as a work center is chosen.
+            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(null, null));
+        }
+
+        // search-picker fires a bubbling 'change' on its hidden input when the user picks a value
+        document.getElementById('workCenterPicker').addEventListener('change', () => DummyRecord.actions.onWorkCenterChange());
+
+        // Auto-focus Work Center on new record
+        if (!DummyRecord.state.editId) {
+            document.getElementById('workCenterPicker').querySelector('input[type="text"]').focus();
+        }
+    }
+};
+
+function openScanner() { DummyRecord.actions.openScanner(); }
+function closeScanner() { DummyRecord.actions.closeScanner(); }
+function toggleNoQr(checked) { DummyRecord.actions.toggleNoQr(checked); }
+function setZoom(val) { DummyRecord.actions.setZoom(val); }
+function takePhoto(idx) { DummyRecord.actions.takePhoto(idx); }
+function onPhotoChange(el, idx) { DummyRecord.actions.onPhotoChange(el, idx); }
+function saveDummyRecord() { DummyRecord.actions.save(); }
+
+document.addEventListener('DOMContentLoaded', () => DummyRecord.init());
+</script>
+}

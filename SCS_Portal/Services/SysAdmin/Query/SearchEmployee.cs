@@ -7,7 +7,7 @@ namespace SCS_Portal.Services.SysAdmin
         public List<EmployeeSearchResultVM> SearchEmployee(string q)
         {
             return _tigercontext.PNT_Person
-                .Where(p => p.ResignStatus == true &&
+                .Where(p => p.ResignStatus == true && p.ChkDeletePerson == true &&
                     (p.PersonCode!.Contains(q) ||
                      (p.FnameE + " " + p.LnameE).Contains(q)))
                 .OrderBy(p => p.PersonCode)

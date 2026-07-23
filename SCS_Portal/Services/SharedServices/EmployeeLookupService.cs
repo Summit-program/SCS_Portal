@@ -20,7 +20,7 @@ namespace SCS_Portal.Services.SharedServices
         public EmployeeInfo? GetEmployeeByCode(string personCode)
         {
             var person = _tigercontext.PNT_Person
-                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true);
 
             if (person == null) return null;
 
@@ -44,7 +44,7 @@ namespace SCS_Portal.Services.SharedServices
         public EmployeeInfo? GetEmployeeById(decimal personId)
         {
             var person = _tigercontext.PNT_Person
-                .FirstOrDefault(p => p.PersonID == personId && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonID == personId && p.ResignStatus == true && p.ChkDeletePerson == true);
 
             if (person == null) return null;
 
@@ -147,12 +147,19 @@ namespace SCS_Portal.Services.SharedServices
         {
             var empCodes = empIds.Select(id => id.ToString()).ToList();
 
+            // Tiger HR can hold duplicate/ghost rows per PersonCode; de-dup preferring the active
+            // row and skip non-numeric codes so ToDictionary can't throw on a duplicate key.
             return _tigercontext.PNT_Person
                 .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
+                .Select(p => new { p.PersonCode, FullName = $"{p.FnameE} {p.LnameE}".Trim(), p.ResignStatus, p.ChkDeletePerson })
+                .AsEnumerable()
+                .Where(p => int.TryParse(p.PersonCode, out _))
+                .GroupBy(p => int.Parse(p.PersonCode!))
                 .ToDictionary(
-                    p => int.Parse(p.PersonCode!),
-                    p => $"{p.FnameE} {p.LnameE}".Trim()
-                );
+                    g => g.Key,
+                    g => g.OrderByDescending(x => x.ChkDeletePerson)
+                          .ThenByDescending(x => x.ResignStatus)
+                          .First().FullName);
         }
 
         public async Task<string> GetEmployeeNameAsync(string personCode)
@@ -169,7 +176,7 @@ namespace SCS_Portal.Services.SharedServices
             {
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1);
                 return _tigercontext.PNT_Person
-                    .Where(p => p.ResignStatus == true)
+                    .Where(p => p.ResignStatus == true && p.ChkDeletePerson == true)
                     .Join(_tigercontext.PNM_Dept, p => p.deptID, d => d.deptID,
                         (p, d) => new { FullName = (p.FnameE + " " + p.LnameE).Trim(), d.deptName })
                     .AsEnumerable()

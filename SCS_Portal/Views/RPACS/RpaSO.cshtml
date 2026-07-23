@@ -1,0 +1,67 @@
+@addTagHelper *, SCS_Portal
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">RPA Sale Order Log</h4>
+</div>
+
+<div class="d-flex flex-wrap gap-2 justify-content-end mb-3">
+<input type="text" id="filterSoName" class="form-control form-control-sm" placeholder="SO Name" style="width:140px;">
+    <input type="text" id="filterPoNumber" class="form-control form-control-sm" placeholder="PO Number" style="width:140px;">
+    <select id="filterIsSuccess" class="form-select form-select-sm" style="width:auto;">
+        <option value="">All</option>
+        <option value="true">Success</option>
+        <option value="false">Failed</option>
+    </select>
+</div>
+
+<datatable-server id="rpaSOTable"
+                  api-url="/RPACS/RpaSoDatatable"
+                  api-params='{}'
+                  columns="ID:rpa_so_id, SO Name:rpa_so_name, PO Number:rpa_so_po_number, Customer:rpa_so_customer_shortname, File:rpa_so_file_name, Success:rpa_so_is_success, Error Log:rpa_so_error_log, Created By:created_by, Created Date:created_date"
+                  row-template="renderRpaSORow"
+                  page-size="10"
+                  enable-search="false">
+</datatable-server>
+
+@section Scripts {
+    <script>
+        function getFilterParams() {
+            const params = {};
+const soName = document.getElementById('filterSoName').value.trim();
+            const poNumber = document.getElementById('filterPoNumber').value.trim();
+            const isSuccess = document.getElementById('filterIsSuccess').value;
+if (soName) params.soName = soName;
+            if (poNumber) params.poNumber = poNumber;
+            if (isSuccess !== '') params.isSuccess = isSuccess;
+            return params;
+        }
+
+        let filterDebounce;
+        function applyFilters() {
+            clearTimeout(filterDebounce);
+            filterDebounce = setTimeout(() => rpaSOTable_reload(getFilterParams()), 300);
+        }
+
+document.getElementById('filterSoName').addEventListener('input', applyFilters);
+        document.getElementById('filterPoNumber').addEventListener('input', applyFilters);
+        document.getElementById('filterIsSuccess').addEventListener('change', applyFilters);
+
+        function renderRpaSORow(item) {
+            const successBadge = item.rpa_so_is_success === true
+                ? '<span class="badge bg-success">Success</span>'
+                : item.rpa_so_is_success === false
+                    ? '<span class="badge bg-danger">Failed</span>'
+                    : '<span class="badge bg-secondary">-</span>';
+
+            return `<td>${item.rpa_so_id}</td>
+                    <td>${item.rpa_so_name ?? '-'}</td>
+                    <td>${item.rpa_so_po_number ?? '-'}</td>
+                    <td>${item.rpa_so_customer_shortname ?? '-'}</td>
+                    <td>${item.rpa_so_file_name ?? '-'}</td>
+                    <td>${successBadge}</td>
+                    <td>${item.rpa_so_error_log ?? '-'}</td>
+                    <td>${item.created_by ?? '-'}</td>
+                    <td>${item.created_date ?? '-'}</td>`;
+        }
+    </script>
+}

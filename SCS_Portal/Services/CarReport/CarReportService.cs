@@ -39,7 +39,7 @@ namespace SCS_Portal.Services.CarReport
                     .FirstOrDefault();
 
                 var deptEmpIds = _tigercontext.PNT_Person
-                    .Where(p => p.deptID == deptId && p.ResignStatus == true)
+                    .Where(p => p.deptID == deptId && p.ResignStatus == true && p.ChkDeletePerson == true)
                     .Select(p => p.PersonCode)
                     .ToList();
 
@@ -51,6 +51,13 @@ namespace SCS_Portal.Services.CarReport
             var allEmpIds = filteredBookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
             var empPersons = _tigercontext.PNT_Person
                 .Where(p => p.PersonCode != null && allEmpIds.Contains(p.PersonCode))
+                .ToList()
+                // Tiger HR can hold duplicate/ghost rows per PersonCode; keep one (prefer active)
+                // so the ToDictionary calls below can't throw on a duplicate key.
+                .GroupBy(p => p.PersonCode!)
+                .Select(g => g.OrderByDescending(x => x.ChkDeletePerson)
+                              .ThenByDescending(x => x.ResignStatus)
+                              .First())
                 .ToList();
 
             var empDeptMap = empPersons.ToDictionary(p => p.PersonCode ?? "", p => p.deptID);

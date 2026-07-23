@@ -6,6 +6,7 @@ using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Extensions;
 using SCS_Portal.Filters;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,7 +27,7 @@ builder.Services.AddDbContext<ApplicationDBContext>(options =>
 builder.Services.AddDbContext<S1DigitalizeDBContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("S1Digitalize")));
 
-builder.Services.AddProjectServices();
+builder.Services.AddProjectServices(builder.Configuration);
 builder.Services.AddScoped<ApiKeyAuthFilter>();
 builder.Services.AddHttpClient("Odoo", c =>
 {
@@ -55,19 +56,6 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseSession();
 
-app.Use(async (context, next) =>
-{
-    var empId = context.Session.GetString(SessionKeys.EmployeeId);
-
-    if (string.IsNullOrEmpty(empId) &&
-        context.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieEmpId))
-    {
-        context.Session.SetString(SessionKeys.EmployeeId, cookieEmpId);
-    }
-
-    await next();
-});
-
 app.UseHttpsRedirection();
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -80,6 +68,19 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Restore session identity from the signed auth cookie only — never a client-supplied plaintext cookie.
+app.Use(async (context, next) =>
+{
+    if (string.IsNullOrEmpty(context.Session.GetString(SessionKeys.EmployeeId))
+        && context.User?.Identity?.IsAuthenticated == true)
+    {
+        var empId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(empId))
+            context.Session.SetString(SessionKeys.EmployeeId, empId);
+    }
+    await next();
+});
 
 app.MapStaticAssets();
 

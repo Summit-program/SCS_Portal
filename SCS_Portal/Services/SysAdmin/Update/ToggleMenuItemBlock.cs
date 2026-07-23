@@ -1,3 +1,4 @@
+using SCS_Portal.Models.Permission;
 using SCS_Portal.Constants;
 using SCS_Portal.Models.Shared;
 
@@ -8,7 +9,7 @@ namespace SCS_Portal.Services.SysAdmin
         public HashSet<int> GetPersonMenuBlocks(string personCode)
         {
             var person = _tigercontext.PNT_Person
-                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true);
             if (person == null) return new();
 
             return _s1context.MasPersonPermission
@@ -26,7 +27,7 @@ namespace SCS_Portal.Services.SysAdmin
             string personCode, int menuItemId, bool blocked, string empId)
         {
             var person = _tigercontext.PNT_Person
-                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true);
             if (person == null) return (false, "Employee not found.");
 
             var syntheticCode = $"item:{menuItemId}";

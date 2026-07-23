@@ -1,27 +1,28 @@
 namespace SCS_Portal.Services.ServiceInterfaces
 {
-    public class NotificationCounts
+    // One email per responsible PERSON, aggregating every notification they own that has pending items.
+    public class NotificationEmailDto
     {
-        // System Admin
-        public int AdminNoti { get; set; }
-
-        // Meeting Rooms
-        public int PendingBookingNoti { get; set; }      // pendingBookingNoti      — pending room bookings
-
-        // Cars
-        public int CarNoti { get; set; }                 // carNoti         — module badge = carApprovalNoti + carAdminNoti
-        public int CarApprovalNoti { get; set; }         // carApprovalNoti — team-filtered pending (Car.Approve)
-        public int CarAdminNoti { get; set; }            // carAdminNoti    — all pending + overdue (SysAdmin.CarApproval)
-        public int CountUserCarNotReturned { get; set; } // countUserCarNotReturned — user's own overdue cars
-        public int CarMaintenance { get; set; }
-        // Scrap
-        public int ScrapPendingNoti { get; set; }        // scrapPendingNoti        — pending scrap checks
-       
-        
+        public string Email { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;   // "FnameE LnameE" — the greeting
+        public string Subject { get; set; } = string.Empty;
+        public string Body { get; set; } = string.Empty;
+        public List<string> Notifications { get; set; } = new();   // notification names, for logging
+        public List<(string name, int count)> Items { get; set; } = new();   // per-notification name + count (preview)
     }
 
     public interface INotificationService
     {
-        NotificationCounts GetNotificationCounts(string? employeeId, HashSet<string> perms);
+        // Per-user badge counts keyed by MasNotification.notification_code (== the ViewData key).
+        Dictionary<string, int> GetNotificationCounts(string? employeeId, HashSet<string> perms);
+
+        // System-wide email list: each notification that has active responsibles and a global
+        // count > 0, with its recipients' emails resolved from PNT_PersonDetail.
+        // baseUrl ("scheme://host" from the dispatch request) builds the email's portal link.
+        List<NotificationEmailDto> BuildResponsibleEmails(string baseUrl);
+
+        // Personal email list: one email per employee who has pending items in a "personal"
+        // notification (one referenced by a Personal-module menu item), computed per-user.
+        List<NotificationEmailDto> BuildPersonalEmails(string baseUrl);
     }
 }

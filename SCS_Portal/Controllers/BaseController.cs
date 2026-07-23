@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
+using SCS_Portal.Helpers;
 using SCS_Portal.Models.Enums;
 using SCS_Portal.Models.Shared;
 using SCS_Portal.Services.ServiceInterfaces;
@@ -49,15 +50,26 @@ namespace SCS_Portal.Controllers
 
             // Hit 1 (Tiger): user + all derived-role flags in one SQL with EXISTS subqueries
             var userInfo = _tigercontext.PNT_Person
-                .Where(p => p.PersonCode == personCode && p.ResignStatus == true)
+                .Where(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true)
                 .Select(p => new
                 {
                     p.PersonID,
+                    p.deptID,
                     IsGA = _tigercontext.PNM_Dept.Any(
                         d => d.deptID == p.deptID && d.deptName == AppConstants.Departments.GA),
                     IsApprover = _tigercontext.TAM_ApproveGroup.Any(
                         g => g.personid1 == p.PersonID),
                     IsScrapChecker = _tigercontext.PNM_Position.Any(
+                        pos => pos.PositionID == p.PositionID
+                            && (pos.PositionNameE == AppConstants.Positions.Leader
+                             || pos.PositionNameE == AppConstants.Positions.Manager
+                             || pos.PositionNameE == AppConstants.Positions.Supervisor)),
+                    IsDummyChecker = _tigercontext.PNM_Position.Any(
+                        pos => pos.PositionID == p.PositionID
+                            && (pos.PositionNameE == AppConstants.Positions.Leader
+                             || pos.PositionNameE == AppConstants.Positions.Manager
+                             || pos.PositionNameE == AppConstants.Positions.Supervisor)),
+                    IsPMCheckSheetChecker = _tigercontext.PNM_Position.Any(
                         pos => pos.PositionID == p.PositionID
                             && (pos.PositionNameE == AppConstants.Positions.Leader
                              || pos.PositionNameE == AppConstants.Positions.Manager
@@ -79,7 +91,27 @@ namespace SCS_Portal.Controllers
             if (userInfo.IsApprover)     roleIds.Add(AppConstants.RoleIds.Approver);
             if (userInfo.IsScrapChecker) roleIds.Add(AppConstants.RoleIds.ScrapChecker);
 
-            // Hit 3 (S1): all role permissions in one query
+            // DummyChecker resolves by role_name so a differing seeded role_id can't silently break it
+            if (userInfo.IsDummyChecker)
+            {
+                var dummyCheckerRoleId = _s1context.MasRole
+                    .Where(r => r.role_name == AppConstants.RoleNames.DummyChecker && r.role_isactive)
+                    .Select(r => r.role_id)
+                    .FirstOrDefault();
+                if (dummyCheckerRoleId != 0) roleIds.Add(dummyCheckerRoleId);
+            }
+
+            // PMCheckSheetChecker resolves by role_name for the same reason
+            if (userInfo.IsPMCheckSheetChecker)
+            {
+                var pmCheckSheetRoleId = _s1context.MasRole
+                    .Where(r => r.role_name == AppConstants.RoleNames.PMCheckSheetChecker && r.role_isactive)
+                    .Select(r => r.role_id)
+                    .FirstOrDefault();
+                if (pmCheckSheetRoleId != 0) roleIds.Add(pmCheckSheetRoleId);
+            }
+
+            // Hit 3 (S1): role permission codes (grants only) for all applicable roles
             var rolePerms = roleIds.Count > 0
                 ? _s1context.MasRolePermission
                     .Where(rp => roleIds.Contains(rp.role_id) && rp.is_allowed)
@@ -87,20 +119,28 @@ namespace SCS_Portal.Controllers
                     .ToHashSet()
                 : new HashSet<string>();
 
-            // Hit 4 (S1): all person overrides — grants, denies, and "item:X" menu blocks
+            // Hit 4 (S1): department-level grants/denies — lowest precedence layer
+            var deptIdStr = ((long)userInfo.deptID).ToString();
+            var deptPerms = _s1context.MasDepartmentPermission
+                .Where(dp => dp.dept_id == deptIdStr)
+                .Select(dp => new { dp.permission_code, dp.is_allow })
+                .ToList();
+
+            // Hit 5 (S1): person overrides — grants, denies, and "item:X" menu blocks (highest precedence)
             var personOverrides = _s1context.MasPersonPermission
                 .Where(pp => pp.personID == userInfo.PersonID)
                 .Select(pp => new { pp.permission_code, pp.is_allowed })
                 .ToList();
 
-            _allowedPerms = new HashSet<string>(rolePerms);
-            foreach (var o in personOverrides.Where(o => o.is_allowed))
-                _allowedPerms.Add(o.permission_code);
+            // Strict per-code precedence: dept (lowest) -> role -> person (highest).
+            // The most specific layer that has an opinion on a code wins — allow or deny.
+            var resolved = new Dictionary<string, bool>();
+            foreach (var d in deptPerms)       resolved[d.permission_code] = d.is_allow;    // layer 1: dept
+            foreach (var code in rolePerms)    resolved[code] = true;                        // layer 2: role (grant-only)
+            foreach (var o in personOverrides) resolved[o.permission_code] = o.is_allowed;   // layer 3: person
 
-            _deniedPerms = personOverrides
-                .Where(o => !o.is_allowed)
-                .Select(o => o.permission_code)
-                .ToHashSet();
+            _allowedPerms = resolved.Where(kv => kv.Value).Select(kv => kv.Key).ToHashSet();
+            _deniedPerms  = resolved.Where(kv => !kv.Value).Select(kv => kv.Key).ToHashSet();
         }
 
         public BaseController(IConfiguration config, ApplicationDBContext contextemp, S1DigitalizeDBContext s1context)
@@ -110,47 +150,20 @@ namespace SCS_Portal.Controllers
             _s1context = s1context;
         }
 
-        public IActionResult SetSession(string con, string ac, string eid, string id, string text)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(text))
-                {
-                    // Store employee_id in session
-                    HttpContext.Session.SetString(SessionKeys.EmployeeId, eid);
-                }
-                else
-                {
-                    // Store with custom key name, convert int to string
-                    HttpContext.Session.SetString(text, eid.ToString());
-                }
-
-                return RedirectToAction(ac, con, new { id = id });
-            }
-            catch (Exception)
-            {
-                //writeEventLog(ex.Message);
-                return RedirectToAction("Login", "Home");
-            }
-        }
         protected bool SetLoginNameInViewData()
         {
             var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
-            // If session is empty, check for Remember Me cookie
-            if (string.IsNullOrEmpty(employee_id))
+            // If session is empty, restore identity from the signed auth cookie (never a plaintext cookie)
+            if (string.IsNullOrEmpty(employee_id) && User.Identity?.IsAuthenticated == true)
             {
-                if (HttpContext.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieValue)
-                    && !string.IsNullOrEmpty(cookieValue))
-                {
-                    employee_id = cookieValue;
-                    // Restore session from cookie
+                employee_id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!string.IsNullOrEmpty(employee_id))
                     HttpContext.Session.SetString(SessionKeys.EmployeeId, employee_id);
-                }
             }
 
             var employee = _tigercontext.PNT_Person
-                .Where(emp => emp.ResignStatus == true)  // Only active employees
+                .Where(emp => emp.ResignStatus == true && emp.ChkDeletePerson == true)  // Only active employees
                 .Join(_tigercontext.PNM_Dept,
                     emp => emp.deptID,
                     dept => dept.deptID,
@@ -165,7 +178,7 @@ namespace SCS_Portal.Controllers
             {
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
-                ViewData["dept"] = employee.Department.deptName;
+                ViewData["dept"] = DeptCodeHelper.Strip(employee.Department.deptCode);   // Cmb2Code, digits stripped -> "IT"
                 ViewData["position"] = employee.Employee.PositionID;
                 ViewData["group"] = employee.Employee.GroupCode;
 
@@ -202,14 +215,9 @@ namespace SCS_Portal.Controllers
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             var counts = NotificationService.GetNotificationCounts(employeeId, AllowedPerms);
 
-            ViewBag.adminNoti               = counts.AdminNoti;
-            ViewBag.pendingBookingNoti      = counts.PendingBookingNoti;
-            ViewBag.carNoti                 = counts.CarNoti;
-            ViewBag.carApprovalNoti         = counts.CarApprovalNoti;
-            ViewBag.carAdminNoti            = counts.CarAdminNoti;
-            ViewBag.carMaintenance          = counts.CarMaintenance;
-            ViewBag.countUserCarNotReturned = counts.CountUserCarNotReturned;
-            ViewBag.scrapPendingNoti        = counts.ScrapPendingNoti;
+            // Keyed by MasNotification.notification_code; BuildSidebar reads these via ViewData[key].
+            foreach (var kv in counts)
+                ViewData[kv.Key] = kv.Value;
         }
 
         private void BuildSidebar()
@@ -217,29 +225,57 @@ namespace SCS_Portal.Controllers
             // ViewBag values are the same dictionary as ViewData — read notification counts set above
             int GetNoti(string? key) => key != null && ViewData[key] is int v ? v : 0;
 
-            var modules = _s1context.MasMenuModule
+            var allModules = _s1context.MasMenuModule
                 .Where(m => m.menu_module_isactive)
                 .OrderBy(m => m.menu_module_sort_order)
                 .Include(m => m.MenuItems)
                 .AsEnumerable()
-                .Select(m => new SidebarModuleVM
+                .ToList();
+
+            // A module's permitted, visible items → a leaf VM (badge = sum of item counts).
+            SidebarModuleVM BuildLeaf(MasMenuModuleModel m)
+            {
+                var items = m.MenuItems
+                    .Where(i => HasPermission(i.menu_item_permission_code) && !IsMenuItemBlocked(i.menu_item_id))
+                    .OrderBy(i => i.menu_item_sort_order)
+                    .Select(i => new SidebarItemVM
+                    {
+                        Label      = i.menu_item_label,
+                        Controller = i.menu_item_controller,
+                        Action     = i.menu_item_view,
+                        Icon       = i.menu_item_icon,
+                        NotiCount  = GetNoti(i.menu_item_notification)
+                    }).ToList();
+                return new SidebarModuleVM
                 {
                     Label     = m.menu_module_label,
                     Icon      = m.menu_module_icon,
-                    NotiCount = GetNoti(m.menu_module_notification),
-                    Items = m.MenuItems
-                        .Where(i => HasPermission(i.menu_item_permission_code) && !IsMenuItemBlocked(i.menu_item_id))
-                        .OrderBy(i => i.menu_item_sort_order)
-                        .Select(i => new SidebarItemVM
-                        {
-                            Label      = i.menu_item_label,
-                            Controller = i.menu_item_controller,
-                            Action     = i.menu_item_view,
-                            Icon       = i.menu_item_icon,
-                            NotiCount  = GetNoti(i.menu_item_notification)
-                        }).ToList()
+                    Items     = items,
+                    NotiCount = items.Sum(i => i.NotiCount)
+                };
+            }
+
+            // Big modules (no parent) carry their direct items (2-level compatibility) AND any small
+            // modules nested under them. Badge auto-sums direct items + sub-modules; the assigned
+            // menu_module_notification stays a fallback used only when that sum is 0 (legacy aggregates).
+            var modules = allModules
+                .Where(m => m.menu_parent_module_id == null)
+                .Select(big =>
+                {
+                    var bigVm = BuildLeaf(big);
+                    bigVm.SubModules = allModules
+                        .Where(s => s.menu_parent_module_id == big.menu_module_id)
+                        .Select(BuildLeaf)
+                        .Where(s => s.Items.Any())
+                        .ToList();
+
+                    var sum = bigVm.Items.Sum(i => i.NotiCount) + bigVm.SubModules.Sum(s => s.NotiCount);
+                    bigVm.NotiCount = (sum > 0 || string.IsNullOrEmpty(big.menu_module_notification))
+                        ? sum
+                        : GetNoti(big.menu_module_notification);
+                    return bigVm;
                 })
-                .Where(m => m.Items.Any())
+                .Where(m => m.Items.Any() || m.SubModules.Any())
                 .ToList();
 
             ViewData["SidebarMenu"] = modules;
@@ -254,6 +290,10 @@ namespace SCS_Portal.Controllers
 
             // Home controller manages its own auth (Login/Logout/etc.)
             if (ctrl == "Home") return;
+
+            // Public by direct link: hidden from the menu (still permission-gated in the sidebar),
+            // but anyone holding the URL may open it — no login/permission check here.
+            if (ctrl == "VisitorRequest" && action == "ManageVisitorSecurity") return;
 
             var item = _s1context.MasMenuItem.AsNoTracking().FirstOrDefault(
                 i => i.menu_item_controller == ctrl && i.menu_item_view == action);
@@ -270,6 +310,56 @@ namespace SCS_Portal.Controllers
 
             if (!HasPermission(item.menu_item_permission_code))
                 context.Result = new RedirectToActionResult("Index", "Home", null);
+        }
+
+        // Shared by the n8n API endpoint and the in-app test button: one email per responsible
+        // person, greeting them by name, aggregating all their pending notifications.
+        protected (int recipients, int sent, List<string> failed) DispatchResponsibleEmails()
+        {
+            var baseUrl = $"{Request.Scheme}://{Request.Host}";
+            var emails = NotificationService.BuildResponsibleEmails(baseUrl);
+            int sent = 0;
+            var failed = new List<string>();
+
+            foreach (var e in emails)
+            {
+                try
+                {
+                    SendEmail(e.Name, e.Email, "", e.Subject, e.Body, "S1-Digitalize");
+                    sent++;
+                }
+                catch
+                {
+                    failed.Add(e.Email);
+                }
+            }
+
+            return (emails.Count, sent, failed);
+        }
+
+        // Personal digest: one email per employee with their own pending items (car not returned,
+        // visitor jobs to close, …). Recipients are the item owners, not MasNotificationResponsible.
+        protected (int recipients, int sent, List<string> failed) DispatchPersonalEmails()
+        {
+            var baseUrl = $"{Request.Scheme}://{Request.Host}";
+            var emails = NotificationService.BuildPersonalEmails(baseUrl);
+            int sent = 0;
+            var failed = new List<string>();
+
+            foreach (var e in emails)
+            {
+                try
+                {
+                    SendEmail(e.Name, e.Email, "", e.Subject, e.Body, "S1-Digitalize");
+                    sent++;
+                }
+                catch
+                {
+                    failed.Add(e.Email);
+                }
+            }
+
+            return (emails.Count, sent, failed);
         }
 
         protected void SendEmail(string dear, string email, string cc, string subject, string content, string systemName)
@@ -299,7 +389,23 @@ namespace SCS_Portal.Controllers
             }
 
             message.Subject = subject + " | " +systemName;
-            string htmlBody = string.Format(@"<!DOCTYPE html>
+            message.Body = BuildEmailHtml(dear, content);
+            message.IsBodyHtml = true;
+
+            SmtpClient smtp = new SmtpClient();
+            smtp.Host = smtpHost;
+            smtp.Port = smtpPort;
+            smtp.EnableSsl = true;
+            smtp.UseDefaultCredentials = false;
+            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
+            smtp.Send(message);
+        }
+
+        // Branded email shell used by SendEmail (and by preview endpoints so they render identically).
+        //   {0} = dear (recipient greeting)   {1} = content (HTML body)
+        protected string BuildEmailHtml(string dear, string content)
+        {
+            return string.Format(@"<!DOCTYPE html>
         <html>
         <head>
         <style>
@@ -367,16 +473,6 @@ namespace SCS_Portal.Controllers
             </table>
         </body>
         </html>", dear, content);
-            message.Body = htmlBody;
-            message.IsBodyHtml = true;
-
-            SmtpClient smtp = new SmtpClient();
-            smtp.Host = smtpHost;
-            smtp.Port = smtpPort;
-            smtp.EnableSsl = true;
-            smtp.UseDefaultCredentials = false;
-            smtp.Credentials = new NetworkCredential(smtpUsername, smtpPassword);
-            smtp.Send(message);
         }
 
         //protected void SentMailLink(string dear, string email, string cc, string subject, string contant, string link, string textlink, string filename)

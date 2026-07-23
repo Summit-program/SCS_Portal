@@ -159,10 +159,13 @@ namespace SCS_Portal.Controllers.Api
                     .Distinct()
                     .ToList();
                 var employees = _tigercontext.PNT_Person
-                    .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
-                    .ToDictionary(p => int.Parse(p.PersonCode!), p => new {
-                        Name = (p.FnameE + " " + p.LnameE).Trim(),
-                        GroupCode = p.GroupCode
+                    .Where(p => p.PersonCode != null && p.ResignStatus == true && p.ChkDeletePerson == true && empCodes.Contains(p.PersonCode))
+                    .AsEnumerable()
+                    .Where(p => int.TryParse(p.PersonCode, out _))
+                    .GroupBy(p => int.Parse(p.PersonCode!))
+                    .ToDictionary(g => g.Key, g => new {
+                        Name = (g.First().FnameE + " " + g.First().LnameE).Trim(),
+                        GroupCode = g.First().GroupCode
                     });
 
                 var canApproveMap = new Dictionary<int, bool>();
@@ -258,7 +261,8 @@ namespace SCS_Portal.Controllers.Api
                             && groupCodeMap.TryGetValue(reqEmp.GroupCode, out var reqGroupCode)
                             && reqGroupCode != null
                             && approvalGroupMap.TryGetValue(reqGroupCode, out var approverId)
-                            && approverNames.TryGetValue(approverId, out var dApproverName)
+                            && approverId.HasValue
+                            && approverNames.TryGetValue(approverId.Value, out var dApproverName)
                             ? dApproverName : "-",
                         can_approve = canApprove,
                         is_return_late = isReturnLate,

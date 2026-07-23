@@ -1,0 +1,308 @@
+@addTagHelper *, SCS_Portal
+@{ var today = DateTime.Today.ToString("yyyy-MM-dd"); }
+
+<style>
+    #gateModal .modal-header { background: #1f6fb2; color: #fff; }
+    #gateModal .modal-header .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+    #gateModal .gate-section { color: #1f6fb2; font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; border-bottom: 2px solid #eef2f6; padding-bottom: .4rem; margin: 1.25rem 0 .85rem; }
+    #gateModal .gate-section:first-of-type { margin-top: .25rem; }
+    #gateModal .gk { font-size: .72rem; text-transform: uppercase; color: #9aa5b1; }
+    #gateModal .gv { font-weight: 500; }
+    #gateModal .gthumb { width: 42px; height: 42px; object-fit: cover; border-radius: .35rem; border: 1px solid #dee2e6; cursor: pointer; }
+</style>
+
+<h4 class="fw-bold mb-3">ผู้มาติดต่อ (รปภ.) <span class="text-muted fs-6">— ป้อม</span></h4>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-sm-6 col-lg-4">
+                <label class="form-label fw-semibold small mb-1">วันที่ <span class="text-danger">*</span></label>
+                <div class="input-group input-group-sm">
+                    <input type="date" class="form-control" id="gate-date-from" value="@today">
+                    <span class="input-group-text px-2">—</span>
+                    <input type="date" class="form-control" id="gate-date-to" value="@today">
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-2">
+                <button class="btn btn-sm btn-primary w-100" id="gate-apply"><i class="bi bi-search me-1"></i>ค้นหา</button>
+            </div>
+        </div>
+    </div>
+</div>
+@Html.AntiForgeryToken()
+
+<ul class="nav nav-tabs mb-3" id="gateTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#g-pending" type="button">รอดำเนินการ <span class="badge bg-warning text-dark" id="badge-pending">0</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#g-arrived" type="button">มาแล้ว <span class="badge bg-success" id="badge-arrived">0</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#g-noshow" type="button">ไม่มา <span class="badge bg-danger" id="badge-no_show">0</span></button></li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="g-pending" role="tabpanel">
+        <datatable-server id="pendingTable" api-url="/VisitorRequest/GateDatatable"
+                          api-params='{"arrivalStatus":"pending","date":"@today"}'
+                          columns="วันที่:visitor_request_visit_date, เวลา:visitor_request_time_in, แผนก:visitor_request_dept_code, บริษัท:visitor_request_company, วัตถุประสงค์:visitor_request_purpose, ผู้รับผิดชอบ:visitor_request_responsible_person, จำนวนคน:visitor_request_num_people, วัสดุ:visitor_request_has_material_takeout, จัดการ"
+                          row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
+    </div>
+    <div class="tab-pane fade" id="g-arrived" role="tabpanel">
+        <datatable-server id="arrivedTable" api-url="/VisitorRequest/GateDatatable"
+                          api-params='{"arrivalStatus":"arrived","date":"@today"}'
+                          columns="วันที่:visitor_request_visit_date, เวลา:visitor_request_time_in, แผนก:visitor_request_dept_code, บริษัท:visitor_request_company, วัตถุประสงค์:visitor_request_purpose, ผู้รับผิดชอบ:visitor_request_responsible_person, จำนวนคน:visitor_request_num_people, วัสดุ:visitor_request_has_material_takeout, จัดการ"
+                          row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
+    </div>
+    <div class="tab-pane fade" id="g-noshow" role="tabpanel">
+        <datatable-server id="noshowTable" api-url="/VisitorRequest/GateDatatable"
+                          api-params='{"arrivalStatus":"no_show","date":"@today"}'
+                          columns="วันที่:visitor_request_visit_date, เวลา:visitor_request_time_in, แผนก:visitor_request_dept_code, บริษัท:visitor_request_company, วัตถุประสงค์:visitor_request_purpose, ผู้รับผิดชอบ:visitor_request_responsible_person, จำนวนคน:visitor_request_num_people, วัสดุ:visitor_request_has_material_takeout, จัดการ"
+                          row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
+    </div>
+</div>
+
+<!-- Gate Modal -->
+<div class="modal fade" id="gateModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="gateTitle">ตรวจสอบที่ป้อม</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="gateBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary px-4" id="gate-save">บันทึก</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const VisitorGate = {
+            urls: {
+                gate:    '/VisitorRequest/GateDatatable',
+                detail:  '@Url.Action("GetVisitorDetail", "VisitorRequest")',
+                arrival: '@Url.Action("SetArrival", "VisitorRequest")',
+                matout:  '@Url.Action("SetMaterialOut", "VisitorRequest")'
+            },
+            tables: ['pending', 'arrived', 'no_show'],
+            tableId: { pending: 'pendingTable', arrived: 'arrivedTable', no_show: 'noshowTable' },
+
+            util: {
+                esc(s) { return (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); },
+                token() { return document.querySelector('input[name="__RequestVerificationToken"]').value; },
+                dateFrom() { return document.getElementById('gate-date-from').value; },
+                dateTo() { return document.getElementById('gate-date-to').value; }
+            },
+
+            renderRow(item) {
+                const u = VisitorGate.util;
+                const purp = u.esc(item.purpose);
+                return `<td>${u.esc(item.visit_date)}</td>
+                        <td>${u.esc(item.time_range)}</td>
+                        <td>${u.esc(item.dept_code)}</td>
+                        <td>${u.esc(item.company)}</td>
+                        <td><span class="d-inline-block text-truncate align-middle" style="max-width:200px" title="${purp}">${purp || '-'}</span></td>
+                        <td>${u.esc(item.responsible_person)}</td>
+                        <td>${item.num_people}</td>
+                        <td>${item.has_material ? '<span class="badge bg-secondary">วัสดุ</span>' : '-'}</td>
+                        <td><button class="border-0 bg-transparent p-0" onclick="VisitorGate.open(${item.visitor_request_id})"><i class="bi bi-box-arrow-in-right text-primary"></i></button></td>`;
+            },
+
+            open(id) {
+                $.ajax({
+                    url: VisitorGate.urls.detail, type: 'GET', data: { id },
+                    success: res => {
+                        if (!res.success) { Swal.fire({ icon:'error', title:'ผิดพลาด', text:res.message }); return; }
+                        document.getElementById('gateTitle').textContent = `ตรวจสอบที่ป้อม #${res.detail.visitor_request_id}`;
+                        VisitorGate.current = res.detail;
+                        document.getElementById('gateBody').innerHTML = VisitorGate.body(res.detail);
+                        // Save is hidden only when there's genuinely nothing to edit: no_show is terminal
+                        // (job closed), and an already-arrived visitor shows Save only if there's an OUT
+                        // material to check (keyed off the same condition that renders the material table).
+                        const arr = res.detail.arrival_status || 'pending';
+                        const hasOutMat = (res.detail.materials || []).some(m => m.direction === 'out');
+                        const noEdit = arr === 'no_show' || (arr === 'arrived' && !hasOutMat);
+                        document.getElementById('gate-save').style.display = noEdit ? 'none' : '';
+                        new bootstrap.Modal(document.getElementById('gateModal')).show();
+                    },
+                    error: () => Swal.fire({ icon:'error', title:'ผิดพลาด', text:'กรุณาติดต่อผู้ดูแลระบบ' })
+                });
+            },
+
+            body(d) {
+                const u = VisitorGate.util;
+                const arr = d.arrival_status || 'pending';
+                const summary = `
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6"><span class="gk">บริษัท</span><div class="gv">${u.esc(d.company)}</div></div>
+                        <div class="col-md-3"><span class="gk">แผนก</span><div class="gv">${u.esc(d.dept_code)}</div></div>
+                        <div class="col-md-3"><span class="gk">จำนวนคน</span><div class="gv">${d.num_people}</div></div>
+                        <div class="col-md-6"><span class="gk">วันที่</span><div class="gv">${u.esc(d.visit_date)}</div></div>
+                        <div class="col-md-6"><span class="gk">เวลา</span><div class="gv">${u.esc(d.time_in)} - ${u.esc(d.time_out)}</div></div>
+                        <div class="col-md-6"><span class="gk">ผู้รับผิดชอบ</span><div class="gv">${u.esc(d.responsible_person)}</div></div>
+                        <div class="col-md-6"><span class="gk">ผู้สร้าง</span><div class="gv">${u.esc(d.created_by)}</div></div>
+                        <div class="col-md-6"><span class="gk">วันที่สร้าง</span><div class="gv">${u.esc(d.created_date)}</div></div>
+                    </div>`;
+
+                // Arrival is only decided once, on the "รอดำเนินการ" (pending) tab. Once the visitor has
+                // arrived or was marked no-show it becomes a read-only banner — the arrived tab is for
+                // editing material only, and no_show is terminal (job already closed).
+                let arrival;
+                if (arr === 'arrived') {
+                    arrival = `
+                        <div class="gate-section">1) การมาถึง</div>
+                        <div class="alert alert-success py-2 mb-2 d-flex align-items-center gap-2">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <div>เข้าแล้ว${d.arrival_note ? ` — <span class="fw-normal">${u.esc(d.arrival_note)}</span>` : ''}</div>
+                        </div>`;
+                } else if (arr === 'no_show') {
+                    arrival = `
+                        <div class="gate-section">1) การมาถึง</div>
+                        <div class="alert alert-secondary py-2 mb-2 d-flex align-items-center gap-2">
+                            <i class="bi bi-x-circle-fill"></i>
+                            <div>ไม่มา${d.arrival_note ? ` — <span class="fw-normal">${u.esc(d.arrival_note)}</span>` : ''} · งานถูกปิดแล้ว</div>
+                        </div>`;
+                } else {
+                    arrival = `
+                        <div class="gate-section">1) การมาถึง</div>
+                        <div class="d-flex gap-4 mb-2">
+                            <div class="form-check"><input class="form-check-input" type="radio" name="arr" id="arr-arrived" value="arrived"><label class="form-check-label" for="arr-arrived">มาแล้ว</label></div>
+                            <div class="form-check"><input class="form-check-input" type="radio" name="arr" id="arr-noshow" value="no_show"><label class="form-check-label" for="arr-noshow">ไม่มา</label></div>
+                        </div>
+                        <input type="text" class="form-control form-control-sm mb-2" id="arr-note" maxlength="150" placeholder="หมายเหตุ (เช่น มาสาย / ไม่ครบ)" value="${u.esc(d.arrival_note)}">`;
+                }
+
+                let material = '';
+                // Security only checks OUTGOING material. Incoming (direction 'in') is checked by
+                // the requester on the MyVisitor page, so it's not shown here. Hidden entirely for
+                // no_show — the visit never happened, so there's nothing to check.
+                const outMats = arr === 'no_show' ? [] : (d.materials || []).filter(m => m.direction === 'out');
+                if (outMats.length) {
+                    // 2) Material OUT check — per item (match/mismatch + note)
+                    const outRows = outMats.map(m => {
+                        const dir = '<span class="badge bg-warning text-dark">ออก</span>';
+                        const thumb = m.image ? `<img src="/${u.esc(m.image)}" class="gthumb" onclick="window.open('/${u.esc(m.image)}','_blank')">` : '-';
+                        const st = m.out_status || '';
+                        const done = m.checked_out_datetime ? `<div class="small text-success"><i class="bi bi-check-circle-fill"></i> ${u.esc(m.checked_out_datetime)}</div>` : '';
+                        return `<tr data-mid="${m.material_id}">
+                                    <td>${u.esc(m.name)}${done}</td>
+                                    <td>${u.esc(m.model)||'-'}</td>
+                                    <td class="text-center">${m.qty}</td>
+                                    <td class="text-center">${dir}</td>
+                                    <td class="text-center">${thumb}</td>
+                                    <td><select class="form-select form-select-sm mo-status">
+                                            <option value="" ${st===''?'selected':''}>—</option>
+                                            <option value="match" ${st==='match'?'selected':''}>ตรงกัน</option>
+                                            <option value="mismatch" ${st==='mismatch'?'selected':''}>ไม่ตรงกัน</option>
+                                        </select></td>
+                                    <td><input type="text" class="form-control form-control-sm mo-note" maxlength="255" placeholder="จำเป็นหากไม่ตรงกัน" value="${u.esc(m.out_note)}"></td>
+                                </tr>`;
+                    }).join('');
+
+                    material = `
+                        <div class="gate-section">2) ตรวจวัสดุขาออก</div>
+                        <div class="table-responsive mb-2"><table class="table table-sm align-middle">
+                            <thead><tr><th>รายการ</th><th>รุ่น</th><th class="text-center">จำนวน</th><th class="text-center">ขาเข้า/ออก</th><th class="text-center">รูป</th><th style="width:120px">ผลตรวจ</th><th>หมายเหตุ</th></tr></thead>
+                            <tbody id="mo-tbody">${outRows}</tbody></table></div>`;
+                }
+
+                return summary + arrival + material;
+            },
+
+            // Single Save (footer) — commits arrival + material out + return in one go.
+            saveAll() {
+                const d = VisitorGate.current;
+                if (!d) return;
+                const tasks = [];
+
+                // Arrival is only writable while still pending; once arrived the radios aren't rendered,
+                // so this simply saves the material check without re-touching arrival.
+                const arrSel = document.querySelector('input[name="arr"]:checked');
+                if (arrSel) tasks.push({ url: VisitorGate.urls.arrival, data: { id: d.visitor_request_id, status: arrSel.value, note: document.getElementById('arr-note').value.trim() } });
+
+                // Gate on the rendered material table, not has_material_takeout — they can disagree,
+                // and the table is what the user actually sees and edits.
+                if (document.getElementById('mo-tbody')) {
+                    const items = [...document.querySelectorAll('#mo-tbody tr[data-mid]')].map(tr => ({
+                        material_id: parseInt(tr.dataset.mid, 10),
+                        status: tr.querySelector('.mo-status').value,
+                        note: tr.querySelector('.mo-note').value.trim()
+                    })).filter(x => x.status);
+                    if (items.some(x => x.status === 'mismatch' && !x.note)) { Swal.fire({ icon:'warning', title:'กรุณากรอกหมายเหตุกรณีไม่ตรงกัน (ตรวจขาออก)', confirmButtonColor:'#3085d6' }); return; }
+                    if (items.length) tasks.push({ url: VisitorGate.urls.matout, data: { id: d.visitor_request_id, items: JSON.stringify(items) } });
+                }
+
+                if (!tasks.length) { Swal.fire({ icon:'warning', title:'ไม่มีข้อมูลให้บันทึก', confirmButtonColor:'#3085d6' }); return; }
+
+                const btn = document.getElementById('gate-save');
+                btnLoad.start(btn);
+                (async () => {
+                    try {
+                        for (const t of tasks) {
+                            const res = await VisitorGate.postOne(t.url, t.data);
+                            if (!res.success) throw new Error(res.message || 'บันทึกไม่สำเร็จ');
+                        }
+                        bootstrap.Modal.getInstance(document.getElementById('gateModal'))?.hide();
+                        Swal.fire({ icon:'success', title:'บันทึกแล้ว', timer:900, showConfirmButton:false }).then(() => VisitorGate.reloadAll());
+                    } catch (e) {
+                        btnLoad.stop(btn);
+                        Swal.fire({ icon:'error', title:'ผิดพลาด', text: e.message, confirmButtonColor:'#d33' });
+                    }
+                })();
+            },
+
+            postOne(url, data) {
+                const fd = new FormData();
+                Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+                fd.append('__RequestVerificationToken', VisitorGate.util.token());
+                return new Promise((resolve, reject) => {
+                    $.ajax({ url, type: 'POST', data: fd, processData: false, contentType: false,
+                        success: resolve, error: () => reject(new Error('กรุณาติดต่อผู้ดูแลระบบ')) });
+                });
+            },
+
+            reloadAll() {
+                const dateFrom = VisitorGate.util.dateFrom();
+                const dateTo = VisitorGate.util.dateTo();
+                if (!dateFrom || !dateTo) { Swal.fire({ icon:'warning', title:'กรุณาเลือกวันที่ (จาก - ถึง)', confirmButtonColor:'#3085d6' }); return; }
+                if (dateFrom > dateTo) { Swal.fire({ icon:'warning', title:'วันที่ถึงต้องไม่ก่อนวันที่จาก', confirmButtonColor:'#3085d6' }); return; }
+                VisitorGate.tables.forEach(s => window[`${VisitorGate.tableId[s]}_reload`]({ arrivalStatus: s, dateFrom, dateTo }));
+                VisitorGate.fetchBadges();
+            },
+
+            fetchBadges() {
+                const dateFrom = encodeURIComponent(VisitorGate.util.dateFrom());
+                const dateTo = encodeURIComponent(VisitorGate.util.dateTo());
+                VisitorGate.tables.forEach(s => {
+                    fetch(`${VisitorGate.urls.gate}?arrivalStatus=${s}&dateFrom=${dateFrom}&dateTo=${dateTo}&pageSize=1`)
+                        .then(r => r.json())
+                        .then(res => { document.getElementById(`badge-${s}`).textContent = res.totalCount ?? 0; })
+                        .catch(() => {});
+                });
+            },
+
+            init() {
+                // filter-first: nothing loads until the user clicks ค้นหา (or presses Enter in the date field)
+                document.getElementById('gate-apply').addEventListener('click', () => VisitorGate.reloadAll());
+                ['gate-date-from', 'gate-date-to'].forEach(fid =>
+                    document.getElementById(fid).addEventListener('keydown', e => { if (e.key === 'Enter') VisitorGate.reloadAll(); }));
+                document.getElementById('gate-save').addEventListener('click', () => VisitorGate.saveAll());
+
+                // tab counts load on open (default today range) even though the tables stay filter-first
+                VisitorGate.fetchBadges();
+
+                // Auto-refresh every 15 minutes while the page stays open, so the guard always sees
+                // the latest approvals without reloading. Silent (no popup) and only when a date range
+                // is active — otherwise there's nothing loaded to refresh.
+                setInterval(() => {
+                    if (document.querySelector('.modal.show')) return;   // don't reload under an open check-in modal
+                    const from = VisitorGate.util.dateFrom(), to = VisitorGate.util.dateTo();
+                    if (from && to && from <= to) VisitorGate.reloadAll();
+                }, 15 * 60 * 1000);
+            }
+        };
+
+        function renderGateRow(item) { return VisitorGate.renderRow(item); }
+        document.addEventListener('DOMContentLoaded', () => VisitorGate.init());
+    </script>
+}

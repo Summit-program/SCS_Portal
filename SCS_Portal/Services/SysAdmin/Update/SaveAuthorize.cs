@@ -1,3 +1,4 @@
+using SCS_Portal.Models.Permission;
 using SCS_Portal.Constants;
 using SCS_Portal.Models.Shared;
 
@@ -7,7 +8,7 @@ namespace SCS_Portal.Services.SysAdmin
     {
         public async Task<(bool success, string message)> SaveAuthorizeAsync(string personCode, int roleId, string? email, string? emailGroup, bool isActive, string empId)
         {
-            var person = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+            var person = _tigercontext.PNT_Person.FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true);
             if (person == null) return (false, "Employee not found or inactive.");
 
             var name = await GetEmployeeNameAsync(empId);

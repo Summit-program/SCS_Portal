@@ -1,0 +1,649 @@
+@{
+    ViewData["Title"] = "Dummy Summary";
+}
+@Html.AntiForgeryToken()
+
+<style>
+    .titleHeader { background: #032737; color: #ffffff; padding: 10px; }
+    .filter-card { background:#fff; border-radius:10px; box-shadow:0 1px 6px rgba(0,0,0,.08); padding:14px 16px; margin-bottom:14px; }
+    .result-pass { color:#198754; font-weight:700; }
+    .result-fail { color:#dc3545; font-weight:700; }
+    .status-pending { color:#856404; }
+    .status-approved { color:#198754; }
+    .status-rejected { color:#dc3545; }
+    .action-btn { padding:3px 10px; font-size:12px; border-radius:5px; }
+</style>
+
+<div class="d-flex align-items-center mb-0 titleHeader px-3">
+    <div style="width:110px"></div>
+    <h5 class="mb-0 flex-fill text-center"><i class="bi bi-clipboard-data me-2"></i>DUMMY TRACKING SUMMARY</h5>
+    <a href="/DummyTracking/DummyRecord" class="btn btn-primary btn-sm" style="white-space:nowrap">
+        <i class="bi bi-plus-lg me-1"></i>New Record
+    </a>
+</div>
+
+<div class="container-fluid px-3 py-3">
+
+    <!-- Filter -->
+    <div class="filter-card">
+        <div class="row g-2 align-items-end justify-content-center">
+            <div class="col-6 col-md-3">
+                <label class="form-label mb-1" style="font-size:12px">From Date <span class="text-danger">*</span></label>
+                <input type="date" id="filterFromDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label mb-1" style="font-size:12px">To Date <span class="text-danger">*</span></label>
+                <input type="date" id="filterToDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label mb-1" style="font-size:12px">Work Center</label>
+                <search-picker id="filterWorkCenter"
+                               name="filterWorkCenterHidden"
+                               none-text="All Work Centers"
+                               placeholder="Search work center..."
+                               items="@((IEnumerable<SelectListItem>)ViewBag.WorkCenters)"></search-picker>
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="button" class="btn btn-primary btn-sm flex-fill" id="applyFiltersBtn" onclick="applyFilters()">
+                    <i class="bi bi-search me-1"></i>Apply Filters
+                </button>
+                <button type="button" class="btn btn-success btn-sm" onclick="exportExcel()">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Export
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearFilters()" title="Clear filters">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <button type="button" class="nav-link active" id="tabPending" onclick="setTab('pending')">
+                <i class="bi bi-clock-history me-1"></i>Pending
+                <span class="badge bg-warning text-dark ms-1" id="pendingBadge">0</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button type="button" class="nav-link" id="tabApproved" onclick="setTab('approved')">
+                <i class="bi bi-patch-check me-1"></i>Checked
+                <span class="badge bg-success ms-1" id="approvedBadge">0</span>
+            </button>
+        </li>
+    </ul>
+
+    <!-- Pending table -->
+    <div id="pendingTableWrapper">
+        <datatable-server id="pendingTable"
+                          api-url="/api/dummy/datatable"
+                          api-params='{"tab":"pending"}'
+                          columns="#:dummy_tracking_id, Date/Time:dummy_tracking_date, Machine, Dept, Part:dummy_tracking_part, Lot:dummy_tracking_lot, Qty:dummy_tracking_qty, Adjuster, Operator, Actions"
+                          row-template="renderPendingRow"
+                          page-size="20"
+                          enable-search="false">
+        </datatable-server>
+    </div>
+
+    <!-- Approved table -->
+    <div id="approvedTableWrapper" style="display:none">
+        <datatable-server id="approvedTable"
+                          api-url="/api/dummy/datatable"
+                          api-params='{"tab":"approved"}'
+                          columns="#:dummy_tracking_id, Date/Time:dummy_tracking_date, Machine, Dept, Part:dummy_tracking_part, Lot:dummy_tracking_lot, Qty:dummy_tracking_qty, Adjuster, Operator, Result, Status, Approved By, Actions"
+                          row-template="renderApprovedRow"
+                          page-size="20"
+                          enable-search="false">
+        </datatable-server>
+    </div>
+</div>
+
+<!-- Approve Modal -->
+<div class="modal fade" id="approveModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#032737;color:#fff">
+                <h5 class="modal-title"><i class="bi bi-clipboard-check me-2"></i>Approve Record <span id="approveModalId"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="approveModalLoading" class="text-center py-4">
+                    <span class="spinner-border text-primary me-2"></span>Loading...
+                </div>
+                <div id="approveModalContent" style="display:none">
+                    <!-- Info -->
+                    <div style="background:#f8f9fa;border-radius:8px;overflow:hidden;margin-bottom:14px;border:1px solid #e9ecef;">
+                        <div style="background:#032737;color:#fff;padding:7px 12px;font-size:12px;font-weight:600;letter-spacing:.4px">
+                            <i class="bi bi-info-circle me-1"></i>RECORD INFO
+                        </div>
+                        <table class="table table-sm table-borderless mb-0" style="text-align:left">
+                            <tr style="background:#fff"><td style="width:38%;color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Date/Time</td><td id="mdDate" style="font-size:13px;font-weight:700;padding:7px 12px;color:#212529"></td></tr>
+                            <tr style="background:#f8f9fa"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Machine</td><td id="mdMachine" style="font-size:13px;font-weight:700;padding:7px 12px;color:#212529"></td></tr>
+                            <tr style="background:#fff"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Part</td><td id="mdPart" style="font-size:13px;font-weight:700;padding:7px 12px;color:#212529"></td></tr>
+                            <tr style="background:#f8f9fa"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Lot</td><td id="mdLot" style="font-size:13px;font-weight:700;padding:7px 12px;color:#212529"></td></tr>
+                            <tr style="background:#fff"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Qty</td><td id="mdQty" style="font-size:13px;font-weight:700;padding:7px 12px;color:#212529"></td></tr>
+                            <tr style="background:#f8f9fa"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Adjuster</td><td id="mdAdjuster" style="font-size:13px;font-weight:700;padding:7px 12px;color:#212529"></td></tr>
+                            <tr style="background:#fff"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Operator</td><td id="mdOperator" style="font-size:13px;font-weight:700;padding:7px 12px;color:#212529"></td></tr>
+                            <tr style="background:#f8f9fa"><td style="color:#6c757d;font-size:13px;font-weight:600;padding:7px 12px">Remark</td><td id="mdRemark" style="font-size:13px;font-weight:700;padding:7px 12px;color:#212529"></td></tr>
+                        </table>
+                    </div>
+                    <!-- Camera Cards -->
+                    <div style="background:#032737;color:#fff;padding:7px 12px;font-size:12px;font-weight:600;letter-spacing:.4px;border-radius:8px 8px 0 0;margin-bottom:0">
+                        <i class="bi bi-camera me-1"></i>PHOTOS & NG REASONS
+                    </div>
+                    <div style="border:1px solid #e9ecef;border-top:none;border-radius:0 0 8px 8px;padding:10px;margin-bottom:14px">
+                        <div id="mdCamCards"></div>
+                    </div>
+                    <hr>
+                    <!-- Pass / Fail -->
+                    <p class="fw-semibold mb-2" style="font-size:13px">Select inspection result</p>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="flex-fill btn btn-outline-success fw-bold" id="modalBtnPass" onclick="approveModalSetResult(true)">
+                            <i class="bi bi-check-circle me-1"></i>Pass
+                        </button>
+                        <button type="button" class="flex-fill btn btn-outline-danger fw-bold" id="modalBtnFail" onclick="approveModalSetResult(false)">
+                            <i class="bi bi-x-circle me-1"></i>Fail
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-warning text-dark fw-bold" id="approveRejectBtn" disabled onclick="approveModalReject()">
+                    <i class="bi bi-x-lg me-1"></i>Reject
+                </button>
+                <button type="button" class="btn btn-success fw-bold" id="approveConfirmBtn" disabled onclick="approveModalConfirm()">
+                    <i class="bi bi-check-lg me-1"></i>Approve
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+// Only Leader/Supervisor/Manager (DummyChecker role, via Dummy.Approve permission) may
+// check/approve records. Server-set flag — the Check button is hidden for everyone else.
+const CAN_CHECK = @((ViewData["isDummyChecker"] as bool? ?? false).ToString().ToLower());
+
+// ──────────────────────────────────────────────────────────────────────
+// No-fetch-on-load gate (page-level only — does NOT touch the shared lib).
+// The shared <datatable-server> lib auto-calls its API once on page load.
+// Manager's rule: the datatable API must fire only when "Apply Filters"
+// is pressed, not on page load. Since we must not edit the central lib,
+// we wrap fetch() here and block calls to the datatable API until init()
+// finishes (DummyDatatableGate.open()). All other endpoints (record,
+// reason-cams, tab-counts) pass through untouched.
+// กันไม่ให้ตารางยิง API ตอนเปิดหน้า โดยไม่ไปแก้ไฟล์ lib กลางของพี่
+// ──────────────────────────────────────────────────────────────────────
+(function () {
+    const realFetch = window.fetch.bind(window);
+    let opened = false;
+    window.DummyDatatableGate = { open() { opened = true; } };
+    window.fetch = function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (!opened && url.indexOf('/api/dummy/datatable') !== -1) {
+            // Suppress the lib's automatic on-load fetch — return an empty result set.
+            return Promise.resolve(new Response(
+                JSON.stringify({ success: true, data: [], totalCount: 0, totalPages: 0, page: 1, pageSize: 20 }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } }
+            ));
+        }
+        return realFetch(input, init);
+    };
+})();
+
+function renderPendingRow(r) {
+    const esc = DummySummary.util.esc;
+    return `
+        <td>${r.dummy_tracking_id}</td>
+        <td>${esc(r.tracking_date)}</td>
+        <td>${esc(r.machine)}</td>
+        <td>${esc(r.dept)}</td>
+        <td>${esc(r.part)}</td>
+        <td>${esc(r.lot)}</td>
+        <td>${r.qty != null ? r.qty.toLocaleString() : '-'}</td>
+        <td>${esc(r.adjuster_name)}</td>
+        <td>${esc(r.operator_name)}</td>
+        <td>
+            ${CAN_CHECK ? `<button type="button" class="btn btn-warning action-btn me-1" title="Check" onclick="openApproveModal(${r.dummy_tracking_id})"><i class="bi bi-clipboard-check"></i></button>` : ''}
+            <a href="/DummyTracking/DummyRecord?id=${r.dummy_tracking_id}" class="btn btn-primary action-btn" title="Edit"><i class="bi bi-pencil-square"></i></a>
+            <button type="button" class="btn btn-danger action-btn ms-1" title="Delete" data-part="${esc(r.part)}" data-machine="${esc(r.machine)}" onclick="deleteRecord(${r.dummy_tracking_id}, this)"><i class="bi bi-trash"></i></button>
+        </td>`;
+}
+
+function renderApprovedRow(r) {
+    const esc = DummySummary.util.esc;
+    return `
+        <td>${r.dummy_tracking_id}</td>
+        <td>${esc(r.tracking_date)}</td>
+        <td>${esc(r.machine)}</td>
+        <td>${esc(r.dept)}</td>
+        <td>${esc(r.part)}</td>
+        <td>${esc(r.lot)}</td>
+        <td>${r.qty != null ? r.qty.toLocaleString() : '-'}</td>
+        <td>${esc(r.adjuster_name)}</td>
+        <td>${esc(r.operator_name)}</td>
+        <td>${DummySummary.util.resultHtml(r)}</td>
+        <td>${DummySummary.util.statusHtml(r.status)}</td>
+        <td>${esc(r.approved_by_name ?? '-')}</td>
+        <td><a href="/DummyTracking/DummyRecord?id=${r.dummy_tracking_id}" class="btn btn-info action-btn text-white" title="View"><i class="bi bi-eye-fill"></i></a></td>`;
+}
+
+function openApproveModal(id) { DummySummary.approve.open(id); }
+function deleteRecord(id, btn) { DummySummary.actions.deleteRecord(id, btn); }
+function setTab(tab) { DummySummary.actions.setTab(tab); }
+function applyFilters() { DummySummary.actions.applyFilters(); }
+function exportExcel() { DummySummary.actions.exportExcel(); }
+function clearFilters() { DummySummary.actions.clearFilters(); }
+function approveModalSetResult(isPass) { DummySummary.approve.setResult(isPass); }
+function approveModalReject() { DummySummary.approve.reject(); }
+function approveModalConfirm() { DummySummary.approve.confirm(); }
+
+const DummySummary = {
+    state: {
+        tab: 'pending',
+        approvingId: null,
+        approveResult: null,
+        applied: false   // true once the user has loaded data this session -> restore data on return
+    },
+
+    util: {
+        esc(s) {
+            return (s ?? '').toString().replace(/[&<>"]/g, c =>
+                ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        },
+        token() {
+            return document.querySelector('input[name=__RequestVerificationToken]').value;
+        },
+        saveFilters() {
+            sessionStorage.setItem('dummySummaryFilters', JSON.stringify({
+                tab: DummySummary.state.tab,
+                fromDate: document.getElementById('filterFromDate').value,
+                toDate: document.getElementById('filterToDate').value,
+                workCenter: document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value,
+                applied: DummySummary.state.applied
+            }));
+        },
+        loadFilters() {
+            try {
+                const raw = sessionStorage.getItem('dummySummaryFilters');
+                if (!raw) return;
+                const f = JSON.parse(raw);
+                if (f.tab) DummySummary.state.tab = f.tab;
+                if (f.fromDate) document.getElementById('filterFromDate').value = f.fromDate;
+                if (f.toDate) document.getElementById('filterToDate').value = f.toDate;
+                if (f.workCenter) SearchPicker.setValue('filterWorkCenter', f.workCenter);
+                DummySummary.state.applied = !!f.applied;
+            } catch {}
+        },
+        resultHtml(row) {
+            if (row.status !== 'approved' && row.status !== 'rejected') return '<span class="text-muted">-</span>';
+            return row.result
+                ? '<span class="result-pass"><i class="bi bi-check-circle-fill me-1"></i>Pass</span>'
+                : '<span class="result-fail"><i class="bi bi-x-circle-fill me-1"></i>Fail</span>';
+        },
+        statusHtml(status) {
+            const map = { pending:'status-pending', approved:'status-approved', rejected:'status-rejected' };
+            return `<span class="${map[status] || ''} text-capitalize fw-semibold">${DummySummary.util.esc(status)}</span>`;
+        },
+        // Mobile card-view fix: the shared <datatable-server> lib skips card rendering when a
+        // query returns 0 rows, so the previous filter's card stays on screen on phones
+        // (table/info/badge update correctly, only the card list goes stale). Clear it here.
+        // แก้บั๊กมือถือ: filter แล้วไม่เจอข้อมูล lib ไม่ล้าง card เก่า เลยล้างเองตรงนี้
+        clearStaleCards(tableId) {
+            const tbody = document.getElementById(tableId + '-body');
+            const cards = document.getElementById(tableId + '-cards');
+            if (!tbody || !cards) return;
+            // lib renders a colspan=100 placeholder row for the empty / error state
+            if (tbody.querySelector('td[colspan="100"]')) {
+                cards.innerHTML = '<div class="text-center py-4 text-muted">No records found</div>';
+            }
+        },
+        // Empty a server-side datatable's rendered rows/cards (the shared lib has no public clear()).
+        clearTableDisplay(tableId) {
+            const tbody = document.getElementById(tableId + '-body');
+            const cards = document.getElementById(tableId + '-cards');
+            if (tbody) tbody.innerHTML = '';
+            if (cards) cards.innerHTML = '';
+        },
+        // Keep the left sidebar's Dummy Tracking badge (the GLOBAL pending count, rendered
+        // server-side at page load) in sync after approve/reject/delete, so it no longer goes
+        // stale until a full page reload. We only touch the shared layout's DOM here — page-side.
+        // อัปเดตเลขแจ้งเตือนที่เมนูซ้ายเอง ไม่ต้องรีเฟรชหน้า (ไม่ได้แก้ไฟล์ layout กลาง)
+        updateSidebarBadge(count) {
+            const link = document.querySelector('a[href$="/DummyTracking/DummySummary"]');
+            if (!link) return;
+            const apply = (scope, beforeEl) => {
+                if (!scope) return;
+                let badge = scope.querySelector('span.badge.text-bg-danger');
+                if (count > 0) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'badge text-bg-danger px-2';
+                        scope.insertBefore(badge, beforeEl || null);
+                    }
+                    badge.textContent = count;
+                } else if (badge) {
+                    badge.remove();
+                }
+            };
+            // Summary item badge (inside the menu-item link)
+            apply(link.querySelector('span.ps-2'), null);
+            // Dummy Tracking module header badge (same module wrapper); insert before the chevron if created
+            const moduleSpan = link.closest('ul.components')?.querySelector('li.dd-btn span.ps-2');
+            apply(moduleSpan, moduleSpan?.querySelector('i.bi-chevron-down'));
+        }
+    },
+
+    actions: {
+        setTab(tab, reload = true) {
+            DummySummary.state.tab = tab;
+            document.getElementById('tabPending').className = 'nav-link' + (tab === 'pending' ? ' active' : '');
+            document.getElementById('tabApproved').className = 'nav-link' + (tab === 'approved' ? ' active' : '');
+            document.getElementById('pendingTableWrapper').style.display = tab === 'pending' ? '' : 'none';
+            document.getElementById('approvedTableWrapper').style.display = tab === 'approved' ? '' : 'none';
+            DummySummary.util.saveFilters();
+            // Switching tabs only refetches when filters have already been applied (valid dates).
+            // It is NOT an "apply" itself — nothing loads until the user presses Apply Filters.
+            if (reload && DummySummary.state.applied) {
+                const btn = document.getElementById('applyFiltersBtn');
+                if (btn) btnLoad.start(btn);
+                if (tab === 'pending') {
+                    pendingTable_reload(DummySummary.actions.filterParams('pending'));
+                } else {
+                    approvedTable_reload(DummySummary.actions.filterParams('approved'));
+                }
+            }
+        },
+
+        filterParams(tab) {
+            const params = { tab };
+            const fromDate = document.getElementById('filterFromDate').value;
+            const toDate = document.getElementById('filterToDate').value;
+            const workCenterId = document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value;
+            if (fromDate) params.fromDate = fromDate;
+            if (toDate) params.toDate = toDate;
+            if (workCenterId) params.workCenterId = parseInt(workCenterId);
+            return params;
+        },
+
+        applyFilters() {
+            if (!DummySummary.actions.validateDates()) return;
+            const btn = document.getElementById('applyFiltersBtn');
+            if (btn) btnLoad.start(btn);
+            DummySummary.state.applied = true;
+            DummySummary.util.saveFilters();
+            if (DummySummary.state.tab === 'pending') {
+                pendingTable_reload(DummySummary.actions.filterParams('pending'));
+            } else {
+                approvedTable_reload(DummySummary.actions.filterParams('approved'));
+            }
+            DummySummary.actions.fetchTabCounts();
+        },
+
+        // From/To dates are required to apply or export (matches ScrapChecker) — stops a blank
+        // filter from pulling the entire table. First visit starts blank, so the user must pick dates.
+        // Work Center stays optional: blank = all work centers.
+        validateDates() {
+            const from = document.getElementById('filterFromDate').value;
+            const to = document.getElementById('filterToDate').value;
+            if (!from || !to) {
+                Swal.fire({ icon: 'warning', title: 'Date Required', text: 'Please select both From Date and To Date before applying or exporting.' });
+                return false;
+            }
+            return true;
+        },
+
+        exportExcel() {
+            if (!DummySummary.actions.validateDates()) return;
+            const fromDate = document.getElementById('filterFromDate').value;
+            const toDate = document.getElementById('filterToDate').value;
+            const workCenter = document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value;
+            const params = new URLSearchParams({ tab: DummySummary.state.tab });
+            if (fromDate) params.set('fromDate', fromDate);
+            if (toDate) params.set('toDate', toDate);
+            if (workCenter) params.set('workCenterId', workCenter);
+            window.location.href = '/DummyTracking/ExportDummyTracking?' + params.toString();
+        },
+
+        async deleteRecord(id, btn) {
+            // part/machine come from the button's data-* attributes (kept out of the inline
+            // onclick so an apostrophe in the value can't break the handler). Label only.
+            const part = btn?.dataset.part || '';
+            const machine = btn?.dataset.machine || '';
+            const label = [part, machine].filter(Boolean).join(' / ');
+            const confirmed = await Swal.fire({
+                title: 'Delete Record',
+                text: label ? `Delete record #${id} (${label})?` : `Delete record #${id}?`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                confirmButtonText: 'Delete',
+                cancelButtonText: 'Cancel'
+            });
+            if (!confirmed.isConfirmed) return;
+
+            try {
+                const form = new FormData();
+                form.append('__RequestVerificationToken', DummySummary.util.token());
+                form.append('id', id);
+                const resp = await fetch('/DummyTracking/DeleteDummyTracking', { method: 'POST', body: form });
+                const data = await resp.json();
+                if (data.success) {
+                    pendingTable_reload(DummySummary.actions.filterParams('pending'));
+                    DummySummary.actions.fetchTabCounts();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Failed to delete record.' });
+                }
+            } catch {
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Could not delete the record — please check your connection and try again.' });
+            }
+        },
+
+        clearFilters() {
+            document.getElementById('filterFromDate').value = '';
+            document.getElementById('filterToDate').value = '';
+            document.getElementById('filterFromDate').removeAttribute('max');
+            document.getElementById('filterToDate').removeAttribute('min');
+            SearchPicker.clear('filterWorkCenter');
+            DummySummary.state.applied = false;
+            sessionStorage.removeItem('dummySummaryFilters');
+            // Empty both tables + reset tab badges (match ScrapChecker). Nothing reloads until the
+            // user enters dates and presses Apply again.
+            DummySummary.util.clearTableDisplay('pendingTable');
+            DummySummary.util.clearTableDisplay('approvedTable');
+            document.getElementById('pendingBadge').textContent = '0';
+            document.getElementById('approvedBadge').textContent = '0';
+        },
+
+        async fetchTabCounts() {
+            try {
+                const fromDate = document.getElementById('filterFromDate').value;
+                const toDate = document.getElementById('filterToDate').value;
+                const workCenterId = document.getElementById('filterWorkCenter').querySelector('input[type="hidden"]').value;
+                const params = new URLSearchParams();
+                if (fromDate) params.set('fromDate', fromDate);
+                if (toDate) params.set('toDate', toDate);
+                if (workCenterId) params.set('workCenterId', workCenterId);
+                const resp = await fetch('/api/dummy/tab-counts?' + params.toString());
+                const data = await resp.json();
+                document.getElementById('pendingBadge').textContent = data.pending ?? 0;
+                document.getElementById('approvedBadge').textContent = data.approved ?? 0;
+                DummySummary.util.updateSidebarBadge(data.globalPending ?? 0);
+            } catch {}
+        }
+    },
+
+    approve: {
+        _modal: null,
+
+        async open(id) {
+            DummySummary.state.approvingId = id;
+            DummySummary.state.approveResult = null;
+            document.getElementById('approveModalId').textContent = `#${id}`;
+            document.getElementById('modalBtnPass').className = 'flex-fill btn btn-outline-success fw-bold';
+            document.getElementById('modalBtnFail').className = 'flex-fill btn btn-outline-danger fw-bold';
+            document.getElementById('approveModalLoading').style.display = 'block';
+            document.getElementById('approveModalContent').style.display = 'none';
+            document.getElementById('approveRejectBtn').disabled = true;
+            document.getElementById('approveConfirmBtn').disabled = true;
+
+            DummySummary.approve._modal = new bootstrap.Modal(document.getElementById('approveModal'));
+            DummySummary.approve._modal.show();
+
+            try {
+                const [resp, cameraResp] = await Promise.all([
+                    fetch(`/api/dummy/record/${id}`),
+                    fetch('/api/dummy/cameras')
+                ]);
+                const d = await resp.json();
+                const allCameras = await cameraResp.json();
+
+                if (d.tracking_date) {
+                    const dt = new Date(d.tracking_date);
+                    const pad = n => String(n).padStart(2, '0');
+                    document.getElementById('mdDate').textContent =
+                        `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+                } else {
+                    document.getElementById('mdDate').textContent = '-';
+                }
+                document.getElementById('mdMachine').textContent = d.machine || '-';
+                document.getElementById('mdPart').textContent = d.part || '-';
+                document.getElementById('mdLot').textContent = d.lot || '-';
+                document.getElementById('mdQty').textContent = d.qty != null ? d.qty.toLocaleString() + ' pcs' : '-';
+                document.getElementById('mdAdjuster').textContent = d.adjuster_name || '-';
+                document.getElementById('mdOperator').textContent = d.operator_name || '-';
+                document.getElementById('mdRemark').textContent = d.remark || '-';
+
+                // Camera names come from MasDummyCamera (slot → image1-6). Inactive cameras stay
+                // in the list so photos saved before a camera was removed keep the right label.
+                const camMap = allCameras.map(c => ({ name: c.name, img: d[`image${c.image_slot}`] }));
+                // Reasons come from the camera feed, which includes inactive ones — a reason
+                // deactivated after this record was saved still shows here.
+                const reasonGroups = {};
+                allCameras.forEach(c => {
+                    const ticked = c.reasons
+                        .filter(r => d.reason_cam_ids.includes(r.reason_cam_id))
+                        .map(r => r.reason_cam_desc);
+                    if (ticked.length) reasonGroups[c.name] = ticked;
+                });
+                const visibleCams = camMap.filter(c => c.img || reasonGroups[c.name]);
+                const cardsEl = document.getElementById('mdCamCards');
+                cardsEl.innerHTML = visibleCams.length === 0
+                    ? '<span class="text-muted" style="font-size:13px">No photos or reasons</span>'
+                    : visibleCams.map(c => `
+                        <div style="display:flex;border:1px solid #dee2e6;border-radius:8px;overflow:hidden;margin-bottom:8px;">
+                            <div style="flex-shrink:0;width:120px;background:#f0f0f0;">
+                                ${c.img
+                                    ? `<img src="/${c.img}" style="width:120px;height:100px;object-fit:cover;cursor:pointer;" onclick="window.open('/${c.img}','_blank')" />`
+                                    : `<div style="width:120px;height:100px;display:flex;align-items:center;justify-content:center;color:#adb5bd;font-size:11px;">No photo</div>`}
+                            </div>
+                            <div style="padding:8px 10px;flex:1;min-width:0;">
+                                <span class="badge bg-primary mb-2">${c.name}</span>
+                                <div>
+                                    ${(reasonGroups[c.name] || []).length > 0
+                                        ? reasonGroups[c.name].map(desc => `<span class="badge bg-light text-dark border me-1 mb-1" style="font-size:11px;white-space:normal;text-align:left">${DummySummary.util.esc(desc)}</span>`).join('')
+                                        : `<span style="font-size:11px;color:#adb5bd">No NG reason</span>`}
+                                </div>
+                            </div>
+                        </div>`).join('');
+
+                document.getElementById('approveModalLoading').style.display = 'none';
+                document.getElementById('approveModalContent').style.display = 'block';
+                document.getElementById('approveRejectBtn').disabled = false;
+                document.getElementById('approveConfirmBtn').disabled = false;
+            } catch {
+                document.getElementById('approveModalLoading').innerHTML = '<span class="text-danger">Error loading record</span>';
+            }
+        },
+
+        setResult(isPass) {
+            DummySummary.state.approveResult = isPass;
+            document.getElementById('modalBtnPass').className = 'flex-fill btn fw-bold ' + (isPass ? 'btn-success' : 'btn-outline-success');
+            document.getElementById('modalBtnFail').className = 'flex-fill btn fw-bold ' + (!isPass ? 'btn-danger' : 'btn-outline-danger');
+        },
+
+        async confirm() {
+            if (DummySummary.state.approveResult === null) {
+                Swal.fire({ icon: 'warning', title: 'Select Result', text: 'Please select Pass or Fail before approving.' });
+                return;
+            }
+            await DummySummary.approve._submit(true, DummySummary.state.approveResult, document.getElementById('approveConfirmBtn'));
+        },
+
+        async reject() {
+            // Preserve the inspection result the checker picked; default to Fail if none was selected.
+            const result = DummySummary.state.approveResult === null ? false : DummySummary.state.approveResult;
+            await DummySummary.approve._submit(false, result, document.getElementById('approveRejectBtn'));
+        },
+
+        async _submit(approved, result, btn) {
+            btnLoad.start(btn);
+            const id = DummySummary.state.approvingId;
+            const form = new FormData();
+            form.append('__RequestVerificationToken', DummySummary.util.token());
+            form.append('id', id);
+            form.append('approved', approved.toString());
+            form.append('result', result.toString());
+            try {
+                const resp = await fetch('/DummyTracking/ApproveDummyTracking', { method: 'POST', body: form });
+                const data = await resp.json();
+                DummySummary.approve._modal?.hide();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: approved ? 'Approved' : 'Rejected',
+                        text: data.message,
+                        timer: 1500,
+                        timerProgressBar: true,
+                        showConfirmButton: false
+                    });
+                    pendingTable_reload(DummySummary.actions.filterParams('pending'));
+                    approvedTable_reload(DummySummary.actions.filterParams('approved'));
+                    DummySummary.actions.fetchTabCounts();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'An error occurred.' });
+                }
+            } catch {
+                // Dropped connection or a non-JSON server error — show it instead of failing silently
+                // (mobile app: connections drop). Mirrors deleteRecord's handling.
+                DummySummary.approve._modal?.hide();
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Could not submit — please check your connection and try again.' });
+            } finally {
+                btnLoad.stop(btn);
+            }
+        }
+    },
+
+    init() {
+        const applyBtn = document.getElementById('applyFiltersBtn');
+        window.pendingTable_onComplete = () => { btnLoad.stop(applyBtn); DummySummary.util.clearStaleCards('pendingTable'); };
+        window.approvedTable_onComplete = () => { btnLoad.stop(applyBtn); DummySummary.util.clearStaleCards('approvedTable'); };
+
+        // Keep the From/To date range coherent: To can't be before From, and vice-versa (matches ScrapChecker).
+        const fromEl = document.getElementById('filterFromDate');
+        const toEl = document.getElementById('filterToDate');
+        fromEl.addEventListener('change', () => {
+            toEl.min = fromEl.value;
+            if (toEl.value && fromEl.value && toEl.value < fromEl.value) toEl.value = fromEl.value;
+        });
+        toEl.addEventListener('change', () => {
+            fromEl.max = toEl.value;
+            if (fromEl.value && toEl.value && fromEl.value > toEl.value) fromEl.value = toEl.value;
+        });
+
+        // Restore whatever the user last left this session. First-ever visit stays blank —
+        // dates are required to Apply, so the user picks them explicitly.
+        DummySummary.util.loadFilters();
+        DummySummary.actions.setTab(DummySummary.state.tab, false);
+        // Initial auto-loads are done & suppressed — allow real datatable calls now.
+        if (window.DummyDatatableGate) window.DummyDatatableGate.open();
+        // If filters were already applied earlier this session (always with valid dates now), restore the DATA.
+        if (DummySummary.state.applied && fromEl.value && toEl.value) DummySummary.actions.applyFilters();
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => DummySummary.init());
+</script>
+}

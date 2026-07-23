@@ -30,7 +30,7 @@ namespace SCS_Portal.Services.CarBooking
             }
 
             var currentUser = await _tigercontext.PNT_Person
-                .FirstOrDefaultAsync(p => p.PersonCode == employee_id && p.ResignStatus == true);
+                .FirstOrDefaultAsync(p => p.PersonCode == employee_id && p.ResignStatus == true && p.ChkDeletePerson == true);
 
             if (currentUser == null)
             {

@@ -71,7 +71,7 @@ namespace SCS_Portal.Services.SysAdmin
         public Dictionary<string, string> GetPersonPermissions(string personCode)
         {
             var person = _tigercontext.PNT_Person
-                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true);
+                .FirstOrDefault(p => p.PersonCode == personCode && p.ResignStatus == true && p.ChkDeletePerson == true);
             if (person == null) return new();
 
             return _s1context.MasPersonPermission

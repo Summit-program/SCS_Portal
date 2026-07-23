@@ -1,3 +1,4 @@
+using SCS_Portal.Models.Permission;
 using SCS_Portal.Models.Shared;
 
 namespace SCS_Portal.Services.SysAdmin
@@ -12,8 +13,8 @@ namespace SCS_Portal.Services.SysAdmin
         List<EmployeeSearchResultVM> SearchEmployee(string q);
 
         // ── Module ───────────────────────────────────────────────
-        Task<(bool success, string message)> CreateModuleAsync(string label, string icon, string? notification, string empId);
-        Task<(bool success, string message)> UpdateModuleAsync(int id, string label, string icon, int sortOrder, string? notification, bool isActive, string empId);
+        Task<(bool success, string message)> CreateModuleAsync(string label, string icon, string? notification, int? parentId, string empId);
+        Task<(bool success, string message)> UpdateModuleAsync(int id, string label, string icon, int sortOrder, string? notification, bool isActive, int? parentId, string empId);
         Task<(bool success, string message)> DeleteModuleAsync(int id);
         Task<(bool success, string message)> SaveModuleOrderAsync(List<ModuleOrderItem> items, string empId);
 
@@ -45,5 +46,10 @@ namespace SCS_Portal.Services.SysAdmin
         // ── Person Menu Blocks ────────────────────────────────────
         HashSet<int> GetPersonMenuBlocks(string personCode);
         Task<(bool success, string message)> ToggleMenuItemBlockAsync(string personCode, int menuItemId, bool blocked, string empId);
+
+        // ── Department Permissions ────────────────────────────────
+        ManageDeptPermVM GetManageDeptPermVM();
+        Dictionary<string, string> GetDeptPermissions(string deptId);
+        Task<(bool success, string message)> ToggleDeptPermAsync(string deptId, string permissionCode, string state, string empId);
     }
 }

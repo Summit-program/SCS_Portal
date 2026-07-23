@@ -1,0 +1,174 @@
+@model List<SCS_Portal.Models.Permission.MasRoleModel>
+
+@Html.AntiForgeryToken()
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Roles</h4>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createRoleModal">
+        <i class="bi bi-plus-circle me-1"></i> Add Role
+    </button>
+</div>
+
+<datatable id="roleTable" page-size="15">
+    <dt-thead>
+        <tr>
+            <dt-th col="1" sortable="true">#</dt-th>
+            <dt-th col="5" sortable="true">Role Name</dt-th>
+            <dt-th col="2">Active</dt-th>
+            <dt-th col="2">Created By</dt-th>
+            <dt-th col="1">Edit</dt-th>
+            <dt-th col="1">Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @foreach (var role in Model)
+        {
+            <tr>
+                <td class="text-muted">@role.role_id</td>
+                <td class="fw-semibold">@role.role_name</td>
+                <td>
+                    @if (role.role_isactive)
+                    {
+                        <span class="badge text-bg-success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-secondary">Inactive</span>
+                    }
+                </td>
+                <td><small class="text-muted">@role.created_by</small></td>
+                <td>
+                    <button class="border-0 bg-transparent p-0 edit-role-btn"
+                            data-id="@role.role_id"
+                            data-name="@role.role_name"
+                            data-active="@role.role_isactive.ToString().ToLower()">
+                        <i class="bi bi-pencil-square text-primary"></i>
+                    </button>
+                </td>
+                <td>
+                    <button class="border-0 bg-transparent p-0 delete-role-btn"
+                            data-id="@role.role_id"
+                            data-name="@role.role_name">
+                        <i class="bi bi-trash text-danger"></i>
+                    </button>
+                </td>
+            </tr>
+        }
+    </dt-tbody>
+</datatable>
+
+@* ── Create Modal ─────────────────────────────────────────── *@
+<data-modal id="createRoleModal" title="Add Role" size="modal-sm" mode="create">
+    <form id="createRoleForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="role_id" value="0">
+        <div class="mb-3">
+            <label class="form-label">Role Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="role_name" required placeholder="e.g. GA">
+        </div>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="role_isactive" id="create-role-active" value="true" checked>
+            <label class="form-check-label" for="create-role-active">Active</label>
+        </div>
+    </form>
+</data-modal>
+
+@* ── Edit Modal ───────────────────────────────────────────── *@
+<data-modal id="editRoleModal" title="Edit Role" size="modal-sm" mode="update">
+    <form id="editRoleForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="role_id" id="edit-role-id">
+        <div class="mb-3">
+            <label class="form-label">Role Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="role_name" id="edit-role-name" required>
+        </div>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="role_isactive" id="edit-role-active" value="true">
+            <label class="form-check-label" for="edit-role-active">Active</label>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const ManageRole = {
+            urls: {
+                save:   '@Url.Action("SaveRole", "Permission")',
+                delete: '@Url.Action("DeleteRole", "Permission")'
+            },
+
+            submit: function (form) {
+                $.ajax({
+                    url: ManageRole.urls.save, type: 'POST',
+                    data: new FormData(form), processData: false, contentType: false,
+                    success: res => {
+                        if (res.success) {
+                            bootstrap.Modal.getInstance(form.closest('.modal')).hide();
+                            Swal.fire({ icon: 'success', title: 'Saved!', text: res.message, timer: 1200, showConfirmButton: false })
+                                .then(() => location.reload());
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
+                    },
+                    error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' })
+                });
+            },
+
+            init: function () {
+                // Create
+                document.getElementById('createRoleModalSaveBtn').addEventListener('click', () => {
+                    const form = document.getElementById('createRoleForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    ManageRole.submit(form);
+                });
+
+                // Edit — open
+                document.addEventListener('click', e => {
+                    const btn = e.target.closest('.edit-role-btn');
+                    if (!btn) return;
+                    document.getElementById('edit-role-id').value   = btn.dataset.id;
+                    document.getElementById('edit-role-name').value = btn.dataset.name;
+                    document.getElementById('edit-role-active').checked = btn.dataset.active === 'true';
+                    new bootstrap.Modal(document.getElementById('editRoleModal')).show();
+                });
+
+                // Edit — save
+                document.getElementById('editRoleModalSaveBtn').addEventListener('click', () => {
+                    const form = document.getElementById('editRoleForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    ManageRole.submit(form);
+                });
+
+                // Delete
+                document.addEventListener('click', e => {
+                    const btn = e.target.closest('.delete-role-btn');
+                    if (!btn) return;
+                    Swal.fire({
+                        title: 'Delete role?', text: `Delete "${btn.dataset.name}"?`, icon: 'warning',
+                        showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Yes, delete'
+                    }).then(r => {
+                        if (!r.isConfirmed) return;
+                        const fd = new FormData();
+                        fd.append('role_id', btn.dataset.id);
+                        fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+                        $.ajax({
+                            url: ManageRole.urls.delete, type: 'POST',
+                            data: fd, processData: false, contentType: false,
+                            success: res => {
+                                if (res.success) {
+                                    Swal.fire({ icon: 'success', title: 'Deleted!', text: res.message, timer: 1200, showConfirmButton: false })
+                                        .then(() => location.reload());
+                                } else {
+                                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                                }
+                            },
+                            error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'Please contact IT Admin' })
+                        });
+                    });
+                });
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageRole.init());
+    </script>
+}

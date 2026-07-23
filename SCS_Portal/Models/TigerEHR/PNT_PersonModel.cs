@@ -22,6 +22,13 @@ namespace SCS_Portal.Models.TigerEHR
         [Column("Cmb4ID")]
         public decimal GroupCode { get; set; }
         public bool ResignStatus { get; set; }
+        [Column("chkDeletePerson")]
+        public bool ChkDeletePerson { get; set; }
+        // Cmb3ID = 4 is Director — excluded from the employee set.
+        [Column("Cmb3ID")]
+        public decimal Cmb3ID { get; set; }
+        public string? IdentityID { get; set; }   // Thai national ID -> Odoo identification_id
+        public decimal? SexID { get; set; }        // 1 = Male, 2 = Female -> Odoo gender
 
     }
 }
