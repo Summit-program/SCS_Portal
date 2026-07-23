@@ -182,17 +182,17 @@
     }
     .sum-kpi:hover { box-shadow: 0 6px 18px rgba(0,0,0,.10); transform: translateY(-2px); }
     .k-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .sum-kpi .k-label { font-size: 12px; color: #8592a6; font-weight: 500; }
+    .sum-kpi .k-label { font-size: 15px; color: #8592a6; font-weight: 500; }
     .sum-kpi .k-main {
         font-size: 28px; font-weight: 700; color: #161d2b; margin-top: 5px;
         font-variant-numeric: tabular-nums;
     }
-    .sum-kpi .k-sub { font-size: 11.5px; color: #98a4b6; margin-top: 2px; }
+    .sum-kpi .k-sub { font-size: 14px; color: #98a4b6; margin-top: 2px; }
 
     .k-col-select {
         border: none; background: transparent; outline: none; cursor: pointer;
-        font-size: 11px; font-weight: 600; color: #8592a6;
-        max-width: 78px; padding: 1px 2px;
+        font-size: 14px; font-weight: 600; color: #8592a6;
+        width: auto; padding: 1px 16px 1px 2px;
     }
     .sum-kpi.is-dark .k-col-select { color: #c3d1f2; }
     .k-col-select option { color: #1a2942; }
@@ -212,11 +212,6 @@
     .sum-kpi.is-dark .k-sub.is-warn { color: #FCD9A0; }
     .sum-kpi.is-dark .k-sub.is-bad  { color: #FEC8C8; }
 
-    /* สีตัวเลขหลักของการ์ดที่แสดง diff column (Bgt vs Rev / Bgt vs Act) */
-    .sum-kpi .k-main.is-pos { color: #16a34a; }
-    .sum-kpi .k-main.is-neg { color: #dc2626; }
-    .sum-kpi.is-dark .k-main.is-pos { color: #A7F3D0; }
-    .sum-kpi.is-dark .k-main.is-neg { color: #FEC8C8; }
 </style>
 
 <div class="d-flex justify-content-between align-items-start mb-3">
@@ -265,8 +260,8 @@
                     }
                 </select>
             </div>
-            <button class="btn-sync-gl" id="btnSyncOdoo" onclick="AccountCode.report.syncOdooNames()">
-                <i class="bi bi-arrow-repeat"></i>Sync Odoo
+            <button class="btn-sync-gl" id="btnSyncActual" onclick="AccountCode.report.syncActual()">
+                <i class="bi bi-arrow-repeat"></i>Sync Actual
             </button>
             <button class="btn-export-excel" id="btnExportExcel" onclick="AccountCode.report.exportExcel()">
                 <i class="bi bi-download"></i>Export Excel
@@ -488,7 +483,7 @@ const AccountCode = {
 
                 const val = def.value(t) || 0;
                 mainEl.textContent = u.numRaw(val);
-                mainEl.className = 'k-main' + (def.isDiff ? (val < 0 ? ' is-neg' : ' is-pos') : '');
+                mainEl.className = 'k-main';
 
                 const sub = def.sub(t, period, isTotal);
                 subEl.textContent = sub.text;
@@ -686,9 +681,21 @@ const AccountCode = {
             AccountCode.report.onSearchChange();
         },
 
-        async syncOdooNames() {
-            const btn = document.getElementById('btnSyncOdoo');
+        async syncActual() {
+            const btn = document.getElementById('btnSyncActual');
             if (!btn) return;
+
+            const conf = await Swal.fire({
+                icon: 'question',
+                title: 'Sync Actual',
+                text: `Import actual expense from Odoo for month ${AccountCode.state.month} year ${AccountCode.state.year}?`,
+                showCancelButton: true,
+                confirmButtonText: 'Sync Actual',
+                cancelButtonText: 'Cancel'
+            });
+
+            if (!conf.isConfirmed) return;
+
             btn.classList.add('syncing');
             btn.disabled = true;
             const orig = btn.innerHTML;
@@ -710,7 +717,7 @@ const AccountCode = {
                             const nameTh = desc.nameTh || '';
                             sessionStorage.setItem(`GlDescEn_${code}`, name);
                             sessionStorage.setItem(`GlDescTh_${code}`, nameTh);
-                            
+
                             // Immediately update DOM
                             const enEl = document.getElementById(`nameEn_${code}`);
                             const thEl = document.getElementById(`nameTh_${code}`);
@@ -718,10 +725,13 @@ const AccountCode = {
                             if (thEl) { thEl.textContent = nameTh; }
                         }
                         AccountCode.report.onSearchChange();
+                        Swal.fire({ icon: 'success', title: 'Saved!', text: 'Actuals synced successfully', timer: 1500, showConfirmButton: false });
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Sync failed' });
                     }
                 }
             } catch (err) {
-                alert('Connection error during sync');
+                Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error during sync' });
             } finally {
                 btn.classList.remove('syncing');
                 btn.disabled = false;

@@ -140,6 +140,7 @@
         max-width: var(--account-col-width);
         font-weight: 700;
         color: #1a2942;
+        text-align: center;
     }
 
     .sticky-desc {
@@ -414,8 +415,8 @@
                 </tbody>
                 <tfoot>
                     <tr>
-                        <th class="sticky-account">Total</th>
-                        <th class="sticky-desc"></th>
+                        <th class="sticky-account"></th>
+                        <th class="sticky-desc">Total</th>
                         <th class="text-center footer-total" id="totalMonth1">0.00</th>
                         <th class="text-center footer-total" id="totalMonth2">0.00</th>
                         <th class="text-center footer-total" id="totalMonth3">0.00</th>
@@ -444,6 +445,7 @@
         const ExpensesPlanPage = {
             isEditMode: false,
             isPlanFrozen: false,
+            isDirty: false,
             rows: [],
 
             init() {
@@ -451,8 +453,8 @@
                 document.getElementById('budgetYear').value = currentYear;
 
                 document.getElementById('budgetYear').addEventListener('change',() => {ExpensesPlanPage.setEditMode(false); ExpensesPlanPage.load(); });
-                document.getElementById('btnEditPlan').addEventListener('click', () => {ExpensesPlanPage.setEditMode(true); });
-                document.getElementById('btnCancelPlan').addEventListener('click', () => {ExpensesPlanPage.setEditMode(false); ExpensesPlanPage.renderRows(); ExpensesPlanPage.renderTotals(); });
+                document.getElementById('btnEditPlan').addEventListener('click', () => {ExpensesPlanPage.isDirty = false; ExpensesPlanPage.setEditMode(true); });
+                document.getElementById('btnCancelPlan').addEventListener('click', () => {ExpensesPlanPage.isDirty = false; ExpensesPlanPage.setEditMode(false); ExpensesPlanPage.renderRows(); ExpensesPlanPage.renderTotals(); });
                 document.getElementById('btnSavePlan').addEventListener('click', () => {ExpensesPlanPage.create(); });
                 document.getElementById('btnTogglePlanFreeze')?.addEventListener('click', () => {ExpensesPlanPage.togglePlanFreeze(); });
 
@@ -488,6 +490,7 @@
                     this.rows = data.rows || [];
                     this.isPlanFrozen = data.isPlanFrozen === true;
                     this.isEditMode = false;
+                    this.isDirty = false;
                     this.renderRows();
                     this.renderTotals(data);
                     this.setEditMode(false);
@@ -504,6 +507,11 @@
 
             async create() {
                 this.clearPlanMessage();
+
+                if (!this.isDirty) {
+                    Swal.fire({ icon: 'info', title: 'No changes', text: 'ยังไม่มีการเปลี่ยนแปลง' });
+                    return;
+                }
 
                 if (this.isPlanFrozen) {
                     this.showPlanMessage('The Annual Plan is frozen for this Budget Year. Please use Revision.');
@@ -586,7 +594,8 @@
                     const result = await response.json();
 
                     if (result.success) {
-
+                        Swal.fire({ icon: 'success', title: 'Saved!', text: 'บันทึกแผนสำเร็จ', timer: 1500, showConfirmButton: false });
+                        this.isDirty = false;
                         await this.load();
                     } else {
                         this.handlePlanSaveError(result.message || 'บันทึกไม่สำเร็จ');
@@ -644,6 +653,7 @@
 
                 document.querySelectorAll('.plan-input').forEach(input => {
                     input.addEventListener('input', () => {
+                        this.isDirty = true;
                         this.updateRowTotal(input.closest('tr'));
                         this.updateFooterTotalsFromInputs();
                     });
@@ -656,6 +666,7 @@
                         }
                     };
 
+                    textarea.addEventListener('input', () => { this.isDirty = true; });
                     textarea.addEventListener('input', autoResize);
 
                     setTimeout(() => autoResize.call(textarea), 0);
@@ -756,11 +767,18 @@
                 const year = parseInt(document.getElementById('budgetYear').value || new Date().getFullYear());
                 const nextFrozenState = !this.isPlanFrozen;
                 const action = nextFrozenState ? 'freeze' : 'unfreeze';
-                const confirmed = confirm(
-                    `Are you sure you want to ${action} the Annual Plan for ${year}?\n\n` +
-                    'This applies to every department and all 12 months in this Budget Year.');
+                const confirmResult = await Swal.fire({
+                    icon: 'warning',
+                    title: `${nextFrozenState ? 'Freeze' : 'Unfreeze'} Annual Plan?`,
+                    html: `Are you sure you want to ${action} the Annual Plan for <b>${year}</b>?<br><br>` +
+                        'This applies to every department and all 12 months in this Budget Year.',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc3545',
+                    confirmButtonText: `Yes, ${action}`,
+                    cancelButtonText: 'Cancel'
+                });
 
-                if (!confirmed) return;
+                if (!confirmResult.isConfirmed) return;
 
                 const button = document.getElementById('btnTogglePlanFreeze');
                 if (button) button.disabled = true;
@@ -791,9 +809,9 @@
                     }
 
                     await this.load();
-                    alert(result.message);
+                    Swal.fire({ icon: 'success', title: 'Saved!', text: result.message, timer: 1500, showConfirmButton: false });
                 } catch (error) {
-                    this.showPlanMessage(error.message || 'Connection error');
+                    Swal.fire({ icon: 'error', title: 'Error', text: error.message || 'Connection error' });
                 } finally {
                     if (button) button.disabled = false;
                 }
@@ -812,7 +830,7 @@
 
                 const originalText = textarea.value.trim();
                 if (!originalText) {
-                    alert('Please enter a comment first.');
+                    Swal.fire({ icon: 'warning', title: 'Comment required', text: 'Please enter a comment first.' });
                     return;
                 }
 
@@ -840,7 +858,7 @@
 
                     if (!json.success || !json.summary) {
                         box.style.display = 'none';
-                        alert(json.message || 'Unable to summarize comment. Please try again.');
+                        Swal.fire({ icon: 'error', title: 'Error', text: json.message || 'Unable to summarize comment. Please try again.' });
                         return;
                     }
 
@@ -853,7 +871,7 @@
                 } catch (err) {
                     console.error('AI summary error:', err);
                     box.style.display = 'none';
-                    alert('Unable to summarize comment. Please try again.');
+                    Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to summarize comment. Please try again.' });
                 } finally {
                     button.disabled = false;
                 }

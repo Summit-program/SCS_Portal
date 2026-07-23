@@ -35,6 +35,11 @@ namespace SCS_Portal.Models.BudgetControl
         [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_hours { get; set; }
         [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_amount { get; set; }
 
+        /// Excel "Avg.. Man" — average attendance for the month. Deliberately NOT derived from
+        /// the weekly rows: a department can report the same headcount every week and still
+        /// carry a different average here, so it is stored (and imported) on its own.
+        [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_avg_man { get; set; }
+
         // ── Freeze Snapshot ───────────────────────────────────────────────────
         [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_freeze_hours { get; set; }
         [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_freeze_amount { get; set; }

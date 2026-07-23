@@ -419,6 +419,42 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
+        // ── OT Import (budget workbook) — HR and Accounting, never on a frozen period ──
+
+        // POST /BudgetControl/PreviewOtImport
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PreviewOtImport(IFormFile file, int year, int month)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId)
+             && !await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
+
+            var (success, preview, message) = await _budgetControlService.PreviewOtImportAsync(file, year, month);
+            return Json(new { success, preview, message });
+        }
+
+        // POST /BudgetControl/ConfirmOtImport
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmOtImport([FromBody] OtImportPreview preview)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsHrUserAsync(employeeId)
+             && !await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
+
+            var (success, message) = await _budgetControlService.ConfirmOtImportAsync(preview, employeeId);
+            return Json(new { success, message });
+        }
+
         // ── Sale & PD Plan — inline Plan save (open to every viewer of the page) ──
 
         // POST /BudgetControl/SavePdPlan
