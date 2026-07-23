@@ -153,7 +153,31 @@ namespace SCS_Portal.Services.BudgetControl
                 Sections = BuildSectionsFromDb(dbCategories, dbItems, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments),
             };
 
+            var otActual = await GetOtActualForPdPlanAsync(year, month);
+            ApplyOtActualToSection5(response.Sections, dbItems, otActual);
+
             return response;
+        }
+
+        // Bare "OT" item (5.3 Sale & Admin expenses) gets its Actual from the OT module instead
+        // of TrnBudgetMonth. Direct labor-OT/Indirect labor-OT (5.2) aren't covered — splitting by
+        // labor type needs a GL-group mapping that doesn't exist yet — those stay manual for now.
+        // "OT" is a single-row item (no Kgs/Baht siblings), so only the i==0 labeled row needs a value.
+        private static void ApplyOtActualToSection5(List<PdPlanSection> sections, List<MasBudgetItemModel> dbItems, OtActualBucket otActual)
+        {
+            static void SetActual(double?[] triple, decimal? actual) => triple[1] = actual.HasValue ? (double?)actual.Value : null;
+
+            var otItemId = dbItems.FirstOrDefault(i => i.budget_category_id == 5 && i.budget_item_name == "OT")?.budget_item_id;
+            if (otItemId == null) return;
+
+            foreach (var row in sections.SelectMany(s => s.Rows).Where(r => r.ParentItemId == otItemId))
+            {
+                SetActual(row.Values.W1, otActual.W1);
+                SetActual(row.Values.W2, otActual.W2);
+                SetActual(row.Values.W3, otActual.W3);
+                SetActual(row.Values.W4, otActual.W4);
+                SetActual(row.Values.M, otActual.M);
+            }
         }
 
         // Plan figures per worksheet row, keyed by (budget_item_id, budget_item_row_r) — each

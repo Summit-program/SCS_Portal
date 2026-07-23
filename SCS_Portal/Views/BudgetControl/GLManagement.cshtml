@@ -2,6 +2,8 @@
     ViewData["Title"] = "Account Setup — Budget Control";
 }
 
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+
 <style>
     #content { min-width: 0; }
 
@@ -145,6 +147,46 @@
     .badge-status-inactive {
         background-color: #f3f4f6; color: #374151; font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 12px;
     }
+
+    /* ── Mapping Swal form ── */
+    .mapping-swal-popup { border-radius: 16px; padding-bottom: 1.5rem; }
+    .mapping-swal-title { color: #1a2942 !important; font-size: 1.2rem !important; font-weight: 700 !important; }
+    .mapping-swal-form { text-align: left; }
+    .mapping-swal-label {
+        display: block; font-size: 0.72rem; font-weight: 700; color: #8592a6;
+        text-transform: uppercase; letter-spacing: .03em; margin: 0 0 6px;
+    }
+    .mapping-swal-input {
+        width: 100% !important; margin: 0 0 1.1rem !important;
+        border: 1px solid #dbe1e8 !important; border-radius: 10px !important;
+        padding: .6rem .85rem !important; font-size: .9rem !important;
+        color: #1a2942 !important; box-shadow: none !important;
+    }
+    .mapping-swal-input:focus {
+        border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,.15) !important;
+    }
+    .mapping-swal-form .ts-wrapper {
+        display: block; width: 100%; margin: 0 0 1.1rem;
+    }
+    .mapping-swal-form .ts-wrapper .ts-control {
+        border: 1px solid #dbe1e8 !important; border-radius: 10px !important;
+        padding: .45rem .75rem !important; font-size: .9rem !important;
+        color: #1a2942 !important; box-shadow: none !important;
+    }
+    .mapping-swal-form .ts-wrapper.focus .ts-control {
+        border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,.15) !important;
+    }
+    .mapping-swal-switch-row {
+        display: flex; align-items: flex-start; gap: .7rem;
+        background: #f8fafc; border: 1px solid #eef1f5; border-radius: 10px; padding: .7rem .9rem;
+    }
+    .mapping-swal-switch-row .form-check-input { margin-top: .2rem; }
+    .mapping-swal-switch-row .form-check-label { color: #1a2942; }
+    .mapping-swal-hint { font-size: .72rem; color: #98a4b6; margin: .2rem 0 0; }
+    .mapping-swal-confirm-btn, .mapping-swal-cancel-btn {
+        border-radius: 10px !important; font-weight: 600 !important; padding: .55rem 1.4rem !important;
+    }
+    .ts-dropdown { z-index: 20000 !important; }
 </style>
 
 <div class="d-flex justify-content-between align-items-start mb-3">
@@ -216,44 +258,7 @@
     </div>
 </div>
 
-<!-- Modal Form -->
-<div class="modal fade" id="mappingModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="mappingModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px;">
-            <div class="modal-header bg-light border-bottom-0 pb-0" style="border-top-left-radius: 14px; border-top-right-radius: 14px;">
-                <h5 class="modal-title fw-bold" id="mappingModalLabel" style="color: #1a2942;">Add New Mapping</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form id="frmMapping" onsubmit="MappingManage.modal.submit(event)">
-                <input type="hidden" id="hdnMapGlDeptId" value="">
-                <div class="modal-body pt-3">
-                    <div class="mb-3">
-                        <label for="txtAccountCode" class="form-label small fw-bold text-muted">Account Code</label>
-                        <input type="text" class="form-control form-control-sm rounded-3" id="txtAccountCode" placeholder="e.g. 74800" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="selDept" class="form-label small fw-bold text-muted">Department</label>
-                        <select class="form-select form-select-sm rounded-3" id="selDept" required>
-                            <option value="">-- Select Department --</option>
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <div class="form-check form-switch pt-1">
-                            <input class="form-check-input" type="checkbox" role="switch" id="chkIsActive" checked>
-                            <label class="form-check-label small fw-bold text-muted" for="chkIsActive">Active Status</label>
-                        </div>
-                        <p class="text-muted mb-0" style="font-size: 0.73rem;">InActive account codes will be hidden from the Summary page.</p>
-                    </div>
-                </div>
-                <div class="modal-footer border-top-0 pt-0">
-                    <button type="button" class="btn btn-sm btn-outline-secondary px-3 rounded-3" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-sm btn-primary px-4 rounded-3" id="btnSubmitMapping">Save Mapping</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <script>
 const MappingManage = {
     state: {
@@ -390,17 +395,7 @@ const MappingManage = {
             try {
                 const resp = await fetch('/api/budget/manage/departments');
                 if (resp.ok) {
-                    const data = await resp.json();
-                    MappingManage.state.departments = data;
-                    
-                    const select = document.getElementById('selDept');
-                    select.innerHTML = '<option value="">-- Select Department --</option>';
-                    data.forEach(d => {
-                        const opt = document.createElement('option');
-                        opt.value = d.deptCode;
-                        opt.textContent = `${d.deptCode} - ${d.deptName}`;
-                        select.appendChild(opt);
-                    });
+                    MappingManage.state.departments = await resp.json();
                 }
             } catch (err) {
                 console.error('Failed to load departments:', err);
@@ -572,82 +567,127 @@ const MappingManage = {
     },
 
     modal: {
-        _bootstrapModal: null,
-
-        getBootstrapModal() {
-            if (!MappingManage.modal._bootstrapModal) {
-                MappingManage.modal._bootstrapModal = new bootstrap.Modal(document.getElementById('mappingModal'));
-            }
-            return MappingManage.modal._bootstrapModal;
-        },
-
         showCreate() {
-            document.getElementById('mappingModalLabel').textContent = 'Add New Mapping';
-            document.getElementById('hdnMapGlDeptId').value = '';
-            document.getElementById('txtAccountCode').value = '';
-            document.getElementById('selDept').value = '';
-            document.getElementById('chkIsActive').checked = true;
-            document.getElementById('txtAccountCode').disabled = false;
-            
-            MappingManage.modal.getBootstrapModal().show();
+            MappingManage.modal.showFormSwal(null);
         },
 
         showEdit(id) {
             const row = MappingManage.state.rows.find(r => r.mapGlDeptId === id);
             if (!row) return;
 
-            document.getElementById('mappingModalLabel').textContent = 'Edit Mapping';
-            document.getElementById('hdnMapGlDeptId').value = row.mapGlDeptId;
-            document.getElementById('txtAccountCode').value = row.accountCode;
-            document.getElementById('selDept').value = row.deptCmb2Code || '';
-            document.getElementById('chkIsActive').checked = row.isActive;
-            document.getElementById('txtAccountCode').disabled = false; // keep editable
-
-            MappingManage.modal.getBootstrapModal().show();
+            MappingManage.modal.showFormSwal(row);
         },
 
-        async submit(e) {
-            e.preventDefault();
-            const btn = document.getElementById('btnSubmitMapping');
-            const orig = btn.innerHTML;
-            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Saving...`;
-            btn.disabled = true;
+        async showFormSwal(row) {
+            const isEdit = !!row;
+            const u = MappingManage.util;
+            const deptOptionsHtml = MappingManage.state.departments
+                .filter(d => !(d.deptName || '').includes('ผู้บริหาร'))
+                .map(d => {
+                    const abbrev = d.deptCode && d.deptCode.length >= 4 ? d.deptCode.substring(2, 4) : d.deptCode;
+                    return `<option value="${u.esc(d.deptCode)}">${u.esc(abbrev)} - ${u.esc(d.deptName)}</option>`;
+                })
+                .join('');
+            let tsDept = null;
 
-            const id = document.getElementById('hdnMapGlDeptId').value;
-            const accountCode = document.getElementById('txtAccountCode').value.trim();
-            const deptCmb2Code = document.getElementById('selDept').value;
-            const isActive = document.getElementById('chkIsActive').checked;
+            const result = await Swal.fire({
+                title: isEdit ? 'Edit Mapping' : 'Add New Mapping',
+                customClass: {
+                    popup: 'mapping-swal-popup',
+                    title: 'mapping-swal-title',
+                    confirmButton: 'mapping-swal-confirm-btn',
+                    cancelButton: 'mapping-swal-cancel-btn'
+                },
+                html: `
+                    <div class="mapping-swal-form">
+                        <label class="mapping-swal-label" for="swalAccountCode">Account Code</label>
+                        <input type="text" id="swalAccountCode" class="mapping-swal-input" placeholder="e.g. 74800" value="${isEdit ? u.esc(row.accountCode) : ''}">
 
-            const isEdit = !!id;
-            const url = isEdit ? '/BudgetControl/UpdateMapping' : '/BudgetControl/CreateMapping';
-            const payload = {
-                AccountCode: accountCode,
-                DeptCmb2Code: deptCmb2Code,
-                IsActive: isActive
-            };
-            if (isEdit) {
-                payload.MapGlDeptId = parseInt(id);
-            }
+                        <label class="mapping-swal-label" for="swalSelDept">Department</label>
+                        <select id="swalSelDept">
+                            ${deptOptionsHtml}
+                        </select>
 
-            try {
-                const resp = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const res = await resp.json();
-                if (res.success) {
-                    MappingManage.modal.getBootstrapModal().hide();
-                    Swal.fire({ icon: 'success', title: 'Saved!', text: 'The mapping has been saved.', timer: 1500, showConfirmButton: false });
-                    MappingManage.report.load();
-                } else {
-                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        <div class="mapping-swal-switch-row">
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="swalIsActive" ${(!isEdit || row.isActive) ? 'checked' : ''}>
+                            </div>
+                            <div>
+                                <label class="form-check-label small fw-bold m-0" for="swalIsActive">Active Status</label>
+                                <p class="mapping-swal-hint">InActive account codes will be hidden from the Summary page.</p>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                didOpen: () => {
+                    if (isEdit) {
+                        document.getElementById('swalSelDept').value = row.deptCmb2Code || '';
+                    }
+                    tsDept = new TomSelect('#swalSelDept', {
+                        allowEmptyOption: true,
+                        placeholder: '-- Select Department --',
+                        plugins: ['clear_button'],
+                        dropdownParent: 'body'
+                    });
+                },
+                didClose: () => {
+                    if (tsDept) {
+                        tsDept.destroy();
+                        tsDept = null;
+                    }
+                },
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                confirmButtonText: 'Save Mapping',
+                cancelButtonText: 'Cancel',
+                allowOutsideClick: false,
+                showLoaderOnConfirm: true,
+                preConfirm: async () => {
+                    const accountCode = document.getElementById('swalAccountCode').value.trim();
+                    const deptCmb2Code = document.getElementById('swalSelDept').value;
+                    const isActive = document.getElementById('swalIsActive').checked;
+
+                    if (!accountCode) {
+                        Swal.showValidationMessage('Account Code is required');
+                        return false;
+                    }
+                    if (!deptCmb2Code) {
+                        Swal.showValidationMessage('Department is required');
+                        return false;
+                    }
+
+                    const url = isEdit ? '/BudgetControl/UpdateMapping' : '/BudgetControl/CreateMapping';
+                    const payload = {
+                        AccountCode: accountCode,
+                        DeptCmb2Code: deptCmb2Code,
+                        IsActive: isActive
+                    };
+                    if (isEdit) {
+                        payload.MapGlDeptId = row.mapGlDeptId;
+                    }
+
+                    try {
+                        const resp = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        const res = await resp.json();
+                        if (!res.success) {
+                            Swal.showValidationMessage(res.message || 'Save failed');
+                            return false;
+                        }
+                        return res;
+                    } catch (err) {
+                        Swal.showValidationMessage('Unable to save the mapping.');
+                        return false;
+                    }
                 }
-            } catch (err) {
-                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to save the mapping.' });
-            } finally {
-                btn.innerHTML = orig;
-                btn.disabled = false;
+            });
+
+            if (result.isConfirmed) {
+                Swal.fire({ icon: 'success', title: 'Saved!', text: 'The mapping has been saved.', timer: 1500, showConfirmButton: false });
+                MappingManage.report.load();
             }
         }
     },

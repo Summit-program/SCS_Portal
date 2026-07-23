@@ -35,6 +35,9 @@ namespace SCS_Portal.Services.BudgetControl
         // ── Sale & PD Plan (budget-vs-actual worksheet) ───────────────────────
         Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId);
 
+        // ── Executive Summary (rollup of PD Plan across current & previous month) ──
+        Task<ExecutiveSummaryResponse> GetExecutiveSummaryAsync(ExecutiveSummaryParams p, string employeeId);
+
         // ── Sale & PD Plan — inline Plan save (Before Revised + current-period Plan) ──
         Task<(bool success, string message)> SavePdPlanAsync(SavePdPlanRequest request, string employeeId);
 
@@ -86,6 +89,10 @@ namespace SCS_Portal.Services.BudgetControl
 
         // ── OT Revise (inline weekly-tab save — never auto-creates) ───────────
         Task<(bool success, string message)> SaveOtWeekReviseAsync(List<OtWeekReviseSaveRow> rows, string employeeId);
+
+        // ── OT Import (budget workbook, "OT yy" sheet) ────────────────────────
+        Task<(bool success, OtImportPreview? preview, string message)> PreviewOtImportAsync(IFormFile file, int year, int month);
+        Task<(bool success, string message)> ConfirmOtImportAsync(OtImportPreview preview, string employeeId);
 
         // ── OT Freeze / UnFreeze ──────────────────────────────────────────────
         Task<(bool success, string message)> FreezeOtAsync(OtFreezeRequest request, string employeeId);

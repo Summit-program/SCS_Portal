@@ -144,7 +144,7 @@ namespace SCS_Portal.Controllers.Api
             return Ok(new { success, message });
         }
 
-        // ── Sale & PD Plan (budget-vs-actual worksheet — MOCK data source) ────────
+        // ── Sale & PD Plan (budget-vs-actual worksheet) ────────────────────────
         // GET api/budget/pd-plan?year=2026&month=6
         [HttpGet("pd-plan")]
         public async Task<IActionResult> PdPlan([FromQuery] int? year, [FromQuery] int? month)
@@ -186,6 +186,27 @@ namespace SCS_Portal.Controllers.Api
             {
                 return Ok(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
             }
+        }
+
+        // ── Executive Summary (rollup of PD Plan — current vs comparison month) ──
+        // GET api/budget/executive-summary?year=2026&month=6&compareYear=2026&compareMonth=5
+        // compareYear/compareMonth omitted → previous month.
+        [HttpGet("executive-summary")]
+        public async Task<IActionResult> ExecutiveSummary([FromQuery] int? year, [FromQuery] int? month,
+            [FromQuery] int? compareYear, [FromQuery] int? compareMonth)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            var p = new ExecutiveSummaryParams
+            {
+                Year = year ?? DateTime.Now.Year,
+                Month = month ?? DateTime.Now.Month,
+                CompareYear = compareYear,
+                CompareMonth = compareMonth
+            };
+
+            return Ok(await _service.GetExecutiveSummaryAsync(p, employeeId));
         }
 
         // ── Expense Actual (import/preview from Odoo analytic lines — Accounting only) ──

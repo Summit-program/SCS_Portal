@@ -86,7 +86,7 @@ namespace SCS_Portal.Services.BudgetControl
             foreach (var m in months)
             {
                 var wks = allWeeks.Where(w => w.ot_month_id == m.ot_month_id).ToList();
-                m.ot_month_actual_man    = wks.Sum(w => w.ot_week_actual_man   ?? 0);
+                m.ot_month_actual_man    = LastWeekHeadcount(wks, w => w.ot_week_actual_man);
                 m.ot_month_actual_hours  = wks.Sum(w => w.ot_week_actual_hours  ?? 0);
                 m.ot_month_actual_amount = wks.Sum(w => w.ot_week_actual_amount ?? 0);
                 m.modified_by            = modifierName;

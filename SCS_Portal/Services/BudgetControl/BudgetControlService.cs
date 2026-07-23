@@ -32,6 +32,16 @@ namespace SCS_Portal.Services.BudgetControl
             return new OdooRpcClient(http, baseUrl);
         }
 
+        // Man / Man-Plan-OT are a headcount, not a running total: the month carries the figure
+        // of its LAST week that reports one (a dept staffed 52,52,52,53 ends the month at 53,
+        // not 209). Hrs/Baht are the opposite — those really do sum across the weeks. Both
+        // SyncMonthPlanFromWeeksAsync and SyncMonthActualFromWeeksAsync roll up through here.
+        private static int LastWeekHeadcount(IEnumerable<TrnOTWeekModel> weeks, Func<TrnOTWeekModel, int?> pick)
+            => weeks.Where(w => (pick(w) ?? 0) != 0)
+                    .OrderBy(w => w.ot_week_no)
+                    .Select(pick)
+                    .LastOrDefault() ?? 0;
+
         // Fixed set of units selectable per row — mirrors the units the legacy hardcoded sheet
         // used, so a user-picked unit formats consistently (fmt()/isPct()/isPrice() on the
         // frontend match against these exact strings).

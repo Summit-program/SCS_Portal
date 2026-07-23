@@ -814,6 +814,17 @@
                 Cancel
             </button>
 
+            <!-- Actual entry for the rows Odoo can't supply (stock counts, memo adjustments, OT) -->
+            <button type="button" class="btn-set-weeks ms-1" id="pdpEditActual">
+                <i class="bi bi-pencil-square me-1"></i>Edit Actual
+            </button>
+            <button type="button" class="btn-set-weeks btn-category-save" id="pdpSaveActualBtn" style="display:none">
+                <i class="bi bi-check-lg me-1"></i>Done
+            </button>
+            <button type="button" class="btn-set-weeks btn-category-cancel" id="pdpCancelActual" style="display:none">
+                Cancel
+            </button>
+
             <button type="button" class="pdp-toggle-all ms-1" id="pdpToggleAll" onclick="pdpToggleAll()">
                 <i class="bi bi-arrows-collapse" id="pdpToggleAllIcon"></i>
                 <span id="pdpToggleAllText">Collapse All</span>
@@ -841,6 +852,10 @@
                 // Pending comment edits keyed "<budgetItemId>:<r>:<tab>". Existing comments are
                 // supplied by the API through row.values.remarks and remain visible after reload.
                 commentEdits: {},
+                // Hand-keyed Actuals for the rows Odoo can't supply, keyed "<r>:a:<tab>". These
+                // are UI-only for now — PD Plan has no Actual persistence yet — so they reset on
+                // reload / period change.
+                isEditActual: false, actuals: {},
                 token: document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? ''
             },
 
@@ -1065,9 +1080,13 @@
                 // once per render — Section 2 reads Section 1's already-derived Price/Pcs, so
                 // Section 1 must go first.
                 // Shared by every "3.x PD-Plan" NG-rate sub-block: NG [Pcs] = baseRow (Plan) ×
-                // rate, %NG (the blank-label row right after ngLabel) = NG ÷ baseRow. Plan-only
-                // (index 0) — rate is a planning assumption, so each row's real Actual (index 1,
-                // e.g. real Odoo defect counts once wired up) is left untouched, in place.
+                // rate, %NG (the blank-label row right after ngLabel) = NG ÷ baseRow.
+                //
+                // The NG row itself is Plan-only (index 0) — the rate is a planning assumption,
+                // so its real Actual (index 1, the Odoo defect count) is left untouched in place.
+                // The %NG row below it IS derived on both sides: Excel computes it as a plain
+                // ratio per column (BI31 = BI30/BI29, BJ31 = BJ30/BJ29), so Actual %NG divides
+                // the real NG count by the real base count and never involves the rate.
                 applyNgRate(allRows, baseRow, ngLabel, rate) {
                     const normalizeLabel = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
                     const ngLabels = Array.isArray(ngLabel) ? ngLabel : [ngLabel];
@@ -1106,6 +1125,7 @@
                         const ngPlan  = ngRow.values[col]?.[0] ?? null;
                         if (!pctRow.values[col]) pctRow.values[col] = [null, null, null];
                         pctRow.values[col][0] = divPlan(ngPlan, basePcs);
+                        pctRow.values[col][1] = divPlan(ngRow.values[col]?.[1] ?? null, baseRow.values[col]?.[1] ?? null);
                     });
                     pctRow.derived = true; // already read-only via isPct(), marked for consistency
                 },
@@ -1205,6 +1225,8 @@
                         if (!pctRow.values[col]) pctRow.values[col] = [null, null, null];
                         const denominator = add(totalUsedPcsRow.values[col]?.[0] ?? null, enPcsRow.values[col]?.[0] ?? null);
                         pctRow.values[col][0] = div(totalNgRow.values[col]?.[0] ?? null, denominator);
+                        const actualDenominator = add(totalUsedPcsRow.values[col]?.[1] ?? null, enPcsRow.values[col]?.[1] ?? null);
+                        pctRow.values[col][1] = div(totalNgRow.values[col]?.[1] ?? null, actualDenominator);
                     });
                     pctRow.values.diff = null;
                     pctRow.values.diffPct = null;
@@ -1238,6 +1260,8 @@
                     const totalNgRow = SalePdPlan.util.pcsRowForItem(allRows, byLabel('Total NG (FM &TP&FI &Other)'));
                     const stockVarianceRow = SalePdPlan.util.pcsRowForItem(allRows, byLabel('Less: Stock variance (By PD STD)'));
                     const stockOutOtherRow = SalePdPlan.util.pcsRowForItem(allRows, byLabel('Less: Stock out other'));
+                    // Both come off PD's own stock reconciliation / scrap memos, not the ledger.
+                    SalePdPlan.util.markManualActual([stockVarianceRow, stockOutOtherRow]);
                     if (!totalNgRow || !totalUsedPcsRow || !enPcsRow) return;
 
                     const value = (totalUsed, en, variance, stockOut, totalNg) =>
@@ -1257,6 +1281,12 @@
                             stockVarianceRow?.values[col]?.[0] ?? null,
                             stockOutOtherRow?.values[col]?.[0] ?? null,
                             totalNgRow.values[col]?.[0] ?? null);
+                        netOutputRow.values[col][1] = value(
+                            totalUsedPcsRow.values[col]?.[1] ?? null,
+                            enPcsRow.values[col]?.[1] ?? null,
+                            stockVarianceRow?.values[col]?.[1] ?? null,
+                            stockOutOtherRow?.values[col]?.[1] ?? null,
+                            totalNgRow.values[col]?.[1] ?? null);
                     });
                     netOutputRow.values.diff = null;
                     netOutputRow.values.diffPct = null;
@@ -1284,6 +1314,9 @@
                         netOutputBahtRow.values[col][0] = value(
                             ngFmBahtRow?.values[col]?.[0] ?? null,
                             ngEnBahtRow?.values[col]?.[0] ?? null);
+                        netOutputBahtRow.values[col][1] = value(
+                            ngFmBahtRow?.values[col]?.[1] ?? null,
+                            ngEnBahtRow?.values[col]?.[1] ?? null);
                     });
                     netOutputBahtRow.values.diff = null;
                     netOutputBahtRow.values.diffPct = null;
@@ -1361,6 +1394,8 @@
                         if (!totalBahtRow.values[col]) totalBahtRow.values[col] = [null, null, null];
                         totalPcsRow.values[col][0] = add(purchaseFgPcsRow?.values[col]?.[0] ?? null, netOutputRow.values[col]?.[0] ?? null);
                         totalBahtRow.values[col][0] = add(purchaseFgBahtRow?.values[col]?.[0] ?? null, netOutputBahtRow.values[col]?.[0] ?? null);
+                        totalPcsRow.values[col][1] = add(purchaseFgPcsRow?.values[col]?.[1] ?? null, netOutputRow.values[col]?.[1] ?? null);
+                        totalBahtRow.values[col][1] = add(purchaseFgBahtRow?.values[col]?.[1] ?? null, netOutputBahtRow.values[col]?.[1] ?? null);
                     });
                     totalPcsRow.values.diff = null;
                     totalPcsRow.values.diffPct = null;
@@ -1502,6 +1537,14 @@
                     U.applyNetOutput(allRows, totalUsedPcsRow, enPcsRow);
                     U.applyNetOutputBaht(allRows);
 
+                    // No Odoo/system feed can supply PD output quantities for these three items —
+                    // Accounting keys them in by hand every month. Mark the whole item group (not
+                    // just the Pcs row) editable, same pattern as the Materials rows in
+                    // deriveSection4.
+                    U.markManualActual(U.itemRowGroup(allRows, byLabel('3.2 PD-Plan (EN)')));
+                    U.markManualActual(U.itemRowGroup(allRows, byLabelContaining('Plan Rework')));
+                    U.markManualActual(U.itemRowGroup(allRows, byLabelContaining('Hold')));
+
                     const netOutputItemRow = byLabel('Net Output');
                     const netOutputRow = U.pcsRowForItem(allRows, netOutputItemRow);
                     const netOutputBahtRow = U.bahtRowForItem(allRows, netOutputItemRow);
@@ -1511,11 +1554,11 @@
                 },
 
                 // ── shared roll-forward/derived-cell helpers (Sections 4-6) ──────
-                // Every Section 4-6 derived cell is Plan-side only: the roll-forward inputs
-                // (Beginning/Add/Less) are planning assumptions entered by hand until Odoo feeds
-                // real Actuals, so like applyNgRate we only ever write index 0 of each period
-                // triple (+ planOrg) and leave any stored Actual/% untouched. Matching is
-                // structural (label/unit), never by R — mirroring deriveSection1-3.
+                // Every Section 4-6 derived cell is computed twice per render — once for Plan
+                // (index 0) and once for Actual (index 1) — from the same expression, because the
+                // source workbook derives its Actual column by copying the Plan formula and only
+                // shifting the column reference (BI→BJ). See setDerived. Matching is structural
+                // (label/unit), never by R — mirroring deriveSection1-3.
 
                 // Label key: collapses whitespace, strips a leading "-"/"–" bullet, lowercases —
                 // so "-Ending materials" and "Ending materials" resolve to the same anchor.
@@ -1546,19 +1589,93 @@
                     return key === 'planOrg' ? (row.values.planOrg ?? null) : (row.values[key]?.[0] ?? null);
                 },
 
-                // Writes a computed Plan across planOrg + every period column via fn(key)→number,
-                // marks the row derived (read-only) and clears Diff/DiffPct. No-op if row missing.
-                setDerivedPlan(row, fn) {
+                // Actual counterpart of planOf — slot [1] of the period triple. "Before Revised"
+                // (planOrg) is a Plan-only baseline with no Actual column in the source workbook,
+                // so it resolves to null and an Actual pass over it yields null throughout.
+                actualOf(row, key) {
+                    if (!row) return null;
+                    return key === 'planOrg' ? null : (row.values[key]?.[1] ?? null);
+                },
+
+                // Writes a computed cell across planOrg + every period column, for BOTH the Plan
+                // (index 0) and Actual (index 1) slots, then marks the row derived (read-only) and
+                // clears Diff/DiffPct. No-op if row missing.
+                //
+                // `fn(key, get)` must read every source row through the `get` it is handed rather
+                // than closing over planOf directly — that is what lets one expression compute
+                // Plan on the first pass and Actual on the second, which is precisely how the
+                // source workbook derives its Actual column (same formula, BI→BJ).
+                setDerived(row, fn) {
                     if (!row) return;
+                    const U = SalePdPlan.util;
                     const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
                     row.derived = true;
-                    row.values.planOrg = fn('planOrg');
+                    row.values.planOrg = fn('planOrg', U.planOf);
                     cols.forEach(col => {
                         if (!row.values[col]) row.values[col] = [null, null, null];
-                        row.values[col][0] = fn(col);
+                        row.values[col][0] = fn(col, U.planOf);
+                        row.values[col][1] = fn(col, U.actualOf);
                     });
                     row.values.diff = null;
                     row.values.diffPct = null;
+                },
+
+                // Rows whose Actual no Odoo query can supply — physical stock counts, memo-driven
+                // adjustments, and OT (which comes off the OT sheet, not the ledger). They get an
+                // input in the Actual column instead of a read-only cell. Tagged by whichever
+                // derive pass already resolves the row structurally (see the markManualActual
+                // calls in deriveSection3/4/5) so no hardcoded R or label list is needed here.
+                markManualActual(rows) {
+                    rows.filter(Boolean).forEach(r => { r.manualActual = true; });
+                },
+
+                // An item row plus its blank-label detail rows (e.g. "Add/Less: Stock adj" and the
+                // Baht row under it), stopping at the next labeled row.
+                itemRowGroup(rows, itemRow) {
+                    if (!itemRow) return [];
+                    const out = [itemRow];
+                    for (let i = rows.indexOf(itemRow) + 1; i < rows.length; i++) {
+                        if (rows[i].label) break;
+                        out.push(rows[i]);
+                    }
+                    return out;
+                },
+
+                // Hand-keyed Actuals live in state.actuals (keyed "<r>:a:<tab>") rather than in
+                // row.values, so a full re-render can rebuild them. Push them into the period
+                // triple before deriveAll runs, so every derived Actual downstream sees them.
+                applyManualActuals(secs) {
+                    const S = SalePdPlan.state;
+                    const tabForCol = { w1: '0', w2: '1', w3: '2', w4: '3', m: 'm' };
+                    secs.forEach(sec => sec.rows.forEach(row => {
+                        Object.entries(tabForCol).forEach(([col, tab]) => {
+                            const raw = S.actuals[row.r + ':a:' + tab];
+                            if (raw == null) return;
+                            if (!row.values[col]) row.values[col] = [null, null, null];
+                            row.values[col][1] = SalePdPlan.util.parseNum(raw);
+                        });
+                    }));
+                },
+
+                // Actual counterpart of planVal — resolved display/number for the active tab.
+                actualVal(row) {
+                    const key = row.r + ':a:' + SalePdPlan.state.tab;
+                    const e = SalePdPlan.state.actuals[key];
+                    const base = SalePdPlan.util.period(row)[1];
+                    return { key, display: (e != null ? e : SalePdPlan.util.fmtInt(base)), num: (e != null ? SalePdPlan.util.parseNum(e) : base) };
+                },
+
+                // An opening-balance row has no Actual of its own: the period starts wherever the
+                // plan says it starts, so the workbook just mirrors Plan into Actual (BJ67=BI67,
+                // BJ95=BI95, BJ105=BI105, BJ169=BI169, …). Deliberately does NOT mark the row
+                // derived — these stay editable inputs. Call it before anything that consumes
+                // their Actual, or the dependants compute against a null.
+                mirrorPlanToActual(rows) {
+                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    rows.filter(Boolean).forEach(row => cols.forEach(col => {
+                        if (!row.values[col]) row.values[col] = [null, null, null];
+                        row.values[col][1] = row.values[col][0];
+                    }));
                 },
 
                 // Section 4 · Materials (Excel rows 66-91) + Inventory WIP/FG (93-123). Depends on
@@ -1575,7 +1692,10 @@
                     const matSec = secs.find(s => s.rows.some(r => ['ending materials', 'stock beginning (erp)'].includes(U.rowKey(r.label))));
                     if (!matSec) return;
                     const mat = matSec.rows.filter(r => r.kind !== 'spacer');
-                    const P = U.planOf;
+                    // Every setDerived callback below takes its own `P` getter (Plan on one pass,
+                    // Actual on the next). PLAN is only for the handful of reads outside a
+                    // callback, where the Plan side is meant explicitly.
+                    const PLAN = U.planOf;
                     const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
                     const div = (a, b) => (b ? a / b : null);
                     const neg = v => v == null ? null : -v;
@@ -1602,25 +1722,36 @@
                     const kgs = it => U.unitRowForItem(mat, it, 'Kgs');
                     const baht = it => U.unitRowForItem(mat, it, 'Baht');
 
+                    // Opening balance first — Ending (below) reads its Actual.
+                    U.mirrorPlanToActual([kgs(beginItem), baht(beginItem)]);
+
                     const usedKgs = kgs(usedItem), usedBaht = baht(usedItem);
                     // Less: Used = −(Total used (Good+Setup) Kgs + PD-Plan (EN) Kgs) ; Baht = −Net Output Baht.
-                    U.setDerivedPlan(usedKgs, k => neg(add(P(totalUsedKgs, k), P(enKgs, k))));
-                    U.setDerivedPlan(usedBaht, k => neg(P(netOutputBaht, k)));
+                    U.setDerived(usedKgs, (k, P) => neg(add(P(totalUsedKgs, k), P(enKgs, k))));
+                    U.setDerived(usedBaht, (k, P) => neg(P(netOutputBaht, k)));
 
                     const endKgs = kgs(endItem), endBaht = baht(endItem);
                     // Ending = Beginning + Add(PD) + Add(Engineer) + Used  (Used already negative).
-                    U.setDerivedPlan(endKgs, k => add(add(P(kgs(beginItem), k), P(kgs(addPdItem), k)), add(P(usedKgs, k), P(kgs(addEngItem), k))));
-                    U.setDerivedPlan(endBaht, k => add(add(P(baht(beginItem), k), P(baht(addPdItem), k)), add(P(usedBaht, k), P(baht(addEngItem), k))));
-                    // Cost/Kgs = Ending Baht ÷ Ending Kgs ; % Stock Materials per sale = Ending Baht ÷ Sale total Baht.
-                    U.setDerivedPlan(U.unitRowForItem(mat, endItem, 'Cost/Kgs'), k => div(P(endBaht, k), P(endKgs, k)));
-                    U.setDerivedPlan(U.byKeyIn(mat, ['% stock materials per sale']), k => div(P(endBaht, k), P(saleTotalBaht, k)));
+                    U.setDerived(endKgs, (k, P) => add(add(P(kgs(beginItem), k), P(kgs(addPdItem), k)), add(P(usedKgs, k), P(kgs(addEngItem), k))));
+                    U.setDerived(endBaht, (k, P) => add(add(P(baht(beginItem), k), P(baht(addPdItem), k)), add(P(usedBaht, k), P(baht(addEngItem), k))));
+                    // Cost/Kgs = Ending Baht ÷ Ending Kgs.
+                    U.setDerived(U.unitRowForItem(mat, endItem, 'Cost/Kgs'), (k, P) => div(P(endBaht, k), P(endKgs, k)));
+                    // % Stock Materials per sale = Ending Baht ÷ Sale total Baht — the denominator
+                    // is the *Plan* Baht on both passes, matching Excel's BJ80 = BJ78/BI13 (the
+                    // Actual stock is measured against the sale plan, as the row label implies).
+                    U.setDerived(U.byKeyIn(mat, ['% stock materials per sale']), (k, P) => div(P(endBaht, k), PLAN(saleTotalBaht, k)));
 
                     // ── Detail Stock RM: Total Kgs/Baht = Location Store + Location FM/TP + VAVE/Dead stock ──
                     const rmTotalItem = U.byKeyIn(mat, ['total']); // the only bare "Total" inside Materials
                     const rmParts = ['location store', 'location fm/tp', 'vave/dead stock'];
-                    const rmSum = unit => k => rmParts.reduce((acc, lbl) => add(acc, P(U.unitRowForItem(mat, U.byKeyIn(mat, [lbl]), unit), k)), null);
-                    U.setDerivedPlan(U.unitRowForItem(mat, rmTotalItem, 'Kgs'), rmSum('Kgs'));
-                    U.setDerivedPlan(U.unitRowForItem(mat, rmTotalItem, 'Baht'), rmSum('Baht'));
+                    const rmSum = unit => (k, P) => rmParts.reduce((acc, lbl) => add(acc, P(U.unitRowForItem(mat, U.byKeyIn(mat, [lbl]), unit), k)), null);
+                    U.setDerived(U.unitRowForItem(mat, rmTotalItem, 'Kgs'), rmSum('Kgs'));
+                    U.setDerived(U.unitRowForItem(mat, rmTotalItem, 'Baht'), rmSum('Baht'));
+
+                    // Stock adj comes from approval memos, and the RM location split is a physical
+                    // count — neither is derivable from the ledger.
+                    U.markManualActual(U.itemRowGroup(mat, U.byKeyIn(mat, ['add/less: stock adj'])));
+                    rmParts.forEach(lbl => U.markManualActual(U.itemRowGroup(mat, U.byKeyIn(mat, [lbl]))));
 
                     // ── Inventory WIP/FG (all Pcs) ─────────────────────────────────
                     const invRow = lbl => U.unitRowForItem(mat, U.byKeyIn(mat, [lbl]), 'Pcs');
@@ -1647,26 +1778,39 @@
 
                     // Sum every Pcs row strictly between two anchors — discovers WIP/FG component
                     // lines from the sheet so a newly added line is included automatically.
-                    const sumPcsBetween = (startRow, endRow) => k => {
-                        if (!startRow || !endRow) return null;
+                    const pcsRowsBetween = (startRow, endRow) => {
+                        if (!startRow || !endRow) return [];
                         const lo = mat.indexOf(startRow), hi = mat.indexOf(endRow);
-                        if (lo < 0 || hi < 0) return null;
-                        let s = null;
-                        for (let i = lo + 1; i < hi; i++) if (mat[i].unit === 'Pcs') s = add(s, P(mat[i], k));
-                        return s;
+                        if (lo < 0 || hi < 0) return [];
+                        return mat.slice(lo + 1, hi).filter(r => r.unit === 'Pcs');
                     };
+                    const sumPcsBetween = (startRow, endRow) => (k, P) =>
+                        pcsRowsBetween(startRow, endRow).reduce((s, r) => add(s, P(r, k)), null);
 
-                    U.setDerivedPlan(addPurchaseFgRow, k => P(purchaseFgPcs, k));
-                    U.setDerivedPlan(addPdOutputRow, k => P(netOutputPcs, k));
-                    U.setDerivedPlan(totalInvRow, k => add(add(P(stockBeginRow, k), P(addPurchaseFgRow, k)), P(addPdOutputRow, k)));
-                    U.setDerivedPlan(lessSaleRow, k => neg(P(saleTotalPcs, k)));
-                    // Ending Inventory rounds the Plan (Excel ROUND); leaves the value null-safe.
-                    U.setDerivedPlan(endingInvRow, k => { const t = add(add(P(totalInvRow, k), P(lessSaleRow, k)), P(adjStockRow, k)); return t == null ? null : Math.round(t); });
-                    U.setDerivedPlan(pctEndingRow, k => div(P(endingInvRow, k), P(saleTotalPcs, k)));
-                    U.setDerivedPlan(totalWipRow, sumPcsBetween(detailHeader, totalWipRow));
-                    U.setDerivedPlan(totalFgRow, sumPcsBetween(totalWipRow, totalFgRow));
-                    U.setDerivedPlan(totalWipFgRow, k => add(P(totalWipRow, k), P(totalFgRow, k)));
-                    U.setDerivedPlan(stockCountRow, k => add(P(endingInvRow, k), P(stockDiffRow, k)));
+                    // Opening balances first — Total Inventory and Stock Count read their Actual.
+                    U.mirrorPlanToActual([stockBeginRow, stockDiffRow]);
+
+                    U.setDerived(addPurchaseFgRow, (k, P) => P(purchaseFgPcs, k));
+                    U.setDerived(addPdOutputRow, (k, P) => P(netOutputPcs, k));
+                    U.setDerived(totalInvRow, (k, P) => add(add(P(stockBeginRow, k), P(addPurchaseFgRow, k)), P(addPdOutputRow, k)));
+                    U.setDerived(lessSaleRow, (k, P) => neg(P(saleTotalPcs, k)));
+                    // Ending Inventory rounds both sides (Excel ROUND); leaves the value null-safe.
+                    U.setDerived(endingInvRow, (k, P) => { const t = add(add(P(totalInvRow, k), P(lessSaleRow, k)), P(adjStockRow, k)); return t == null ? null : Math.round(t); });
+                    // Denominator stays the *Plan* Pcs on both passes — Excel's BJ102 = BJ101/BI12,
+                    // and the row is literally titled "/Sale Plan (Qty)".
+                    U.setDerived(pctEndingRow, (k, P) => div(P(endingInvRow, k), PLAN(saleTotalPcs, k)));
+                    U.setDerived(totalWipRow, sumPcsBetween(detailHeader, totalWipRow));
+                    U.setDerived(totalFgRow, sumPcsBetween(totalWipRow, totalFgRow));
+                    U.setDerived(totalWipFgRow, (k, P) => add(P(totalWipRow, k), P(totalFgRow, k)));
+                    U.setDerived(stockCountRow, (k, P) => add(P(endingInvRow, k), P(stockDiffRow, k)));
+
+                    // The WIP/FG breakdown is a physical stock count (its Excel cells carry the
+                    // counters' own TP/WH/FI notes), and Adj.Stock comes from scrap/adjust memos.
+                    U.markManualActual([
+                        ...pcsRowsBetween(detailHeader, totalWipRow),
+                        ...pcsRowsBetween(totalWipRow, totalFgRow),
+                        adjStockRow
+                    ]);
                     // The three WIP/FG sub-totals get the same blue emphasis as a section Total row
                     // (rendered via the k-bluetotal class) so they stand out from their inputs.
                     [totalWipRow, totalFgRow, totalWipFgRow].forEach(r => { if (r) r.blueTotal = true; });
@@ -1685,7 +1829,7 @@
                         row.pctOfSale = true;
                         cols.forEach(col => {
                             if (!row.values[col]) row.values[col] = [null, null, null];
-                            row.values[col][2] = div(row.values[col][1], P(saleTotalPcs, col));
+                            row.values[col][2] = div(row.values[col][1], PLAN(saleTotalPcs, col));
                         });
                     });
                 },
@@ -1702,7 +1846,6 @@
                     const facSec = secs.find(s => s.rows.some(r => U.rowKey(r.label).startsWith('5.1 tool')));
                     if (!facSec) return;
                     const fac = facSec.rows.filter(r => r.kind !== 'spacer');
-                    const P = U.planOf;
                     const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
                     const div = (a, b) => (b ? a / b : null);
 
@@ -1719,6 +1862,14 @@
                     }
                     const s3TotalBaht = U.bahtRowForItem(allRows, s3TotalPcs);
 
+                    // Direct/Indirect labor-OT still need a GL-group mapping (not built yet) to
+                    // split by labor type, so they stay manually keyed from the OT sheet. The bare
+                    // "OT" row has no split to make — its Actual now comes straight from the OT
+                    // module (GetOtActualForPdPlanAsync), so it's derived/read-only instead.
+                    ['direct labor-ot', 'indirect labor-ot']
+                        .forEach(lbl => U.markManualActual(U.itemRowGroup(fac, U.byKeyIn(fac, [lbl]))));
+                    U.itemRowGroup(fac, U.byKeyIn(fac, ['ot'])).forEach(r => { r.derived = true; });
+
                     // The three total rows in worksheet order: [5.1 Tool, 5.2 Labor, grand COGS].
                     const totals = fac.filter(r => r.kind === 'total');
                     if (totals.length < 3) return;
@@ -1726,17 +1877,17 @@
 
                     // Baht components of a total = the Baht rows strictly above it, down to the
                     // previous total (or the category start for the first one).
-                    const sumBahtAbove = (totalRow, prevTotal) => k => {
+                    const sumBahtAbove = (totalRow, prevTotal) => (k, P) => {
                         const hi = fac.indexOf(totalRow);
                         const lo = prevTotal ? fac.indexOf(prevTotal) : -1;
                         let s = null;
                         for (let i = lo + 1; i < hi; i++) if (fac[i].unit === 'Baht') s = add(s, P(fac[i], k));
                         return s;
                     };
-                    U.setDerivedPlan(tool, sumBahtAbove(tool, null));
-                    U.setDerivedPlan(labor, sumBahtAbove(labor, tool));
+                    U.setDerived(tool, sumBahtAbove(tool, null));
+                    U.setDerived(labor, sumBahtAbove(labor, tool));
                     // Grand COGS = S3 Total cost Baht + Tool total + Labor total.
-                    U.setDerivedPlan(cogs, k => add(add(P(s3TotalBaht, k), P(tool, k)), P(labor, k)));
+                    U.setDerived(cogs, (k, P) => add(add(P(s3TotalBaht, k), P(tool, k)), P(labor, k)));
 
                     // Cost/Output = total ÷ S3 Total Pcs, % Per sale = Cost/Output ÷ Sale total
                     // Price/Pcs. Resolved by label in the rows following each total (stopping at
@@ -1754,8 +1905,11 @@
                         const after = rowsAfterTotal(totalRow);
                         const costOut = after.find(r => U.rowKey(r.label) === 'cost/output');
                         const pctSale = after.find(r => U.rowKey(r.label).startsWith('% per sale'));
-                        U.setDerivedPlan(costOut, k => div(P(totalRow, k), P(s3TotalPcs, k)));
-                        U.setDerivedPlan(pctSale, k => div(U.planOf(costOut, k), P(saleTotalPrice, k)));
+                        U.setDerived(costOut, (k, P) => div(P(totalRow, k), P(s3TotalPcs, k)));
+                        // Excel's Actual here (BJ136 = BJ134/BJ13) departs from its own Plan formula
+                        // (BI135/BI14) — and from the identically-shaped block below it (BJ150 =
+                        // BJ149/BJ14). Treated as a stray edit: both passes use the Plan formula.
+                        U.setDerived(pctSale, (k, P) => div(P(costOut, k), P(saleTotalPrice, k)));
                     });
 
                     // Fourth Total (5.3 Sale & Admin expenses): same "sum of Baht rows since the
@@ -1763,9 +1917,9 @@
                     // Forecast Total Baht since there's no Cost/Output row for this block.
                     const saleAdmin = totals[3];
                     if (saleAdmin) {
-                        U.setDerivedPlan(saleAdmin, sumBahtAbove(saleAdmin, cogs));
+                        U.setDerived(saleAdmin, sumBahtAbove(saleAdmin, cogs));
                         const pctSale = rowsAfterTotal(saleAdmin).find(r => U.rowKey(r.label).startsWith('% per sale'));
-                        U.setDerivedPlan(pctSale, k => div(P(saleAdmin, k), P(saleTotalBaht, k)));
+                        U.setDerived(pctSale, (k, P) => div(P(saleAdmin, k), P(saleTotalBaht, k)));
                     }
                 },
 
@@ -1779,8 +1933,6 @@
                     const toolSec = secs.find(s => s.rows.some(r => U.rowKey(r.label).startsWith('ending tool')));
                     if (!toolSec) return;
                     const rows = toolSec.rows.filter(r => r.kind !== 'spacer');
-                    const P = U.planOf;
-                    const cols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
                     const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
 
                     // Index of each Ending row; its block spans back to the nearest Beginning row.
@@ -1790,26 +1942,20 @@
                         while (b >= 0 && !U.rowKey(rows[b].label).startsWith('beginning')) b--;
                         if (b < 0) continue;
 
+                        // Beginning Actual = Plan (BJ=BI), Plan itself stays user-entered. Must come
+                        // before the Ending sum below, which counts Beginning among its terms.
+                        U.mirrorPlanToActual(['Pcs', 'Baht'].map(unit => U.unitRowForItem(rows, rows[b], unit)));
+
                         // Ending row is an item with a Pcs row and a Baht row; sum each unit over the
                         // block rows above it (exclude the Ending rows themselves).
                         ['Pcs', 'Baht'].forEach(unit => {
                             const endRow = U.unitRowForItem(rows, rows[e], unit);
                             if (!endRow) return;
                             const endIdx = rows.indexOf(endRow);
-                            U.setDerivedPlan(endRow, k => {
+                            U.setDerived(endRow, (k, P) => {
                                 let s = null;
                                 for (let i = b; i < endIdx; i++) if (rows[i].unit === unit) s = add(s, P(rows[i], k));
                                 return s;
-                            });
-                        });
-
-                        // Beginning Actual = Plan (BJ=BI), Plan itself stays user-entered.
-                        ['Pcs', 'Baht'].forEach(unit => {
-                            const beginRow = U.unitRowForItem(rows, rows[b], unit);
-                            if (!beginRow) return;
-                            cols.forEach(col => {
-                                if (!beginRow.values[col]) beginRow.values[col] = [null, null, null];
-                                beginRow.values[col][1] = beginRow.values[col][0];
                             });
                         });
                     }
@@ -1817,6 +1963,9 @@
 
                 deriveAll(secs) {
                     if (!secs.length) return;
+                    // Hand-keyed Actuals are inputs like any other — seed them first so the
+                    // derived Actuals below compute against them.
+                    SalePdPlan.util.applyManualActuals(secs);
                     SalePdPlan.util.deriveSection1(secs[0]);
                     SalePdPlan.util.deriveSection2(secs);
                     SalePdPlan.util.deriveSection3(secs);
@@ -1926,7 +2075,7 @@
                     el.innerHTML = secs.map((sec, index) => {
                         const isOpen = SalePdPlan.state.open[sec.id];
                         const num = index + 1;
-                        const canEditRevise = sec.canEdit !== false && !SalePdPlan.state.isEditPlan && !SalePdPlan.state.isEditRevise && SalePdPlan.state.tab !== 'cmp';
+                        const canEditRevise = sec.canEdit !== false && !SalePdPlan.state.isEditPlan && !SalePdPlan.state.isEditRevise && !SalePdPlan.state.isEditActual && SalePdPlan.state.tab !== 'cmp';
                         // The scoped per-section Edit Revise (this button) swaps for its own
                         // Save/Cancel pair right here, instead of relying on the shared toolbar
                         // pair at the top of the page — only for the one section being edited.
@@ -2365,6 +2514,12 @@
                         pctColor = pct >= 0.98 ? '#0f9d76' : '#d98324';
                     }
                     const actualCls = actual != null ? 'pdp-actual' : 'pdp-actual empty';
+                    // Only the rows Odoo can't supply become inputs, and only while Edit Actual is
+                    // on — everything else stays a read-only cell fed by Odoo or by the formulas.
+                    const actualEditing = SalePdPlan.state.isEditActual && row.manualActual && !row.derived;
+                    const actualCell = actualEditing
+                        ? SalePdPlan.render.actualInput(row, tint)
+                        : `<span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span>`;
 
                     return `
                         <tr class="${cls}" data-r="${row.r}">
@@ -2372,7 +2527,7 @@
                             <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
                             ${beforeRevisedCells}
                             <td class="num brd" data-field="p" style="color:${tint}">${planCell}</td>
-                            <td class="num"><span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span></td>
+                            <td class="num">${actualCell}</td>
                             <td class="num pdp-pct" style="color:${pctColor}; font-weight:700">${(per[0] != null || per[1] != null) ? U.fmtPct(pct) : '–'}</td>
                             <td class="pdp-cmt">${SalePdPlan.render.comment(row, canEditRow)}</td>
                         </tr>`;
@@ -2401,9 +2556,24 @@
                                    style="color:${tint}" data-item-id="${row.parentItemId}" data-r="${row.r}" data-field="${field}" data-key="${SalePdPlan.util.esc(pv.key)}">`;
                 },
 
+                // Same control as input() but bound to state.actuals (field "a"). Kept separate so
+                // an Actual edit can never be mistaken for a Plan edit in the save payload.
+                actualInput(row, tint) {
+                    const av = SalePdPlan.util.actualVal(row);
+                    return `<input class="pdp-in" type="text" inputmode="decimal" autocomplete="off" value="${SalePdPlan.util.esc(av.display)}"
+                                   style="color:${tint}" data-r="${row.r}" data-field="a" data-key="${SalePdPlan.util.esc(av.key)}">`;
+                },
+
                 bindInputs() {
                     document.querySelectorAll('#pdpSections .pdp-in').forEach(inp => {
                         inp.addEventListener('input', () => SalePdPlan.actions.onEdit(inp));
+                    });
+                    // An Actual entry feeds derived cells across every section, so rather than
+                    // patching each one live (as the Plan side does) the whole worksheet is
+                    // re-derived once the field is committed — on blur/Enter, never mid-typing.
+                    document.querySelectorAll('#pdpSections .pdp-in[data-field="a"]').forEach(inp => {
+                        inp.addEventListener('change', () => SalePdPlan.actions.onActualCommitted());
+                        inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
                     });
                     // Comment: commit on blur / Enter, mirroring OTDashboard's autosave.
                     document.querySelectorAll('#pdpSections .cmt-in').forEach(inp => {
@@ -2420,19 +2590,22 @@
                     text.textContent = isOpen ? 'Collapse All' : 'Expand All';
                 },
 
-                // Edit Plan / Edit Revise triggers are mutually exclusive — entering one hides
-                // both triggers and shows only that mode's Save/Cancel pair.
+                // Edit Plan / Edit Revise / Edit Actual triggers are mutually exclusive — entering
+                // one hides the others and shows only that mode's Save/Cancel pair.
                 editButtons() {
                     const s = SalePdPlan.state;
                     // "vs Last Month" is a read-only comparison report — nothing on it is
-                    // editable, so the Edit Plan/Revise triggers hide entirely on that tab.
-                    const showTriggers = !s.isEditPlan && !s.isEditRevise && s.tab !== 'cmp';
+                    // editable, so the Edit Plan/Revise/Actual triggers hide entirely on that tab.
+                    const showTriggers = !s.isEditPlan && !s.isEditRevise && !s.isEditActual && s.tab !== 'cmp';
                     const canEditAnySection = (s.data?.sections || []).some(sec => sec.canEdit !== false);
                     const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
                     // "Before Revised" only renders on Month Total, so its Edit Plan trigger is
                     // scoped to that tab too — Week 1-4 has no such column to edit.
                     set('pdpEditPlan',      showTriggers && canEditAnySection && s.tab === 'm');
                     set('pdpEditRevise',    showTriggers && canEditAnySection);
+                    set('pdpEditActual',    showTriggers && canEditAnySection);
+                    set('pdpSaveActualBtn', s.isEditActual);
+                    set('pdpCancelActual',  s.isEditActual);
                     set('pdpSavePlanBtn',   s.isEditPlan);
                     set('pdpCancelPlan',    s.isEditPlan);
                     // Only the top-bar Save/Cancel Revise pair for the *global* "Edit Revise"
@@ -2459,9 +2632,12 @@
                         SalePdPlan.state.edits = {};
                         SalePdPlan.state.isEditPlan   = false;
                         SalePdPlan.state.isEditRevise = false;
+                        SalePdPlan.state.isEditActual = false;
                         SalePdPlan.state.editReviseSectionId = null;
                         // Pending comment edits belong only to the current loaded period.
                         SalePdPlan.state.commentEdits = {};
+                        // Hand-keyed Actuals are UI-only, so a fresh period starts with a clean slate.
+                        SalePdPlan.state.actuals = {};
                         // default: all sections expanded (matches prototype)
                         SalePdPlan.state.open = {};
                         (data.sections || []).forEach(s => { SalePdPlan.state.open[s.id] = true; });
@@ -2487,6 +2663,7 @@
                         // in-progress edit mode so its Save/Cancel pair doesn't linger.
                         SalePdPlan.state.isEditPlan   = false;
                         SalePdPlan.state.isEditRevise = false;
+                        SalePdPlan.state.isEditActual = false;
                         SalePdPlan.state.editReviseSectionId = null;
                         SalePdPlan.state.edits = {};
                     } else if (key !== 'm' && SalePdPlan.state.isEditPlan) {
@@ -2530,6 +2707,16 @@
 
                     const byR = SalePdPlan.util.byR();
                     const row = byR[Number(inp.dataset.r)];
+
+                    // Actual entry writes to its own store and has no Plan baseline to diff
+                    // against — a blank clears it. Everything downstream refreshes on 'change'
+                    // (see bindInputs) rather than per keystroke, so typing keeps focus.
+                    if (inp.dataset.field === 'a') {
+                        if (inp.value === '') delete SalePdPlan.state.actuals[inp.dataset.key];
+                        else SalePdPlan.state.actuals[inp.dataset.key] = inp.value;
+                        return;
+                    }
+
                     // Skip cells the user touched but left at their original value (e.g. typed
                     // then backspaced back to the same number) — keeps state.edits, and so the
                     // save payload, limited to cells that actually changed, avoiding a no-op
@@ -3191,10 +3378,49 @@
                     }
                 },
 
+                // ── Edit Actual (field 'a' — only the rows Odoo can't supply) ─────
+                toggleEditActual() {
+                    const s = SalePdPlan.state;
+                    s.isEditActual = true;
+                    s.isEditPlan = false;
+                    s.isEditRevise = false;
+                    s.editReviseSectionId = null;
+                    // The manual rows are spread across Materials, Inventory, and Factory
+                    // expenses, so open everything rather than making the user hunt for them.
+                    (s.data?.sections || []).forEach(sec => { s.open[sec.id] = true; });
+                    SalePdPlan.render.toggleAllButton(true);
+                    SalePdPlan.render.editButtons();
+                    SalePdPlan.render.sections();
+                },
+
+                cancelEditActual() {
+                    SalePdPlan.state.isEditActual = false;
+                    SalePdPlan.state.actuals = {};
+                    SalePdPlan.render.editButtons();
+                    SalePdPlan.render.kpis();
+                    SalePdPlan.render.sections();
+                },
+
+                // "Done" only leaves edit mode — the entries stay in state.actuals. There is no
+                // Actual persistence yet, so nothing is posted; a reload still discards them.
+                doneEditActual() {
+                    SalePdPlan.state.isEditActual = false;
+                    SalePdPlan.render.editButtons();
+                    SalePdPlan.render.sections();
+                },
+
+                // A committed Actual can move any derived cell in any section, so re-render the
+                // whole worksheet (render.sections re-runs deriveAll) plus the KPI strip.
+                onActualCommitted() {
+                    SalePdPlan.render.kpis();
+                    SalePdPlan.render.sections();
+                },
+
                 // ── Edit Plan (Before Revised — field 'o') ────────────────────────
                 toggleEditPlan() {
                     SalePdPlan.state.isEditPlan   = true;
                     SalePdPlan.state.isEditRevise = false;
+                    SalePdPlan.state.isEditActual = false;
                     SalePdPlan.state.editReviseSectionId = null;
                     SalePdPlan.render.editButtons();
                     SalePdPlan.render.sections();
@@ -3219,6 +3445,7 @@
 
                     SalePdPlan.state.isEditRevise = true;
                     SalePdPlan.state.isEditPlan   = false;
+                    SalePdPlan.state.isEditActual = false;
                     SalePdPlan.state.editReviseSectionId = sectionId;
 
                     if (sectionId == null) {
@@ -3300,14 +3527,14 @@
                 },
 
                 setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpSetWeeks','pdpSyncActual','pdpToggleAll','pdpKpis',
-                        'pdpEditPlan','pdpEditRevise'];
+                        'pdpEditPlan','pdpEditRevise','pdpEditActual'];
                     hideWhileEditing.forEach(id => {const element = document.getElementById(id); if (element) {element.style.display = editing ? 'none' : '';}});
-                    // Save/Cancel Plan/Revise must stay driven by isEditPlan/isEditRevise, not
-                    // force-shown here — editButtons() is the single source of truth for them
+                    // Save/Cancel pairs must stay driven by isEditPlan/isEditRevise/isEditActual,
+                    // not force-shown here — editButtons() is the single source of truth for them
                     // (leaving category-edit mode must never resurrect an unrelated edit mode's
                     // Save/Cancel pair).
                     if (editing) {
-                        ['pdpSavePlanBtn','pdpCancelPlan','pdpSaveReviseBtn','pdpCancelRevise'].forEach(id => {
+                        ['pdpSavePlanBtn','pdpCancelPlan','pdpSaveReviseBtn','pdpCancelRevise','pdpSaveActualBtn','pdpCancelActual'].forEach(id => {
                             const el = document.getElementById(id); if (el) el.style.display = 'none';
                         });
                     } else {
@@ -3839,6 +4066,9 @@
                 document.getElementById('pdpSavePlanBtn').addEventListener('click', () => SalePdPlan.actions.saveEditPlan());
                 document.getElementById('pdpCancelPlan').addEventListener('click', () => SalePdPlan.actions.cancelEditPlan());
                 document.getElementById('pdpEditRevise').addEventListener('click', () => SalePdPlan.actions.toggleEditRevise());
+                document.getElementById('pdpEditActual').addEventListener('click', () => SalePdPlan.actions.toggleEditActual());
+                document.getElementById('pdpSaveActualBtn').addEventListener('click', () => SalePdPlan.actions.doneEditActual());
+                document.getElementById('pdpCancelActual').addEventListener('click', () => SalePdPlan.actions.cancelEditActual());
                 document.getElementById('pdpSaveReviseBtn').addEventListener('click', () => SalePdPlan.actions.saveEditRevise());
                 document.getElementById('pdpCancelRevise').addEventListener('click', () => SalePdPlan.actions.cancelEditRevise());
                 document.getElementById('pdpSyncActual')?.addEventListener('click', () => SalePdPlan.actions.syncActual());

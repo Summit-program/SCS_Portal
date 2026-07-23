@@ -109,9 +109,6 @@ namespace SCS_Portal.Services.BudgetControl
                         weekVersion = weekVersions.FirstOrDefault(v => v.ot_week_id == selectedWeek.ot_week_id);
                 }
 
-                // Computed week weeks for monthly avg
-                int weekCount = deptWeeks.Count(w => (w.ot_week_actual_man ?? 0) > 0);
-
                 // Previous month figures
                 decimal prevHours  = prevM?.ot_month_plan_hours  ?? 0m;
                 decimal prevAmount = prevM?.ot_month_plan_amount  ?? 0m;
@@ -167,7 +164,8 @@ namespace SCS_Portal.Services.BudgetControl
                     WeekRemark    = weekRemark,
 
                     IsFrozen      = m.ot_month_isfrozen == true,
-                    AvgMan        = weekCount > 0 ? Math.Round((decimal)actMan / weekCount, 1) : 0,
+                    // Stored, never computed — see TrnOTMonthModel.ot_month_avg_man.
+                    AvgMan        = m.ot_month_avg_man ?? 0,
 
                     WeekConfigs   = weekConfigs
                 };

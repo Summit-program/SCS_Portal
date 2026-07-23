@@ -296,6 +296,7 @@
         min-width: var(--account-col-width);
         max-width: var(--account-col-width);
         background: #fff;
+        text-align: center;
     }
 
     .sticky-exp-desc {
@@ -750,30 +751,6 @@
     </div>
 </div>
 
-<div class="modal fade" id="confirmActionModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header">
-                <h5 class="modal-title" id="confirmActionTitle">Confirm Action</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
-            <div class="modal-body">
-                <p class="mb-0" id="confirmActionMessage"></p>
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
-                    Cancel
-                </button>
-                <button type="button" class="btn btn-primary" id="confirmActionBtn">
-                    Confirm
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
 @Html.AntiForgeryToken()
 
 @section Scripts {
@@ -985,8 +962,8 @@
                     const u = BudgetExpenses.util;
 
                     return `<tr>
-                        <td class="sticky-exp-account">Total</td>
-                        <td class="sticky-exp-desc"></td>
+                        <td class="sticky-exp-account"></td>
+                        <td class="sticky-exp-desc">Total</td>
                         <td class="text-end fw-bold">${u.numRaw(t.totalBudget)}</td>
                         <td class="text-end fw-bold val-budgetrev">${u.numRaw(t.totalBudgetRev)}</td>
                         <td class="text-end">${u.diffNum(t.totalBgtVsRev)}</td>
@@ -1181,7 +1158,30 @@
                     );
                 },
 
-                cancelRevise() {
+                async cancelRevise() {
+                    const inputs = document.querySelectorAll('.input-revise, .input-budget-plan');
+                    const hasChanges = Array.from(inputs).some(
+                        i => i.value !== i.dataset.original
+                    );
+
+                    if (hasChanges) {
+                        const conf = await Swal.fire({
+                            icon: 'warning',
+                            title: 'Cancel editing?',
+                            text: 'Unsaved changes will be discarded.',
+                            showCancelButton: true,
+                            confirmButtonColor: '#dc3545',
+                            confirmButtonText: 'Discard',
+                            cancelButtonText: 'Keep editing'
+                        });
+
+                        if (!conf.isConfirmed) return;
+                    }
+
+                    BudgetExpenses.report._exitReviseUi();
+                },
+
+                _exitReviseUi() {
                     BudgetExpenses.state.isRevising = false;
 
                     const canEditRevision = BudgetExpenses.permission.canRevise() &&
@@ -1310,7 +1310,8 @@
                     }
 
                     if (revisionItems.length === 0 && Object.keys(budgetPlans).length === 0) {
-                        BudgetExpenses.report.cancelRevise();
+                        BudgetExpenses.report._exitReviseUi();
+                        Swal.fire({ icon: 'info', title: 'No changes', text: 'No changes to save', timer: 1500, showConfirmButton: false });
                         return;
                     }
 
@@ -1351,12 +1352,13 @@
                             }
 
                             await BudgetExpenses.report.load();
+                            Swal.fire({ icon: 'success', title: 'Saved!', text: 'Revisions saved successfully', timer: 1500, showConfirmButton: false });
                         } else {
-                            alert(res.message || '...');
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message || '...' });
                         }
                     } catch (err) {
                         console.error('save-revisions error:', err);
-                        alert('Connection error');
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error' });
                     } finally {
                         btn.innerHTML = orig;
                         btn.disabled = false;
@@ -1367,14 +1369,16 @@
                     if (!IS_ACCOUNTING) return;
                     if (BudgetExpenses.state.month === 0) return;
 
-                    const confirmed = await BudgetExpenses.modal.confirm(
-                        'Sync Actual',
-                        `Import actual expense from Odoo for month ${BudgetExpenses.state.month} year ${BudgetExpenses.state.year}?`,
-                        'Sync Actual',
-                        'btn-primary'
-                    );
+                    const conf = await Swal.fire({
+                        icon: 'question',
+                        title: 'Sync Actual',
+                        text: `Import actual expense from Odoo for month ${BudgetExpenses.state.month} year ${BudgetExpenses.state.year}?`,
+                        showCancelButton: true,
+                        confirmButtonText: 'Sync Actual',
+                        cancelButtonText: 'Cancel'
+                    });
 
-                    if (!confirmed) return;
+                    if (!conf.isConfirmed) return;
 
                     const btn = document.getElementById('btnSyncActual');
                     const orig = btn.innerHTML;
@@ -1417,14 +1421,17 @@
                                     hour: '2-digit',
                                     minute: '2-digit'
                                 })}`;
+                            Swal.fire({ icon: 'success', title: 'Saved!', text: 'Actuals synced successfully', timer: 1500, showConfirmButton: false });
                         }
                     } else {
                         console.error('Sync Actual error:', res.message ?? res.result);
                         document.getElementById('hdrSync').textContent = res.message ?? 'Sync failed';
+                        Swal.fire({ icon: 'error', title: 'Error', text: res.message ?? 'Sync failed' });
                     }
                     } catch (err) {
                         console.error('Sync Actual connection error:', err);
                         document.getElementById('hdrSync').textContent = 'Sync failed';
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error' });
                     } finally {
                         btn.innerHTML = orig;
                         btn.disabled = false;
@@ -1439,9 +1446,17 @@
                     if (BudgetExpenses.state.month === 0) {
                         return;
                     }
-                    const confirmed = await BudgetExpenses.modal.confirm('Freeze Month', `ต้องการ Freeze Budget ของเดือน ${BudgetExpenses.state.month} ปี ${BudgetExpenses.state.year} ใช่หรือไม่?`, 'Freeze', 'btn-warning');
+                    const conf = await Swal.fire({
+                        icon: 'warning',
+                        title: 'Freeze Month',
+                        text: `Freeze budget for month ${BudgetExpenses.state.month} year ${BudgetExpenses.state.year}?`,
+                        showCancelButton: true,
+                        confirmButtonColor: '#b45309',
+                        confirmButtonText: 'Freeze',
+                        cancelButtonText: 'Cancel'
+                    });
 
-                    if (!confirmed) return;
+                    if (!conf.isConfirmed) return;
 
                     const btn = document.getElementById('btnFreeze');
                     const orig = btn.innerHTML;
@@ -1468,11 +1483,14 @@
                         if (res.success) {
                             success = true;
                             await BudgetExpenses.report.load();
+                            Swal.fire({ icon: 'success', title: 'Saved!', text: 'Month frozen successfully', timer: 1500, showConfirmButton: false });
                         } else {
                             console.error('Freeze error:', res.message);
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message || 'Freeze failed' });
                         }
                     } catch (err) {
                         console.error('Freeze connection error:', err);
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error' });
                     } finally {
                         if (!success) {
                             btn.innerHTML = orig;
@@ -1491,9 +1509,17 @@
                         return;
                     }
 
-                    const confirmed = await BudgetExpenses.modal.confirm('Unfreeze Month',`ต้องการ UnFreeze Budget ของเดือน ${BudgetExpenses.state.month} ปี ${BudgetExpenses.state.year} ใช่หรือไม่?`,'Unfreeze','btn-danger');
+                    const conf = await Swal.fire({
+                        icon: 'info',
+                        title: 'Unfreeze Month',
+                        text: `Unfreeze budget for month ${BudgetExpenses.state.month} year ${BudgetExpenses.state.year}?`,
+                        showCancelButton: true,
+                        confirmButtonColor: '#1A3FA0',
+                        confirmButtonText: 'Unfreeze',
+                        cancelButtonText: 'Cancel'
+                    });
 
-                    if (!confirmed) return;
+                    if (!conf.isConfirmed) return;
 
                     const btn = document.getElementById('btnFreeze');
                     const orig = btn.innerHTML;
@@ -1520,11 +1546,14 @@
                         if (res.success) {
                             success = true;
                             await BudgetExpenses.report.load();
+                            Swal.fire({ icon: 'success', title: 'Saved!', text: 'Month unfrozen successfully', timer: 1500, showConfirmButton: false });
                         } else {
                             console.error('Unfreeze error:', res.message);
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message || 'Unfreeze failed' });
                         }
                     } catch (err) {
                         console.error('Unfreeze connection error:', err);
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error' });
                     } finally {
                         if (!success) {
                             btn.innerHTML = orig;
@@ -1627,46 +1656,6 @@
                 }
             },
 
-                modal: {
-                    confirm(title, message, confirmText = 'Confirm', confirmClass = 'btn-primary') {
-                        return new Promise(resolve => {
-                            const modalEl = document.getElementById('confirmActionModal');
-                            const titleEl = document.getElementById('confirmActionTitle');
-                            const messageEl = document.getElementById('confirmActionMessage');
-                            const confirmBtn = document.getElementById('confirmActionBtn');
-
-                            titleEl.textContent = title;
-                            messageEl.textContent = message;
-                            confirmBtn.textContent = confirmText;
-
-                            confirmBtn.className = `btn ${confirmClass}`;
-
-                            const modal = new bootstrap.Modal(modalEl);
-
-                            const onConfirm = () => {
-                                cleanup();
-                                modal.hide();
-                                resolve(true);
-                            };
-
-                            const onHidden = () => {
-                                cleanup();
-                                resolve(false);
-                            };
-
-                            const cleanup = () => {
-                                confirmBtn.removeEventListener('click', onConfirm);
-                                modalEl.removeEventListener('hidden.bs.modal', onHidden);
-                            };
-
-                            confirmBtn.addEventListener('click', onConfirm);
-                            modalEl.addEventListener('hidden.bs.modal', onHidden, { once: true });
-
-                            modal.show();
-                        });
-                    }
-                },
-
                 comment: {
                     startEdit(cell, expenseId) {
                     if (cell.querySelector('.comment-textarea')) return;
@@ -1729,7 +1718,7 @@
                     }
 
                     if (BudgetExpenses.state.month === 0) {
-                        alert('Full Year view cannot save comments. Please select a month.');
+                        Swal.fire({ icon: 'warning', title: 'Error', text: 'Full Year view cannot save comments. Please select a month.' });
                         if (displayEl) {
                             displayEl.textContent = origVal || 'Click to add...';
                         }
@@ -1774,11 +1763,11 @@
                             }
                         } else {
                             if (displayEl) displayEl.textContent = origVal || 'Click to add…';
-                            alert('Failed to save comment: ' + json.message);
+                            Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to save comment: ' + json.message });
                         }
                     } catch {
                         if (displayEl) displayEl.textContent = origVal || 'Click to add…';
-                        alert('Connection error');
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error' });
                     } finally {
                         if (spinner) {
                             spinner.style.display = 'none';
@@ -1821,7 +1810,7 @@
 
                     const originalText = textarea.value.trim();
                     if (!originalText) {
-                        alert('Please enter a comment first.');
+                        Swal.fire({ icon: 'warning', title: 'Error', text: 'Please enter a comment first.' });
                         return;
                     }
 
@@ -1854,7 +1843,7 @@
 
                         if (!json.success || !json.summary) {
                             box.style.display = 'none';
-                            alert(json.message || 'Unable to summarize comment. Please try again.');
+                            Swal.fire({ icon: 'error', title: 'Error', text: json.message || 'Unable to summarize comment. Please try again.' });
                             return;
                         }
 
@@ -1867,7 +1856,7 @@
                     } catch (err) {
                         console.error('AI summary error:', err);
                         box.style.display = 'none';
-                        alert('Unable to summarize comment. Please try again.');
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Unable to summarize comment. Please try again.' });
                     } finally {
                         if (button) button.disabled = false;
                     }
@@ -2000,7 +1989,7 @@
                     }
 
                     if (BudgetExpenses.state.month === 0) {
-                        alert('Full Year view cannot save comments. Please select a month.');
+                        Swal.fire({ icon: 'warning', title: 'Error', text: 'Full Year view cannot save comments. Please select a month.' });
                         ta.value = origVal;
                         return;
                     }
@@ -2033,12 +2022,12 @@
                             await BudgetExpenses.report.load();
                         } else {
                             ta.value = origVal;
-                            alert('Failed to save actual comment: ' + json.message);
+                            Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to save actual comment: ' + json.message });
                         }
                     } catch (err) {
                         console.error('save actual comment error:', err);
                         ta.value = origVal;
-                        alert('Connection error');
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error' });
                     } finally {
                         if (spinner) {
                             spinner.style.display = 'none';
@@ -2161,11 +2150,11 @@
                         if (json.success) {
                             await BudgetExpenses.report.load();
                         } else {
-                            alert('Failed to update frozen Actual: ' + json.message);
+                            Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to update frozen Actual: ' + json.message });
                         }
                     } catch (err) {
                         console.error('save frozen actual error:', err);
-                        alert('Connection error');
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error' });
                     } finally {
                         input.disabled = false;
                         if (spinner) spinner.style.display = 'none';
