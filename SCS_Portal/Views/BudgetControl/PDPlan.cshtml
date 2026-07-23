@@ -555,6 +555,73 @@
         cursor: pointer;
     }
 
+    .pdp-category-edit-dept-label,
+    .pdp-item-edit-dept-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #596579;
+        font-size: .72rem;
+        font-weight: 600;
+    }
+
+    .pdp-category-edit-dept,
+    .pdp-dept-dropdown-button {
+        min-width: 145px;
+        padding: 3px 5px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        background: #fff;
+        color: #24324a;
+        font-size: .72rem;
+    }
+
+    .pdp-dept-dropdown {
+        position: relative;
+        display: inline-block;
+        font-weight: 400;
+    }
+
+    .pdp-dept-dropdown-button {
+        min-width: 125px;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .pdp-dept-dropdown-menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        right: 0;
+        z-index: 30;
+        display: none;
+        min-width: 155px;
+        padding: 7px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #fff;
+        box-shadow: 0 8px 18px rgba(36, 50, 74, .16);
+    }
+
+    .pdp-dept-dropdown.is-open .pdp-dept-dropdown-menu {
+        display: grid;
+        gap: 5px;
+    }
+
+    .pdp-dept-dropdown-menu label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 4px;
+        color: #24324a;
+        font-size: .72rem;
+        font-weight: 500;
+        cursor: pointer;
+    }
+
+    .pdp-dept-checkbox {
+        accent-color: #2563eb;
+    }
+
     .pdp-category-active {
         width: 16px;
         height: 16px;
@@ -706,6 +773,10 @@
                     <i class="bi bi-gear me-1"></i>Set Weeks
                 </button>
 
+                <button type="button" class="btn-set-weeks" id="pdpSyncActual">
+                    <i class="bi bi-cloud-arrow-down me-1"></i>Sync Odoo Actual
+                </button>
+
                 <button type="button" class="btn-set-weeks" id="pdpEditCategories">
                     <i class="bi bi-pencil-square me-1"></i>Edit Categories
                 </button>
@@ -766,11 +837,10 @@
         const SalePdPlan = {
             accent: '#2563eb',
             state: {
-                data: null, tab: 'm', open: {}, edits: {}, isEditPlan: false, isEditRevise: false, editReviseSectionId: null, categoryEditMode: false, categoryManagement: [], categorySettingsDirty: false,
-                // Comment is UI-only for now — PD Plan has no persistence yet, so the text lives
-                // here keyed "<r>:<tab>", which keeps Month Total and each week independent.
-                // It is cleared on reload / period change along with the rest of the state.
-                comments: {},
+                data: null, tab: 'm', open: {}, edits: {}, isEditPlan: false, isEditRevise: false, editReviseSectionId: null, categoryEditMode: false, categoryManagement: [], deptOptions: [], categorySettingsDirty: false,
+                // Pending comment edits keyed "<budgetItemId>:<r>:<tab>". Existing comments are
+                // supplied by the API through row.values.remarks and remain visible after reload.
+                commentEdits: {},
                 token: document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? ''
             },
 
@@ -827,7 +897,7 @@
                 // resolved plan value (respecting an in-progress edit) for row/field/tab
                 planVal(row, field) {
                     const base = field === 'o' ? row.values.planOrg : SalePdPlan.util.period(row)[0];
-                    const key  = row.r + ':' + field + ':' + SalePdPlan.state.tab;
+                    const key  = row.parentItemId + ':' + row.r + ':' + field + ':' + SalePdPlan.state.tab;
                     const e    = SalePdPlan.state.edits[key];
                     return { key, display: (e != null ? e : SalePdPlan.util.fmtInt(base)), num: (e != null ? SalePdPlan.util.parseNum(e) : base) };
                 },
@@ -1856,7 +1926,7 @@
                     el.innerHTML = secs.map((sec, index) => {
                         const isOpen = SalePdPlan.state.open[sec.id];
                         const num = index + 1;
-                        const canEditRevise = !SalePdPlan.state.isEditPlan && !SalePdPlan.state.isEditRevise && SalePdPlan.state.tab !== 'cmp';
+                        const canEditRevise = sec.canEdit !== false && !SalePdPlan.state.isEditPlan && !SalePdPlan.state.isEditRevise && SalePdPlan.state.tab !== 'cmp';
                         // The scoped per-section Edit Revise (this button) swaps for its own
                         // Save/Cancel pair right here, instead of relying on the shared toolbar
                         // pair at the top of the page — only for the one section being edited.
@@ -1887,9 +1957,36 @@
                     SalePdPlan.render.bindInputs();
                 },
 
-                categoryEditor() {
-                    const host = document.getElementById('pdpSections');
-                    const categories = SalePdPlan.state.categoryManagement || [];
+            categoryEditor() {
+                const host = document.getElementById('pdpSections');
+                const categories = SalePdPlan.state.categoryManagement || [];
+                const deptOptions = SalePdPlan.state.deptOptions || [];
+                const deptOptionHtml = (selectedCodes, includeBlank) => {
+                    const selected = new Set((Array.isArray(selectedCodes) ? selectedCodes : [selectedCodes])
+                        .filter(Boolean).map(code => String(code).toUpperCase()));
+                    const blank = includeBlank ? '<option value="">No default department</option>' : '';
+                    return blank + deptOptions.map(option => {
+                        const code = String(option.deptCode || '').toUpperCase();
+                        const label = code;
+                        return `<option value="${SalePdPlan.util.esc(code)}" ${selected.has(code) ? 'selected' : ''}>${SalePdPlan.util.esc(label)}</option>`;
+                    }).join('');
+                };
+                const deptDropdownHtml = selectedCodes => {
+                    const selected = new Set((selectedCodes || [])
+                        .filter(Boolean).map(code => String(code).toUpperCase()));
+                    const selectedLabel = selected.size > 0 ? [...selected].join(', ') : 'Use category default';
+                    const checkboxes = deptOptions.map(option => {
+                        const code = String(option.deptCode || '').toUpperCase();
+                        const label = code;
+                        return `<label><input type="checkbox" class="pdp-dept-checkbox" value="${SalePdPlan.util.esc(code)}" ${selected.has(code) ? 'checked' : ''}>${SalePdPlan.util.esc(label)}</label>`;
+                    }).join('');
+                    return `<div class="pdp-dept-dropdown">
+                        <button type="button" class="pdp-dept-dropdown-button" aria-expanded="false">
+                            <span data-pdp-dept-label>${SalePdPlan.util.esc(selectedLabel)}</span> ▼
+                        </button>
+                        <div class="pdp-dept-dropdown-menu">${checkboxes}</div>
+                    </div>`;
+                };
 
                     if (!categories.length) {
                         host.innerHTML =
@@ -1924,6 +2021,13 @@
                                         <div class="pdp-category-name">
                                             ${SalePdPlan.util.esc(category.categoryName)}
                                         </div>
+
+                                        <label class="pdp-category-edit-dept-label">
+                                            Default editor
+                                            <select class="pdp-category-edit-dept">
+                                                ${deptOptionHtml(category.editDeptCode, true)}
+                                            </select>
+                                        </label>
 
                                         ${category.isActive ? `<button type="button" class="pdp-category-add-item" data-category-id="${Number(category.categoryId)}"> <i class="bi bi-plus-circle me-1"></i>Add Item</button>` : ''}
 
@@ -1966,6 +2070,11 @@
                                                         <input type="checkbox" class="pdp-item-active" ${item.isActive ? 'checked' : ''}>
                                                         <span class="pdp-item-status-text"> ${item.isActive ? 'Active' : 'Inactive'} </span>
                                                     </label>
+
+                                                    <label class="pdp-item-edit-dept-label">
+                                                        Editors
+                                                        ${deptDropdownHtml(item.editDeptCodes)}
+                                                    </label>
                                                 </div>`;
                                                 }).join('');
                                             })()
@@ -2003,6 +2112,43 @@
                                 SalePdPlan.state.categorySettingsDirty = true;
                             });
                         });
+
+                    host.querySelectorAll('.pdp-category-edit-dept')
+                        .forEach(input => input.addEventListener('change', () => {
+                            SalePdPlan.state.categorySettingsDirty = true;
+                        }));
+
+                    if (host.dataset.pdpDeptDropdownBound !== 'true') {
+                        host.addEventListener('click', event => {
+                            const button = event.target.closest('.pdp-dept-dropdown-button');
+                            if (button) {
+                                event.preventDefault();
+                                const dropdown = button.closest('.pdp-dept-dropdown');
+                                host.querySelectorAll('.pdp-dept-dropdown.is-open').forEach(open => {
+                                    if (open !== dropdown) open.classList.remove('is-open');
+                                });
+                                const isOpen = dropdown.classList.toggle('is-open');
+                                button.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                                return;
+                            }
+
+                            if (!event.target.closest('.pdp-dept-dropdown')) {
+                                host.querySelectorAll('.pdp-dept-dropdown.is-open').forEach(open => open.classList.remove('is-open'));
+                            }
+                        });
+
+                        host.addEventListener('change', event => {
+                            if (!event.target.matches('.pdp-dept-checkbox')) return;
+                            const dropdown = event.target.closest('.pdp-dept-dropdown');
+                            const selected = [...dropdown.querySelectorAll('.pdp-dept-checkbox:checked')].map(input => input.value);
+                            dropdown.querySelector('[data-pdp-dept-label]').textContent = selected.length > 0
+                                ? selected.join(', ')
+                                : 'Use category default';
+                            SalePdPlan.state.categorySettingsDirty = true;
+                        });
+
+                        host.dataset.pdpDeptDropdownBound = 'true';
+                    }
 
                     host.querySelectorAll('.pdp-item-name-edit')
                         .forEach(button => {
@@ -2094,7 +2240,7 @@
                     const rows = sec.rows.map(r => {
                         if (r.kind === 'sub') return SalePdPlan.render.subRow(r, colCount);
                         if (r.kind === 'spacer') return SalePdPlan.render.spacerRow(r, colCount);
-                        return isCompare ? SalePdPlan.render.compareRow(r) : SalePdPlan.render.dataRow(r, showBeforeRevised, sec.id);
+                        return isCompare ? SalePdPlan.render.compareRow(r) : SalePdPlan.render.dataRow(r, showBeforeRevised, sec.id, sec.canEdit !== false);
                     }).join('');
                     const head = isCompare ? SalePdPlan.render.theadCompare() : (showBeforeRevised ? SalePdPlan.render.thead() : SalePdPlan.render.theadWeek());
                     return `<table class="pdp-table">${SalePdPlan.render.colgroup(isCompare || showBeforeRevised)}${head}<tbody>${rows}</tbody></table>`;
@@ -2154,7 +2300,7 @@
                             <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
                             ${triad(row.values.lastM || [null, null, null])}
                             ${triad(row.values.m || [null, null, null])}
-                            <td class="pdp-cmt">${SalePdPlan.render.comment(row)}</td>
+                            <td class="pdp-cmt">${SalePdPlan.render.comment(row, false)}</td>
                         </tr>`;
                 },
 
@@ -2169,10 +2315,11 @@
                 // showBeforeRevised is false on Week 1-4 — that group's baseline (PlanOrg/Diff/
                 // DiffPct) is month-level and identical across weeks, so it's only rendered once,
                 // on Month Total (see render.table).
-                dataRow(row, showBeforeRevised, sectionId) {
+                dataRow(row, showBeforeRevised, sectionId, canEditSection = true) {
                     const U = SalePdPlan.util;
                     const tint = U.rowTint(row);
                     const editable = U.editable(row);
+                    const canEditRow = canEditSection && row.canEdit !== false;
                     const per = U.period(row);
                     // Month Total's Plan is always computed (SUM of the four weeks), never
                     // entered directly — so it renders read-only regardless of row.kind/unit.
@@ -2180,9 +2327,9 @@
                     // Cells only turn into inputs while their matching edit mode is active
                     // ("Edit Plan" → Before Revised, "Edit Revise" → current-period Plan) —
                     // otherwise every row (including ones with no plan saved yet) stays read-only.
-                    const orgEditing  = showBeforeRevised && SalePdPlan.state.isEditPlan && editable;
+                    const orgEditing  = canEditRow && showBeforeRevised && SalePdPlan.state.isEditPlan && editable;
                     const reviseScopeMatches = SalePdPlan.state.editReviseSectionId == null || SalePdPlan.state.editReviseSectionId === sectionId;
-                    const planEditing = SalePdPlan.state.isEditRevise && reviseScopeMatches && planEditable;
+                    const planEditing = canEditRow && SalePdPlan.state.isEditRevise && reviseScopeMatches && planEditable;
                     const muted = !row.label;
                     const labelTxt = row.label; // muted sub-rows (Baht, Price/Pcs) show blank Description; unit stays in Unit column
                     const pad = 10 + (row.indent + (muted ? 1 : 0)) * 24;
@@ -2227,15 +2374,23 @@
                             <td class="num brd" data-field="p" style="color:${tint}">${planCell}</td>
                             <td class="num"><span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span></td>
                             <td class="num pdp-pct" style="color:${pctColor}; font-weight:700">${(per[0] != null || per[1] != null) ? U.fmtPct(pct) : '–'}</td>
-                            <td class="pdp-cmt">${SalePdPlan.render.comment(row)}</td>
+                            <td class="pdp-cmt">${SalePdPlan.render.comment(row, canEditRow)}</td>
                         </tr>`;
                 },
 
                 // Open to every viewer (no role gate) and scoped to the active tab, so a note left
                 // on Week 1 doesn't bleed into Week 2 or the Month Total.
-                comment(row) {
-                    const key = row.r + ':' + SalePdPlan.state.tab;
-                    const val = SalePdPlan.state.comments[key] ?? '';
+                comment(row, canEditSection = true) {
+                    const displayTab = SalePdPlan.state.tab === 'cmp' ? 'm' : SalePdPlan.state.tab;
+                    const persistedRemark = row.values.remarks?.[displayTab] ?? '';
+                    if (!canEditSection || SalePdPlan.state.tab === 'cmp' || row.parentItemId == null) {
+                        return `<span class="pdp-cmt-text">${SalePdPlan.util.esc(persistedRemark)}</span>`;
+                    }
+                    const key = row.parentItemId + ':' + row.r + ':' + SalePdPlan.state.tab;
+                    const hasEdit = Object.prototype.hasOwnProperty.call(SalePdPlan.state.commentEdits, key);
+                    const val = hasEdit
+                        ? SalePdPlan.state.commentEdits[key]
+                        : (row.values.remarks?.[SalePdPlan.state.tab] ?? '');
                     return `<input type="text" class="cmt-in" data-key="${SalePdPlan.util.esc(key)}"
                                    value="${SalePdPlan.util.esc(val)}" placeholder="Add comment…" maxlength="255">`;
                 },
@@ -2243,15 +2398,14 @@
                 input(row, field, tint) {
                     const pv = SalePdPlan.util.planVal(row, field);
                     return `<input class="pdp-in" type="text" inputmode="decimal" autocomplete="off" value="${SalePdPlan.util.esc(pv.display)}"
-                                   style="color:${tint}" data-r="${row.r}" data-field="${field}" data-key="${SalePdPlan.util.esc(pv.key)}">`;
+                                   style="color:${tint}" data-item-id="${row.parentItemId}" data-r="${row.r}" data-field="${field}" data-key="${SalePdPlan.util.esc(pv.key)}">`;
                 },
 
                 bindInputs() {
                     document.querySelectorAll('#pdpSections .pdp-in').forEach(inp => {
                         inp.addEventListener('input', () => SalePdPlan.actions.onEdit(inp));
                     });
-                    // Comment: commit on blur / Enter, mirroring OTDashboard's autosave — except
-                    // there is no endpoint to hit yet, so it only lands in state.comments.
+                    // Comment: commit on blur / Enter, mirroring OTDashboard's autosave.
                     document.querySelectorAll('#pdpSections .cmt-in').forEach(inp => {
                         inp.addEventListener('focusout', () => SalePdPlan.actions.onComment(inp));
                         inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
@@ -2273,11 +2427,12 @@
                     // "vs Last Month" is a read-only comparison report — nothing on it is
                     // editable, so the Edit Plan/Revise triggers hide entirely on that tab.
                     const showTriggers = !s.isEditPlan && !s.isEditRevise && s.tab !== 'cmp';
+                    const canEditAnySection = (s.data?.sections || []).some(sec => sec.canEdit !== false);
                     const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
                     // "Before Revised" only renders on Month Total, so its Edit Plan trigger is
                     // scoped to that tab too — Week 1-4 has no such column to edit.
-                    set('pdpEditPlan',      showTriggers && s.tab === 'm');
-                    set('pdpEditRevise',    showTriggers);
+                    set('pdpEditPlan',      showTriggers && canEditAnySection && s.tab === 'm');
+                    set('pdpEditRevise',    showTriggers && canEditAnySection);
                     set('pdpSavePlanBtn',   s.isEditPlan);
                     set('pdpCancelPlan',    s.isEditPlan);
                     // Only the top-bar Save/Cancel Revise pair for the *global* "Edit Revise"
@@ -2305,8 +2460,8 @@
                         SalePdPlan.state.isEditPlan   = false;
                         SalePdPlan.state.isEditRevise = false;
                         SalePdPlan.state.editReviseSectionId = null;
-                        // Comments are UI-only, so a fresh period starts with a clean slate.
-                        SalePdPlan.state.comments = {};
+                        // Pending comment edits belong only to the current loaded period.
+                        SalePdPlan.state.commentEdits = {};
                         // default: all sections expanded (matches prototype)
                         SalePdPlan.state.open = {};
                         (data.sections || []).forEach(s => { SalePdPlan.state.open[s.id] = true; });
@@ -2862,8 +3017,9 @@
 
                 onComment(inp) {
                     const val = inp.value.trim();
-                    if (val) SalePdPlan.state.comments[inp.dataset.key] = val;
-                    else     delete SalePdPlan.state.comments[inp.dataset.key];
+                    // Keep an empty value as an explicit edit so an existing database comment
+                    // can be cleared and persisted as NULL.
+                    SalePdPlan.state.commentEdits[inp.dataset.key] = val;
                 },
 
                 // ── Week Date Config (Accounting-owned, month-level) ─────────────
@@ -2962,6 +3118,50 @@
                     return null;
                 },
 
+                async syncActual() {
+                    if (!IS_ACCOUNTING) return;
+
+                    const confirm = await Swal.fire({
+                        icon: 'question',
+                        title: 'Sync Odoo Actual?',
+                        text: 'This pulls Sale Forecast Actual by the four configured week ranges and saves it to PDPlan.',
+                        showCancelButton: true,
+                        confirmButtonText: 'Sync',
+                        confirmButtonColor: '#1A3FA0'
+                    });
+                    if (!confirm.isConfirmed) return;
+
+                    const button = document.getElementById('pdpSyncActual');
+                    if (button) button.disabled = true;
+                    try {
+                        const resp = await fetch('/api/budget/import-pdplan-actual', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': SalePdPlan.state.token
+                            },
+                            body: JSON.stringify({
+                                Year: SalePdPlan.util.year(),
+                                Month: SalePdPlan.util.month()
+                            })
+                        });
+                        const result = await resp.json();
+                        const message = result.result?.message || result.message || 'Unable to sync Actual.';
+                        if (!resp.ok || !result.success) {
+                            Swal.fire({ icon: 'error', title: 'Sync failed', text: message });
+                            return;
+                        }
+
+                        Swal.fire({ icon: 'success', title: 'Actual synced', text: message, timer: 1800, showConfirmButton: false });
+                        await SalePdPlan.actions.load();
+                    } catch (error) {
+                        console.error(error);
+                        Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to sync Odoo Actual.' });
+                    } finally {
+                        if (button) button.disabled = false;
+                    }
+                },
+
                 async saveWeekConfig(rows) {
                     try {
                         const resp = await fetch('/BudgetControl/SaveBudgetWeekConfig', {
@@ -3054,11 +3254,17 @@
                 async commitEdits(selector, successText, onDone) {
                     const edits = SalePdPlan.state.edits;
                     const keys = Object.keys(edits);
-                    if (!keys.length) { Swal.fire({ icon: 'info', title: 'No changes', text: 'ยังไม่มีการแก้ไข' }); return; }
-                    // Collect edits into a save payload (row r / field / tab / value).
+                    const commentEdits = SalePdPlan.state.commentEdits;
+                    const commentKeys = Object.keys(commentEdits);
+                    if (!keys.length && !commentKeys.length) { Swal.fire({ icon: 'info', title: 'No changes', text: 'ยังไม่มีการแก้ไข' }); return; }
+                    // Collect edits into a save payload (item / row r / field / tab / value).
                     const items = keys.map(k => {
-                        const [r, field, tab] = k.split(':');
-                        return { R: Number(r), Field: field, Tab: tab, Value: SalePdPlan.util.parseNum(edits[k]) };
+                        const [itemId, r, field, tab] = k.split(':');
+                        return { BudgetItemId: Number(itemId), R: Number(r), Field: field, Tab: tab, Value: SalePdPlan.util.parseNum(edits[k]) };
+                    });
+                    const comments = commentKeys.map(k => {
+                        const [itemId, r, tab] = k.split(':');
+                        return { BudgetItemId: Number(itemId), R: Number(r), Tab: tab, Remark: commentEdits[k] || null };
                     });
 
                     const btns = document.querySelectorAll(selector);
@@ -3073,7 +3279,8 @@
                             body: JSON.stringify({
                                 Year: SalePdPlan.util.year(),
                                 Month: SalePdPlan.util.month(),
-                                Items: items
+                                Items: items,
+                                Comments: comments
                             })
                         });
                         const res = await resp.json();
@@ -3092,7 +3299,7 @@
                     }
                 },
 
-                setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpSetWeeks','pdpToggleAll','pdpKpis',
+                setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpSetWeeks','pdpSyncActual','pdpToggleAll','pdpKpis',
                         'pdpEditPlan','pdpEditRevise'];
                     hideWhileEditing.forEach(id => {const element = document.getElementById(id); if (element) {element.style.display = editing ? 'none' : '';}});
                     // Save/Cancel Plan/Revise must stay driven by isEditPlan/isEditRevise, not
@@ -3204,6 +3411,7 @@
                     return;}
 
                 SalePdPlan.state.categoryManagement = result.categories || [];
+                SalePdPlan.state.deptOptions = result.deptOptions || [];
                 SalePdPlan.state.categorySettingsDirty = false;
                 SalePdPlan.state.categoryEditMode = true;
                 SalePdPlan.actions.setCategoryEditUi(true);
@@ -3462,11 +3670,27 @@
             async createCategory() {
                 if (!IS_ACCOUNTING) {return;}
                 if (!SalePdPlan.actions.categorySettingsCanRefresh()) {return;}
-                const prompt = await Swal.fire({title: 'Add Category', input: 'text', inputLabel: 'Category name', inputPlaceholder: 'Enter category name', showCancelButton: true, confirmButtonText: 'Create', confirmButtonColor: '#1A3FA0', inputValidator: value => value?.trim() ? undefined : 'Category name is required.'});
+                const deptOptions = SalePdPlan.state.deptOptions || [];
+                const deptHtml = ['<option value="">No default department</option>']
+                    .concat(deptOptions.map(option => `<option value="${SalePdPlan.util.esc(option.deptCode)}">${SalePdPlan.util.esc(option.deptCode)}</option>`))
+                    .join('');
+                const prompt = await Swal.fire({
+                    title: 'Add Category',
+                    html: `<input id="pdp-new-category-name" class="swal2-input" placeholder="Category name"><select id="pdp-new-category-dept" class="swal2-select">${deptHtml}</select>`,
+                    focusConfirm: false,
+                    showCancelButton: true,
+                    confirmButtonText: 'Create',
+                    confirmButtonColor: '#1A3FA0',
+                    preConfirm: () => {
+                        const name = document.getElementById('pdp-new-category-name')?.value?.trim() || '';
+                        if (!name) { Swal.showValidationMessage('Category name is required.'); return; }
+                        return { name, editDeptCode: document.getElementById('pdp-new-category-dept')?.value || null };
+                    }
+                });
                 if (!prompt.isConfirmed) {return;}
                 const button = document.getElementById('pdpAddCategory');
                 if (button) {button.disabled = true;}
-                try {const response = await fetch('/BudgetControl/CreateBudgetCategory', {method: 'POST', headers: {'Content-Type': 'application/json', 'RequestVerificationToken':SalePdPlan.state.token}, body: JSON.stringify({Name: prompt.value.trim()})});
+                try {const response = await fetch('/BudgetControl/CreateBudgetCategory', {method: 'POST', headers: {'Content-Type': 'application/json', 'RequestVerificationToken':SalePdPlan.state.token}, body: JSON.stringify({Name: prompt.value.name, EditDeptCode: prompt.value.editDeptCode})});
                 const result = await response.json();
                 if (!response.ok || !result.success) {Swal.fire({icon: 'error',title: 'Unable to create category',text: result.message || 'Please try again.'});return;}
                 await SalePdPlan.actions.refreshCategoryEditor();
@@ -3480,11 +3704,26 @@
                 if (!IS_ACCOUNTING) {return;}
                 if (!Number.isInteger(categoryId)|| categoryId <= 0){return;}
                 if (!SalePdPlan.actions.categorySettingsCanRefresh()) {return;}
-                const prompt = await Swal.fire({title: 'Add Item', input: 'text', inputLabel: 'Item name', inputPlaceholder: 'Enter Item name', showCancelButton: true, confirmButtonText: 'Create', confirmButtonColor: '#1A3FA0', inputValidator: value => value?.trim() ? undefined : 'Item name is required.'});
+                const deptOptions = SalePdPlan.state.deptOptions || [];
+                const deptHtml = deptOptions.map(option => `<option value="${SalePdPlan.util.esc(option.deptCode)}">${SalePdPlan.util.esc(option.deptCode)}</option>`).join('');
+                const prompt = await Swal.fire({
+                    title: 'Add Item',
+                    html: `<input id="pdp-new-item-name" class="swal2-input" placeholder="Item name"><label class="d-block text-start mx-4 mt-2">Editors (leave empty to use category default)</label><select id="pdp-new-item-depts" class="swal2-select" multiple size="5">${deptHtml}</select>`,
+                    focusConfirm: false,
+                    showCancelButton: true,
+                    confirmButtonText: 'Create',
+                    confirmButtonColor: '#1A3FA0',
+                    preConfirm: () => {
+                        const name = document.getElementById('pdp-new-item-name')?.value?.trim() || '';
+                        if (!name) { Swal.showValidationMessage('Item name is required.'); return; }
+                        const select = document.getElementById('pdp-new-item-depts');
+                        return { name, editDeptCodes: [...(select?.selectedOptions || [])].map(option => option.value) };
+                    }
+                });
                 if (!prompt.isConfirmed) {return;}
                 const button = document.querySelector(`.pdp-category-add-item[data-category-id="${categoryId}"]`);
                 if (button) {button.disabled = true;}
-                try {const response = await fetch('/BudgetControl/CreateBudgetItem', {method: 'POST', headers: {'Content-Type': 'application/json', 'RequestVerificationToken':SalePdPlan.state.token}, body: JSON.stringify({CategoryId: categoryId, Name: prompt.value.trim()})});
+                try {const response = await fetch('/BudgetControl/CreateBudgetItem', {method: 'POST', headers: {'Content-Type': 'application/json', 'RequestVerificationToken':SalePdPlan.state.token}, body: JSON.stringify({CategoryId: categoryId, Name: prompt.value.name, EditDeptCodes: prompt.value.editDeptCodes})});
                 const result = await response.json();
                 if (!response.ok || !result.success) {Swal.fire({icon: 'error',title: 'Unable to create Item',text: result.message || 'Please try again.'});return;}
                 await SalePdPlan.actions.refreshCategoryEditor();
@@ -3543,7 +3782,12 @@
                     return {
                         CategoryId: Number(row.dataset.categoryId),
                         IsActive: row.querySelector('.pdp-category-active').checked,
-                        Items: itemRows.map(itemRow => ({ItemId: Number(itemRow.dataset.itemId),IsActive: itemRow.querySelector('.pdp-item-active').checked}))
+                        EditDeptCode: row.querySelector('.pdp-category-edit-dept')?.value || null,
+                        Items: itemRows.map(itemRow => ({
+                            ItemId: Number(itemRow.dataset.itemId),
+                            IsActive: itemRow.querySelector('.pdp-item-active').checked,
+                            EditDeptCodes: [...itemRow.querySelectorAll('.pdp-dept-checkbox:checked')].map(input => input.value)
+                        }))
                     };
                 });
 
@@ -3597,6 +3841,7 @@
                 document.getElementById('pdpEditRevise').addEventListener('click', () => SalePdPlan.actions.toggleEditRevise());
                 document.getElementById('pdpSaveReviseBtn').addEventListener('click', () => SalePdPlan.actions.saveEditRevise());
                 document.getElementById('pdpCancelRevise').addEventListener('click', () => SalePdPlan.actions.cancelEditRevise());
+                document.getElementById('pdpSyncActual')?.addEventListener('click', () => SalePdPlan.actions.syncActual());
                 document.getElementById('pdpSaveCategories')?.addEventListener('click',() => SalePdPlan.actions.saveCategorySettings());
                 document.getElementById('pdpCancelCategories')?.addEventListener('click',() => SalePdPlan.actions.cancelCategoryEditMode());
                 document.getElementById('pdpEditCategories')?.addEventListener('click',() => SalePdPlan.actions.enterCategoryEditMode());

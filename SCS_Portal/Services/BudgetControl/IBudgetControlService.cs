@@ -33,7 +33,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> SetExpensePlanFreezeAsync(int year, bool isPlanFrozen, string employeeId);
 
         // ── Sale & PD Plan (budget-vs-actual worksheet) ───────────────────────
-        Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p);
+        Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId);
 
         // ── Sale & PD Plan — inline Plan save (Before Revised + current-period Plan) ──
         Task<(bool success, string message)> SavePdPlanAsync(SavePdPlanRequest request, string employeeId);
@@ -46,6 +46,9 @@ namespace SCS_Portal.Services.BudgetControl
         // ── Expense Actual (import from Odoo analytic lines) ──────────────────────
         Task<List<ExpenseActualPreviewRow>> PreviewExpenseActualAsync(int year, int month);
         Task<ExpenseActualImportResponseModel> ImportExpenseActualAsync(int year, int month, string employeeId);
+
+        // ── PD Plan Actual (weekly Sale Forecast sync from Odoo) ───────────────
+        Task<PdPlanActualSyncResponse> SyncPdPlanActualAsync(int year, int month, string employeeId);
 
         // ── Account Code List ─────────────────────────────────────────────────────
         Task<List<string>> GetAccountCodesAsync();
@@ -100,8 +103,9 @@ namespace SCS_Portal.Services.BudgetControl
 
         // ── Budget Category ─────────────────────────────────────
         Task<List<BudgetCategoryManagementModel>> GetBudgetCategoriesForManageAsync();
-        Task<(bool success, string message)> CreateBudgetCategoryAsync(string name, string employeeId);
-        Task<(bool success, string message)> CreateBudgetItemAsync(int categoryId, string name, string employeeId);
+        Task<List<DeptDto>> GetPdPlanEditDepartmentsAsync();
+        Task<(bool success, string message)> CreateBudgetCategoryAsync(string name, string? editDeptCode, string employeeId);
+        Task<(bool success, string message)> CreateBudgetItemAsync(int categoryId, string name, List<string>? editDeptCodes, string employeeId);
         Task<(bool success, string message)> SaveBudgetCategorySettingsAsync(SaveBudgetCategorySettingsRequest request,string employeeId);
         Task<(bool success, string message)> RenameBudgetItemAsync(int itemId, string name, string employeeId);
         Task<(bool success, string message)> UpdateBudgetItemUnitsAsync(int itemId, List<BudgetItemRowConfig> rows, string employeeId);

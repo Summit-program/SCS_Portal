@@ -158,7 +158,34 @@ namespace SCS_Portal.Controllers.Api
                 Month = month ?? DateTime.Now.Month
             };
 
-            return Ok(await _service.GetPdPlanAsync(p));
+            return Ok(await _service.GetPdPlanAsync(p, employeeId));
+        }
+
+        // ── PD Plan Actual (weekly Sale Forecast import from Odoo — Accounting only) ──
+        // POST api/budget/import-pdplan-actual
+        [HttpPost("import-pdplan-actual")]
+        public async Task<IActionResult> ImportPdPlanActual([FromBody] ImportExpenseActualRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
+            {
+                return Ok(new { success = false, message = "Invalid year or month." });
+            }
+
+            try
+            {
+                var result = await _service.SyncPdPlanActualAsync(req.Year, req.Month, employeeId);
+                return Ok(new { success = result.Success, result.Message, result });
+            }
+            catch (Exception ex)
+            {
+                return Ok(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
+            }
         }
 
         // ── Expense Actual (import/preview from Odoo analytic lines — Accounting only) ──

@@ -6,6 +6,7 @@
         public string ItemName { get; set; } = string.Empty;
         public int DisplayOrder { get; set; }
         public bool IsActive { get; set; }
+        public List<string> EditDeptCodes { get; set; } = new();
 
         // First sheet row (PdPlanRow.R) this item anchors — lets the editor disambiguate items
         // that intentionally share a display name (e.g. multiple "Total" rows).
@@ -22,18 +23,21 @@
         public string CategoryName { get; set; } = string.Empty;
         public int DisplayOrder { get; set; }
         public bool IsActive { get; set; }
+        public string? EditDeptCode { get; set; }
         public List<BudgetItemManagementModel> Items { get; set; } = new();
     }
     public class SaveBudgetItemSettingsRow
     {
         public int ItemId { get; set; }
         public bool IsActive { get; set; }
+        public List<string> EditDeptCodes { get; set; } = new();
     }
 
     public class SaveBudgetCategorySettingsRow
     {
         public int CategoryId { get; set; }
         public bool IsActive { get; set; }
+        public string? EditDeptCode { get; set; }
 
         public List<SaveBudgetItemSettingsRow> Items { get; set; } = new();
     }

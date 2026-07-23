@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Helpers;
 using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
@@ -25,8 +26,11 @@ namespace SCS_Portal.Services.BudgetControl
         public double?[] M { get; set; } = { null, null, null };
 
         /// Last month's Month Total [Plan, Actual, %PerPlan] — for the "This Month vs Last
-        /// Month" comparison tab only. Actual is always null until Odoo actuals are wired up.
+        /// Month" comparison tab only. Actual is populated when a previous period has been synced.
         public double?[] LastM { get; set; } = { null, null, null };
+
+        /// Current persisted comments keyed by "m" for Month Total or "0".."3" for Week 1-4.
+        public Dictionary<string, string?> Remarks { get; set; } = new();
     }
 
     public class PdPlanRow
@@ -43,6 +47,7 @@ namespace SCS_Portal.Services.BudgetControl
         // null at every spacer so a group never bleeds into the next one. Null means the row is
         // never hidden by an Active/Inactive toggle.
         public int? ParentItemId { get; set; }
+        public bool CanEdit { get; set; }
         public PdPlanValues Values { get; set; } = new();
     }
 
@@ -51,6 +56,7 @@ namespace SCS_Portal.Services.BudgetControl
         public int CategoryId { get; set; }
         public string Id { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
+        public bool CanEdit { get; set; }
         public List<PdPlanRow> Rows { get; set; } = new();
     }
 
@@ -78,7 +84,7 @@ namespace SCS_Portal.Services.BudgetControl
 
     public partial class BudgetControlService
     {
-        public async Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p)
+        public async Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId)
         {
             var year = p.Year > 0 ? p.Year : DateTime.Now.Year;
             var month = p.Month is >= 1 and <= 12 ? p.Month : DateTime.Now.Month;
@@ -119,8 +125,20 @@ namespace SCS_Portal.Services.BudgetControl
                 .ThenBy(i => i.budget_item_displayorder)
                 .ToListAsync();
 
+            var itemEditDepartments = await GetPdPlanItemEditDepartmentsAsync();
+
+            var (personDeptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
+            var normalizedDeptCode = DeptCodeHelper.Strip(personDeptCode);
+
             var itemIds = dbItems.Select(i => i.budget_item_id).ToList();
             var valuesByRow = await BuildPdPlanValuesAsync(itemIds, year, month);
+            var glSummary = await GetGlGroupSummaryAsync(new GlGroupSummaryParams
+            {
+                Year = year,
+                Month = month
+            });
+            ApplyPdPlanDirectLaborActual(valuesByRow, dbCategories, dbItems, glSummary);
+            ApplyPdPlanDirectLaborBudgetRev(valuesByRow, dbCategories, dbItems, glSummary);
             await ApplyLastMonthPlanAsync(valuesByRow, itemIds, lastYear, lastMonth);
 
             var response = new PdPlanResponse
@@ -132,7 +150,7 @@ namespace SCS_Portal.Services.BudgetControl
                 ActualsSyncedAt = DateTime.Now.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture),
                 Weeks = weeks,
                 WeekConfigs = weekConfigs,
-                Sections = BuildSectionsFromDb(dbCategories, dbItems, activeOnly: true, valuesByRow),
+                Sections = BuildSectionsFromDb(dbCategories, dbItems, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments),
             };
 
             return response;
@@ -176,15 +194,25 @@ namespace SCS_Portal.Services.BudgetControl
             foreach (var m in months)
             {
                 var planOrg = (double?)m.budget_month_plan;
-                double? monthCurrentPlan = monthVersionByMonthId.TryGetValue(m.budget_month_id, out var mv)
-                    ? (double?)mv.budget_month_version_plan
+                var currentMonthVersion = monthVersionByMonthId.TryGetValue(m.budget_month_id, out var mv)
+                    ? mv
                     : null;
+                double? monthCurrentPlan = currentMonthVersion == null
+                    ? null
+                    : (double?)currentMonthVersion.budget_month_version_plan;
 
                 var values = new PdPlanValues
                 {
                     PlanOrg = planOrg,
-                    M = new double?[] { monthCurrentPlan, null, null },
+                    M = new double?[]
+                    {
+                        monthCurrentPlan,
+                        m.budget_month_actual.HasValue ? (double?)m.budget_month_actual.Value : null,
+                        null
+                    },
                 };
+                if (currentMonthVersion != null)
+                    values.Remarks["m"] = currentMonthVersion.budget_month_version_remark;
 
                 if (planOrg != null && monthCurrentPlan != null)
                 {
@@ -194,10 +222,20 @@ namespace SCS_Portal.Services.BudgetControl
 
                 foreach (var w in weeks.Where(w => w.budget_month_id == m.budget_month_id))
                 {
-                    double? weekCurrentPlan = weekVersionByWeekId.TryGetValue(w.budget_week_id, out var wv)
-                        ? (double?)wv.budget_week_version_plan
+                    var currentWeekVersion = weekVersionByWeekId.TryGetValue(w.budget_week_id, out var wv)
+                        ? wv
                         : null;
-                    var arr = new double?[] { weekCurrentPlan, null, null };
+                    double? weekCurrentPlan = currentWeekVersion == null
+                        ? null
+                        : (double?)currentWeekVersion.budget_week_version_plan;
+                    var arr = new double?[]
+                    {
+                        weekCurrentPlan,
+                        w.budget_week_actual.HasValue ? (double?)w.budget_week_actual.Value : null,
+                        null
+                    };
+                    if (currentWeekVersion != null)
+                        values.Remarks[(w.budget_week_no - 1).ToString()] = currentWeekVersion.budget_week_version_remark;
                     switch (w.budget_week_no)
                     {
                         case 1: values.W1 = arr; break;
@@ -215,7 +253,7 @@ namespace SCS_Portal.Services.BudgetControl
 
         // Fills in LastM (last month's Month Total Plan) for the "This Month vs Last Month"
         // comparison tab. Only Plan is sourced — Actual has no data source anywhere yet, so it
-        // stays null (renders as "–") until Odoo actuals are wired up. Mutates valuesByRow in
+        // stays null when no prior-period actual has been synced. Mutates valuesByRow in
         // place, adding an entry for any (item, row) that had a plan last month but not this month.
         private async Task ApplyLastMonthPlanAsync(Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow, List<int> itemIds, int lastYear, int lastMonth)
         {
@@ -248,6 +286,99 @@ namespace SCS_Portal.Services.BudgetControl
                 }
 
                 values.LastM = new double?[] { lastPlan, null, null };
+            }
+        }
+
+        // Category 5.2 Direct labor is the first PD Plan Actual mapping. The Odoo group
+        // contains multiple GL accounts; GetGlGroupSummaryAsync has already summed those
+        // accounts from TrnExpenses.expense_actual. Only the monthly Actual cell is filled;
+        // saved Plan values and all other Actual cells remain unchanged.
+        private static void ApplyPdPlanDirectLaborActual(
+            Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow,
+            List<MasBudgetCategoryModel> categories,
+            List<MasBudgetItemModel> items,
+            GlGroupSummaryResponse glSummary)
+        {
+            var factoryCategory = categories.FirstOrDefault(c =>
+                c.budget_category_name.Trim().StartsWith("5.", StringComparison.OrdinalIgnoreCase) &&
+                c.budget_category_name.Contains("Factory expenses", StringComparison.OrdinalIgnoreCase));
+
+            if (factoryCategory == null) return;
+
+            var directLaborGroup = glSummary.Rows.FirstOrDefault(x =>
+                NormalizePdPlanGlGroupName(x.GroupName) ==
+                NormalizePdPlanGlGroupName("6. COGS - Direct labor (Wages +Welfare)"));
+
+            if (directLaborGroup == null) return;
+
+            var directLaborItem = items.FirstOrDefault(i =>
+                i.budget_category_id == factoryCategory.budget_category_id &&
+                string.Equals(i.budget_item_name.Trim(), "Direct labor", StringComparison.OrdinalIgnoreCase));
+
+            if (directLaborItem == null) return;
+
+            var rows = ParseBudgetItemRows(directLaborItem.budget_item_rows);
+            for (var index = 0; index < rows.Count; index++)
+            {
+                if (!string.Equals(rows[index].Unit.Trim(), "Baht", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var rowR = rows[index].R ?? (directLaborItem.budget_item_id * 100 + index);
+                if (!valuesByRow.TryGetValue((directLaborItem.budget_item_id, rowR), out var values))
+                {
+                    values = new PdPlanValues();
+                    valuesByRow[(directLaborItem.budget_item_id, rowR)] = values;
+                }
+
+                values.M[1] = (double)directLaborGroup.Actual;
+                break;
+            }
+        }
+
+        private static string NormalizePdPlanGlGroupName(string value) =>
+            string.Concat(value.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
+
+        // The Direct labor Month Total Plan is sourced from the COGS Budget Rev summary.
+        // If the source group or PDPlan row is unavailable, the saved PDPlan value is kept.
+        private static void ApplyPdPlanDirectLaborBudgetRev(
+            Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow,
+            List<MasBudgetCategoryModel> categories,
+            List<MasBudgetItemModel> items,
+            GlGroupSummaryResponse glSummary)
+        {
+            var factoryCategory = categories.FirstOrDefault(c =>
+                c.budget_category_name.Trim().StartsWith("5.", StringComparison.OrdinalIgnoreCase) &&
+                c.budget_category_name.Contains("Factory expenses", StringComparison.OrdinalIgnoreCase));
+
+            if (factoryCategory == null) return;
+
+            var directLaborGroup = glSummary.Rows.FirstOrDefault(x =>
+                NormalizePdPlanGlGroupName(x.GroupName) ==
+                NormalizePdPlanGlGroupName("6. COGS - Direct labor (Wages +Welfare)"));
+
+            if (directLaborGroup == null) return;
+
+            var directLaborItem = items.FirstOrDefault(i =>
+                i.budget_category_id == factoryCategory.budget_category_id &&
+                string.Equals(i.budget_item_name.Trim(), "Direct labor", StringComparison.OrdinalIgnoreCase));
+
+            if (directLaborItem == null) return;
+
+            var rows = ParseBudgetItemRows(directLaborItem.budget_item_rows);
+            for (var index = 0; index < rows.Count; index++)
+            {
+                if (!string.Equals(rows[index].Unit.Trim(), "Baht", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var rowR = rows[index].R ?? (directLaborItem.budget_item_id * 100 + index);
+                if (!valuesByRow.TryGetValue((directLaborItem.budget_item_id, rowR), out var values))
+                {
+                    values = new PdPlanValues();
+                    valuesByRow[(directLaborItem.budget_item_id, rowR)] = values;
+                }
+
+                values.M[0] = (double)directLaborGroup.BudgetRev;
+                break;
             }
         }
 
@@ -292,7 +423,29 @@ namespace SCS_Portal.Services.BudgetControl
                 || name.StartsWith("Less :", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static List<PdPlanSection> BuildSectionsFromDb(List<MasBudgetCategoryModel> categories, List<MasBudgetItemModel> items, bool activeOnly, Dictionary<(int ItemId, int RowR), PdPlanValues>? valuesByRow = null)
+        private async Task<Dictionary<int, HashSet<string>>> GetPdPlanItemEditDepartmentsAsync()
+        {
+            var mappings = await _s1context.MasBudgetItemEditDept
+                .AsNoTracking()
+                .Where(m => m.budget_item_edit_dept_isactive)
+                .ToListAsync();
+
+            return mappings
+                .Where(m => !string.IsNullOrWhiteSpace(m.budget_item_edit_dept_code))
+                .GroupBy(m => m.budget_item_id)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(m => m.budget_item_edit_dept_code.Trim())
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase));
+        }
+
+        private static List<PdPlanSection> BuildSectionsFromDb(
+            List<MasBudgetCategoryModel> categories,
+            List<MasBudgetItemModel> items,
+            bool activeOnly,
+            Dictionary<(int ItemId, int RowR), PdPlanValues>? valuesByRow = null,
+            string normalizedDeptCode = "",
+            IReadOnlyDictionary<int, HashSet<string>>? itemEditDepartments = null)
         {
             var itemsByCategory = items
                 .GroupBy(i => i.budget_category_id)
@@ -313,6 +466,7 @@ namespace SCS_Portal.Services.BudgetControl
                         CategoryId = category.budget_category_id,
                         Id = $"category-{category.budget_category_id}",
                         Title = category.budget_category_name,
+                        CanEdit = false,
                         Rows = new()
                     };
 
@@ -342,6 +496,8 @@ namespace SCS_Portal.Services.BudgetControl
 
                         var rows = ParseBudgetItemRows(item.budget_item_rows);
                         if (rows.Count == 0) rows.Add(new BudgetItemRowConfig { Unit = "", Kind = "data" });
+                        var itemCanEdit = CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments);
+                        section.CanEdit |= itemCanEdit;
 
                         for (var i = 0; i < rows.Count; i++)
                         {
@@ -358,6 +514,7 @@ namespace SCS_Portal.Services.BudgetControl
                                 Color = rowConfig.Color,
                                 Indent = indent,
                                 R = r,
+                                CanEdit = itemCanEdit,
                                 Values = rowValues
                             });
                         }
@@ -371,6 +528,25 @@ namespace SCS_Portal.Services.BudgetControl
                     return section;
                 })
                 .ToList();
+        }
+
+        private static bool CanEditPdPlanItem(
+            MasBudgetItemModel item,
+            MasBudgetCategoryModel category,
+            string normalizedDeptCode,
+            IReadOnlyDictionary<int, HashSet<string>>? itemEditDepartments = null)
+        {
+            if (string.Equals(normalizedDeptCode, "AF", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (itemEditDepartments != null &&
+                itemEditDepartments.TryGetValue(item.budget_item_id, out var allowedDepartments))
+                return allowedDepartments.Contains(normalizedDeptCode);
+
+            var ownerDeptCode = category.budget_category_edit_dept_code;
+
+            return !string.IsNullOrWhiteSpace(ownerDeptCode)
+                   && string.Equals(ownerDeptCode.Trim(), normalizedDeptCode, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

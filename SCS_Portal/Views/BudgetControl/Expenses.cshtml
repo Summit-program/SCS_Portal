@@ -866,6 +866,27 @@
                     return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
                 },
 
+                normalizeAmount(value) {
+                    return String(value ?? '').trim().replace(/,/g, '');
+                },
+
+                isValidNonNegativeAmount(value) {
+                    const text = this.normalizeAmount(value);
+                    return text === '' || /^\d+(\.\d+)?$/.test(text);
+                },
+
+                isValidSignedAmount(value) {
+                    const text = this.normalizeAmount(value);
+                    return /^-?\d+(\.\d+)?$/.test(text);
+                },
+
+                toNumber(value) {
+                    const text = this.normalizeAmount(value);
+                    if (text === '') return 0;
+                    const numberValue = Number(text);
+                    return Number.isFinite(numberValue) ? numberValue : 0;
+                },
+
                 num(d) {
                     const n = +d || 0;
                     if (n === 0) return '<span class="val-zero">0.00</span>';
@@ -1211,12 +1232,12 @@
                     const expenseId = parseInt(inp.dataset.expenseId || '0', 10);
                     const mapGlDeptId = parseInt(inp.dataset.mapGlDeptId || '0', 10);
                     const rawValue = inp.value.trim();
-                    if (rawValue !== '' && !/^\d+(\.\d+)?$/.test(rawValue) && !validationMessage) {
+                    if (!BudgetExpenses.util.isValidNonNegativeAmount(rawValue) && !validationMessage) {
                         validationMessage = 'ยอด Revise ต้องเป็นตัวเลข 0 ขึ้นไปเท่านั้น';
                         focusTarget = inp;
                         return;
                     }
-                    const newValue = rawValue === '' ? 0 : Number(rawValue);
+                    const newValue = BudgetExpenses.util.toNumber(rawValue);
                     const originalValue = Number(inp.dataset.original || 0);
 
                     const revisionCommentInput = document.querySelector(`.revision-comment-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
@@ -1256,12 +1277,12 @@
                 budgetPlanInputs.forEach(inp => {
                     const expenseId = inp.dataset.id;
                     const rawValue = inp.value.trim();
-                    if (rawValue !== '' && !/^\d+(\.\d+)?$/.test(rawValue) && !validationMessage) {
+                    if (!BudgetExpenses.util.isValidNonNegativeAmount(rawValue) && !validationMessage) {
                         validationMessage = 'ยอด Budget Plan ต้องเป็นตัวเลข 0 ขึ้นไปเท่านั้น';
                         focusTarget = inp;
                         return;
                     }
-                    const newValue = rawValue === '' ? 0 : Number(rawValue);
+                    const newValue = BudgetExpenses.util.toNumber(rawValue);
                     const originalValue = Number(inp.dataset.original || 0);
 
                     if (newValue < 0 && !validationMessage) {
@@ -2090,7 +2111,7 @@
                     }
 
                     const rawValue = input.value.trim();
-                    if (!/^-?\d+(\.\d+)?$/.test(rawValue)) {
+                    if (!BudgetExpenses.util.isValidSignedAmount(rawValue)) {
                         input.setCustomValidity('Actual must be a valid number.');
                         input.reportValidity();
                         input.addEventListener('input', function clearValidation() {
@@ -2100,7 +2121,7 @@
                         return;
                     }
 
-                    const actual = Number(rawValue);
+                    const actual = BudgetExpenses.util.toNumber(rawValue);
                     const original = Number(input.dataset.original || 0);
                     const expenseId = parseInt(input.dataset.expenseId || '0', 10);
                     const mapGlDeptId = parseInt(input.dataset.mapGlDeptId || '0', 10);

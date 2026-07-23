@@ -8,6 +8,7 @@ namespace SCS_Portal.Services.BudgetControl
     {
         public int CategoryId { get; set; }
         public string Name { get; set; } = string.Empty;
+        public List<string> EditDeptCodes { get; set; } = new();
     }
 
     public partial class BudgetControlService
@@ -16,6 +17,7 @@ namespace SCS_Portal.Services.BudgetControl
             CreateBudgetItemAsync(
                 int categoryId,
                 string name,
+                List<string>? editDeptCodes,
                 string employeeId)
         {
             try
@@ -41,6 +43,8 @@ namespace SCS_Portal.Services.BudgetControl
                     return (
                         false,
                         "Activate the category before adding an item.");
+
+                await using var transaction = await _s1context.Database.BeginTransactionAsync();
 
                 var normalizedName = itemName.ToUpper();
 
@@ -73,6 +77,7 @@ namespace SCS_Portal.Services.BudgetControl
                 var creatorName =
                     await _employeeLookup.GetEmployeeNameAsync(employeeId);
                 var now = DateTimeHelper.NowUnspecified;
+                var normalizedEditDeptCodes = PdPlanDeptOwnership.NormalizeCodes(editDeptCodes);
 
                 // A category's "Total" (and any per-block sub-total, e.g. Section 5's Tool/
                 // Labor/COGS/Sale&Admin blocks) sums the rows sitting above it — see
@@ -153,6 +158,22 @@ namespace SCS_Portal.Services.BudgetControl
 
                 _s1context.MasBudgetItem.Add(item);
                 await _s1context.SaveChangesAsync();
+
+                if (normalizedEditDeptCodes.Count > 0)
+                {
+                    _s1context.MasBudgetItemEditDept.AddRange(
+                        normalizedEditDeptCodes.Select(code => new MasBudgetItemEditDeptModel
+                        {
+                            budget_item_id = item.budget_item_id,
+                            budget_item_edit_dept_code = code,
+                            budget_item_edit_dept_isactive = true,
+                            created_by = creatorName,
+                            created_date = now
+                        }));
+                    await _s1context.SaveChangesAsync();
+                }
+
+                await transaction.CommitAsync();
 
                 return (true, "Item created successfully.");
             }

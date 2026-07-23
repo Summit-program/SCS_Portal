@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
+using SCS_Portal.Helpers;
 using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
@@ -7,6 +8,7 @@ namespace SCS_Portal.Services.BudgetControl
     // ── Request ───────────────────────────────────────────────────────────────
     public class PdPlanEditItem
     {
+        public int BudgetItemId { get; set; }
         public int R { get; set; }
         /// "o" = Before Revised Plan | "p" = current-period Plan
         public string Field { get; set; } = string.Empty;
@@ -15,11 +17,21 @@ namespace SCS_Portal.Services.BudgetControl
         public decimal? Value { get; set; }
     }
 
+    public class PdPlanCommentEditItem
+    {
+        public int BudgetItemId { get; set; }
+        public int R { get; set; }
+        /// "m" = Month Total | "0".."3" = Week 1-4
+        public string Tab { get; set; } = string.Empty;
+        public string? Remark { get; set; }
+    }
+
     public class SavePdPlanRequest
     {
         public int Year { get; set; }
         public int Month { get; set; }
         public List<PdPlanEditItem> Items { get; set; } = new();
+        public List<PdPlanCommentEditItem> Comments { get; set; } = new();
     }
 
     public partial class BudgetControlService
@@ -43,9 +55,12 @@ namespace SCS_Portal.Services.BudgetControl
         {
             try
             {
-                var edits = request?.Items;
-                if (edits == null || edits.Count == 0)
+                var edits = request?.Items ?? new List<PdPlanEditItem>();
+                var comments = request?.Comments ?? new List<PdPlanCommentEditItem>();
+                if (edits.Count == 0 && comments.Count == 0)
                     return (true, "Nothing to save.");
+
+                await using var transaction = await _s1context.Database.BeginTransactionAsync();
 
                 var year = request!.Year;
                 var month = request.Month;
@@ -60,53 +75,59 @@ namespace SCS_Portal.Services.BudgetControl
                     .ThenBy(i => i.budget_item_displayorder)
                     .ToListAsync();
 
-                var rowsByR = BuildSectionsFromDb(dbCategories, dbItems, activeOnly: true)
+                var categoryById = dbCategories.ToDictionary(c => c.budget_category_id);
+                var itemById = dbItems.ToDictionary(i => i.budget_item_id);
+                var (personDeptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
+                var normalizedDeptCode = DeptCodeHelper.Strip(personDeptCode);
+                var itemEditDepartments = await GetPdPlanItemEditDepartmentsAsync();
+
+                var rowsByKey = BuildSectionsFromDb(dbCategories, dbItems, activeOnly: true)
                     .SelectMany(s => s.Rows)
                     .Where(r => r.ParentItemId != null)
-                    .GroupBy(r => r.R)
+                    .GroupBy(r => (ItemId: r.ParentItemId!.Value, RowR: r.R))
                     .ToDictionary(g => g.Key, g => g.First());
+
+                if (edits.Any(e => e.BudgetItemId <= 0 || e.R <= 0))
+                    return (false, "One or more PD Plan rows have an invalid identity.");
+
+                if (comments.Any(c => c.BudgetItemId <= 0 || c.R <= 0 ||
+                                     c.Tab is not ("m" or "0" or "1" or "2" or "3")))
+                    return (false, "One or more PD Plan comments have an invalid identity.");
+
+                if (comments.Any(c => (c.Remark?.Trim().Length ?? 0) > 255))
+                    return (false, "PD Plan comments cannot exceed 255 characters.");
+
+                if (comments.GroupBy(c => (c.BudgetItemId, c.R, c.Tab)).Any(g => g.Count() > 1))
+                    return (false, "The PD Plan request contains duplicate comments.");
+
+                var commentsByKey = comments.ToDictionary(
+                    c => (c.BudgetItemId, c.R, c.Tab),
+                    c => c.Remark?.Trim());
 
                 var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
                 var now = DateTimeHelper.NowUnspecified;
 
-                var monthByRowR = new Dictionary<int, TrnBudgetMonthModel>();
+                var monthByRowKey = new Dictionary<(int ItemId, int RowR), TrnBudgetMonthModel>();
                 var affectedMonthIds = new HashSet<int>();
+                var handledCommentKeys = new HashSet<(int ItemId, int RowR, string Tab)>();
+                var monthRemarkEdits = new Dictionary<int, string?>();
 
                 foreach (var edit in edits)
                 {
-                    if (!rowsByR.TryGetValue(edit.R, out var row) || row.ParentItemId == null) continue;
+                    if (!rowsByKey.TryGetValue((edit.BudgetItemId, edit.R), out var row) || row.ParentItemId == null)
+                        return (false, "One or more PD Plan rows do not match the current layout.");
+                    if (!itemById.TryGetValue(edit.BudgetItemId, out var item) ||
+                        !categoryById.TryGetValue(item.budget_category_id, out var category) ||
+                        !CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments))
+                        return (false, "You do not have permission to edit this PD Plan category.");
                     if (row.Kind is "spacer" or "sub") continue;
                     if (IsPctUnit(row.Unit) || IsPriceUnit(row.Unit)) continue;
                     if (edit.Field == "p" && edit.Tab == "m") continue; // Month Total Plan is computed, not saved.
 
                     var itemId = row.ParentItemId.Value;
 
-                    if (!monthByRowR.TryGetValue(row.R, out var monthRow))
-                    {
-                        monthRow = await _s1context.TrnBudgetMonth
-                            .FirstOrDefaultAsync(m => m.budget_item_id == itemId
-                                                    && m.budget_item_row_r == row.R
-                                                    && m.budget_year == year
-                                                    && m.budget_month_no == month
-                                                    && m.budget_month_isactive);
-                        if (monthRow == null)
-                        {
-                            monthRow = new TrnBudgetMonthModel
-                            {
-                                budget_year = year,
-                                budget_month_no = month,
-                                budget_item_id = itemId,
-                                budget_item_row_r = row.R,
-                                budget_month_isactive = true,
-                                budget_month_isfrozen = false,
-                                created_by = modifierName,
-                                created_date = now
-                            };
-                            _s1context.TrnBudgetMonth.Add(monthRow);
-                            await _s1context.SaveChangesAsync(); // assign budget_month_id
-                        }
-                        monthByRowR[row.R] = monthRow;
-                    }
+                    var monthRow = await GetOrCreateBudgetMonthAsync(
+                        itemId, row.R, year, month, modifierName, now, monthByRowKey);
 
                     if (monthRow.budget_month_isfrozen)
                         return (false, "This month is frozen — unfreeze it before changing the plan.");
@@ -123,34 +144,63 @@ namespace SCS_Portal.Services.BudgetControl
                     var weekNo = tabIdx + 1;
                     if (weekNo is < 1 or > 4) continue;
 
-                    var weekRow = await _s1context.TrnBudgetWeek
-                        .FirstOrDefaultAsync(w => w.budget_month_id == monthRow.budget_month_id
-                                                && w.budget_week_no == weekNo
-                                                && w.budget_week_isactive);
-                    if (weekRow == null)
-                    {
-                        weekRow = new TrnBudgetWeekModel
-                        {
-                            budget_month_id = monthRow.budget_month_id,
-                            budget_week_no = weekNo,
-                            budget_week_isactive = true,
-                            budget_week_isfrozen = false,
-                            created_by = modifierName,
-                            created_date = now
-                        };
-                        _s1context.TrnBudgetWeek.Add(weekRow);
-                        await _s1context.SaveChangesAsync(); // assign budget_week_id
-                    }
+                    var weekRow = await GetOrCreateBudgetWeekAsync(monthRow, weekNo, modifierName, now);
 
                     if (weekRow.budget_week_isfrozen)
                         return (false, $"Week {weekNo} is frozen — unfreeze it before changing the plan.");
 
-                    await UpsertCurrentWeekVersionAsync(weekRow.budget_week_id, edit.Value, modifierName, now);
+                    var weekCommentKey = (itemId, row.R, edit.Tab);
+                    var hasWeekRemarkEdit = commentsByKey.TryGetValue(weekCommentKey, out var weekRemark);
+                    await UpsertCurrentWeekVersionAsync(
+                        weekRow.budget_week_id, edit.Value, hasWeekRemarkEdit, weekRemark, modifierName, now);
+                    if (hasWeekRemarkEdit)
+                        handledCommentKeys.Add(weekCommentKey);
+                    affectedMonthIds.Add(monthRow.budget_month_id);
+                }
+
+                foreach (var comment in comments)
+                {
+                    var commentKey = (comment.BudgetItemId, comment.R, comment.Tab);
+                    if (handledCommentKeys.Contains(commentKey)) continue;
+                    if (!rowsByKey.TryGetValue((comment.BudgetItemId, comment.R), out var row) || row.ParentItemId == null)
+                        return (false, "One or more PD Plan comments do not match the current layout.");
+                    if (!itemById.TryGetValue(comment.BudgetItemId, out var item) ||
+                        !categoryById.TryGetValue(item.budget_category_id, out var category) ||
+                        !CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments))
+                        return (false, "You do not have permission to edit this PD Plan category.");
+                    if (row.Kind is "spacer" or "sub") continue;
+
+                    var monthRow = await GetOrCreateBudgetMonthAsync(
+                        row.ParentItemId.Value, row.R, year, month, modifierName, now, monthByRowKey);
+                    if (monthRow.budget_month_isfrozen)
+                        return (false, "This month is frozen — unfreeze it before changing the plan comment.");
+
+                    var remark = commentsByKey[commentKey];
+                    if (comment.Tab == "m")
+                    {
+                        monthRemarkEdits[monthRow.budget_month_id] = remark;
+                        affectedMonthIds.Add(monthRow.budget_month_id);
+                        continue;
+                    }
+
+                    var weekNo = int.Parse(comment.Tab) + 1;
+                    var weekRow = await GetOrCreateBudgetWeekAsync(monthRow, weekNo, modifierName, now);
+                    if (weekRow.budget_week_isfrozen)
+                        return (false, $"Week {weekNo} is frozen — unfreeze it before changing the plan comment.");
+
+                    var currentWeekPlan = await _s1context.TrnBudgetWeekVersion
+                        .Where(v => v.budget_week_id == weekRow.budget_week_id && v.budget_week_version_iscurrent)
+                        .Select(v => v.budget_week_version_plan)
+                        .FirstOrDefaultAsync();
+                    await UpsertCurrentWeekVersionAsync(
+                        weekRow.budget_week_id, currentWeekPlan, true, remark, modifierName, now);
                     affectedMonthIds.Add(monthRow.budget_month_id);
                 }
 
                 await _s1context.SaveChangesAsync();
-                await SyncBudgetMonthVersionFromWeeksAsync(affectedMonthIds.ToList(), modifierName, now);
+                await SyncBudgetMonthVersionFromWeeksAsync(
+                    affectedMonthIds.ToList(), modifierName, now, monthRemarkEdits);
+                await transaction.CommitAsync();
 
                 return (true, "PD Plan saved successfully.");
             }
@@ -160,34 +210,116 @@ namespace SCS_Portal.Services.BudgetControl
             }
         }
 
-        private async Task UpsertCurrentWeekVersionAsync(int weekId, decimal? value, string modifierName, DateTime now)
+        private async Task<TrnBudgetMonthModel> GetOrCreateBudgetMonthAsync(
+            int itemId,
+            int rowR,
+            int year,
+            int month,
+            string modifierName,
+            DateTime now,
+            Dictionary<(int ItemId, int RowR), TrnBudgetMonthModel> cache)
         {
-            var current = await _s1context.TrnBudgetWeekVersion
-                .FirstOrDefaultAsync(v => v.budget_week_id == weekId && v.budget_week_version_iscurrent);
+            var key = (itemId, rowR);
+            if (cache.TryGetValue(key, out var cached)) return cached;
 
-            if (current == null)
+            var monthRow = await _s1context.TrnBudgetMonth
+                .FirstOrDefaultAsync(m => m.budget_item_id == itemId
+                                        && m.budget_item_row_r == rowR
+                                        && m.budget_year == year
+                                        && m.budget_month_no == month
+                                        && m.budget_month_isactive);
+            if (monthRow == null)
             {
-                _s1context.TrnBudgetWeekVersion.Add(new TrnBudgetWeekVersionModel
+                monthRow = new TrnBudgetMonthModel
                 {
-                    budget_week_id = weekId,
-                    budget_week_version_no = 1,
-                    budget_week_version_type = "Initial",
-                    budget_week_version_plan = value,
-                    budget_week_version_iscurrent = true,
+                    budget_year = year,
+                    budget_month_no = month,
+                    budget_item_id = itemId,
+                    budget_item_row_r = rowR,
+                    budget_month_isactive = true,
+                    budget_month_isfrozen = false,
                     created_by = modifierName,
                     created_date = now
-                });
+                };
+                _s1context.TrnBudgetMonth.Add(monthRow);
+                await _s1context.SaveChangesAsync();
             }
-            else
+
+            cache[key] = monthRow;
+            return monthRow;
+        }
+
+        private async Task<TrnBudgetWeekModel> GetOrCreateBudgetWeekAsync(
+            TrnBudgetMonthModel monthRow, int weekNo, string modifierName, DateTime now)
+        {
+            var weekRow = await _s1context.TrnBudgetWeek
+                .FirstOrDefaultAsync(w => w.budget_month_id == monthRow.budget_month_id
+                                        && w.budget_week_no == weekNo
+                                        && w.budget_week_isactive);
+            if (weekRow == null)
             {
-                current.budget_week_version_plan = value;
+                weekRow = new TrnBudgetWeekModel
+                {
+                    budget_month_id = monthRow.budget_month_id,
+                    budget_week_no = weekNo,
+                    budget_week_isactive = true,
+                    budget_week_isfrozen = false,
+                    created_by = modifierName,
+                    created_date = now
+                };
+                _s1context.TrnBudgetWeek.Add(weekRow);
+                await _s1context.SaveChangesAsync();
+            }
+
+            return weekRow;
+        }
+
+        private async Task UpsertCurrentWeekVersionAsync(
+            int weekId,
+            decimal? value,
+            bool hasRemarkEdit,
+            string? remark,
+            string modifierName,
+            DateTime now)
+        {
+            var versions = await _s1context.TrnBudgetWeekVersion
+                .Where(v => v.budget_week_id == weekId)
+                .OrderByDescending(v => v.budget_week_version_no)
+                .ThenByDescending(v => v.budget_week_version_id)
+                .ToListAsync();
+
+            var current = versions.FirstOrDefault(v => v.budget_week_version_iscurrent);
+            var nextRemark = hasRemarkEdit ? remark : current?.budget_week_version_remark;
+            if (current != null && current.budget_week_version_plan == value &&
+                current.budget_week_version_remark == nextRemark)
+                return;
+
+            if (current != null)
+            {
+                current.budget_week_version_iscurrent = false;
                 current.modified_by = modifierName;
                 current.modified_date = now;
             }
+
+            _s1context.TrnBudgetWeekVersion.Add(new TrnBudgetWeekVersionModel
+            {
+                budget_week_id = weekId,
+                budget_week_version_no = versions.Count == 0 ? 1 : versions.Max(v => v.budget_week_version_no) + 1,
+                budget_week_version_type = versions.Count == 0 ? "Initial" : "Revision",
+                budget_week_version_plan = value,
+                budget_week_version_remark = nextRemark,
+                budget_week_version_iscurrent = true,
+                created_by = modifierName,
+                created_date = now
+            });
         }
 
         // ── Sync helper: roll up each week's current version → the month's current version ──
-        private async Task SyncBudgetMonthVersionFromWeeksAsync(List<int> monthIds, string modifierName, DateTime now)
+        private async Task SyncBudgetMonthVersionFromWeeksAsync(
+            List<int> monthIds,
+            string modifierName,
+            DateTime now,
+            Dictionary<int, string?>? monthRemarkEdits = null)
         {
             if (monthIds.Count == 0) return;
 
@@ -201,8 +333,8 @@ namespace SCS_Portal.Services.BudgetControl
                 .Where(v => weekIds.Contains(v.budget_week_id) && v.budget_week_version_iscurrent)
                 .ToListAsync();
 
-            var currentMonthVersions = await _s1context.TrnBudgetMonthVersion
-                .Where(v => monthIds.Contains(v.budget_month_id) && v.budget_month_version_iscurrent)
+            var monthVersions = await _s1context.TrnBudgetMonthVersion
+                .Where(v => monthIds.Contains(v.budget_month_id))
                 .ToListAsync();
 
             foreach (var monthId in monthIds)
@@ -210,26 +342,37 @@ namespace SCS_Portal.Services.BudgetControl
                 var sum = weeks.Where(w => w.budget_month_id == monthId)
                     .Sum(w => currentWeekVersions.FirstOrDefault(v => v.budget_week_id == w.budget_week_id)?.budget_week_version_plan ?? 0);
 
-                var monthVersion = currentMonthVersions.FirstOrDefault(v => v.budget_month_id == monthId);
-                if (monthVersion == null)
+                var versions = monthVersions
+                    .Where(v => v.budget_month_id == monthId)
+                    .ToList();
+                var current = versions.FirstOrDefault(v => v.budget_month_version_iscurrent);
+                string? requestedRemark = null;
+                var hasRemarkEdit = monthRemarkEdits != null &&
+                                    monthRemarkEdits.TryGetValue(monthId, out requestedRemark);
+                var nextRemark = hasRemarkEdit ? requestedRemark : current?.budget_month_version_remark;
+
+                if (current != null && current.budget_month_version_plan == sum &&
+                    current.budget_month_version_remark == nextRemark)
+                    continue;
+
+                if (current != null)
                 {
-                    _s1context.TrnBudgetMonthVersion.Add(new TrnBudgetMonthVersionModel
-                    {
-                        budget_month_id = monthId,
-                        budget_month_version_no = 1,
-                        budget_month_version_type = "Initial",
-                        budget_month_version_plan = sum,
-                        budget_month_version_iscurrent = true,
-                        created_by = modifierName,
-                        created_date = now
-                    });
+                    current.budget_month_version_iscurrent = false;
+                    current.modified_by = modifierName;
+                    current.modified_date = now;
                 }
-                else
+
+                _s1context.TrnBudgetMonthVersion.Add(new TrnBudgetMonthVersionModel
                 {
-                    monthVersion.budget_month_version_plan = sum;
-                    monthVersion.modified_by = modifierName;
-                    monthVersion.modified_date = now;
-                }
+                    budget_month_id = monthId,
+                    budget_month_version_no = versions.Count == 0 ? 1 : versions.Max(v => v.budget_month_version_no) + 1,
+                    budget_month_version_type = versions.Count == 0 ? "Initial" : "Revision",
+                    budget_month_version_plan = sum,
+                    budget_month_version_remark = nextRemark,
+                    budget_month_version_iscurrent = true,
+                    created_by = modifierName,
+                    created_date = now
+                });
             }
 
             await _s1context.SaveChangesAsync();
@@ -239,5 +382,6 @@ namespace SCS_Portal.Services.BudgetControl
         // %-unit row can never be saved as a Plan figure server-side either.
         private static bool IsPctUnit(string unit) => unit == "%NG" || unit.Contains('%');
         private static bool IsPriceUnit(string unit) => unit.StartsWith("Price", StringComparison.Ordinal) || unit.StartsWith("Cost", StringComparison.Ordinal);
+
     }
 }

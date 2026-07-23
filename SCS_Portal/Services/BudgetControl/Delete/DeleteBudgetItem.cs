@@ -50,6 +50,12 @@ namespace SCS_Portal.Services.BudgetControl
                 if (hasSavedPlan)
                     return (false, "This item already has saved Plan data and can't be deleted — use the Active checkbox in Edit Categories to hide it instead.");
 
+                var editDepartmentMappings = await _s1context.MasBudgetItemEditDept
+                    .Where(m => m.budget_item_id == itemId)
+                    .ToListAsync();
+
+                await using var transaction = await _s1context.Database.BeginTransactionAsync();
+
                 // No real Plan data — only empty date-range placeholders (if any) — so they can
                 // safely go with the item instead of leaving them orphaned against a dropped FK.
                 // TrnBudgetMonth/TrnBudgetWeek have no navigation property back to
@@ -60,10 +66,12 @@ namespace SCS_Portal.Services.BudgetControl
                 // their own round-trip guarantees the DB sees them gone before the item's DELETE.
                 if (weekRows.Count > 0) _s1context.TrnBudgetWeek.RemoveRange(weekRows);
                 if (monthRows.Count > 0) _s1context.TrnBudgetMonth.RemoveRange(monthRows);
+                if (editDepartmentMappings.Count > 0) _s1context.MasBudgetItemEditDept.RemoveRange(editDepartmentMappings);
                 if (weekRows.Count > 0 || monthRows.Count > 0) await _s1context.SaveChangesAsync();
 
                 _s1context.MasBudgetItem.Remove(item);
                 await _s1context.SaveChangesAsync();
+                await transaction.CommitAsync();
 
                 return (true, "Item deleted successfully.");
             }

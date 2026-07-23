@@ -967,7 +967,7 @@
             },
 
             isValidNonNegativeAmount(value) {
-                const text = String(value ?? '').trim();
+                const text = String(value ?? '').trim().replace(/,/g, '');
 
                 if (text === '') {
                     return true;
@@ -977,7 +977,7 @@
             },
 
             toNumber(value) {
-                const text = String(value ?? '').trim();
+                const text = String(value ?? '').trim().replace(/,/g, '');
                 if (text === '') {
                     return 0;
                 }

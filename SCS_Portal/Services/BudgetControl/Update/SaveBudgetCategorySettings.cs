@@ -31,6 +31,8 @@ namespace SCS_Portal.Services.BudgetControl
                 if (rows.Any(row => row.Items == null))
                     return (false, "Invalid item settings.");
 
+                await using var transaction = await _s1context.Database.BeginTransactionAsync();
+
                 var requestedItemIds = rows.SelectMany(row => row.Items).Select(item => item.ItemId).ToList();
 
                 if (requestedItemIds.Any(id => id <= 0))
@@ -40,6 +42,9 @@ namespace SCS_Portal.Services.BudgetControl
                     return (false, "Duplicate item IDs were submitted.");
 
                 var categories = await _s1context.MasBudgetCategory
+                    .ToListAsync();
+
+                var editDepartmentMappings = await _s1context.MasBudgetItemEditDept
                     .ToListAsync();
 
                 var databaseIds = categories
@@ -98,6 +103,7 @@ namespace SCS_Portal.Services.BudgetControl
                     // Array position becomes display order.
                     category.budget_category_displayorder = index + 1;
                     category.budget_category_isactive = submitted.IsActive;
+                    category.budget_category_edit_dept_code = PdPlanDeptOwnership.NormalizeCode(submitted.EditDeptCode);
                     category.modified_by = modifierName;
                     category.modified_date = now;
 
@@ -110,10 +116,31 @@ namespace SCS_Portal.Services.BudgetControl
                         item.budget_item_isactive = submittedItem.IsActive;
                         item.modified_by = modifierName;
                         item.modified_date = now;
+
+                        var requestedCodes = PdPlanDeptOwnership.NormalizeCodes(submittedItem.EditDeptCodes);
+                        var existingMappings = editDepartmentMappings
+                            .Where(m => m.budget_item_id == item.budget_item_id)
+                            .ToList();
+                        if (existingMappings.Count > 0)
+                            _s1context.MasBudgetItemEditDept.RemoveRange(existingMappings);
+
+                        if (requestedCodes.Count > 0)
+                        {
+                            _s1context.MasBudgetItemEditDept.AddRange(
+                                requestedCodes.Select(code => new MasBudgetItemEditDeptModel
+                                {
+                                    budget_item_id = item.budget_item_id,
+                                    budget_item_edit_dept_code = code,
+                                    budget_item_edit_dept_isactive = true,
+                                    created_by = modifierName,
+                                    created_date = now
+                                }));
+                        }
                     }    
                 }
 
                 await _s1context.SaveChangesAsync();
+                await transaction.CommitAsync();
 
                 return (true, "Category and item settings saved successfully.");
             }

@@ -7,6 +7,7 @@ namespace SCS_Portal.Services.BudgetControl
     public class CreateBudgetCategoryRequest
     {
         public string Name { get; set; } = string.Empty;
+        public string? EditDeptCode { get; set; }
     }
 
     public partial class BudgetControlService
@@ -14,6 +15,7 @@ namespace SCS_Portal.Services.BudgetControl
         public async Task<(bool success, string message)>
             CreateBudgetCategoryAsync(
                 string name,
+                string? editDeptCode,
                 string employeeId)
         {
             try
@@ -49,6 +51,7 @@ namespace SCS_Portal.Services.BudgetControl
                     budget_category_displayorder =
                         currentMaximumOrder + 1,
                     budget_category_isactive = true,
+                    budget_category_edit_dept_code = PdPlanDeptOwnership.NormalizeCode(editDeptCode),
                     created_by = creatorName,
                     created_date = DateTimeHelper.NowUnspecified,
                     modified_by = null,

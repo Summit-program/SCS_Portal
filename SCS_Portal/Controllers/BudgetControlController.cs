@@ -467,11 +467,13 @@ namespace SCS_Portal.Controllers
             }
 
             var categories = await _budgetControlService.GetBudgetCategoriesForManageAsync();
+            var deptOptions = await _budgetControlService.GetPdPlanEditDepartmentsAsync();
 
             return Json(new
             {
                 success = true,
-                categories
+                categories,
+                deptOptions
             });
         }
 
@@ -522,7 +524,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Invalid category request." });
             }
 
-            var (success, message) = await _budgetControlService.CreateBudgetCategoryAsync(request.Name, employeeId);
+            var (success, message) = await _budgetControlService.CreateBudgetCategoryAsync(request.Name, request.EditDeptCode, employeeId);
             return Json(new { success, message });
         }
 
@@ -546,7 +548,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Invalid item request." });
             }
 
-            var (success, message) = await _budgetControlService.CreateBudgetItemAsync(request.CategoryId, request.Name, employeeId);
+            var (success, message) = await _budgetControlService.CreateBudgetItemAsync(request.CategoryId, request.Name, request.EditDeptCodes, employeeId);
             return Json(new { success, message });
         }
 

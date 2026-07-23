@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Helpers;
 using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
@@ -20,6 +21,20 @@ namespace SCS_Portal.Services.BudgetControl
                 .ThenBy(i => i.budget_item_displayorder ?? int.MaxValue)
                 .ThenBy(i => i.budget_item_id)
                 .ToListAsync();
+
+            var itemEditDepartments = await _s1context.MasBudgetItemEditDept
+                .AsNoTracking()
+                .Where(m => m.budget_item_edit_dept_isactive)
+                .ToListAsync();
+            var editDepartmentsByItemId = itemEditDepartments
+                .GroupBy(m => m.budget_item_id)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(m => DeptCodeHelper.Strip(m.budget_item_edit_dept_code))
+                        .Where(code => code.Length > 0)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(code => code)
+                        .ToList());
 
             // Reuse the sheet layout to find, for every item, the first row it anchors — the
             // editor uses this to tell apart items that intentionally share a display name
@@ -45,6 +60,7 @@ namespace SCS_Portal.Services.BudgetControl
                     CategoryName = c.budget_category_name,
                     DisplayOrder = c.budget_category_displayorder ?? 0,
                     IsActive = c.budget_category_isactive,
+                    EditDeptCode = c.budget_category_edit_dept_code,
 
                     Items = (itemsByCategory.TryGetValue(c.budget_category_id, out var categoryItems)
                             ? categoryItems
@@ -55,11 +71,35 @@ namespace SCS_Portal.Services.BudgetControl
                             ItemName = i.budget_item_name,
                             DisplayOrder = i.budget_item_displayorder ?? 0,
                             IsActive = i.budget_item_isactive,
+                            EditDeptCodes = editDepartmentsByItemId.TryGetValue(i.budget_item_id, out var codes)
+                                ? codes
+                                : new List<string>(),
                             AnchorR = anchorRByItemId.TryGetValue(i.budget_item_id, out var r) ? r : (int?)null,
                             Rows = ParseBudgetItemRows(i.budget_item_rows)
                         })
                         .ToList()
                 })
+                .ToList();
+        }
+
+        public async Task<List<DeptDto>> GetPdPlanEditDepartmentsAsync()
+        {
+            var rows = await _tigercontext.PNM_Dept
+                .AsNoTracking()
+                .Where(d => d.deptCode != null && d.deptCode != "")
+                .Select(d => new { d.deptCode, d.deptName })
+                .ToListAsync();
+
+            return rows
+                .Select(d => new DeptDto
+                {
+                    DeptCode = DeptCodeHelper.Strip(d.deptCode),
+                    DeptName = d.deptName ?? d.deptCode!
+                })
+                .Where(d => d.DeptCode.Length > 0)
+                .GroupBy(d => d.DeptCode, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .OrderBy(d => d.DeptCode)
                 .ToList();
         }
     }

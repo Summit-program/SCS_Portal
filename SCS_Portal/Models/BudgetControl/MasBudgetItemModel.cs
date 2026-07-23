@@ -13,7 +13,6 @@ namespace SCS_Portal.Models.BudgetControl
         public string budget_item_name { get; set; } = string.Empty;
         public int? budget_item_displayorder { get; set; }
         public bool budget_item_isactive { get; set; }
-
         // JSON array of BudgetItemRowConfig (Unit/Kind/Color/Indent/R) — one PdPlanRow per
         // entry, first entry carries the item's label. This is the source of truth for every
         // item's worksheet row(s), legacy and new alike.
