@@ -49,10 +49,65 @@ namespace SCS_Portal.Services.BudgetControl
                     return (false, "Item not found.");
 
                 var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                var now = DateTimeHelper.NowUnspecified;
 
-                item.budget_item_rows = SerializeBudgetItemRows(rows);
+                var normalizedRows = await _s1context.MasBudgetItemRow
+                    .Where(r => r.budget_item_id == itemId)
+                    .OrderBy(r => r.budget_item_row_order)
+                    .ThenBy(r => r.budget_item_row_id)
+                    .ToListAsync();
+
+                for (var index = 0; index < rows.Count; index++)
+                {
+                    var input = rows[index];
+                    var normalizedRow = normalizedRows
+                        .FirstOrDefault(r => r.budget_item_row_order == index + 1);
+
+                    if (normalizedRow == null)
+                    {
+                        normalizedRow = new MasBudgetItemRowModel
+                        {
+                            budget_item_id = itemId,
+                            budget_item_row_order = index + 1,
+                            created_by = modifierName,
+                            created_date = now
+                        };
+                        _s1context.MasBudgetItemRow.Add(normalizedRow);
+                        normalizedRows.Add(normalizedRow);
+                    }
+
+                    normalizedRow.budget_item_row_order = index + 1;
+                    normalizedRow.budget_item_row_r = input.R
+                        ?? normalizedRow.budget_item_row_r
+                        ?? (itemId * 100 + index);
+                    normalizedRow.budget_item_unit = input.Unit;
+                    normalizedRow.budget_item_kind = string.IsNullOrWhiteSpace(input.Kind) ? "data" : input.Kind;
+                    normalizedRow.budget_item_color = input.Color;
+                    normalizedRow.budget_item_indent = input.Indent;
+
+                    var isPricePerPcs = string.Equals(
+                        input.Unit?.Trim(),
+                        "Price/Pcs",
+                        StringComparison.OrdinalIgnoreCase);
+                    normalizedRow.budget_item_iscalculated = isPricePerPcs;
+                    normalizedRow.calculation_key = isPricePerPcs
+                        ? "BAHT_DIV_PCS"
+                        : null;
+
+                    normalizedRow.budget_item_row_isactive = true;
+                    normalizedRow.modified_by = modifierName;
+                    normalizedRow.modified_date = now;
+                }
+
+                foreach (var normalizedRow in normalizedRows.Where(r => r.budget_item_row_order > rows.Count))
+                {
+                    normalizedRow.budget_item_row_isactive = false;
+                    normalizedRow.modified_by = modifierName;
+                    normalizedRow.modified_date = now;
+                }
+
                 item.modified_by = modifierName;
-                item.modified_date = DateTimeHelper.NowUnspecified;
+                item.modified_date = now;
 
                 await _s1context.SaveChangesAsync();
 

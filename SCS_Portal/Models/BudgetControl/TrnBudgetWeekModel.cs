@@ -24,6 +24,7 @@ namespace SCS_Portal.Models.BudgetControl
 
         public decimal? budget_week_plan { get; set; }
         public decimal? budget_week_actual { get; set; }
+        public decimal? budget_week_actual_override { get; set; }
         public decimal? budget_week_actual_freeze { get; set; }
 
         [MaxLength(255)]

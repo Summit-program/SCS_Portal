@@ -22,6 +22,8 @@ namespace SCS_Portal.Services.BudgetControl
                 .ThenBy(i => i.budget_item_id)
                 .ToListAsync();
 
+            var rowConfigsByItemId = await GetPdPlanRowConfigsAsync(allItems);
+
             var itemEditDepartments = await _s1context.MasBudgetItemEditDept
                 .AsNoTracking()
                 .Where(m => m.budget_item_edit_dept_isactive)
@@ -40,7 +42,7 @@ namespace SCS_Portal.Services.BudgetControl
             // editor uses this to tell apart items that intentionally share a display name
             // (e.g. several "Total" rows), without touching the name stored in the DB.
             var anchorRByItemId = new Dictionary<int, int>();
-            foreach (var section in BuildSectionsFromDb(allCategories, allItems, activeOnly: false))
+            foreach (var section in BuildSectionsFromDb(allCategories, allItems, rowConfigsByItemId, activeOnly: false))
             {
                 foreach (var row in section.Rows)
                 {
@@ -75,7 +77,9 @@ namespace SCS_Portal.Services.BudgetControl
                                 ? codes
                                 : new List<string>(),
                             AnchorR = anchorRByItemId.TryGetValue(i.budget_item_id, out var r) ? r : (int?)null,
-                            Rows = ParseBudgetItemRows(i.budget_item_rows)
+                            Rows = rowConfigsByItemId.TryGetValue(i.budget_item_id, out var normalizedRows)
+                                ? normalizedRows
+                                : new List<BudgetItemRowConfig>()
                         })
                         .ToList()
                 })

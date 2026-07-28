@@ -1,4 +1,3 @@
-using System.Text.Json;
 using SCS_Portal.Data;
 using SCS_Portal.Models.BudgetControl;
 using SCS_Portal.Services.Odoo;
@@ -54,24 +53,5 @@ namespace SCS_Portal.Services.BudgetControl
             "% Stock Materials per sale"
         };
 
-        private static readonly JsonSerializerOptions BudgetItemRowsJsonOptions =
-            new(JsonSerializerDefaults.Web);
-
-        internal static List<BudgetItemRowConfig> ParseBudgetItemRows(string? json)
-        {
-            if (string.IsNullOrWhiteSpace(json)) return new List<BudgetItemRowConfig>();
-            try
-            {
-                return JsonSerializer.Deserialize<List<BudgetItemRowConfig>>(json, BudgetItemRowsJsonOptions)
-                    ?? new List<BudgetItemRowConfig>();
-            }
-            catch (JsonException)
-            {
-                return new List<BudgetItemRowConfig>();
-            }
-        }
-
-        internal static string SerializeBudgetItemRows(List<BudgetItemRowConfig> rows)
-            => JsonSerializer.Serialize(rows, BudgetItemRowsJsonOptions);
     }
 }
