@@ -7,9 +7,10 @@ namespace SCS_Portal.Services.BudgetControl
     {
         /// <summary>
         /// Writes an approved <see cref="OtImportPreview"/> into the period it was parsed for,
-        /// overwriting Plan and Actual for every department it covers. Comments
-        /// (ot_month_remark / ot_week_remark) are deliberately left alone — the workbook has no
-        /// column for them, so an import must never wipe what HR typed.
+        /// overwriting Plan for every department it covers. Actual and the monthly comment are
+        /// only written where the sheet actually carried something: blanks read as 0 / empty
+        /// string, and stamping those would wipe what HR and Accounting keyed into the dashboard.
+        /// Weekly comments (ot_week_remark) have no column in the workbook and are never touched.
         ///
         /// Order matters: the weeks are saved through SaveOtWeekPlanAsync, which re-derives the
         /// month totals from those weeks; the sheet's own monthly figures are therefore stamped
@@ -35,6 +36,10 @@ namespace SCS_Portal.Services.BudgetControl
             var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
             var now = DateTimeHelper.NowUnspecified;
             var deptCodes = preview.Rows.Select(r => r.DeptCode).ToList();
+
+            // Re-derived from the rows, not read off the preview — the payload came back from the
+            // browser, and this decides whether Actual gets overwritten.
+            var actualScope = ResolveOtImportActualScope(preview.Rows);
 
             using var tx = await _s1context.Database.BeginTransactionAsync();
             try
@@ -97,6 +102,9 @@ namespace SCS_Portal.Services.BudgetControl
 
                 // 3. Weekly Actual — the week rows exist by now, so write them directly rather
                 //    than going through SaveOtWeekActualAsync (which is keyed by ot_week_id).
+                //    Only the weeks the sheet actually carried figures for: the workbook leaves
+                //    Actual blank until the month closes, and blank parses as 0, so writing them
+                //    unconditionally would wipe what HR keyed in the dashboard.
                 var months = await _s1context.TrnOTMonth
                     .Where(m => m.ot_month_budget_year  == preview.Year
                              && m.ot_month_budget_month == preview.Month
@@ -116,6 +124,8 @@ namespace SCS_Portal.Services.BudgetControl
 
                     for (int i = 0; i < 4; i++)
                     {
+                        if (!actualScope.Week[i]) continue;
+
                         var week = weeks.FirstOrDefault(w => w.ot_month_id == otMonth.ot_month_id
                                                           && w.ot_week_no  == i + 1);
                         if (week == null) continue;
@@ -133,6 +143,9 @@ namespace SCS_Portal.Services.BudgetControl
                 // 4. Monthly figures straight from the sheet — last, so they survive the
                 //    roll-up SaveOtWeekPlanAsync performed in step 2. Skipped entirely when the
                 //    sheet had no monthly block, so the roll-up stands rather than being zeroed.
+                //    Actual Man and Actual Hrs/Baht are gated separately: the sheet types Man in
+                //    by hand but derives Hrs/Baht from the weekly Actual columns, so one can carry
+                //    figures while the other is still all zero.
                 foreach (var r in preview.HasMonthlyBlock ? preview.Rows : Enumerable.Empty<OtImportRow>())
                 {
                     if (!monthByDept.TryGetValue(r.DeptCode, out var otMonth)) continue;
@@ -141,18 +154,53 @@ namespace SCS_Portal.Services.BudgetControl
                     otMonth.ot_month_plan_manplan  = r.MonthPlanOtMan;
                     otMonth.ot_month_plan_hours    = r.MonthPlanHours;
                     otMonth.ot_month_plan_amount   = r.MonthPlanAmount;
-                    otMonth.ot_month_actual_man    = r.MonthActualMan;
-                    otMonth.ot_month_actual_hours  = r.MonthActualHours;
-                    otMonth.ot_month_actual_amount = r.MonthActualAmount;
-                    otMonth.ot_month_avg_man       = r.MonthActualAvgMan;
-                    otMonth.modified_by            = modifierName;
-                    otMonth.modified_date          = now;
+
+                    if (actualScope.MonthMan)
+                    {
+                        otMonth.ot_month_actual_man = r.MonthActualMan;
+                        otMonth.ot_month_avg_man    = r.MonthActualAvgMan;
+                    }
+
+                    if (actualScope.MonthAmount)
+                    {
+                        otMonth.ot_month_actual_hours  = r.MonthActualHours;
+                        otMonth.ot_month_actual_amount = r.MonthActualAmount;
+                    }
+
+                    otMonth.modified_by   = modifierName;
+                    otMonth.modified_date = now;
+                }
+
+                // 5. "Comment Actual <MON>" — its own pass, because the column sits outside the
+                //    monthly block and must still land when that block is missing. A blank cell
+                //    never overwrites: HR and Accounting type comments straight into the
+                //    dashboard, and an import that carries none has nothing to replace them with.
+                var commentCount = 0;
+                foreach (var r in preview.Rows)
+                {
+                    var comment = TrimOtRemark(r.Comment);
+                    if (comment == null) continue;
+                    if (!monthByDept.TryGetValue(r.DeptCode, out var otMonth)) continue;
+
+                    otMonth.ot_month_remark = comment;
+                    otMonth.modified_by     = modifierName;
+                    otMonth.modified_date   = now;
+                    commentCount++;
                 }
 
                 await _s1context.SaveChangesAsync();
                 await tx.CommitAsync();
 
-                return (true, $"Imported {preview.Rows.Count} departments for {preview.MonthLabel} {preview.Year}.");
+                var msg = $"Imported {preview.Rows.Count} departments for {preview.MonthLabel} {preview.Year}.";
+                msg += commentCount > 0
+                    ? $" {commentCount} comment(s) applied."
+                    : " No comments in the sheet, so existing comments were left untouched.";
+                if (actualScope.None)
+                    msg += " The sheet carried no Actual figures, so Actual was left untouched.";
+                else if (!actualScope.AnyWeek || !actualScope.MonthAmount || !actualScope.MonthMan)
+                    msg += " Some Actual columns were empty in the sheet and were left untouched.";
+
+                return (true, msg);
             }
             catch (Exception ex)
             {

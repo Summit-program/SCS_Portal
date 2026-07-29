@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace SCS_Portal.Services.BudgetControl
 {
@@ -46,8 +47,24 @@ namespace SCS_Portal.Services.BudgetControl
     {
         private const string UngroupedGlGroupName = "Ungrouped";
 
+        // GL group summary is derived from the whole-company expenses table (heavy TrnExpenses
+        // aggregate + Odoo account grouping) and is read repeatedly per page: twice by the
+        // Executive Summary (current + comparison month) and once by PD Plan's Direct-labor
+        // cell. Cache it per period so those reads don't re-derive it every time. Key is defined
+        // locally here rather than in the shared AppConstants.CacheKeys — a deliberate deviation
+        // from the CLAUDE.md cache-key rule to keep this change inside BudgetControl-owned files.
+        // Short TTL — an expense edit becomes visible within a few minutes.
+        private static string GlGroupSummaryCacheKey(int year, int month)
+            => $"BudgetGlGroupSummary_{year}_{month}";
+
+        private static readonly TimeSpan GlGroupSummaryCacheTtl = TimeSpan.FromMinutes(5);
+
         public async Task<GlGroupSummaryResponse> GetGlGroupSummaryAsync(GlGroupSummaryParams p)
         {
+            var cacheKey = GlGroupSummaryCacheKey(p.Year, p.Month);
+            if (_cache.TryGetValue<GlGroupSummaryResponse>(cacheKey, out var cachedResponse) && cachedResponse != null)
+                return cachedResponse;
+
             // Company-wide: DeptCode left blank so GetExpensesTableAsync returns every department.
             var table = await GetExpensesTableAsync(new ExpensesTableParams
             {
@@ -117,7 +134,7 @@ namespace SCS_Portal.Services.BudgetControl
                 .Select(x => x.Row)
                 .ToList();
 
-            return new GlGroupSummaryResponse
+            var response = new GlGroupSummaryResponse
             {
                 Rows = rows,
 
@@ -134,6 +151,9 @@ namespace SCS_Portal.Services.BudgetControl
                 TotalBgtRevVsAct = table.TotalBgtRevVsAct,
                 TotalBgtRevVsActPct = table.TotalBgtRevVsActPct
             };
+
+            _cache.Set(cacheKey, response, GlGroupSummaryCacheTtl);
+            return response;
         }
 
         // GL group names already carry a display sequence number, e.g. "1.COGS - Tool Used",

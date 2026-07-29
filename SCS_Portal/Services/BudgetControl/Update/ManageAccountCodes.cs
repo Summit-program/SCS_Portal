@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Models.BudgetControl;
@@ -24,8 +25,8 @@ namespace SCS_Portal.Services.BudgetControl
         public BudgetControlService(
             S1DigitalizeDBContext s1context, IEmployeeLookupService employeeLookup,
             IGlAccountService glAccountService, ApplicationDBContext tigercontext,
-            IConfiguration config, IHttpClientFactory httpClientFactory)
-            : this(s1context, employeeLookup, glAccountService, config, httpClientFactory)
+            IConfiguration config, IHttpClientFactory httpClientFactory, IMemoryCache cache)
+            : this(s1context, employeeLookup, glAccountService, config, httpClientFactory, cache)
         {
             _tigercontext = tigercontext;
         }
@@ -66,6 +67,40 @@ namespace SCS_Portal.Services.BudgetControl
                     ModifiedBy = m.modified_by,
                     ModifiedDate = m.modified_date
                 });
+            }
+
+            // ดึง AccountName จาก Odoo แบบ batch แล้วแนบมากับ response เลย — หน้า GLManagement
+            // จะได้ไม่ต้องยิง /api/budget/account-descriptions รอบสองแล้วแคชเองใน sessionStorage
+            var accountCodes = result
+                .Select(r => r.AccountCode)
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Distinct()
+                .ToList();
+
+            Dictionary<string, (string? name, string? nameTh)> accountNameDict = new();
+
+            try
+            {
+                accountNameDict = await _glAccountService.GetAccountNamesAsync(accountCodes);
+            }
+            catch
+            {
+                // ถ้า Odoo มีปัญหา ให้หน้าเว็บยังขึ้น AccountCode ได้ก่อน
+                accountNameDict = new Dictionary<string, (string? name, string? nameTh)>();
+            }
+
+            foreach (var r in result)
+            {
+                if (accountNameDict.TryGetValue(r.AccountCode, out var account))
+                {
+                    r.AccountDescription = account.name ?? r.AccountCode;
+                    r.AccountDescriptionTh = account.nameTh ?? string.Empty;
+                }
+                else
+                {
+                    r.AccountDescription = r.AccountCode;
+                    r.AccountDescriptionTh = string.Empty;
+                }
             }
 
             return result;
@@ -110,6 +145,31 @@ namespace SCS_Portal.Services.BudgetControl
 
                 await _s1context.SaveChangesAsync();
                 return (true, $"Account Code {accountCode} is now {(isActive ? "Active" : "Inactive")}.");
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.InnerException?.Message ?? ex.Message);
+            }
+        }
+
+        // ปิด/เปิด mapping ใบเดียว (account code + แผนกนั้น) โดยไม่แตะแผนกอื่น — คู่กับ
+        // ToggleAccountCodeActiveAsync ที่ยังใช้ปิดทั้ง account code ทุกแผนกในคราวเดียว
+        public async Task<(bool success, string message)> ToggleMappingActiveAsync(int mapGlDeptId, bool isActive, string employeeId)
+        {
+            try
+            {
+                var mapping = await _s1context.MasMapGlDept
+                    .FirstOrDefaultAsync(m => m.map_gl_dept_id == mapGlDeptId);
+
+                if (mapping == null)
+                    return (false, "Mapping not found.");
+
+                mapping.map_gl_dept_isactive = isActive;
+                mapping.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                mapping.modified_date = DateTimeHelper.NowUnspecified;
+
+                await _s1context.SaveChangesAsync();
+                return (true, $"Account Code {mapping.account_code} is now {(isActive ? "Active" : "Inactive")} for this department.");
             }
             catch (Exception ex)
             {
@@ -178,17 +238,9 @@ namespace SCS_Portal.Services.BudgetControl
                 mapping.modified_by = modifierName;
                 mapping.modified_date = DateTimeHelper.NowUnspecified;
 
-                // Cascading status update: update all other mappings with the same account code to have the same active status
-                var otherMappings = await _s1context.MasMapGlDept
-                    .Where(m => m.map_gl_dept_id != id && m.account_code == mapping.account_code)
-                    .ToListAsync();
-                foreach (var om in otherMappings)
-                {
-                    om.map_gl_dept_isactive = isActive;
-                    om.modified_by = modifierName;
-                    om.modified_date = DateTimeHelper.NowUnspecified;
-                }
-
+                // แก้เฉพาะ mapping ใบนี้ — เดิมเคย cascade isActive ไปทุกแผนกที่ account code เดียวกัน
+                // ซึ่งจะล้างค่าที่ตั้งไว้รายแผนกทิ้งโดยไม่มีใครรู้ ถ้าต้องการปิดทั้ง code ทุกแผนกจริงๆ
+                // ให้ใช้ ToggleAccountCodeActiveAsync (ปุ่มในโหมด All Departments) แทน
                 await _s1context.SaveChangesAsync();
 
                 return (true, "Mapping updated successfully.");

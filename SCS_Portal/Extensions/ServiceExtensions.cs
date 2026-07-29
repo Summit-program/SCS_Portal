@@ -84,6 +84,17 @@ namespace SCS_Portal.Extensions
             {
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
+
+            // GL account names and group ranges are fetched while Summary / Expenses / GL
+            // Management are loading, so they get their own short-leashed client instead of
+            // sharing the app-wide "Odoo" one, whose 2-minute timeout exists for the far
+            // heavier invoice queries the sync flows run. With this, a slow or sleeping Odoo
+            // costs the page ten seconds and it falls back to bare account codes, rather than
+            // leaving the user staring at a spinner for minutes.
+            services.AddHttpClient(GlAccountService.OdooHttpClientName, c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(10);
+            });
         }
     }
 }

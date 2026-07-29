@@ -300,6 +300,20 @@ namespace SCS_Portal.Controllers.Api
             return Ok(await _service.GetTigerDepartmentsAsync());
         }
 
+        // GET api/budget/manage/usage?accountCode=74800&mapGlDeptId=12&year=2026
+        [HttpGet("manage/usage")]
+        public async Task<IActionResult> GetManageUsage([FromQuery] GlMappingUsageParams p)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            if (!await _service.IsAccountingUserAsync(employeeId))
+                return Forbid();
+
+            return Ok(await _service.GetGlMappingUsageAsync(p));
+        }
+
         [HttpPost("ai/summarize-comment")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SummarizeComment([FromBody] SummarizeCommentRequest req)

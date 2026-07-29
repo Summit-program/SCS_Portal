@@ -30,6 +30,11 @@ namespace SCS_Portal.Services.BudgetControl
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IMemoryCache _cache;
 
+        /// Named HttpClient registered in ServiceExtensions with a 10-second timeout. Separate
+        /// from the app-wide "Odoo" client on purpose — these calls block a page render, while
+        /// that one carries the sync flows' long invoice queries.
+        public const string OdooHttpClientName = "OdooBudgetGl";
+
         // Cache key for the authenticated Odoo client (session is reused across requests)
         private const string OdooClientCacheKey = "BudgetControl_OdooAuthClient";
 
@@ -41,6 +46,20 @@ namespace SCS_Portal.Services.BudgetControl
 
         // Prevents multiple concurrent threads from authenticating simultaneously (double-check locking)
         private static readonly SemaphoreSlim _authLock = new(1, 1);
+
+        // The auth lock only covers logging in. Without a second gate the fetch itself
+        // stampedes: on a cold cache, three people opening Summary at once each pulled the
+        // whole account list from Odoo and all three waited for their own copy. Holders
+        // re-check the cache after acquiring, so latecomers usually find the names already
+        // there and make no call at all. Callers wanting different codes do queue behind each
+        // other, which the 10-second client timeout keeps bounded.
+        private static readonly SemaphoreSlim _namesLock = new(1, 1);
+
+        /// A cancelled request is this client's 10-second timeout firing — HttpClient surfaces
+        /// that as TaskCanceledException. Retrying it only makes an already-impatient caller
+        /// wait twice as long; the retry exists for an Odoo session that expired server-side,
+        /// which shows up as an ordinary RPC failure.
+        private static bool IsWorthRetry(Exception ex) => ex is not OperationCanceledException;
 
         public GlAccountService(IConfiguration config, IHttpClientFactory httpClientFactory, IMemoryCache cache)
         {
@@ -105,7 +124,7 @@ namespace SCS_Portal.Services.BudgetControl
                     fields : new[] { "code", "name", "x_studio_description" }
                 );
             }
-            catch
+            catch (Exception ex) when (IsWorthRetry(ex))
             {
                 // Session may have expired on Odoo's side — retry with a fresh session
                 var odoo = await GetAuthenticatedClientAsync(invalidateCache: true);
@@ -159,23 +178,54 @@ namespace SCS_Portal.Services.BudgetControl
 
             if (missingCodes.Count > 0)
             {
+                await _namesLock.WaitAsync();
                 try
                 {
-                    var odoo = await GetAuthenticatedClientAsync();
-                    await FetchAndCacheNamesAsync(odoo, missingCodes, results);
+                    // Whoever held the lock may have just fetched exactly these codes — check
+                    // again before spending a round trip on them.
+                    if (!forceRefresh)
+                    {
+                        var stillMissing = new List<string>(missingCodes.Count);
+                        foreach (var code in missingCodes)
+                        {
+                            if (_cache.TryGetValue<(string? name, string? nameTh)>(GlAccountNameCacheKey(code), out var tuple))
+                                results[code] = tuple;
+                            else
+                                stillMissing.Add(code);
+                        }
+                        missingCodes = stillMissing;
+                    }
+
+                    if (missingCodes.Count > 0)
+                    {
+                        try
+                        {
+                            var odoo = await GetAuthenticatedClientAsync();
+                            await FetchAndCacheNamesAsync(odoo, missingCodes, results);
+                        }
+                        catch (Exception ex) when (IsWorthRetry(ex))
+                        {
+                            // Session may have expired — retry once with fresh authentication
+                            try
+                            {
+                                var odoo = await GetAuthenticatedClientAsync(invalidateCache: true);
+                                await FetchAndCacheNamesAsync(odoo, missingCodes, results);
+                            }
+                            catch
+                            {
+                                // Fallback: return partial results to prevent a crash
+                            }
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            // Timed out. The page renders bare account codes rather than
+                            // waiting again — the names arrive on a later load.
+                        }
+                    }
                 }
-                catch
+                finally
                 {
-                    // Session may have expired — retry once with fresh authentication
-                    try
-                    {
-                        var odoo = await GetAuthenticatedClientAsync(invalidateCache: true);
-                        await FetchAndCacheNamesAsync(odoo, missingCodes, results);
-                    }
-                    catch
-                    {
-                        // Fallback: return partial results to prevent a crash
-                    }
+                    _namesLock.Release();
                 }
             }
 
@@ -200,7 +250,7 @@ namespace SCS_Portal.Services.BudgetControl
                     fields : new[] { "id", "name", "code_prefix_start", "code_prefix_end" }
                 );
             }
-            catch
+            catch (Exception ex) when (IsWorthRetry(ex))
             {
                 // Session may have expired on Odoo's side — retry with a fresh session
                 var odoo = await GetAuthenticatedClientAsync(invalidateCache: true);
@@ -290,7 +340,7 @@ namespace SCS_Portal.Services.BudgetControl
 
         private OdooRpcClient BuildClient()
         {
-            var http    = _httpClientFactory.CreateClient("Odoo");
+            var http    = _httpClientFactory.CreateClient(OdooHttpClientName);
             var baseUrl = _config["Odoo:BaseUrl"] ?? throw new InvalidOperationException("Odoo:BaseUrl not configured");
             return new OdooRpcClient(http, baseUrl);
         }

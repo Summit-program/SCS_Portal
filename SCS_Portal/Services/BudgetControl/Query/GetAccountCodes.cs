@@ -121,6 +121,34 @@ namespace SCS_Portal.Services.BudgetControl
                 });
             }
 
+            // 4. ดึง AccountName จาก Odoo แบบ batch แล้วแนบมากับ response เลย — หน้า Summary
+            // จะได้ไม่ต้องยิง /api/budget/account-descriptions รอบสองแล้วแคชเองใน sessionStorage
+            Dictionary<string, (string? name, string? nameTh)> accountNameDict = new();
+
+            try
+            {
+                accountNameDict = await _glAccountService.GetAccountNamesAsync(activeCodes);
+            }
+            catch
+            {
+                // ถ้า Odoo มีปัญหา ให้หน้าเว็บยังขึ้น AccountCode ได้ก่อน
+                accountNameDict = new Dictionary<string, (string? name, string? nameTh)>();
+            }
+
+            foreach (var row in rows)
+            {
+                if (accountNameDict.TryGetValue(row.AccountCode, out var account))
+                {
+                    row.AccountDescription   = account.name   ?? row.AccountCode;
+                    row.AccountDescriptionTh = account.nameTh ?? string.Empty;
+                }
+                else
+                {
+                    row.AccountDescription   = row.AccountCode;
+                    row.AccountDescriptionTh = string.Empty;
+                }
+            }
+
             var totalBudget    = rows.Sum(r => r.Budget);
             var totalBudgetRev = rows.Sum(r => r.BudgetRev);
             var totalActual    = rows.Sum(r => r.Actual);

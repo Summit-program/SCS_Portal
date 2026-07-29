@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 
 namespace SCS_Portal.Services.BudgetControl
 {
@@ -68,6 +69,17 @@ namespace SCS_Portal.Services.BudgetControl
         public double? AchPct { get; set; }
         public double? MomPct { get; set; }
         public ExecStatus Status { get; set; }
+
+        /// AchPct's own grade against Plan. Rows whose headline verdict is a MoM move (§4
+        /// Tool, §5) carry a Status that says nothing about plan achievement, so the Ach.
+        /// readout must not borrow it — doing so let a MoM-driven Alert print "over plan".
+        public ExecStatus AchStatus { get; set; }
+
+        /// The comparison month's own achievement (prev Actual ÷ prev Plan), graded the same
+        /// way as AchPct/Status. There is no prev-month MoM: that would need a third period
+        /// load, so the tables render its slot as a dash.
+        public double? PrevAchPct { get; set; }
+        public ExecStatus PrevStatus { get; set; }
     }
 
     public class ExecNgTargetWidget
@@ -84,16 +96,16 @@ namespace SCS_Portal.Services.BudgetControl
         public string Title { get; set; } = string.Empty;
         public string Subtitle { get; set; } = string.Empty;
 
-        /// columns — bar groups side by side (§2)
-        /// panels  — same, each group in its own bordered card (§1)
+        /// columns — bar groups side by side, no card border
+        /// panels  — same, each group in its own bordered card (§1, §2)
         /// boxes   — each group in its own bordered panel with a delta caption (§4)
         /// grouped — every group's bar pair inside one panel on a shared scale (§5)
         public string BarLayout { get; set; } = "columns";
         public string BarPanelTitle { get; set; } = string.Empty;
 
-        /// full      — prev Plan/Actual + cur Plan/Actual + Ach (§1, §2)
-        /// achMom    — same columns, headed "Ach. / MoM" (§3)
-        /// toolPlate — prev Actual + cur Plan/Actual + MoM-or-Ach (§4)
+        /// full      — prev Plan/Actual + Ach(prev) + cur Plan/Actual + Ach(cur) (§1, §2)
+        /// achMom    — same columns, each month's readout headed "Ach. / MoM" (§3)
+        /// toolPlate — same as achMom, cur readout headed "MoM / Ach." (§4)
         /// mom       — prev Actual + cur Actual + MoM (§5)
         public string TableVariant { get; set; } = "full";
 
@@ -157,9 +169,6 @@ namespace SCS_Portal.Services.BudgetControl
                 ? new DateTime(p.CompareYear.Value, p.CompareMonth.Value, 1)
                 : new DateTime(year, month, 1).AddMonths(-1);
 
-            var cur = await GetPdPlanAsync(new PdPlanParams { Year = year, Month = month }, employeeId);
-            var prev = await GetPdPlanAsync(new PdPlanParams { Year = prevDate.Year, Month = prevDate.Month }, employeeId);
-
             var curShort = new DateTime(year, month, 1).ToString("MMM", CultureInfo.InvariantCulture);
             // A freely chosen comparison period can land in another year, where a bare
             // "Jun" bar label would be indistinguishable from the current "Jun".
@@ -167,8 +176,17 @@ namespace SCS_Portal.Services.BudgetControl
                 ? prevDate.ToString("MMM", CultureInfo.InvariantCulture)
                 : prevDate.ToString("MMM yy", CultureInfo.InvariantCulture);
 
-            var curByR = cur.Sections.SelectMany(s => s.Rows).ToDictionary(r => r.R, r => r);
-            var prevByR = prev.Sections.SelectMany(s => s.Rows).ToDictionary(r => r.R, r => r);
+            // "MMM yyyy" — matches PdPlanResponse.PeriodLabel, which the summary used to read
+            // off the two full GetPdPlanAsync builds it no longer makes.
+            var curLabel = new DateTime(year, month, 1).ToString("MMM yyyy", CultureInfo.InvariantCulture);
+            var prevLabel = prevDate.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+
+            // Lean value source — see BuildExecValuesByRAsync. The summary only ever reads each
+            // row's Month Total Plan/Actual by R, so this replaces two whole-worksheet
+            // GetPdPlanAsync builds (sections, week configs, per-week versions, last-month
+            // comparison, OT week loop — all unused here).
+            var curByR = await BuildExecValuesByRAsync(year, month);
+            var prevByR = await BuildExecValuesByRAsync(prevDate.Year, prevDate.Month);
 
             double? CurPlan(int r) => Val(curByR, r, 0);
             double? CurActual(int r) => Val(curByR, r, 1);
@@ -181,11 +199,11 @@ namespace SCS_Portal.Services.BudgetControl
                 Month = month,
                 CompareYear = prevDate.Year,
                 CompareMonth = prevDate.Month,
-                PeriodLabel = cur.PeriodLabel,
-                PrevPeriodLabel = prev.PeriodLabel,
+                PeriodLabel = curLabel,
+                PrevPeriodLabel = prevLabel,
                 PeriodShort = curShort,
                 PrevPeriodShort = prevShort,
-                DataSourceLabel = $"PD Plan — {cur.PeriodLabel} Budget plan & actual · Comparing {prev.PeriodLabel} vs {cur.PeriodLabel}",
+                DataSourceLabel = $"PD Plan — {curLabel} Budget plan & actual · Comparing {prevLabel} vs {curLabel}",
             };
 
             // ── Section 1 — Total Sales ─────────────────────────────────────────
@@ -216,13 +234,14 @@ namespace SCS_Portal.Services.BudgetControl
             var curNgPctPlan = Ratio(CurPlan(ExecRow.NgPcs), CurPlan(ExecRow.ProdPcs));
             var curNgPctActual = Ratio(CurActual(ExecRow.NgPcs), CurActual(ExecRow.ProdPcs));
             var ngPctAch = AchPct(curNgPctActual, curNgPctPlan);
+            var ngPctPrevAch = AchPct(prevNgPctActual, prevNgPctPlan);
 
             response.Section2 = new ExecSection
             {
                 Id = "production",
                 Title = "FM Production & Defects",
                 Subtitle = "Total used (Good+Setup) · Total NG (FM&TP&FI&Other)",
-                BarLayout = "columns",
+                BarLayout = "panels",
                 TableVariant = "full",
                 BarGroups = new()
                 {
@@ -252,6 +271,9 @@ namespace SCS_Portal.Services.BudgetControl
                         AchPct = ngPctAch,
                         MomPct = MomPct(curNgPctActual, prevNgPctActual),
                         Status = Classify(ngPctAch, ExecDirection.LowerIsBetter),
+                        AchStatus = Classify(ngPctAch, ExecDirection.LowerIsBetter),
+                        PrevAchPct = ngPctPrevAch,
+                        PrevStatus = Classify(ngPctPrevAch, ExecDirection.LowerIsBetter),
                     },
                 },
             };
@@ -411,6 +433,83 @@ namespace SCS_Portal.Services.BudgetControl
         }
 
         // ── Helpers ───────────────────────────────────────────────────────────────
+
+        // Lean value source for the Executive Summary. GetPdPlanAsync builds the entire
+        // worksheet — sections, week date configs, per-week TrnBudgetWeekVersion rows, the
+        // last-month comparison tab, the OT week loop — and the summary called it twice
+        // (current + comparison period), yet only ever reads each row's Month Total Plan and
+        // Actual by R. This reads just TrnBudgetMonth + its current TrnBudgetMonthVersion,
+        // keyed straight off budget_item_row_r (== the worksheet R), then re-applies the two
+        // enrichments GetPdPlanAsync layers on that the summary depends on: Direct labor
+        // (ExecRow.DirectLabor) from the GL group summary and the bare OT row
+        // (ExecRow.SaleAdminOt) from the OT module. Every other figure GetPdPlanAsync computed
+        // is unused by the summary and skipped.
+        private async Task<Dictionary<int, PdPlanRow>> BuildExecValuesByRAsync(int year, int month)
+        {
+            var months = await _s1context.TrnBudgetMonth.AsNoTracking()
+                .Where(m => m.budget_year == year
+                         && m.budget_month_no == month
+                         && m.budget_month_isactive)
+                .ToListAsync();
+
+            var monthIds = months.Select(m => m.budget_month_id).ToList();
+
+            var currentMonthVersionByMonthId = await _s1context.TrnBudgetMonthVersion.AsNoTracking()
+                .Where(v => monthIds.Contains(v.budget_month_id) && v.budget_month_version_iscurrent)
+                .ToDictionaryAsync(v => v.budget_month_id);
+
+            var byR = new Dictionary<int, PdPlanRow>();
+            foreach (var m in months)
+            {
+                double? plan = currentMonthVersionByMonthId.TryGetValue(m.budget_month_id, out var mv)
+                    ? (double?)mv.budget_month_version_plan
+                    : null;
+                double? actual = m.budget_month_actual.HasValue ? (double?)m.budget_month_actual.Value : null;
+
+                // Last write wins if two active month rows ever share an R — mirrors the
+                // dictionary GetExecutiveSummaryAsync used to build from the sections.
+                byR[m.budget_item_row_r] = new PdPlanRow
+                {
+                    R = m.budget_item_row_r,
+                    ParentItemId = m.budget_item_id,
+                    Values = new PdPlanValues { M = new double?[] { plan, actual, null } }
+                };
+            }
+
+            // Direct labor (ExecRow.DirectLabor): its Month Plan comes from the COGS Budget Rev
+            // and its Actual from the same GL group's actual — the two ApplyPdPlanDirectLabor*
+            // overrides GetPdPlanAsync applies. GetGlGroupSummaryAsync already swallows Odoo
+            // failures internally, so a GL outage just leaves the raw TrnBudgetMonth figure.
+            var glSummary = await GetGlGroupSummaryAsync(new GlGroupSummaryParams { Year = year, Month = month });
+            var directLaborGroup = glSummary.Rows.FirstOrDefault(x =>
+                NormalizePdPlanGlGroupName(x.GroupName) ==
+                NormalizePdPlanGlGroupName("6. COGS - Direct labor (Wages +Welfare)"));
+            if (directLaborGroup != null)
+            {
+                var row = GetOrAddExecRow(byR, ExecRow.DirectLabor);
+                row.Values.M[0] = (double)directLaborGroup.BudgetRev;
+                row.Values.M[1] = (double)directLaborGroup.Actual;
+            }
+
+            // Bare OT row (ExecRow.SaleAdminOt): Actual comes from the OT module, overriding the
+            // raw figure — same as ApplyOtActualToSection5. Only the Month Total is read here.
+            var otActual = await GetOtActualForPdPlanAsync(year, month);
+            GetOrAddExecRow(byR, ExecRow.SaleAdminOt).Values.M[1] =
+                otActual.M.HasValue ? (double?)otActual.M.Value : null;
+
+            return byR;
+        }
+
+        private static PdPlanRow GetOrAddExecRow(Dictionary<int, PdPlanRow> byR, int r)
+        {
+            if (!byR.TryGetValue(r, out var row))
+            {
+                row = new PdPlanRow { R = r, Values = new PdPlanValues() };
+                byR[r] = row;
+            }
+            return row;
+        }
+
         private static double? Val(Dictionary<int, PdPlanRow> byR, int r, int idx)
             => byR.TryGetValue(r, out var row) ? row.Values.M[idx] : null;
 
@@ -473,6 +572,7 @@ namespace SCS_Portal.Services.BudgetControl
         private static ExecTableRow BuildRow(string item, double? prevPlan, double? prevActual, double? curPlan, double? curActual, ExecDirection dir)
         {
             var ach = AchPct(curActual, curPlan);
+            var prevAch = AchPct(prevActual, prevPlan);
             return new ExecTableRow
             {
                 Item = item,
@@ -483,12 +583,17 @@ namespace SCS_Portal.Services.BudgetControl
                 AchPct = ach,
                 MomPct = MomPct(curActual, prevActual),
                 Status = Classify(ach, dir),
+                AchStatus = Classify(ach, dir),
+                PrevAchPct = prevAch,
+                PrevStatus = Classify(prevAch, dir),
             };
         }
 
         private static ExecTableRow MomRow(string item, double? prevPlan, double? prevActual, double? curPlan, double? curActual)
         {
             var mom = MomPct(curActual, prevActual);
+            var ach = AchPct(curActual, curPlan);
+            var prevAch = AchPct(prevActual, prevPlan);
             return new ExecTableRow
             {
                 Item = item,
@@ -496,9 +601,14 @@ namespace SCS_Portal.Services.BudgetControl
                 PrevActual = prevActual,
                 CurPlan = curPlan,
                 CurActual = curActual,
-                AchPct = AchPct(curActual, curPlan),
+                AchPct = ach,
                 MomPct = mom,
                 Status = ClassifyMom(mom),
+                // Stock levels and labour cost are both lower-is-better, so the Ach. readout
+                // grades that way even though the row's verdict comes from the MoM move.
+                AchStatus = Classify(ach, ExecDirection.LowerIsBetter),
+                PrevAchPct = prevAch,
+                PrevStatus = Classify(prevAch, ExecDirection.LowerIsBetter),
             };
         }
 

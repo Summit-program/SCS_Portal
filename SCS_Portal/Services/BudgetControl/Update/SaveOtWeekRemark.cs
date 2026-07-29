@@ -74,7 +74,8 @@ namespace SCS_Portal.Services.BudgetControl
                     week.modified_date = now;
                 }
 
-                week.ot_week_remark = string.IsNullOrWhiteSpace(row.Remark) ? null : row.Remark.Trim();
+                // ot_week_remark is nvarchar(255), same as the monthly one — cut rather than throw.
+                week.ot_week_remark = TrimOtRemark(row.Remark);
 
                 await _s1context.SaveChangesAsync();
                 return (true, "Comment saved.");

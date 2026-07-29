@@ -6,11 +6,31 @@ namespace SCS_Portal.Services.BudgetControl
 {
     public partial class BudgetControlService
     {
+        /// TrnOTMonth.ot_month_remark is nvarchar(255) — anything longer is cut rather than
+        /// allowed to blow up on SaveChanges. The input's maxlength matches this, and the Excel
+        /// import trims to it too.
+        public const int OtMonthRemarkMaxLength = 255;
+
+        /// Normalises a comment for storage: blank becomes null, anything over the column's
+        /// 255 characters is cut instead of blowing up on SaveChanges.
+        public static string? TrimOtRemark(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+
+            var trimmed = text.Trim();
+            return trimmed.Length > OtMonthRemarkMaxLength
+                ? trimmed[..OtMonthRemarkMaxLength]
+                : trimmed;
+        }
+
         /// <summary>
         /// Saves (or clears) the "Comment Actual" of one department for one budget month —
         /// the inline, autosave-on-blur column on the Monthly Overview tab. Keyed by period +
         /// dept rather than ot_month_id so a department that has no plan yet still gets a
         /// usable comment box; its TrnOTMonth row is created on first comment.
+        ///
+        /// Allowed on a frozen month by design: freezing locks the figures, but HR and
+        /// Accounting still need to explain them afterwards.
         /// </summary>
         public async Task<(bool success, string message)> SaveOtMonthRemarkAsync(
             OtMonthRemarkSaveRow row, string employeeId)
@@ -25,9 +45,6 @@ namespace SCS_Portal.Services.BudgetControl
                                            && m.ot_month_budget_month == row.Month
                                            && m.dept_cmb2code         == row.DeptCode
                                            && m.ot_month_isactive     == true);
-
-                if (otMonth?.ot_month_isfrozen == true)
-                    return (false, "This month is frozen — the comment cannot be changed.");
 
                 var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
                 var now = DateTimeHelper.NowUnspecified;
@@ -51,7 +68,7 @@ namespace SCS_Portal.Services.BudgetControl
                     otMonth.modified_date = now;
                 }
 
-                otMonth.ot_month_remark = string.IsNullOrWhiteSpace(row.Remark) ? null : row.Remark.Trim();
+                otMonth.ot_month_remark = TrimOtRemark(row.Remark);
 
                 await _s1context.SaveChangesAsync();
                 return (true, "Comment saved.");

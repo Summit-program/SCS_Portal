@@ -221,6 +221,21 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
+        // POST /BudgetControl/ToggleMappingActive — ปิด/เปิดเฉพาะแผนกเดียว (mapping ใบเดียว)
+        [HttpPost]
+        public async Task<IActionResult> ToggleMappingActive([FromBody] ToggleMappingActiveRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied." });
+
+            var (success, message) = await _budgetControlService.ToggleMappingActiveAsync(req.MapGlDeptId, req.IsActive, employeeId);
+            return Json(new { success, message });
+        }
+
         // POST /BudgetControl/CreateMapping
         [HttpPost]
         public async Task<IActionResult> CreateMapping([FromBody] ManageMappingRequest req)
@@ -378,8 +393,11 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId))
-                return Json(new { success = false, message = "Access denied. HR only." });
+            // HR and Accounting both explain the month's figures, and a frozen month is still
+            // commentable — freezing locks the numbers, not the explanation.
+            if (!await _budgetControlService.IsHrUserAsync(employeeId)
+             && !await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtMonthRemarkAsync(row, employeeId);
             return Json(new { success, message });
@@ -663,6 +681,12 @@ namespace SCS_Portal.Controllers
     public class ToggleActiveRequest
     {
         public string AccountCode { get; set; } = string.Empty;
+        public bool IsActive { get; set; }
+    }
+
+    public class ToggleMappingActiveRequest
+    {
+        public int MapGlDeptId { get; set; }
         public bool IsActive { get; set; }
     }
 

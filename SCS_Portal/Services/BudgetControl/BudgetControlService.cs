@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
 using SCS_Portal.Data;
 using SCS_Portal.Models.BudgetControl;
 using SCS_Portal.Services.Odoo;
@@ -13,14 +14,16 @@ namespace SCS_Portal.Services.BudgetControl
         private readonly IGlAccountService _glAccountService;
         private readonly IConfiguration _config;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IMemoryCache _cache;
 
-        public BudgetControlService(S1DigitalizeDBContext s1context, IEmployeeLookupService employeeLookup, IGlAccountService glAccountService, IConfiguration config, IHttpClientFactory httpClientFactory)
+        public BudgetControlService(S1DigitalizeDBContext s1context, IEmployeeLookupService employeeLookup, IGlAccountService glAccountService, IConfiguration config, IHttpClientFactory httpClientFactory, IMemoryCache cache)
         {
             _s1context = s1context;
             _employeeLookup = employeeLookup;
             _glAccountService = glAccountService;
             _config = config;
             _httpClientFactory = httpClientFactory;
+            _cache = cache;
         }
 
         // Builds an unauthenticated Odoo RPC client (callers authenticate).

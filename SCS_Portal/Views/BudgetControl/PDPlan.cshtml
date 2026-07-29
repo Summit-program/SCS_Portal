@@ -82,18 +82,36 @@
         transition: box-shadow .15s ease, transform .15s ease, background-color .2s ease;
     }
     .pdp-kpi:hover { box-shadow: 0 6px 18px rgba(0,0,0,.10); transform: translateY(-2px); }
-    /* featured card — filled accent like OTDashboard's highlighted KPI */
-    .pdp-kpi.is-featured { background: #1A3FA0; border-color: #1A3FA0; }
-    .pdp-kpi.is-featured .k-label,
-    .pdp-kpi.is-featured .k-sub,
-    .pdp-kpi.is-featured .k-plan { color: #c3d1f2; }
-    .pdp-kpi.is-featured .k-main { color: #fff; }
+
+    /* Same single-hue ramp as .sum-kpi (Summary) and .ot-kpi-card (OTDashboard), stretched
+       from four steps to six: palest on the left, navy on the right. The shade belongs to
+       the card's position, so the strip reads as one object and nothing repaints itself —
+       good/bad is said in the badge instead. */
+    .pdp-kpi.k1 { background: #E8F1FC; border-color: #d3e3f7; }
+    .pdp-kpi.k2 { background: #3B7DD8; border-color: #3B7DD8; }
+    .pdp-kpi.k3 { background: #2563C8; border-color: #2563C8; }
+    .pdp-kpi.k4 { background: #1A3FA0; border-color: #1A3FA0; }
+    .pdp-kpi.k5 { background: #15347F; border-color: #15347F; }
+    .pdp-kpi.k6 { background: #0F2A63; border-color: #0F2A63; }
+
+    .pdp-kpi.is-dark .k-label,
+    .pdp-kpi.is-dark .k-sub,
+    .pdp-kpi.is-dark .k-plan { color: #c3d1f2; }
+    .pdp-kpi.is-dark .k-main { color: #fff; }
+
     .pdp-kpi .k-label { font-weight: 600; font-size: 0.78rem; color: #5f7183; }
     .pdp-kpi .k-sub   { font-size: 0.64rem; color: #9aa7b5; text-transform: uppercase; letter-spacing: .04em; }
     .pdp-kpi .k-main  { font-weight: 700; font-size: 1.3rem; color: #1f2d3d; line-height: 1; font-variant-numeric: tabular-nums; }
     .pdp-kpi .k-foot  { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pdp-kpi .k-badge { font-size: 0.72rem; font-weight: 700; }
     .pdp-kpi .k-plan  { font-size: 0.72rem; color: #93a1b0; font-variant-numeric: tabular-nums; }
+
+    /* Attainment badge: saturated on the pale card, pastel on the navy ones — the original
+       green/orange go muddy against #0F2A63. Matches OTDashboard's status shades. */
+    .pdp-kpi .k-badge.is-ok           { color: #0f9d76; }
+    .pdp-kpi .k-badge.is-warn         { color: #d98324; }
+    .pdp-kpi.is-dark .k-badge.is-ok   { color: #A7F3D0; }
+    .pdp-kpi.is-dark .k-badge.is-warn { color: #FCD9A0; }
 
     /* ── Section accordions ───────────────────────────────────────── */
     .pdp-sections { display: flex; flex-direction: column; gap: 12px; }
@@ -705,11 +723,6 @@
 </style>
 
 <div>
-    <div class="pdp-breadcrumb">
-        <span>Budget Control</span>
-        <span class="bc-sep">›</span>
-        <span class="bc-active">Sale &amp; PD Plan</span>
-    </div>
     <h4 class="mb-3 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
         <i class="bi bi-clipboard-data me-2" style="color:#2563eb; font-size:1.2rem;"></i>Sale &amp; PD Plan
     </h4>
@@ -1678,6 +1691,29 @@
                     }));
                 },
 
+                // Weekly stock roll-forward: only Week 1's Beginning is entered by hand — each
+                // later week carries in the prior week's Ending, so Beginning[wN] = Ending[wN-1]
+                // and Ending[wN] = Beginning[wN] + incFn(wN). Runs the Plan (slot 0) and Actual
+                // (slot 1) passes independently, each sequential w1→w4, and OVERWRITES only the
+                // week columns — planOrg / Month Total / lastM keep the standalone Ending formula
+                // setDerived already wrote. Tags Week 2-4 Beginning `autoCols` so the renderer
+                // shows them read-only instead of as inputs. Call after setDerived(endRow, …).
+                rollForwardWeeks(beginRow, endRow, incFn) {
+                    if (!beginRow || !endRow) return;
+                    const U = SalePdPlan.util;
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const weeks = ['w1', 'w2', 'w3', 'w4'];
+                    [[0, U.planOf], [1, U.actualOf]].forEach(([slot, P]) => {
+                        weeks.forEach((col, i) => {
+                            if (!beginRow.values[col]) beginRow.values[col] = [null, null, null];
+                            if (!endRow.values[col])   endRow.values[col]   = [null, null, null];
+                            if (i > 0) beginRow.values[col][slot] = endRow.values[weeks[i - 1]][slot];
+                            endRow.values[col][slot] = add(beginRow.values[col][slot], incFn(col, P));
+                        });
+                    });
+                    beginRow.autoCols = ['w2', 'w3', 'w4'];
+                },
+
                 // Section 4 · Materials (Excel rows 66-91) + Inventory WIP/FG (93-123). Depends on
                 // Sections 1-3 (reads Sale totals, Purchase FG, Net Output). Resolves everything
                 // inside the Materials category by label/unit, reaching cross-section only for the
@@ -1734,6 +1770,15 @@
                     // Ending = Beginning + Add(PD) + Add(Engineer) + Used  (Used already negative).
                     U.setDerived(endKgs, (k, P) => add(add(P(kgs(beginItem), k), P(kgs(addPdItem), k)), add(P(usedKgs, k), P(kgs(addEngItem), k))));
                     U.setDerived(endBaht, (k, P) => add(add(P(baht(beginItem), k), P(baht(addPdItem), k)), add(P(usedBaht, k), P(baht(addEngItem), k))));
+                    // Weekly carry-in: Beginning[w2..w4] = prior week's Ending, so only Week 1's
+                    // Beginning is keyed by hand. The increment is Add(PD)+Add(Engineer)+Used
+                    // (Used already negative) — the same terms the Ending formula above sums onto
+                    // Beginning. Overwrites the week columns setDerived just wrote with the chained
+                    // sequence; Month Total / lastM / Before Revised keep the standalone formula.
+                    const incKgs  = (k, P) => add(add(P(kgs(addPdItem), k), P(kgs(addEngItem), k)), P(usedKgs, k));
+                    const incBaht = (k, P) => add(add(P(baht(addPdItem), k), P(baht(addEngItem), k)), P(usedBaht, k));
+                    U.rollForwardWeeks(kgs(beginItem), endKgs, incKgs);
+                    U.rollForwardWeeks(baht(beginItem), endBaht, incBaht);
                     // Cost/Kgs = Ending Baht ÷ Ending Kgs.
                     U.setDerived(U.unitRowForItem(mat, endItem, 'Cost/Kgs'), (k, P) => div(P(endBaht, k), P(endKgs, k)));
                     // % Stock Materials per sale = Ending Baht ÷ Sale total Baht — the denominator
@@ -1789,6 +1834,29 @@
 
                     // Opening balances first — Total Inventory and Stock Count read their Actual.
                     U.mirrorPlanToActual([stockBeginRow, stockDiffRow]);
+
+                    // Week 1 Stock Beginning (ERP) opens on last month's Ending Inventory (ERP)
+                    // Actual — the stock carried into the new month. That last-month actual isn't
+                    // on file yet (PD Plan has no Actual persistence; endingInvRow.lastM[1] is
+                    // null), so today the cell just stays an editable blank input; it pre-fills
+                    // automatically once that value exists. Weeks 2-4 carry Week 1 forward
+                    // unchanged — one opening stock for the whole month — rendered read-only via
+                    // autoCols. Runs before the Inventory chain so Total Inventory / Ending
+                    // Inventory below compute off the carried-forward Beginning.
+                    if (stockBeginRow) {
+                        const lastEndingInvActual = endingInvRow?.values?.lastM?.[1] ?? null;
+                        if (!stockBeginRow.values.w1) stockBeginRow.values.w1 = [null, null, null];
+                        if (stockBeginRow.values.w1[0] == null && lastEndingInvActual != null) {
+                            stockBeginRow.values.w1[0] = lastEndingInvActual;
+                            stockBeginRow.values.w1[1] = lastEndingInvActual;
+                        }
+                        ['w2', 'w3', 'w4'].forEach(col => {
+                            if (!stockBeginRow.values[col]) stockBeginRow.values[col] = [null, null, null];
+                            stockBeginRow.values[col][0] = stockBeginRow.values.w1[0];
+                            stockBeginRow.values[col][1] = stockBeginRow.values.w1[1];
+                        });
+                        stockBeginRow.autoCols = ['w2', 'w3', 'w4'];
+                    }
 
                     U.setDerived(addPurchaseFgRow, (k, P) => P(purchaseFgPcs, k));
                     U.setDerived(addPdOutputRow, (k, P) => P(netOutputPcs, k));
@@ -1935,30 +2003,64 @@
                     const rows = toolSec.rows.filter(r => r.kind !== 'spacer');
                     const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
 
-                    // Index of each Ending row; its block spans back to the nearest Beginning row.
-                    for (let e = 0; e < rows.length; e++) {
-                        if (!U.rowKey(rows[e].label).startsWith('ending tool')) continue;
-                        let b = e - 1;
-                        while (b >= 0 && !U.rowKey(rows[b].label).startsWith('beginning')) b--;
-                        if (b < 0) continue;
+                    const isBeg = r => U.rowKey(r.label).startsWith('beginning');
+                    const isEnd = r => U.rowKey(r.label).startsWith('ending tool');
 
-                        // Beginning Actual = Plan (BJ=BI), Plan itself stays user-entered. Must come
-                        // before the Ending sum below, which counts Beginning among its terms.
-                        U.mirrorPlanToActual(['Pcs', 'Baht'].map(unit => U.unitRowForItem(rows, rows[b], unit)));
-
-                        // Ending row is an item with a Pcs row and a Baht row; sum each unit over the
-                        // block rows above it (exclude the Ending rows themselves).
-                        ['Pcs', 'Baht'].forEach(unit => {
-                            const endRow = U.unitRowForItem(rows, rows[e], unit);
-                            if (!endRow) return;
-                            const endIdx = rows.indexOf(endRow);
-                            U.setDerived(endRow, (k, P) => {
-                                let s = null;
-                                for (let i = b; i < endIdx; i++) if (rows[i].unit === unit) s = add(s, P(rows[i], k));
-                                return s;
+                    // Ending[unit] = Σ of that unit's rows from its block's nearest preceding
+                    // Beginning down to just above the Ending. Wrapped so it can run twice — once
+                    // to establish each block's Ending(Week 1), then again after the weekly
+                    // carry-forward below rewrites the later weeks' Beginning.
+                    const computeEndings = () => {
+                        for (let e = 0; e < rows.length; e++) {
+                            if (!isEnd(rows[e])) continue;
+                            let b = e - 1;
+                            while (b >= 0 && !isBeg(rows[b])) b--;
+                            if (b < 0) continue;
+                            ['Pcs', 'Baht'].forEach(unit => {
+                                const endRow = U.unitRowForItem(rows, rows[e], unit);
+                                if (!endRow) return;
+                                const endIdx = rows.indexOf(endRow);
+                                U.setDerived(endRow, (k, P) => {
+                                    let s = null;
+                                    for (let i = b; i < endIdx; i++) if (rows[i].unit === unit) s = add(s, P(rows[i], k));
+                                    return s;
+                                });
                             });
+                        }
+                    };
+
+                    // Beginning Actual = Plan (BJ=BI), Plan itself stays user-entered on Week 1.
+                    // Must come before the Ending sum, which counts Beginning among its terms.
+                    rows.forEach(r => { if (isBeg(r)) U.mirrorPlanToActual(['Pcs', 'Baht'].map(unit => U.unitRowForItem(rows, r, unit))); });
+
+                    computeEndings(); // pass 1 — each block's Ending(Week 1)
+
+                    // Weekly carry-forward (blocks 6.1-6.4): Week 1 Beginning stays keyed by hand;
+                    // Weeks 2-4 all show this block's Ending Tool Before dead stock — its FIRST
+                    // Ending row — at Week 1, i.e. one opening stock repeated across the rest of the
+                    // month (Pcs & Baht, Plan & Actual). Rendered read-only via autoCols.
+                    for (let bi = 0; bi < rows.length; bi++) {
+                        if (!isBeg(rows[bi])) continue;
+                        let ei = -1;
+                        for (let i = bi + 1; i < rows.length && !isBeg(rows[i]); i++) {
+                            if (isEnd(rows[i])) { ei = i; break; }
+                        }
+                        if (ei < 0) continue;
+                        ['Pcs', 'Baht'].forEach(unit => {
+                            const begRow = U.unitRowForItem(rows, rows[bi], unit);
+                            const endRow = U.unitRowForItem(rows, rows[ei], unit);
+                            if (!begRow || !endRow) return;
+                            const endW1 = endRow.values.w1 || [null, null, null];
+                            ['w2', 'w3', 'w4'].forEach(col => {
+                                if (!begRow.values[col]) begRow.values[col] = [null, null, null];
+                                begRow.values[col][0] = endW1[0];
+                                begRow.values[col][1] = endW1[1];
+                            });
+                            begRow.autoCols = ['w2', 'w3', 'w4'];
                         });
                     }
+
+                    computeEndings(); // pass 2 — Weeks 2-4 Ending now reflect the carried-forward Beginning
                 },
 
                 deriveAll(secs) {
@@ -2020,22 +2122,22 @@
                     const byR = SalePdPlan.util.byR();
                     const U = SalePdPlan.util;
                     const defs = [
-                        { r: 13,  label: 'Sales',            sub: 'Baht',              kind: 'val', featured: true },
+                        { r: 13,  label: 'Sales',            sub: 'Baht',              kind: 'val' },
                         { r: 12,  label: 'Sales',            sub: 'Pieces',            kind: 'val' },
                         { r: 57,  label: 'PD Net Output',    sub: 'Pieces',            kind: 'val' },
                         { r: 54,  label: 'Total NG / FM',    sub: '% of output',       kind: 'pct', inverse: true },
                         { r: 102, label: 'Ending Inventory', sub: '% of sale plan',    kind: 'pct' },
                         { r: 64,  label: 'Material Cost',    sub: '% of selling price',kind: 'pct', inverse: true },
                     ];
-                    const tone = good => good ? '#0f9d76' : '#d98324';
+                    const tone = good => good ? 'is-ok' : 'is-warn';
                     const pf   = x => x == null ? '–' : (x * 100).toFixed(1) + '%';
 
-                    el.innerHTML = defs.map(d => {
+                    el.innerHTML = defs.map((d, i) => {
                         const row  = byR[d.r];
                         const p    = row ? U.period(row) : [null, null, null];
                         const unit = row ? row.unit : '';
                         const main = d.kind === 'pct' ? pf(p[1]) : U.fmt(p[1], unit);
-                        let badge = '', bt = '#8593a3', planTxt = '';
+                        let badge = '', bt = '', planTxt = '';
                         if (d.kind === 'val') {
                             if (p[0] != null) planTxt = 'Plan ' + U.fmt(p[0], unit);
                             if (p[0] != null && p[1] != null && p[0] !== 0) {
@@ -2049,15 +2151,17 @@
                                 bt = tone(good); badge = (p[1] >= p[0] ? '▲' : '▼') + ' vs ' + pf(p[0]);
                             }
                         }
+                        // Card 1 is the pale tint; 2–6 sit on solid blue and need light type.
+                        const shade = `k${i + 1}${i > 0 ? ' is-dark' : ''}`;
                         return `
-                            <div class="pdp-kpi ${d.featured ? 'is-featured' : ''}">
+                            <div class="pdp-kpi ${shade}">
                                 <div>
                                     <div class="k-label">${U.esc(d.label)}</div>
                                     <div class="k-sub">${U.esc(d.sub)}</div>
                                 </div>
                                 <div class="k-main">${main}</div>
                                 <div class="k-foot">
-                                    ${badge ? `<span class="k-badge" style="color:${bt}">${badge}</span>` : ''}
+                                    ${badge ? `<span class="k-badge ${bt}">${badge}</span>` : ''}
                                     ${planTxt ? `<span class="k-plan">${planTxt}</span>` : ''}
                                 </div>
                             </div>`;
@@ -2472,7 +2576,10 @@
                     const per = U.period(row);
                     // Month Total's Plan is always computed (SUM of the four weeks), never
                     // entered directly — so it renders read-only regardless of row.kind/unit.
-                    const planEditable = editable && SalePdPlan.state.tab !== 'm';
+                    // A row.autoCols column is carried in from another cell (Beginning raw material
+                    // Week 2-4 = prior week's Ending), so it stays read-only too.
+                    const planEditable = editable && SalePdPlan.state.tab !== 'm'
+                        && !(row.autoCols && row.autoCols.includes(SalePdPlan.state.tab));
                     // Cells only turn into inputs while their matching edit mode is active
                     // ("Edit Plan" → Before Revised, "Edit Revise" → current-period Plan) —
                     // otherwise every row (including ones with no plan saved yet) stays read-only.

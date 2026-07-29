@@ -70,12 +70,57 @@
     .ot-k-head {
         display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
+    /* Matches .k-col-select on the Summary page — same control, same card, so the two
+       KPI strips must not drift apart. `width: auto` lets a long column name size the
+       control instead of being clipped; the 16px right padding leaves room for the
+       dropdown arrow. */
     .ot-k-col-select {
         border: none; background: transparent; outline: none; cursor: pointer;
-        font-size: 11px; font-weight: 600; color: #8592a6;
-        max-width: 96px; padding: 1px 2px;
+        font-size: 14px; font-weight: 600; color: #8592a6;
+        width: auto; padding: 1px 16px 1px 2px;
     }
     .ot-k-col-select option { color: #1a2942; }
+
+    /* ── KPI colour theme — same blue ramp as .sum-kpi on the Summary page ─────
+       Light tint on the left, deepening to navy on the right. The shade belongs to the
+       card's POSITION, not to whichever figure the user dropped into it, so the strip
+       reads as one object no matter how the selects are rearranged. Anything that has
+       to signal good/over-budget does it through the text, never by repainting the
+       card — a single hue family throughout. */
+    .ot-kpi-card.k1 { background: #E8F1FC; border-color: #d3e3f7; }
+    .ot-kpi-card.k2 { background: #2563C8; border-color: #2563C8; }
+    .ot-kpi-card.k3 { background: #1A3FA0; border-color: #1A3FA0; }
+    .ot-kpi-card.k4 { background: #0F2A63; border-color: #0F2A63; }
+
+    .ot-k-label { font-size: 15px; color: #8592a6; font-weight: 500; }
+    .ot-k-main {
+        font-size: 28px; font-weight: 700; color: #161d2b; margin-top: 5px;
+        font-variant-numeric: tabular-nums;
+    }
+    .ot-k-sub { font-size: 14px; color: #98a4b6; margin-top: 2px; }
+
+    .ot-kpi-card.is-dark .ot-k-label,
+    .ot-kpi-card.is-dark .ot-k-sub        { color: #c3d1f2; }
+    .ot-kpi-card.is-dark .ot-k-main       { color: #fff; }
+    .ot-kpi-card.is-dark .ot-k-col-select { color: #c3d1f2; }
+
+    /* Status shades come in two sets: saturated on the pale card, pastel on the navy
+       ones — the saturated red/orange/green go muddy and unreadable against #0F2A63. */
+    .ot-kpi-card .ot-k-sub.is-ok,   .ot-kpi-card .ot-k-main.is-ok   { color: #1B7F4B; }
+    .ot-kpi-card .ot-k-sub.is-warn, .ot-kpi-card .ot-k-main.is-warn { color: #B9770D; }
+    .ot-kpi-card .ot-k-sub.is-bad,  .ot-kpi-card .ot-k-main.is-bad  { color: #C0392B; }
+    .ot-kpi-card .ot-k-sub.is-none, .ot-kpi-card .ot-k-main.is-none { color: #9aa6b8; }
+
+    .ot-kpi-card.is-dark .ot-k-sub.is-ok,   .ot-kpi-card.is-dark .ot-k-main.is-ok   { color: #A7F3D0; }
+    .ot-kpi-card.is-dark .ot-k-sub.is-warn, .ot-kpi-card.is-dark .ot-k-main.is-warn { color: #FCD9A0; }
+    .ot-kpi-card.is-dark .ot-k-sub.is-bad,  .ot-kpi-card.is-dark .ot-k-main.is-bad  { color: #FEC8C8; }
+    .ot-kpi-card.is-dark .ot-k-sub.is-none, .ot-kpi-card.is-dark .ot-k-main.is-none { color: #9fb2dc; }
+
+    /* Was an inline grid style, which cannot carry the media queries the Summary strip
+       uses — four columns of freed-up selects overflow long before the viewport does. */
+    .ot-kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    @@media (max-width: 1100px) { .ot-kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    @@media (max-width: 600px)  { .ot-kpi-strip { grid-template-columns: 1fr; } }
 
     /* ── Dropdowns ───────────────────────────────────────────── */
     .period-select {
@@ -512,6 +557,27 @@
     .imp-badge-new { background: #e7f6ec; color: #1B7F4B; }
     .imp-badge-ovr { background: #eff6ff; color: #2563eb; }
 
+    /* Marks an Actual/Comment cell the sheet left empty — the import skips it instead of
+       overwriting whatever is already in the portal. */
+    .imp-keep {
+        font-size: 10.5px; font-weight: 600; font-style: italic;
+        color: #8592a6; cursor: help;
+    }
+    /* Week dates in the import preview: a week the workbook could not date, and one whose
+       month the import had to move onto the period being imported. */
+    .imp-wk-none  { color: #b45309; font-weight: 600; }
+    .imp-wk-fixed {
+        display: inline-block; margin-left: 4px; padding: 0 5px;
+        border-radius: 4px; background: #fef3c7; color: #92400e;
+        font-size: 10.5px; font-weight: 600; cursor: help;
+    }
+
+    .imp-cmt-cell { max-width: 230px; }
+    .imp-cmt {
+        display: block; font-size: 11px; color: #46566b; text-align: left;
+        line-height: 1.35; max-height: 2.7em; overflow: hidden; cursor: help;
+    }
+
     /* ── Week date strip (beside the tabs) ───────────────────────────────────── */
     .wk-strip {
         display: flex;
@@ -620,11 +686,6 @@
 <!-- Page Header (outside card) -->
 <div class="d-flex justify-content-between align-items-start mb-3">
         <div>
-            <div class="ot-breadcrumb">
-                <span>Budget Control</span>
-                <span class="bc-sep">›</span>
-                <span class="bc-active">Headcount</span>
-            </div>
             <div style="display:flex;align-items:center;gap:12px">
                 <div style="width:38px;height:38px;border-radius:9px;background:rgba(26, 63, 160, .1);display:flex;align-items:center;justify-content:center;color:#1A3FA0;font-size:19px">▣</div>
                 <h1 style="margin:0;font-size:24px;font-weight:700;color:#161d2b;letter-spacing:-.3px">Headcount &amp; Manpower Budget</h1>
@@ -703,38 +764,38 @@
 
         <!-- KPI STRIP -->
         <div style="padding:18px 24px 0">
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
-                <div class="ot-kpi-card" id="kpiCard1">
+            <div class="ot-kpi-strip">
+                <div class="ot-kpi-card k1" id="kpiCard1">
                     <div class="ot-k-head">
-                        <span id="kpiLabel1" style="font-size:12px;color:#8592a6;font-weight:500">—</span>
+                        <span class="ot-k-label" id="kpiLabel1">—</span>
                         <select id="kpiSelect1" class="ot-k-col-select" onchange="onOtKpiColChange(1, this.value)"></select>
                     </div>
-                    <div id="kpiMain1" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
-                    <div id="kpiSub1" style="font-size:11.5px;color:#98a4b6;margin-top:2px">—</div>
+                    <div class="ot-k-main" id="kpiMain1">—</div>
+                    <div class="ot-k-sub" id="kpiSub1">—</div>
                 </div>
-                <div class="ot-kpi-card" id="kpiCard2">
+                <div class="ot-kpi-card k2 is-dark" id="kpiCard2">
                     <div class="ot-k-head">
-                        <span id="kpiLabel2" style="font-size:12px;color:#8592a6;font-weight:500">—</span>
+                        <span class="ot-k-label" id="kpiLabel2">—</span>
                         <select id="kpiSelect2" class="ot-k-col-select" onchange="onOtKpiColChange(2, this.value)"></select>
                     </div>
-                    <div id="kpiMain2" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
-                    <div id="kpiSub2" style="font-size:11.5px;color:#98a4b6;margin-top:2px">—</div>
+                    <div class="ot-k-main" id="kpiMain2">—</div>
+                    <div class="ot-k-sub" id="kpiSub2">—</div>
                 </div>
-                <div class="ot-kpi-card" id="kpiCard3">
+                <div class="ot-kpi-card k3 is-dark" id="kpiCard3">
                     <div class="ot-k-head">
-                        <span id="kpiLabel3" style="font-size:12px;color:#8592a6;font-weight:500">—</span>
+                        <span class="ot-k-label" id="kpiLabel3">—</span>
                         <select id="kpiSelect3" class="ot-k-col-select" onchange="onOtKpiColChange(3, this.value)"></select>
                     </div>
-                    <div id="kpiMain3" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
-                    <div id="kpiSub3" style="font-size:11.5px;color:#98a4b6;margin-top:2px">—</div>
+                    <div class="ot-k-main" id="kpiMain3">—</div>
+                    <div class="ot-k-sub" id="kpiSub3">—</div>
                 </div>
-                <div class="ot-kpi-card" id="kpiCard4">
+                <div class="ot-kpi-card k4 is-dark" id="kpiCard4">
                     <div class="ot-k-head">
-                        <span id="kpiLabel4" style="font-size:12px;color:#8592a6;font-weight:500">—</span>
+                        <span class="ot-k-label" id="kpiLabel4">—</span>
                         <select id="kpiSelect4" class="ot-k-col-select" onchange="onOtKpiColChange(4, this.value)"></select>
                     </div>
-                    <div id="kpiMain4" style="font-size:28px;font-weight:700;color:#161d2b;margin-top:5px;font-variant-numeric:tabular-nums">—</div>
-                    <div id="kpiSub4" style="font-size:11.5px;color:#98a4b6;margin-top:2px">—</div>
+                    <div class="ot-k-main" id="kpiMain4">—</div>
+                    <div class="ot-k-sub" id="kpiSub4">—</div>
                 </div>
             </div>
         </div>
@@ -884,46 +945,55 @@
 
         kpiStorageKey: 'OTDashboardKpiCols',
 
+        // `sub` returns a class, not a hex — see OTDash.pctClass. `mainColored` tints the big
+        // number by the same bands.
         kpiDefs: {
             planMan: {
                 label: 'Planned Headcount (Man)',
                 value: c => c.planMan,
-                sub: c => ({ text: `Actual attendance ${OTDash.n(c.actMan)}`, color: '' })
+                sub: c => ({ text: `Actual attendance ${OTDash.n(c.actMan)}`, cls: '' })
             },
             actMan: {
                 label: 'Actual Headcount (Man)',
                 value: c => c.actMan,
-                sub: c => ({ text: `Plan ${OTDash.n(c.planMan)}`, color: '' })
+                sub: c => ({ text: `Plan ${OTDash.n(c.planMan)}`, cls: '' })
             },
             planHrs: {
                 label: 'Planned Hours (Hrs)',
                 value: c => c.planHrs,
-                sub: c => ({ text: `Actual ${OTDash.n(c.actHrs)} · ${OTDash.pctText(c.hp)}`, color: OTDash.pctColor(c.hp) })
+                sub: c => ({ text: `Actual ${OTDash.n(c.actHrs)} · ${OTDash.pctText(c.hp)}`, cls: OTDash.pctClass(c.hp) })
             },
             actHrs: {
                 label: 'Working Hours (Hrs)',
                 value: c => c.actHrs,
-                sub: c => ({ text: `/ plan ${OTDash.n(c.planHrs)} · ${OTDash.pctText(c.hp)}`, color: OTDash.pctColor(c.hp) })
+                sub: c => ({ text: `/ plan ${OTDash.n(c.planHrs)} · ${OTDash.pctText(c.hp)}`, cls: OTDash.pctClass(c.hp) })
             },
             planBaht: {
                 label: 'Planned Budget (Baht)',
                 value: c => c.planAmt,
-                sub: c => ({ text: `Actual ${OTDash.n(c.actAmt)} · ${OTDash.pctText(c.bp)}`, color: OTDash.pctColor(c.bp) })
+                sub: c => ({ text: `Actual ${OTDash.n(c.actAmt)} · ${OTDash.pctText(c.bp)}`, cls: OTDash.pctClass(c.bp) })
             },
             actBaht: {
                 label: 'Hour Budget (Baht)',
                 value: c => c.actAmt,
-                sub: c => ({ text: `/ plan ${OTDash.n(c.planAmt)} · ${OTDash.pctText(c.bp)}`, color: OTDash.pctColor(c.bp) })
+                sub: c => ({ text: `/ plan ${OTDash.n(c.planAmt)} · ${OTDash.pctText(c.bp)}`, cls: OTDash.pctClass(c.bp) })
             },
             pctHrs: {
                 label: '% Hrs of Plan',
                 value: c => c.hp, isPct: true, mainColored: true,
-                sub: c => ({ text: `Actual ${OTDash.n(c.actHrs)} / Plan ${OTDash.n(c.planHrs)}`, color: '' })
+                sub: c => ({ text: `Actual ${OTDash.n(c.actHrs)} / Plan ${OTDash.n(c.planHrs)}`, cls: '' })
             },
             pctBaht: {
                 label: 'Total % per Plan (Baht)',
-                value: c => c.bp, isPct: true, dynamicBg: true,
-                sub: c => ({ text: `${MONTH_NAMES[OTDash.state.month - 1]} ${OTDash.state.year} · ${OTDash.state.data?.isFrozen ? 'Period closed' : 'Entering Actual'}`, color: '' })
+                value: c => c.bp, isPct: true, mainColored: true,
+                // Going over plan used to repaint the whole card magenta. It now says so in
+                // words instead, so the strip keeps one colour family end to end.
+                sub: c => {
+                    const period = `${MONTH_NAMES[OTDash.state.month - 1]} ${OTDash.state.year} · ${OTDash.state.data?.isFrozen ? 'Period closed' : 'Entering Actual'}`;
+                    return (c.bp !== null && c.bp !== undefined && c.bp > 100)
+                        ? { text: `⚠ Over plan · ${period}`, cls: 'is-bad' }
+                        : { text: period, cls: '' };
+                }
             }
         },
 
@@ -1334,7 +1404,6 @@
             OTDash.state.kpiCols.forEach((key, i) => {
                 const slot = i + 1;
                 const def = OTDash.kpiDefs[key];
-                const card = document.getElementById(`kpiCard${slot}`);
                 const labelEl = document.getElementById(`kpiLabel${slot}`);
                 const mainEl = document.getElementById(`kpiMain${slot}`);
                 const subEl = document.getElementById(`kpiSub${slot}`);
@@ -1347,23 +1416,11 @@
                 const sub = def.sub(ctx);
                 subEl.textContent = sub.text;
 
-                // การ์ดที่แสดง "Total % per Plan (Baht)" ได้พื้นหลังไดนามิกม่วง/น้ำเงินเข้มตาม %
-                // ส่วนการ์ดอื่นเป็นพื้นขาวปกติ เสมอ ไม่ว่าจะอยู่ตำแหน่งไหน
-                if (def.dynamicBg) {
-                    const bg = (val === null || val === undefined) ? '#1A3FA0'
-                             : (val > 100 ? '#a21caf' : (val >= 90 ? '#1e3a8a' : '#1A3FA0'));
-                    card.style.backgroundColor = bg;
-                    card.style.color = '#fff';
-                    labelEl.style.color = '#c3d1f2';
-                    mainEl.style.color = '#fff';
-                    subEl.style.color = '#c3d1f2';
-                } else {
-                    card.style.backgroundColor = '';
-                    card.style.color = '';
-                    labelEl.style.color = '#8592a6';
-                    mainEl.style.color = def.mainColored ? OTDash.pctColor(val) : '#161d2b';
-                    subEl.style.color = sub.color || '#98a4b6';
-                }
+                // Colours live in the stylesheet: the card keeps the shade of the slot it sits
+                // in (k1–k4), and only the status class changes here. Setting hexes inline was
+                // what let the "% per Plan" card repaint itself out of the blue theme.
+                mainEl.className = `ot-k-main ${def.mainColored ? OTDash.pctClass(val) : ''}`.trim();
+                subEl.className  = `ot-k-sub ${sub.cls || ''}`.trim();
 
                 OTDash.kpiSelectOptions(slot);
             });
@@ -1625,9 +1682,12 @@
 
                         // Comment Actual — every department gets a box; the month row is
                         // auto-created server-side on first comment if it doesn't exist yet.
+                        // HR and Accounting both write these, and a frozen month stays
+                        // commentable on purpose: freezing locks the figures, not the
+                        // explanation of them. maxlength matches ot_month_remark's nvarchar(255).
                         const remark = r.remark || '';
-                        const cmtCell = (IS_HR && !frozen && !r.isFrozen)
-                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-orig="${OTDash.esc(remark)}" value="${OTDash.esc(remark)}" placeholder="Add comment…" maxlength="500">`
+                        const cmtCell = (IS_HR || IS_ACCOUNTING)
+                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-orig="${OTDash.esc(remark)}" value="${OTDash.esc(remark)}" placeholder="Add comment…" maxlength="255">`
                             : (remark ? OTDash.esc(remark) : '<span style="color:#c3cbd6">–</span>');
 
                         tbodyHtml += `
@@ -1685,8 +1745,9 @@
                         // Comment — per (year, month, week, dept); the week row is
                         // auto-created server-side on first comment if it doesn't exist yet.
                         const weekRemark = r.weekRemark || '';
+                        // maxlength matches ot_week_remark's nvarchar(255).
                         const wCmtCell = rowEditable
-                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-orig="${OTDash.esc(weekRemark)}" value="${OTDash.esc(weekRemark)}" placeholder="Add comment…" maxlength="500">`
+                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-orig="${OTDash.esc(weekRemark)}" value="${OTDash.esc(weekRemark)}" placeholder="Add comment…" maxlength="255">`
                             : (weekRemark ? OTDash.esc(weekRemark) : '<span style="color:#c3cbd6">–</span>');
 
                         tbodyHtml += `
@@ -2075,6 +2136,17 @@
             return '#C0392B'; // red
         },
 
+        // Same bands as pctColor, but as a class — the KPI cards need it that way because the
+        // readable shade depends on whether the card behind the text is pale or navy, which
+        // only the stylesheet knows. pctColor stays for the table, where the background is
+        // always white.
+        pctClass(p) {
+            if (p === null || p === undefined || isNaN(p)) return 'is-none';
+            if (p >= 90 && p <= 110) return 'is-ok';
+            if ((p >= 75 && p < 90) || (p > 110 && p <= 125)) return 'is-warn';
+            return 'is-bad';
+        },
+
         // Rounds an Hrs/Baht figure to a whole number, half away from zero: a first decimal
         // of 5 or more goes up, anything less goes down. Math.round alone rounds -2.5 to -2
         // (it breaks ties toward +∞), which would understate the negative deltas on the
@@ -2284,9 +2356,16 @@
 
             async showPreview(p) {
                 const esc = OTDash.esc, n = OTDash.n;
-                const weekText = (p.weeks || []).map(w =>
-                    w.startDate ? `Wk${w.weekNo} ${String(w.startDate).slice(0, 10)}→${String(w.endDate).slice(0, 10)}` : `Wk${w.weekNo}`
-                ).join(' · ') || '—';
+                // These are the dates Set Weeks will be stamped with, so they are spelled out in
+                // full — including any whose month the workbook had wrong and the import moved.
+                const weekText = (p.weeks || []).map(w => {
+                    if (!w.startDate) return `<span class="imp-wk-none">Wk${w.weekNo} not set</span>`;
+                    const range = `${String(w.startDate).slice(0, 10)}→${String(w.endDate).slice(0, 10)}`;
+                    const fixedNote = w.correctedFrom
+                        ? `<span class="imp-wk-fixed" title="The workbook wrote ${esc(w.correctedFrom)}">corrected from ${esc(w.correctedFrom)}</span>`
+                        : '';
+                    return `Wk${w.weekNo} ${range}${fixedNote}`;
+                }).join(' · ') || '—';
 
                 const warnings = [...(p.warnings || []),
                     ...((p.unmatchedLabels || []).length
@@ -2296,6 +2375,17 @@
                     ? `<div class="imp-warn"><b>Please review:</b><ul>${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`
                     : '';
 
+                // An Actual column the sheet left empty is not written at all — showing its 0.00
+                // here would read as "will be set to zero", which is exactly what it no longer does.
+                const keep = `<span class="imp-keep" title="Empty in the sheet — the value already in the portal is kept">kept</span>`;
+                const actualMan   = v => p.monthActualManProvided    ? n(v) : keep;
+                const actualAmt   = v => p.monthActualAmountProvided ? n(v) : keep;
+
+                // Comment follows the same rule: a blank cell keeps whatever is in the portal.
+                const commentCell = c => (c && c.trim())
+                    ? `<span class="imp-cmt" title="${esc(c)}">${esc(c)}</span>`
+                    : keep;
+
                 const rowsHtml = (p.rows || []).map(r => `
                     <tr>
                         <td>${esc(r.deptLabel)}<span class="imp-badge ${r.isNew ? 'imp-badge-new' : 'imp-badge-ovr'}">${r.isNew ? 'new' : 'overwrite'}</span></td>
@@ -2303,9 +2393,10 @@
                         <td>${n(r.monthPlanMan)}</td>
                         <td>${n(r.monthPlanHours)}</td>
                         <td>${n(r.monthPlanAmount)}</td>
-                        <td>${n(r.monthActualAvgMan)}</td>
-                        <td>${n(r.monthActualHours)}</td>
-                        <td>${n(r.monthActualAmount)}</td>
+                        <td>${actualMan(r.monthActualAvgMan)}</td>
+                        <td>${actualAmt(r.monthActualHours)}</td>
+                        <td>${actualAmt(r.monthActualAmount)}</td>
+                        <td class="imp-cmt-cell">${commentCell(r.comment)}</td>
                     </tr>
                 `).join('');
 
@@ -2315,7 +2406,8 @@
                     html: `
                         <div class="imp-meta">
                             Sheet <b>${esc(p.sheetName)}</b> · block <b>${esc(p.monthLabel)}</b> ·
-                            <b>${(p.rows || []).length}</b> departments<br>Weeks: ${esc(weekText)}
+                            <b>${(p.rows || []).length}</b> departments<br>Weeks: ${weekText}
+                            ${p.commentColumnFound ? `<br>Comment column: <b>${esc(p.commentColumnHeader)}</b>` : ''}
                         </div>
                         ${warnHtml}
                         <div class="imp-scroll">
@@ -2326,6 +2418,7 @@
                                         <th colspan="4">Plan Hrs by week</th>
                                         <th colspan="3">Month Plan</th>
                                         <th colspan="3">Month Actual</th>
+                                        <th rowspan="2">Comment</th>
                                     </tr>
                                     <tr>
                                         <th>Wk1</th><th>Wk2</th><th>Wk3</th><th>Wk4</th>
