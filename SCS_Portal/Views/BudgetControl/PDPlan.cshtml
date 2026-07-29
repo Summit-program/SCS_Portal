@@ -1665,7 +1665,7 @@
                             const raw = S.actuals[row.r + ':a:' + tab];
                             if (raw == null) return;
                             if (!row.values[col]) row.values[col] = [null, null, null];
-                            row.values[col][1] = SalePdPlan.util.parseNum(raw);
+                            row.values[col][1] = raw === '' ? null : SalePdPlan.util.parseNum(raw);
                         });
                     }));
                 },
@@ -1673,9 +1673,14 @@
                 // Actual counterpart of planVal — resolved display/number for the active tab.
                 actualVal(row) {
                     const key = row.r + ':a:' + SalePdPlan.state.tab;
+                    const hasEdit = Object.prototype.hasOwnProperty.call(SalePdPlan.state.actuals, key);
                     const e = SalePdPlan.state.actuals[key];
                     const base = SalePdPlan.util.period(row)[1];
-                    return { key, display: (e != null ? e : SalePdPlan.util.fmtInt(base)), num: (e != null ? SalePdPlan.util.parseNum(e) : base) };
+                    return {
+                        key,
+                        display: hasEdit ? e : SalePdPlan.util.fmtInt(base),
+                        num: hasEdit ? (e === '' ? null : SalePdPlan.util.parseNum(e)) : base
+                    };
                 },
 
                 // An opening-balance row has no Actual of its own: the period starts wherever the
@@ -2179,7 +2184,7 @@
                     el.innerHTML = secs.map((sec, index) => {
                         const isOpen = SalePdPlan.state.open[sec.id];
                         const num = index + 1;
-                        const canEditRevise = sec.canEdit !== false && !SalePdPlan.state.isEditPlan && !SalePdPlan.state.isEditRevise && !SalePdPlan.state.isEditActual && SalePdPlan.state.tab !== 'cmp';
+                        const canEditRevise = sec.canEdit !== false && !SalePdPlan.state.isEditPlan && !SalePdPlan.state.isEditRevise && !SalePdPlan.state.isEditActual && SalePdPlan.state.tab !== 'm' && SalePdPlan.state.tab !== 'cmp';
                         // The scoped per-section Edit Revise (this button) swaps for its own
                         // Save/Cancel pair right here, instead of relying on the shared toolbar
                         // pair at the top of the page — only for the one section being edited.
@@ -2621,9 +2626,12 @@
                         pctColor = pct >= 0.98 ? '#0f9d76' : '#d98324';
                     }
                     const actualCls = actual != null ? 'pdp-actual' : 'pdp-actual empty';
-                    // Only the rows Odoo can't supply become inputs, and only while Edit Actual is
-                    // on — everything else stays a read-only cell fed by Odoo or by the formulas.
-                    const actualEditing = SalePdPlan.state.isEditActual && row.manualActual && !row.derived;
+                    // Item owners may correct Actual values while Edit Actual is on, even before
+                    // an Odoo source is mapped. Calculated, percentage, and price rows remain read-only.
+                    const actualEditing = SalePdPlan.state.isEditActual &&
+                        (row.manualActual || (SalePdPlan.state.tab !== 'm' && row.actualCanEdit)) &&
+                        U.editable(row) &&
+                        !row.derived;
                     const actualCell = actualEditing
                         ? SalePdPlan.render.actualInput(row, tint)
                         : `<span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span>`;
@@ -2709,8 +2717,8 @@
                     // "Before Revised" only renders on Month Total, so its Edit Plan trigger is
                     // scoped to that tab too — Week 1-4 has no such column to edit.
                     set('pdpEditPlan',      showTriggers && canEditAnySection && s.tab === 'm');
-                    set('pdpEditRevise',    showTriggers && canEditAnySection);
-                    set('pdpEditActual',    showTriggers && canEditAnySection);
+                    set('pdpEditRevise',    showTriggers && canEditAnySection && s.tab !== 'm');
+                    set('pdpEditActual',    showTriggers && canEditAnySection && s.tab !== 'm');
                     set('pdpSaveActualBtn', s.isEditActual);
                     set('pdpCancelActual',  s.isEditActual);
                     set('pdpSavePlanBtn',   s.isEditPlan);
@@ -2819,8 +2827,7 @@
                     // against — a blank clears it. Everything downstream refreshes on 'change'
                     // (see bindInputs) rather than per keystroke, so typing keeps focus.
                     if (inp.dataset.field === 'a') {
-                        if (inp.value === '') delete SalePdPlan.state.actuals[inp.dataset.key];
-                        else SalePdPlan.state.actuals[inp.dataset.key] = inp.value;
+                        SalePdPlan.state.actuals[inp.dataset.key] = inp.value;
                         return;
                     }
 
@@ -3510,10 +3517,58 @@
 
                 // "Done" only leaves edit mode — the entries stay in state.actuals. There is no
                 // Actual persistence yet, so nothing is posted; a reload still discards them.
-                doneEditActual() {
-                    SalePdPlan.state.isEditActual = false;
-                    SalePdPlan.render.editButtons();
-                    SalePdPlan.render.sections();
+                async doneEditActual() {
+                    const actuals = SalePdPlan.state.actuals;
+                    const byR = SalePdPlan.util.byR();
+                    const items = Object.entries(actuals).map(([key, raw]) => {
+                        const [rText, , tab] = key.split(':');
+                        const row = byR[Number(rText)];
+                        return row?.parentItemId == null ? null : {
+                            BudgetItemId: row.parentItemId,
+                            R: row.r,
+                            Field: 'a',
+                            Tab: tab,
+                            Value: raw === '' ? null : SalePdPlan.util.parseNum(raw)
+                        };
+                    }).filter(Boolean);
+
+                    if (!items.length) {
+                        SalePdPlan.state.isEditActual = false;
+                        SalePdPlan.render.editButtons();
+                        SalePdPlan.render.sections();
+                        return;
+                    }
+
+                    const button = document.getElementById('pdpSaveActualBtn');
+                    if (button) button.disabled = true;
+                    try {
+                        const resp = await fetch('/BudgetControl/SavePdPlan', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': SalePdPlan.state.token
+                            },
+                            body: JSON.stringify({
+                                Year: SalePdPlan.util.year(),
+                                Month: SalePdPlan.util.month(),
+                                Items: items,
+                                Comments: []
+                            })
+                        });
+                        const res = await resp.json();
+                        if (!res.success) {
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                            return;
+                        }
+
+                        Swal.fire({ icon: 'success', title: 'Saved!', text: 'Actual corrected', timer: 1500, showConfirmButton: false });
+                        await SalePdPlan.actions.load();
+                    } catch (err) {
+                        console.error(err);
+                        Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to save Actual correction' });
+                    } finally {
+                        if (button) button.disabled = false;
+                    }
                 },
 
                 // A committed Actual can move any derived cell in any section, so re-render the
@@ -3546,6 +3601,7 @@
 
                 // ── Edit Revise (current-period Plan — field 'p', Week 1-4 only) ──
                 toggleEditRevise(sectionId = null) {
+                    if (SalePdPlan.state.tab === 'm' || SalePdPlan.state.tab === 'cmp') return;
                     const sections = SalePdPlan.state.data?.sections || [];
                     const ids = sections.map(section => section.id);
                     if (sectionId != null && !ids.includes(sectionId)) return;

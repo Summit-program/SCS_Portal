@@ -11,7 +11,7 @@ namespace SCS_Portal.Services.BudgetControl
         public int BudgetItemId { get; set; }
         public int R { get; set; }
         /// "o" = Before Revised Plan | "p" = current-period Plan
-        public string Field { get; set; } = string.Empty;
+                public string Field { get; set; } = string.Empty;
         /// "m" = Month Total | "0".."3" = Week 1-4
         public string Tab { get; set; } = string.Empty;
         public decimal? Value { get; set; }
@@ -80,8 +80,9 @@ namespace SCS_Portal.Services.BudgetControl
                 var (personDeptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
                 var normalizedDeptCode = DeptCodeHelper.Strip(personDeptCode);
                 var itemEditDepartments = await GetPdPlanItemEditDepartmentsAsync();
+                var rowConfigsByItemId = await GetPdPlanRowConfigsAsync(dbItems);
 
-                var rowsByKey = BuildSectionsFromDb(dbCategories, dbItems, activeOnly: true)
+                var rowsByKey = BuildSectionsFromDb(dbCategories, dbItems, rowConfigsByItemId, activeOnly: true)
                     .SelectMany(s => s.Rows)
                     .Where(r => r.ParentItemId != null)
                     .GroupBy(r => (ItemId: r.ParentItemId!.Value, RowR: r.R))
@@ -109,6 +110,7 @@ namespace SCS_Portal.Services.BudgetControl
 
                 var monthByRowKey = new Dictionary<(int ItemId, int RowR), TrnBudgetMonthModel>();
                 var affectedMonthIds = new HashSet<int>();
+                var affectedPlanMonthIds = new HashSet<int>();
                 var handledCommentKeys = new HashSet<(int ItemId, int RowR, string Tab)>();
                 var monthRemarkEdits = new Dictionary<int, string?>();
 
@@ -122,6 +124,34 @@ namespace SCS_Portal.Services.BudgetControl
                         return (false, "You do not have permission to edit this PD Plan category.");
                     if (row.Kind is "spacer" or "sub") continue;
                     if (IsPctUnit(row.Unit) || IsPriceUnit(row.Unit)) continue;
+
+                    if (edit.Field == "a")
+                    {
+                        if (edit.Tab is not ("0" or "1" or "2" or "3"))
+                            return (false, "Actual corrections must be saved from a Week 1-4 tab.");
+
+                        var actualMonthRow = await GetOrCreateBudgetMonthAsync(
+                            itemId: row.ParentItemId.Value,
+                            rowR: row.R,
+                            year,
+                            month,
+                            modifierName,
+                            now,
+                            monthByRowKey);
+                        if (actualMonthRow.budget_month_isfrozen)
+                            return (false, "This month is frozen — unfreeze it before correcting Actual.");
+
+                        var actualWeekNo = int.Parse(edit.Tab) + 1;
+                        var actualWeekRow = await GetOrCreateBudgetWeekAsync(actualMonthRow, actualWeekNo, modifierName, now);
+                        if (actualWeekRow.budget_week_isfrozen)
+                            return (false, $"Week {actualWeekNo} is frozen — unfreeze it before correcting Actual.");
+
+                        actualWeekRow.budget_week_actual_override = edit.Value;
+                        actualWeekRow.modified_by = modifierName;
+                        actualWeekRow.modified_date = now;
+                        affectedMonthIds.Add(actualMonthRow.budget_month_id);
+                        continue;
+                    }
                     if (edit.Field == "p" && edit.Tab == "m") continue; // Month Total Plan is computed, not saved.
 
                     var itemId = row.ParentItemId.Value;
@@ -155,7 +185,7 @@ namespace SCS_Portal.Services.BudgetControl
                         weekRow.budget_week_id, edit.Value, hasWeekRemarkEdit, weekRemark, modifierName, now);
                     if (hasWeekRemarkEdit)
                         handledCommentKeys.Add(weekCommentKey);
-                    affectedMonthIds.Add(monthRow.budget_month_id);
+                    affectedPlanMonthIds.Add(monthRow.budget_month_id);
                 }
 
                 foreach (var comment in comments)
@@ -179,7 +209,7 @@ namespace SCS_Portal.Services.BudgetControl
                     if (comment.Tab == "m")
                     {
                         monthRemarkEdits[monthRow.budget_month_id] = remark;
-                        affectedMonthIds.Add(monthRow.budget_month_id);
+                        affectedPlanMonthIds.Add(monthRow.budget_month_id);
                         continue;
                     }
 
@@ -194,12 +224,13 @@ namespace SCS_Portal.Services.BudgetControl
                         .FirstOrDefaultAsync();
                     await UpsertCurrentWeekVersionAsync(
                         weekRow.budget_week_id, currentWeekPlan, true, remark, modifierName, now);
-                    affectedMonthIds.Add(monthRow.budget_month_id);
+                    affectedPlanMonthIds.Add(monthRow.budget_month_id);
                 }
 
                 await _s1context.SaveChangesAsync();
+                await SyncBudgetMonthActualFromWeeksAsync(affectedMonthIds.ToList(), modifierName, now);
                 await SyncBudgetMonthVersionFromWeeksAsync(
-                    affectedMonthIds.ToList(), modifierName, now, monthRemarkEdits);
+                    affectedPlanMonthIds.ToList(), modifierName, now, monthRemarkEdits);
                 await transaction.CommitAsync();
 
                 return (true, "PD Plan saved successfully.");
@@ -373,6 +404,32 @@ namespace SCS_Portal.Services.BudgetControl
                     created_by = modifierName,
                     created_date = now
                 });
+            }
+
+            await _s1context.SaveChangesAsync();
+        }
+
+        private async Task SyncBudgetMonthActualFromWeeksAsync(
+            List<int> monthIds,
+            string modifierName,
+            DateTime now)
+        {
+            if (monthIds.Count == 0) return;
+
+            var months = await _s1context.TrnBudgetMonth
+                .Where(m => monthIds.Contains(m.budget_month_id) && m.budget_month_isactive)
+                .ToListAsync();
+            var weeks = await _s1context.TrnBudgetWeek
+                .Where(w => monthIds.Contains(w.budget_month_id) && w.budget_week_isactive)
+                .ToListAsync();
+
+            foreach (var month in months)
+            {
+                month.budget_month_actual = weeks
+                    .Where(w => w.budget_month_id == month.budget_month_id)
+                    .Sum(w => w.budget_week_actual_override ?? w.budget_week_actual ?? 0m);
+                month.modified_by = modifierName;
+                month.modified_date = now;
             }
 
             await _s1context.SaveChangesAsync();

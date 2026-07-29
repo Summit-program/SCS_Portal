@@ -88,9 +88,41 @@ namespace SCS_Portal.Services.BudgetControl
                 // still a guess which block it belongs in, but never invisible to every Total).
                 // precedingSibling (the item right before the insertion point) doubles as the
                 // template for the new item's row shape.
+                var siblingIds = siblings
+                    .Select(s => s.budget_item_id)
+                    .ToList();
+                var siblingRows = siblingIds.Count == 0
+                    ? new List<MasBudgetItemRowModel>()
+                    : await _s1context.MasBudgetItemRow
+                        .AsNoTracking()
+                        .Where(r =>
+                            siblingIds.Contains(r.budget_item_id)
+                            && r.budget_item_row_isactive)
+                        .OrderBy(r => r.budget_item_id)
+                        .ThenBy(r => r.budget_item_row_order)
+                        .ThenBy(r => r.budget_item_row_id)
+                        .ToListAsync();
+                var rowConfigsByItemId = siblingRows
+                    .GroupBy(r => r.budget_item_id)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.Select(r => new BudgetItemRowConfig
+                        {
+                            Unit = r.budget_item_unit,
+                            Kind = r.budget_item_kind,
+                            Color = r.budget_item_color,
+                            Indent = r.budget_item_indent,
+                            R = r.budget_item_row_r
+                        }).ToList());
+
+                List<BudgetItemRowConfig> GetSiblingRows(MasBudgetItemModel item)
+                    => rowConfigsByItemId.TryGetValue(item.budget_item_id, out var rows)
+                        ? rows
+                        : new List<BudgetItemRowConfig>();
+
                 var lastTotalIndex = -1;
                 for (var idx = 0; idx < siblings.Count; idx++)
-                    if (ParseBudgetItemRows(siblings[idx].budget_item_rows).Any(r => r.Kind == "total"))
+                    if (GetSiblingRows(siblings[idx]).Any(r => r.Kind == "total"))
                         lastTotalIndex = idx;
 
                 var totalItem = lastTotalIndex >= 0 ? siblings[lastTotalIndex] : null;
@@ -120,26 +152,33 @@ namespace SCS_Portal.Services.BudgetControl
                 // gets the same Pcs/Baht/Price/Pcs rows as "SCS Part" — instead of falling back to
                 // GetPdPlan.cs's generic single blank row. Skipped for a sub-header/Total itself
                 // (not a normal data shape to copy) or when there's no sibling to copy from.
-                string? newItemRows = null;
+                var newItemRowConfigs = new List<BudgetItemRowConfig>();
                 if (precedingSibling != null)
                 {
-                    var templateRows = ParseBudgetItemRows(precedingSibling.budget_item_rows);
+                    var templateRows = GetSiblingRows(precedingSibling)
+                        .Select(row => new BudgetItemRowConfig
+                        {
+                            Unit = row.Unit,
+                            Kind = row.Kind,
+                            Color = row.Color,
+                            Indent = row.Indent,
+                            R = row.R
+                        })
+                        .ToList();
                     if (templateRows.Count > 0 && templateRows[0].Kind != "sub" && templateRows[0].Kind != "total")
                     {
-                        var allRowsText =
-                            await _s1context.MasBudgetItem
+                        var nextR =
+                            (await _s1context.MasBudgetItemRow
                                 .AsNoTracking()
-                                .Select(i => i.budget_item_rows)
-                                .ToListAsync();
-                        var nextR = allRowsText
-                            .SelectMany(ParseBudgetItemRows)
-                            .Select(r => r.R ?? 0)
-                            .DefaultIfEmpty(0)
-                            .Max() + 1;
+                                .Where(r =>
+                                    r.budget_item_row_isactive
+                                    && r.budget_item_row_r.HasValue)
+                                .Select(r => r.budget_item_row_r)
+                                .MaxAsync() ?? 0) + 1;
 
                         foreach (var row in templateRows)
                             row.R = nextR++;
-                        newItemRows = SerializeBudgetItemRows(templateRows);
+                        newItemRowConfigs = templateRows;
                     }
                 }
 
@@ -149,7 +188,6 @@ namespace SCS_Portal.Services.BudgetControl
                     budget_item_name = itemName,
                     budget_item_displayorder = insertOrder,
                     budget_item_isactive = true,
-                    budget_item_rows = newItemRows,
                     created_by = creatorName,
                     created_date = now,
                     modified_by = null,
@@ -157,6 +195,49 @@ namespace SCS_Portal.Services.BudgetControl
                 };
 
                 _s1context.MasBudgetItem.Add(item);
+                await _s1context.SaveChangesAsync();
+
+                // Keep newly created items on the normalized row path immediately. If there was
+                // no usable sibling template, create one stable generic row instead of relying on
+                // GetPdPlan's temporary JSON fallback. Odoo mapping is intentionally left empty
+                // until Accounting configures the item's source.
+                if (newItemRowConfigs.Count == 0)
+                {
+                    newItemRowConfigs.Add(new BudgetItemRowConfig
+                    {
+                        Unit = string.Empty,
+                        Kind = "data",
+                        Indent = 0,
+                        R = item.budget_item_id * 100 + 1
+                    });
+                }
+
+                _s1context.MasBudgetItemRow.AddRange(
+                    newItemRowConfigs.Select((row, index) =>
+                    {
+                        var isCalculated = string.Equals(
+                            row.Unit?.Trim(),
+                            "Price/Pcs",
+                            StringComparison.OrdinalIgnoreCase);
+
+                        return new MasBudgetItemRowModel
+                        {
+                            budget_item_id = item.budget_item_id,
+                            budget_item_row_r = row.R,
+                            budget_item_row_order = index + 1,
+                            budget_item_unit = row.Unit ?? string.Empty,
+                            budget_item_kind = row.Kind ?? "data",
+                            budget_item_color = row.Color,
+                            budget_item_indent = row.Indent,
+                            budget_item_iscalculated = isCalculated,
+                            calculation_key = isCalculated ? "BAHT_DIV_PCS" : null,
+                            actual_source_type = null,
+                            odoo_mapping_code = null,
+                            budget_item_row_isactive = true,
+                            created_by = creatorName,
+                            created_date = now
+                        };
+                    }));
                 await _s1context.SaveChangesAsync();
 
                 if (normalizedEditDeptCodes.Count > 0)

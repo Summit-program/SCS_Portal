@@ -48,6 +48,7 @@ namespace SCS_Portal.Services.BudgetControl
         // never hidden by an Active/Inactive toggle.
         public int? ParentItemId { get; set; }
         public bool CanEdit { get; set; }
+        public bool ActualCanEdit { get; set; }
         public PdPlanValues Values { get; set; } = new();
     }
 
@@ -125,6 +126,8 @@ namespace SCS_Portal.Services.BudgetControl
                 .ThenBy(i => i.budget_item_displayorder)
                 .ToListAsync();
 
+            var rowConfigsByItemId = await GetPdPlanRowConfigsAsync(dbItems);
+
             var itemEditDepartments = await GetPdPlanItemEditDepartmentsAsync();
 
             var (personDeptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
@@ -137,8 +140,15 @@ namespace SCS_Portal.Services.BudgetControl
                 Year = year,
                 Month = month
             });
-            ApplyPdPlanDirectLaborActual(valuesByRow, dbCategories, dbItems, glSummary);
-            ApplyPdPlanDirectLaborBudgetRev(valuesByRow, dbCategories, dbItems, glSummary);
+            ApplyPdPlanExpenseGlGroupMappings(valuesByRow, dbItems, rowConfigsByItemId, glSummary);
+
+            var expenseSummary = await GetExpensesTableAsync(new ExpensesTableParams
+            {
+                Year = year,
+                Month = month,
+                DeptCode = null
+            });
+            ApplyPdPlanExpenseAccountCodeMappings(valuesByRow, dbItems, rowConfigsByItemId, expenseSummary);
             await ApplyLastMonthPlanAsync(valuesByRow, itemIds, lastYear, lastMonth);
 
             var response = new PdPlanResponse
@@ -150,7 +160,7 @@ namespace SCS_Portal.Services.BudgetControl
                 ActualsSyncedAt = DateTime.Now.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture),
                 Weeks = weeks,
                 WeekConfigs = weekConfigs,
-                Sections = BuildSectionsFromDb(dbCategories, dbItems, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments),
+                Sections = BuildSectionsFromDb(dbCategories, dbItems, rowConfigsByItemId, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments),
             };
 
             var otActual = await GetOtActualForPdPlanAsync(year, month);
@@ -255,7 +265,9 @@ namespace SCS_Portal.Services.BudgetControl
                     var arr = new double?[]
                     {
                         weekCurrentPlan,
-                        w.budget_week_actual.HasValue ? (double?)w.budget_week_actual.Value : null,
+                        (w.budget_week_actual_override ?? w.budget_week_actual).HasValue
+                            ? (double?)(w.budget_week_actual_override ?? w.budget_week_actual)!.Value
+                            : null,
                         null
                     };
                     if (currentWeekVersion != null)
@@ -313,98 +325,123 @@ namespace SCS_Portal.Services.BudgetControl
             }
         }
 
-        // Category 5.2 Direct labor is the first PD Plan Actual mapping. The Odoo group
-        // contains multiple GL accounts; GetGlGroupSummaryAsync has already summed those
-        // accounts from TrnExpenses.expense_actual. Only the monthly Actual cell is filled;
-        // saved Plan values and all other Actual cells remain unchanged.
-        private static void ApplyPdPlanDirectLaborActual(
+        // Expense Summary has already grouped TrnExpense by the configured GL group. Each
+        // mapped MasBudgetItemRow points to one or more group names, so this method can feed
+        // the same monthly Actual and BudgetRev values to every confirmed 5.2 item without
+        // adding another Odoo call or hardcoding item names here.
+        private static void ApplyPdPlanExpenseGlGroupMappings(
             Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow,
-            List<MasBudgetCategoryModel> categories,
             List<MasBudgetItemModel> items,
+            IReadOnlyDictionary<int, List<BudgetItemRowConfig>> rowConfigsByItemId,
             GlGroupSummaryResponse glSummary)
         {
-            var factoryCategory = categories.FirstOrDefault(c =>
-                c.budget_category_name.Trim().StartsWith("5.", StringComparison.OrdinalIgnoreCase) &&
-                c.budget_category_name.Contains("Factory expenses", StringComparison.OrdinalIgnoreCase));
+            var groupsByName = glSummary.Rows
+                .GroupBy(row => NormalizePdPlanGlGroupName(row.GroupName))
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
-            if (factoryCategory == null) return;
-
-            var directLaborGroup = glSummary.Rows.FirstOrDefault(x =>
-                NormalizePdPlanGlGroupName(x.GroupName) ==
-                NormalizePdPlanGlGroupName("6. COGS - Direct labor (Wages +Welfare)"));
-
-            if (directLaborGroup == null) return;
-
-            var directLaborItem = items.FirstOrDefault(i =>
-                i.budget_category_id == factoryCategory.budget_category_id &&
-                string.Equals(i.budget_item_name.Trim(), "Direct labor", StringComparison.OrdinalIgnoreCase));
-
-            if (directLaborItem == null) return;
-
-            var rows = ParseBudgetItemRows(directLaborItem.budget_item_rows);
-            for (var index = 0; index < rows.Count; index++)
+            foreach (var item in items)
             {
-                if (!string.Equals(rows[index].Unit.Trim(), "Baht", StringComparison.OrdinalIgnoreCase))
+                if (!rowConfigsByItemId.TryGetValue(item.budget_item_id, out var rows))
                     continue;
 
-                var rowR = rows[index].R ?? (directLaborItem.budget_item_id * 100 + index);
-                if (!valuesByRow.TryGetValue((directLaborItem.budget_item_id, rowR), out var values))
+                for (var index = 0; index < rows.Count; index++)
                 {
-                    values = new PdPlanValues();
-                    valuesByRow[(directLaborItem.budget_item_id, rowR)] = values;
-                }
+                    var row = rows[index];
+                    if (row.IsCalculated ||
+                        !string.Equals(row.ActualSourceType?.Trim(), "ExpenseGlGroup", StringComparison.OrdinalIgnoreCase) ||
+                        string.IsNullOrWhiteSpace(row.MappingCode) ||
+                        !string.Equals(row.Unit.Trim(), "Baht", StringComparison.OrdinalIgnoreCase))
+                        continue;
 
-                values.M[1] = (double)directLaborGroup.Actual;
-                break;
+                    var mappedGroups = row.MappingCode
+                        .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(NormalizePdPlanGlGroupName)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    if (mappedGroups.Count == 0 || mappedGroups.Any(group => !groupsByName.ContainsKey(group)))
+                        continue;
+
+                    var budgetRev = mappedGroups.Sum(group => groupsByName[group].BudgetRev);
+                    var actual = mappedGroups.Sum(group => groupsByName[group].Actual);
+                    var rowR = row.R ?? (item.budget_item_id * 100 + index);
+                    if (!valuesByRow.TryGetValue((item.budget_item_id, rowR), out var values))
+                    {
+                        values = new PdPlanValues();
+                        valuesByRow[(item.budget_item_id, rowR)] = values;
+                    }
+
+                    values.M[0] = (double)budgetRev;
+                    values.M[1] = (double)actual;
+                }
             }
         }
 
         private static string NormalizePdPlanGlGroupName(string value) =>
             string.Concat(value.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
 
-        // The Direct labor Month Total Plan is sourced from the COGS Budget Rev summary.
-        // If the source group or PDPlan row is unavailable, the saved PDPlan value is kept.
-        private static void ApplyPdPlanDirectLaborBudgetRev(
+        // Account-code PDPlan rows use the existing Expense Summary detail rows. Missing
+        // accounts in a configured list contribute zero; any matching account row is enough
+        // to populate the mapped PDPlan row. Other Expenses is intentionally not mapped yet.
+        private static void ApplyPdPlanExpenseAccountCodeMappings(
             Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow,
-            List<MasBudgetCategoryModel> categories,
             List<MasBudgetItemModel> items,
-            GlGroupSummaryResponse glSummary)
+            IReadOnlyDictionary<int, List<BudgetItemRowConfig>> rowConfigsByItemId,
+            ExpensesTableResponse expenseSummary)
         {
-            var factoryCategory = categories.FirstOrDefault(c =>
-                c.budget_category_name.Trim().StartsWith("5.", StringComparison.OrdinalIgnoreCase) &&
-                c.budget_category_name.Contains("Factory expenses", StringComparison.OrdinalIgnoreCase));
+            var accountsByCode = expenseSummary.Rows
+                .Where(row => !string.IsNullOrWhiteSpace(row.AccountCode))
+                .GroupBy(row => NormalizePdPlanAccountCode(row.AccountCode))
+                .ToDictionary(
+                    group => group.Key,
+                    group => new
+                    {
+                        BudgetRev = group.Sum(row => row.BudgetRev),
+                        Actual = group.Sum(row => row.Actual)
+                    },
+                    StringComparer.OrdinalIgnoreCase);
 
-            if (factoryCategory == null) return;
-
-            var directLaborGroup = glSummary.Rows.FirstOrDefault(x =>
-                NormalizePdPlanGlGroupName(x.GroupName) ==
-                NormalizePdPlanGlGroupName("6. COGS - Direct labor (Wages +Welfare)"));
-
-            if (directLaborGroup == null) return;
-
-            var directLaborItem = items.FirstOrDefault(i =>
-                i.budget_category_id == factoryCategory.budget_category_id &&
-                string.Equals(i.budget_item_name.Trim(), "Direct labor", StringComparison.OrdinalIgnoreCase));
-
-            if (directLaborItem == null) return;
-
-            var rows = ParseBudgetItemRows(directLaborItem.budget_item_rows);
-            for (var index = 0; index < rows.Count; index++)
+            foreach (var item in items)
             {
-                if (!string.Equals(rows[index].Unit.Trim(), "Baht", StringComparison.OrdinalIgnoreCase))
+                if (!rowConfigsByItemId.TryGetValue(item.budget_item_id, out var rows))
                     continue;
 
-                var rowR = rows[index].R ?? (directLaborItem.budget_item_id * 100 + index);
-                if (!valuesByRow.TryGetValue((directLaborItem.budget_item_id, rowR), out var values))
+                for (var index = 0; index < rows.Count; index++)
                 {
-                    values = new PdPlanValues();
-                    valuesByRow[(directLaborItem.budget_item_id, rowR)] = values;
-                }
+                    var row = rows[index];
+                    if (row.IsCalculated ||
+                        !string.Equals(row.ActualSourceType?.Trim(), "ExpenseGlAccountCode", StringComparison.OrdinalIgnoreCase) ||
+                        string.IsNullOrWhiteSpace(row.MappingCode) ||
+                        !string.Equals(row.Unit.Trim(), "Baht", StringComparison.OrdinalIgnoreCase))
+                        continue;
 
-                values.M[0] = (double)directLaborGroup.BudgetRev;
-                break;
+                    var mappedCodes = row.MappingCode
+                        .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(NormalizePdPlanAccountCode)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    var matchedCodes = mappedCodes
+                        .Where(code => accountsByCode.ContainsKey(code))
+                        .ToList();
+                    if (matchedCodes.Count == 0)
+                        continue;
+
+                    var budgetRev = matchedCodes.Sum(code => accountsByCode[code].BudgetRev);
+                    var actual = matchedCodes.Sum(code => accountsByCode[code].Actual);
+                    var rowR = row.R ?? (item.budget_item_id * 100 + index);
+                    if (!valuesByRow.TryGetValue((item.budget_item_id, rowR), out var values))
+                    {
+                        values = new PdPlanValues();
+                        valuesByRow[(item.budget_item_id, rowR)] = values;
+                    }
+
+                    values.M[0] = (double)budgetRev;
+                    values.M[1] = (double)actual;
+                }
             }
         }
+
+        private static string NormalizePdPlanAccountCode(string value) =>
+            new string((value ?? string.Empty).Where(char.IsLetterOrDigit).ToArray());
 
         // Builds every PD Plan section purely from MasBudgetCategory/MasBudgetItem —
         // budget_item_rows (Unit/Kind/Color/Indent/R per row) and budget_item_spacer_after
@@ -463,9 +500,50 @@ namespace SCS_Portal.Services.BudgetControl
                         .ToHashSet(StringComparer.OrdinalIgnoreCase));
         }
 
+        // MasBudgetItemRow is the source of truth for worksheet row layout. The legacy JSON column
+        // remains write-synchronized temporarily for rollback, but is no longer read here.
+        private async Task<Dictionary<int, List<BudgetItemRowConfig>>> GetPdPlanRowConfigsAsync(
+            List<MasBudgetItemModel> items)
+        {
+            var itemIds = items.Select(i => i.budget_item_id).ToHashSet();
+
+            var normalizedRows = await _s1context.MasBudgetItemRow
+                .AsNoTracking()
+                .Where(r => itemIds.Contains(r.budget_item_id) && r.budget_item_row_isactive)
+                .OrderBy(r => r.budget_item_id)
+                .ThenBy(r => r.budget_item_row_order)
+                .ThenBy(r => r.budget_item_row_id)
+                .ToListAsync();
+
+            var rowsByItemId = normalizedRows
+                .GroupBy(r => r.budget_item_id)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(r => new BudgetItemRowConfig
+                    {
+                        Unit = r.budget_item_unit,
+                        Kind = r.budget_item_kind,
+                        Color = r.budget_item_color,
+                        Indent = r.budget_item_indent,
+                        R = r.budget_item_row_r,
+                        ActualSourceType = r.actual_source_type,
+                        MappingCode = r.odoo_mapping_code,
+                        IsCalculated = r.budget_item_iscalculated
+                    }).ToList());
+
+            foreach (var item in items)
+            {
+                if (!rowsByItemId.ContainsKey(item.budget_item_id))
+                    rowsByItemId[item.budget_item_id] = new List<BudgetItemRowConfig>();
+            }
+
+            return rowsByItemId;
+        }
+
         private static List<PdPlanSection> BuildSectionsFromDb(
             List<MasBudgetCategoryModel> categories,
             List<MasBudgetItemModel> items,
+            IReadOnlyDictionary<int, List<BudgetItemRowConfig>> rowConfigsByItemId,
             bool activeOnly,
             Dictionary<(int ItemId, int RowR), PdPlanValues>? valuesByRow = null,
             string normalizedDeptCode = "",
@@ -518,7 +596,9 @@ namespace SCS_Portal.Services.BudgetControl
                             section.Rows.Add(new PdPlanRow { Kind = "spacer", ParentItemId = null, R = nextR++, Values = new() });
                         pendingSpacers = 0;
 
-                        var rows = ParseBudgetItemRows(item.budget_item_rows);
+                        var rows = rowConfigsByItemId.TryGetValue(item.budget_item_id, out var normalizedRows)
+                            ? normalizedRows
+                            : new List<BudgetItemRowConfig>();
                         if (rows.Count == 0) rows.Add(new BudgetItemRowConfig { Unit = "", Kind = "data" });
                         var itemCanEdit = CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments);
                         section.CanEdit |= itemCanEdit;
@@ -539,6 +619,7 @@ namespace SCS_Portal.Services.BudgetControl
                                 Indent = indent,
                                 R = r,
                                 CanEdit = itemCanEdit,
+                                ActualCanEdit = itemCanEdit,
                                 Values = rowValues
                             });
                         }
