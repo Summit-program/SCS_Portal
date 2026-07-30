@@ -116,6 +116,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> SaveBudgetCategorySettingsAsync(SaveBudgetCategorySettingsRequest request,string employeeId);
         Task<(bool success, string message)> RenameBudgetItemAsync(int itemId, string name, string employeeId);
         Task<(bool success, string message)> UpdateBudgetItemUnitsAsync(int itemId, List<BudgetItemRowConfig> rows, string employeeId);
+        Task<(bool success, string message)> UpdateBudgetItemRowMappingAsync(UpdateBudgetItemRowMappingRequest request, string employeeId);
         Task<(bool success, string message)> DeleteBudgetItemAsync(int itemId, string employeeId);
 
         // ── Person Budget Role (Accounting/HR check — ใช้ร่วมโดย BudgetControlApiController & OtApiController) ──

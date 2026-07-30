@@ -35,9 +35,6 @@ namespace SCS_Portal.Models.BudgetControl
         [MaxLength(100)]
         public string? actual_source_type { get; set; }
 
-        [MaxLength(100)]
-        public string? odoo_mapping_code { get; set; }
-
         public bool budget_item_row_isactive { get; set; }
 
         [ForeignKey(nameof(budget_item_id))]

@@ -36,6 +36,18 @@ namespace SCS_Portal.Services.BudgetControl
             ["12100"] = ("PN", true),  // Planning
             ["12201"] = ("PN", true),  // Planning
             ["63200"] = ("GA", false), // General Affairs — no partner_id on its lines
+            ["68001"] = ("AF", false), // Depreciation (5.2)
+            ["68002"] = ("AF", false), // Depreciation (5.2)
+            ["68003"] = ("AF", false), // Depreciation (5.2)
+            ["68004"] = ("AF", false), // Depreciation (5.2)
+            ["73001"] = ("AF", false), // Depreciation (5.3)
+            ["73002"] = ("AF", false), // Depreciation (5.3)
+            ["73003"] = ("AF", false), // Depreciation (5.3)
+            ["73004"] = ("AF", false), // Depreciation (5.3)
+            ["73005"] = ("AF", false), // Depreciation (5.3)
+            ["73006"] = ("AF", false), // Depreciation (5.3)
+            ["73100"] = ("AF", false), // Depreciation (5.3)
+            ["74800"] = ("AF", false), // Other expenses (5.3, item 1011) — no cost center in Odoo
         };
 
         // Accounts that always attribute to a fixed dept regardless of the Odoo source dept

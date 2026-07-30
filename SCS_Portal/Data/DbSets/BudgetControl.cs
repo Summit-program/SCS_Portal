@@ -11,6 +11,7 @@ namespace SCS_Portal.Data
         public DbSet<MasBudgetCategoryModel>  MasBudgetCategory  { get; set; }
         public DbSet<MasBudgetItemModel>      MasBudgetItem      { get; set; }
         public DbSet<MasBudgetItemRowModel>   MasBudgetItemRow   { get; set; }
+        public DbSet<MasBudgetItemRowMappingModel> MasBudgetItemRowMapping { get; set; }
         public DbSet<MasBudgetItemEditDeptModel> MasBudgetItemEditDept { get; set; }
         public DbSet<MasExpensePlanFreezeModel> MasExpensePlanFreeze { get; set; }
 

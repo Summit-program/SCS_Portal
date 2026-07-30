@@ -13,8 +13,9 @@ namespace SCS_Portal.Models.BudgetControl
         public string? Color { get; set; }
         public int Indent { get; set; }
         public int? R { get; set; }
+        public int? RowId { get; set; }
         public string? ActualSourceType { get; set; }
-        public string? MappingCode { get; set; }
+        public List<string> MappingCodes { get; set; } = new();
         public bool IsCalculated { get; set; }
     }
 }

@@ -433,6 +433,15 @@
         max-width: 150px;
     }
 
+    .pdp-item-mapping-codes-input {
+        font-size: .74rem;
+        padding: 3px 6px;
+        border: 1px solid #cbd5e1;
+        border-radius: 5px;
+        color: #344054;
+        width: 170px;
+    }
+
     .pdp-item-unit-remove,
     .pdp-item-unit-add {
         flex: 0 0 auto;
@@ -762,6 +771,11 @@
         </div>
     </div>
 
+    @if (isAccounting)
+    {
+        <div id="pdpMappingWarnings" class="alert alert-warning py-2 px-3 mb-2" style="display:none;"></div>
+    }
+
     <div class="pdp-body">
         <div class="pdp-kpis" id="pdpKpis"></div>
         <div class="pdp-tabs-row">
@@ -844,6 +858,13 @@
         const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
         // Mirrors BudgetControlService.BudgetItemUnitOptions — the server re-validates regardless.
         const PDP_UNIT_OPTIONS = ['Pcs','Baht','Kgs','Cost/Kgs','Cost/Pcs','Price/Pcs','%NG','% NG Rework','% NG per FM','% Cost per unit/Price (FM)','% Cost per unit/Price (TD)','% Pur TD/Sale TD','% Per cost mat /Selling price','% Ending Inv/Sale Plan(Qty)','% Per sale (Price/Unit)','% Stock Materials per sale'];
+        // The two child-table-backed mapping types (see UpdateBudgetItemRowMapping.cs).
+        // OdooInvoiceLineNamePrefix/OdooMrpProduction aren't offered here — they were never
+        // migrated off odoo_mapping_code and still require raw SQL to change.
+        const PDP_MAPPING_TYPE_OPTIONS = [
+            { value: 'ExpenseGlGroup', label: 'GL Group' },
+            { value: 'ExpenseGlAccountCode', label: 'Account Code' }
+        ];
 
         const SalePdPlan = {
             accent: '#2563eb',
@@ -1869,11 +1890,13 @@
 
                     // Direct/Indirect labor-OT still need a GL-group mapping (not built yet) to
                     // split by labor type, so they stay manually keyed from the OT sheet. The bare
-                    // "OT" row has no split to make — its Actual now comes straight from the OT
-                    // module (GetOtActualForPdPlanAsync), so it's derived/read-only instead.
+                    // "OT" row's Actual comes from its own ExpenseGlAccountCode mapping (same
+                    // mechanism as Salary & Welfare/Bonus/Transportation goods below) — no flag
+                    // needed here, since Actual already renders read-only by default without
+                    // manualActual/actualCanEdit set, and Plan stays normally editable like its
+                    // siblings.
                     ['direct labor-ot', 'indirect labor-ot']
                         .forEach(lbl => U.markManualActual(U.itemRowGroup(fac, U.byKeyIn(fac, [lbl]))));
-                    U.itemRowGroup(fac, U.byKeyIn(fac, ['ot'])).forEach(r => { r.derived = true; });
 
                     // The three total rows in worksheet order: [5.1 Tool, 5.2 Labor, grand COGS].
                     const totals = fac.filter(r => r.kind === 'total');
@@ -1999,14 +2022,58 @@
                     const colorAttr = rowConfig?.color != null ? ` data-color="${U.esc(rowConfig.color)}"` : '';
                     const indentAttr = rowConfig?.indent != null ? ` data-indent="${U.esc(rowConfig.indent)}"` : '';
                     const rAttr = rowConfig?.r != null ? ` data-r="${U.esc(rowConfig.r)}"` : '';
+                    const rowIdAttr = rowConfig?.rowId != null ? ` data-row-id="${U.esc(rowConfig.rowId)}"` : '';
+
+                    // Mapping controls (Source type + Codes) only apply to a row that already
+                    // exists in the DB — a freshly-added row has no budget_item_row_id yet for
+                    // UpdateBudgetItemRowMapping to target, so it gets no mapping controls until
+                    // after its first Save gives it one (same save-then-reopen pattern as any
+                    // other RowId-dependent edit in this editor).
+                    let mappingHtml = '';
+                    if (rowConfig?.rowId != null) {
+                        const origType = rowConfig?.actualSourceType || '';
+                        const origCodes = (rowConfig?.mappingCodes || []).join(', ');
+                        const typeOptions = PDP_MAPPING_TYPE_OPTIONS.map(o =>
+                            `<option value="${U.esc(o.value)}" ${o.value === origType ? 'selected' : ''}>${U.esc(o.label)}</option>`
+                        ).join('');
+                        const codesHidden = origType ? '' : ' style="display:none"';
+                        mappingHtml = `
+                            <select class="pdp-item-unit-select pdp-item-mapping-type-select" title="Odoo mapping source" data-orig-mapping-type="${U.esc(origType)}">
+                                <option value=""${origType ? '' : ' selected'}>No mapping</option>
+                                ${typeOptions}
+                            </select>
+                            <input type="text" class="pdp-item-mapping-codes-input" placeholder="Codes, comma separated"
+                                value="${U.esc(origCodes)}" data-orig-mapping-codes="${U.esc(origCodes)}"${codesHidden}>`;
+                    }
+
                     return `
-                        <span class="pdp-item-unit-row"${kindAttr}${colorAttr}${indentAttr}${rAttr}>
+                        <span class="pdp-item-unit-row"${kindAttr}${colorAttr}${indentAttr}${rAttr}${rowIdAttr}>
                             <select class="pdp-item-unit-select">
                                 <option value=""${selectedUnit ? '' : ' selected'}>–</option>
                                 ${options}
-                            </select>
+                            </select>${mappingHtml}
                             <button type="button" class="pdp-item-unit-remove" title="Remove"><i class="bi bi-x"></i></button>
                         </span>`;
+                },
+
+                // Accounting-only — a mapping row that didn't resolve against Odoo/Expense Summary
+                // this load (a typo, or an Odoo-side rename) instead of the silent-zero it used to
+                // be. The element only exists in the DOM for Accounting (see @@if (isAccounting)),
+                // so this is a no-op for anyone else.
+                mappingWarnings() {
+                    const el = document.getElementById('pdpMappingWarnings');
+                    if (!el) return;
+                    const warnings = SalePdPlan.state.data?.unresolvedMappingWarnings || [];
+                    if (warnings.length === 0) {
+                        el.style.display = 'none';
+                        el.innerHTML = '';
+                        return;
+                    }
+                    const U = SalePdPlan.util;
+                    el.innerHTML = `<strong><i class="bi bi-exclamation-triangle me-1"></i>` +
+                        `${warnings.length} mapping${warnings.length > 1 ? 's' : ''} did not resolve this load:</strong>` +
+                        `<ul class="mb-0">${warnings.map(w => `<li>${U.esc(w)}</li>`).join('')}</ul>`;
+                    el.style.display = '';
                 },
 
                 tabs() {
@@ -2657,6 +2724,7 @@
                         }
                         SalePdPlan.render.tabs();
                         SalePdPlan.render.kpis();
+                        SalePdPlan.render.mappingWarnings();
                         SalePdPlan.render.sections();
                     } catch {
                         host.innerHTML = '<div class="pdp-msg text-danger">Connection error</div>';
@@ -3772,7 +3840,10 @@
                 const editor = wrap.querySelector('.pdp-item-units-editor');
                 if (!editor) return;
 
-                editor.querySelectorAll('.pdp-item-unit-row').forEach(row => SalePdPlan.actions.wireItemUnitRemove(editor, row));
+                editor.querySelectorAll('.pdp-item-unit-row').forEach(row => {
+                    SalePdPlan.actions.wireItemUnitRemove(editor, row);
+                    SalePdPlan.actions.wireItemMappingTypeToggle(row);
+                });
 
                 editor.querySelector('.pdp-item-unit-add').addEventListener('click', () => {
                     const template = document.createElement('template');
@@ -3780,6 +3851,18 @@
                     const row = template.content.firstChild;
                     editor.insertBefore(row, editor.querySelector('.pdp-item-unit-add'));
                     SalePdPlan.actions.wireItemUnitRemove(editor, row);
+                    SalePdPlan.actions.wireItemMappingTypeToggle(row);
+                });
+            },
+
+            // No-op for a freshly-added row (it has no mapping controls yet — see itemUnitRow).
+            // Shows/hides the Codes input as the Source type selection changes.
+            wireItemMappingTypeToggle(row) {
+                const typeSelect = row.querySelector('.pdp-item-mapping-type-select');
+                const codesInput = row.querySelector('.pdp-item-mapping-codes-input');
+                if (!typeSelect || !codesInput) return;
+                typeSelect.addEventListener('change', () => {
+                    codesInput.style.display = typeSelect.value ? '' : 'none';
                 });
             },
 
@@ -3809,8 +3892,41 @@
                     if (row.dataset.color != null) config.Color = row.dataset.color;
                     if (row.dataset.indent != null) config.Indent = Number(row.dataset.indent);
                     if (row.dataset.r != null) config.R = Number(row.dataset.r);
+                    if (row.dataset.rowId != null) config.RowId = Number(row.dataset.rowId);
                     return config;
                 });
+            },
+
+            // Rows whose Source type/Codes actually changed from what was loaded, keyed by their
+            // existing RowId — a freshly-added row (no RowId, no mapping controls per itemUnitRow)
+            // is skipped, same scope boundary as itemUnitRow's rendering. When the user clears
+            // Codes back to empty, the original type (if any) is reused just to pass the
+            // endpoint's MappingType validity check — UpdateBudgetItemRowMappingAsync nulls
+            // actual_source_type once MappingCodes is empty regardless of which valid type was sent.
+            collectItemMappingChanges(wrap) {
+                const editor = wrap.querySelector('.pdp-item-units-editor');
+                if (!editor) return [];
+                const changes = [];
+                editor.querySelectorAll('.pdp-item-unit-row').forEach(row => {
+                    const rowId = row.dataset.rowId;
+                    const typeSelect = row.querySelector('.pdp-item-mapping-type-select');
+                    const codesInput = row.querySelector('.pdp-item-mapping-codes-input');
+                    if (rowId == null || !typeSelect || !codesInput) return;
+
+                    const origType = typeSelect.dataset.origMappingType || '';
+                    const origCodes = codesInput.dataset.origMappingCodes || '';
+                    const newType = typeSelect.value || '';
+                    const newCodesArr = codesInput.value.split(',').map(s => s.trim()).filter(Boolean);
+                    const newCodes = newCodesArr.join(', ');
+
+                    if (newType === origType && newCodes === origCodes) return;
+
+                    const effectiveType = newCodesArr.length > 0 ? newType : origType;
+                    if (!effectiveType) return;
+
+                    changes.push({ RowId: Number(rowId), MappingType: effectiveType, MappingCodes: newCodesArr });
+                });
+                return changes;
             },
 
             // Peels a marker's outer wrap off `str` if present — used so bold/red detection
@@ -3881,6 +3997,7 @@
                 if (!name) { Swal.fire({ icon: 'warning', title: 'Name required', text: 'Item name cannot be empty.' }); return; }
 
                 const rows = SalePdPlan.actions.collectItemRows(wrap);
+                const mappingChanges = SalePdPlan.actions.collectItemMappingChanges(wrap);
 
                 const saveButton = wrap.querySelector('.pdp-item-name-save');
                 if (saveButton) { saveButton.disabled = true; }
@@ -3910,15 +4027,38 @@
                         savedRows = rows;
                     }
 
-                    (SalePdPlan.state.categoryManagement || []).forEach(category => {
-                        (category.items || []).forEach(item => {
-                            if (Number(item.itemId) === itemId) {
-                                item.itemName = name;
-                                if (savedRows) { item.rows = savedRows.map(r => ({ unit: r.Unit, kind: r.Kind, color: r.Color, indent: r.Indent, r: r.R })); }
+                    // Mapping changes only ever target rows with an existing RowId (see
+                    // collectItemMappingChanges), so these are safe to fire regardless of whether
+                    // UpdateBudgetItemUnits created any *new* rows in the call above — no
+                    // RowId-reassignment/reload dependency between the two saves.
+                    if (savedRows && mappingChanges.length > 0) {
+                        const mappingErrors = [];
+                        for (const change of mappingChanges) {
+                            const mapResponse = await fetch('/BudgetControl/UpdateBudgetItemRowMapping', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': SalePdPlan.state.token },
+                                body: JSON.stringify(change)
+                            });
+                            const mapResult = await mapResponse.json();
+                            if (!mapResponse.ok || !mapResult.success) {
+                                mappingErrors.push(mapResult.message || `Row ${change.RowId}`);
                             }
+                        }
+                        if (mappingErrors.length > 0) {
+                            Swal.fire({ icon: 'error', title: 'Some mappings not saved', text: mappingErrors.join('; ') });
+                        }
+                    }
+
+                    if (savedRows) {
+                        await SalePdPlan.actions.refreshCategoryEditor();
+                    } else {
+                        (SalePdPlan.state.categoryManagement || []).forEach(category => {
+                            (category.items || []).forEach(item => {
+                                if (Number(item.itemId) === itemId) { item.itemName = name; }
+                            });
                         });
-                    });
-                    SalePdPlan.actions.rerenderCategoryEditor();
+                        SalePdPlan.actions.rerenderCategoryEditor();
+                    }
                 } catch (error) {
                     console.error(error);
                     Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to rename the item.' });

@@ -53,5 +53,23 @@ namespace SCS_Portal.Services.BudgetControl
             "% Stock Materials per sale"
         };
 
+        // The legal values for MasBudgetItemRow.actual_source_type — one source of truth so a
+        // typo in C# fails to compile instead of silently matching nothing.
+        internal static class PdPlanActualSourceType
+        {
+            public const string OdooInvoiceLineNamePrefix = "OdooInvoiceLineNamePrefix";
+            public const string OdooMrpProduction = "OdooMrpProduction";
+            public const string ExpenseGlGroup = "ExpenseGlGroup";
+            public const string ExpenseGlAccountCode = "ExpenseGlAccountCode";
+        }
+
+        internal static readonly string[] PdPlanActualSourceOptions =
+        {
+            PdPlanActualSourceType.OdooInvoiceLineNamePrefix,
+            PdPlanActualSourceType.OdooMrpProduction,
+            PdPlanActualSourceType.ExpenseGlGroup,
+            PdPlanActualSourceType.ExpenseGlAccountCode
+        };
+
     }
 }
