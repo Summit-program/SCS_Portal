@@ -1403,10 +1403,14 @@
                         const previewRowCount = res.result?.previewRowCount ?? res.result?.PreviewRowCount ?? 0;
                         const mappedRowCount = res.result?.mappedRowCount ?? res.result?.MappedRowCount ?? 0;
 
+                        // Both dead ends used to only rewrite the header line, which is easy to miss
+                        // right after a confirm dialog — the sync reads as done while no amount moved.
                         if (previewRowCount === 0) {
                             document.getElementById('hdrSync').textContent = 'No Odoo actual record found for this period';
+                            Swal.fire({ icon: 'warning', title: 'Nothing to sync', text: 'No Odoo actual record found for this period.' });
                         } else if (mappedRowCount === 0) {
                             document.getElementById('hdrSync').textContent = 'Odoo returned rows, but no mapping matched';
+                            Swal.fire({ icon: 'warning', title: 'Nothing mapped', text: 'Odoo returned rows, but no GL mapping matched — check GL Management.' });
                         } else {
                             document.getElementById('hdrSync').textContent =
                                 `Actuals synced from Odoo · ${new Date().toLocaleString('en-GB', {

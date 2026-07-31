@@ -24,10 +24,11 @@ namespace SCS_Portal.Services.BudgetControl
         }
 
         /// <summary>
-        /// Saves (or clears) the "Comment Actual" of one department for one budget month —
-        /// the inline, autosave-on-blur column on the Monthly Overview tab. Keyed by period +
-        /// dept rather than ot_month_id so a department that has no plan yet still gets a
-        /// usable comment box; its TrnOTMonth row is created on first comment.
+        /// Saves (or clears) one of the two Monthly Overview comments of a department for one
+        /// budget month — the inline, autosave-on-blur columns "Comment Actual &lt;MON&gt;" and
+        /// "Comment &lt;MON&gt; vs &lt;PREV&gt; revised", picked by <see cref="OtMonthRemarkSaveRow.Field"/>.
+        /// Keyed by period + dept rather than ot_month_id so a department that has no plan yet
+        /// still gets a usable comment box; its TrnOTMonth row is created on first comment.
         ///
         /// Allowed on a frozen month by design: freezing locks the figures, but HR and
         /// Accounting still need to explain them afterwards.
@@ -68,7 +69,10 @@ namespace SCS_Portal.Services.BudgetControl
                     otMonth.modified_date = now;
                 }
 
-                otMonth.ot_month_remark = TrimOtRemark(row.Remark);
+                if (string.Equals(row.Field, "compare", StringComparison.OrdinalIgnoreCase))
+                    otMonth.ot_month_remark_compare = TrimOtRemark(row.Remark);
+                else
+                    otMonth.ot_month_remark = TrimOtRemark(row.Remark);
 
                 await _s1context.SaveChangesAsync();
                 return (true, "Comment saved.");

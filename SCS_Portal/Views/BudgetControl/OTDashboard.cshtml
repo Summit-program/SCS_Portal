@@ -71,13 +71,21 @@
         display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
     /* Matches .k-col-select on the Summary page — same control, same card, so the two
-       KPI strips must not drift apart. `width: auto` lets a long column name size the
-       control instead of being clipped; the 16px right padding leaves room for the
-       dropdown arrow. */
+       KPI strips must not drift apart. The native arrow is replaced by an SVG caret so the
+       gap between the selected name and the caret is ours to set (~4px); `field-sizing:
+       content` sizes the control to the option actually selected instead of the longest
+       one, which is what left the short names floating away from the arrow. Browsers
+       without field-sizing fall back to `width: auto` — wider, never broken. */
     .ot-k-col-select {
         border: none; background: transparent; outline: none; cursor: pointer;
         font-size: 14px; font-weight: 600; color: #8592a6;
-        width: auto; padding: 1px 16px 1px 2px;
+        width: auto; field-sizing: content;
+        -webkit-appearance: none; appearance: none;
+        padding: 1px 13px 1px 2px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238592a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right center;
+        background-size: 9px;
     }
     .ot-k-col-select option { color: #1a2942; }
 
@@ -102,7 +110,10 @@
     .ot-kpi-card.is-dark .ot-k-label,
     .ot-kpi-card.is-dark .ot-k-sub        { color: #c3d1f2; }
     .ot-kpi-card.is-dark .ot-k-main       { color: #fff; }
-    .ot-kpi-card.is-dark .ot-k-col-select { color: #c3d1f2; }
+    .ot-kpi-card.is-dark .ot-k-col-select {
+        color: #c3d1f2;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c3d1f2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
 
     /* Status shades come in two sets: saturated on the pale card, pastel on the navy
        ones — the saturated red/orange/green go muddy and unreadable against #0F2A63. */
@@ -515,6 +526,51 @@
         margin-bottom: 10px;
     }
     .imp-warn ul { margin: 4px 0 0; padding-left: 18px; }
+
+    /* ── "What this import will change" — one row per thing the write path touches, each
+       carrying the state the preview flags resolved to. This is the part of the modal a
+       user is meant to read: the table below is only for checking the numbers. ───────── */
+    .imp-effects {
+        border: 1px solid #e4e9f0;
+        border-radius: 9px;
+        overflow: hidden;
+        margin-bottom: 12px;
+        text-align: left;
+    }
+    .imp-effects-title {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .5px;
+        text-transform: uppercase;
+        color: #5b6981;
+        background: #f5f8fc;
+        padding: 7px 12px;
+        border-bottom: 1px solid #e4e9f0;
+    }
+    .imp-eff-row {
+        display: grid;
+        grid-template-columns: 168px 104px 1fr;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 12px;
+        font-size: 12.5px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .imp-eff-row:last-child { border-bottom: 0; }
+    .imp-eff-name { font-weight: 600; color: #1c2330; }
+    .imp-eff-note { color: #6b7a90; font-size: 12px; }
+    .imp-tag {
+        justify-self: start;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: .4px;
+        padding: 2px 8px;
+        border-radius: 5px;
+        white-space: nowrap;
+    }
+    .imp-tag-write { background: #e7f6ec; color: #14663c; }   /* value replaced */
+    .imp-tag-keep  { background: #eef2f7; color: #5b6981; }   /* left as it is  */
+    .imp-tag-part  { background: #fef3c7; color: #92400e; }   /* some, not all  */
     .imp-scroll {
         max-height: 46vh;
         overflow: auto;
@@ -556,6 +612,32 @@
     }
     .imp-badge-new { background: #e7f6ec; color: #1B7F4B; }
     .imp-badge-ovr { background: #eff6ff; color: #2563eb; }
+
+    /* A column block the import will not write — the figures stay visible (they are what the
+       sheet holds) but read as inactive, so nobody mistakes them for incoming values. */
+    .imp-table th.imp-col-skip { color: #97a3b6; background: #f4f6f9; }
+    .imp-table td.imp-col-skip { color: #a9b3c2; }
+    .imp-skip-note {
+        display: block;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: .3px;
+        color: #97a3b6;
+    }
+    .imp-table tr.imp-total td {
+        position: sticky;
+        bottom: 0;
+        background: #f5f8fc;
+        font-weight: 700;
+        color: #1c2330;
+        border-top: 1px solid #dbe3ef;
+    }
+    .imp-legend {
+        font-size: 11.5px;
+        color: #6b7a90;
+        text-align: left;
+        margin-top: 8px;
+    }
 
     /* Marks an Actual/Comment cell the sheet left empty — the import skips it instead of
        overwriting whatever is already in the portal. */
@@ -732,10 +814,6 @@
                     </div>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:3px">
-                    <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Revision</label>
-                    <div id="lblRevision" style="padding:8px 12px;border:1px solid #e4e9f0;border-radius:8px;background:#f5f7fa;font-size:13px;font-weight:600;color:#5b6981;white-space:nowrap;min-height:38px;line-height:20px;">Initial</div>
-                </div>
-                <div style="display:flex;flex-direction:column;gap:3px">
                     <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Status</label>
                     @if (isAccounting)
                     {
@@ -833,7 +911,7 @@
             <span style="flex:1"></span>
 
             <span id="editHint" style="font-size:12px;font-weight:500;margin-right:12px"></span>
-            @if (isHr)
+            @if (isHr || isAccounting)
             {
                 <button class="btn-edit-actual" id="btnEditPlan" onclick="OTDash.toggleEditPlan()">
                     <i class="bi bi-pencil me-1"></i>Edit Plan
@@ -885,6 +963,10 @@
 <script>
     const IS_HR         = @isHr.ToString().ToLower();
     const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
+    // Plan / Actual / Comment are editable by both roles — HR keys the figures in,
+    // Accounting corrects them while closing the period (mirrors CanEditOtAsync server-side).
+    // Freeze/UnFreeze and "Set Weeks" stay Accounting-only — those still test IS_ACCOUNTING.
+    const CAN_EDIT      = IS_HR || IS_ACCOUNTING;
     const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     const MONTH_SHORT   = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -1438,10 +1520,6 @@
         },
 
         renderHeaderControls(data) {
-            // Revision badge — fetched separately so it reflects the real Initial/Revised
-            // state for the month, not just "does the currently-viewed week have a revision".
-            OTDash.loadRevisionBadge();
-
             // Status Freeze toggle
             const frozen = data.isFrozen;
             const statusColor = frozen ? '#8a6d15' : '#1B7F4B';
@@ -1490,40 +1568,15 @@
                     hintEl.style.color = frozen ? '#b9770d' : '#1B7F4B';
                 }
 
-                // Edit Plan / Edit Actual are mutually exclusive — hide every "Edit X" trigger
-                // while frozen, not HR, or either one is already active (that one shows its
-                // Save/Cancel pair instead — see toggle/cancel fns).
-                const showTrigger = (frozen || !IS_HR || OTDash.anyEditModeActive()) ? 'none' : 'inline-block';
+                // Edit Plan / Edit Actual are mutually exclusive — hide every
+                // "Edit X" trigger while frozen, not HR, or one of them is already active
+                // (that one shows its Save/Cancel pair instead — see toggle/cancel fns).
+                const showTrigger = (frozen || !CAN_EDIT || OTDash.anyEditModeActive()) ? 'none' : 'inline-block';
 
-                const btnEditPlan = document.getElementById('btnEditPlan');
-                if (btnEditPlan) btnEditPlan.style.display = showTrigger;
-
-                const btnEdit = document.getElementById('btnEditActual');
-                if (btnEdit) btnEdit.style.display = showTrigger;
-            }
-        },
-
-        async loadRevisionBadge() {
-            const badge = document.getElementById('lblRevision');
-            if (!badge) return;
-            try {
-                const resp = await fetch(`/api/ot/plan-revisions?year=${OTDash.state.year}&month=${OTDash.state.month}`);
-                const data = await resp.json();
-                const revData = data.revisions;
-                if (!revData || !revData.hasInitial) {
-                    badge.textContent = 'No Plan';
-                    badge.style.background = '#f1f5f9'; badge.style.color = '#475569'; badge.style.borderColor = '#e2e8f0';
-                } else if (!revData.hasRevision) {
-                    badge.textContent = 'Initial';
-                    badge.style.background = '#eff6ff'; badge.style.color = '#2563eb'; badge.style.borderColor = '#bfdbfe';
-                } else {
-                    badge.textContent = 'Revised';
-                    badge.style.background = '#fef3c7'; badge.style.color = '#d97706'; badge.style.borderColor = '#fde68a';
-                }
-            } catch (err) {
-                console.error(err);
-                badge.textContent = 'Error';
-                badge.style.background = '#fef2f2'; badge.style.color = '#dc2626'; badge.style.borderColor = '#fecaca';
+                ['btnEditPlan', 'btnEditActual'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.style.display = showTrigger;
+                });
             }
         },
 
@@ -1537,7 +1590,7 @@
             const tab = OTDash.state.tab;
             const frozen = data.isFrozen;
 
-            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '1180px' : '1620px';
+            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '1220px' : '1870px';
 
             // 1. Group rows by Department Section (fixed dept list, same as OTPlan)
             const groups = {};
@@ -1560,7 +1613,8 @@
                         <th class="th-group" colspan="4" style="background:#1A3FA0;">PLAN</th>
                         <th class="th-group" colspan="4" style="background:#3d4a5e;">${OTDash.esc(OTDash.changesLabel())}</th>
                         <th class="th-group" colspan="6" style="background:#2563C8;">${OTDash.esc(OTDash.actualLabel())}</th>
-                        <th class="th-group" style="background:#3d4a5e; min-width:230px;">Comment</th>
+                        <th class="th-group" style="background:#3d4a5e; min-width:230px;">${OTDash.esc(OTDash.commentActualLabel())}</th>
+                        <th class="th-group" style="background:#3d4a5e; min-width:230px;">${OTDash.esc(OTDash.commentCompareLabel())}</th>
                     </tr>
                     <tr>
                         <th class="th-sub">Man</th>
@@ -1577,6 +1631,7 @@
                         <th class="th-sub">% per plan</th>
                         <th class="th-sub">Baht</th>
                         <th class="th-sub">% per plan</th>
+                        <th class="th-sub" style="min-width:230px;">&nbsp;</th>
                         <th class="th-sub" style="min-width:230px;">&nbsp;</th>
                     </tr>
                 `;
@@ -1621,8 +1676,8 @@
                 const deptCount = grpKey === 'other' ? gRows.length : grpInfo.depts.length;
 
                 // Group header row (matches OTPlan otp-tr-group style)
-                // overview = 14 data columns, weekly = 9, both + the trailing Comment column
-                const spanCol = (tab === 'weekly') ? 11 : 16;
+                // overview = 14 data columns + 2 trailing Comment columns, weekly = 9 + 1
+                const spanCol = (tab === 'weekly') ? 11 : 17;
                 tbodyHtml += `
                     <tr class="tr-group ${collapsed ? 'collapsed' : ''}" data-group="${grpKey}" onclick="OTDash.toggleGroup('${grpKey}')">
                         <td class="td-name"><span class="grp-arrow">▾</span>${grpName}<span class="grp-count">(${deptCount} depts)</span></td>
@@ -1659,18 +1714,18 @@
                 }
 
                 rowsToRender.forEach(r => {
-                    // Hrs/Baht are rounded per row before being added up (see r0/computeTotals),
-                    // so this subtotal equals what the eye adds from the printed cells above it.
+                    // Raw sum, rounded only when printed — see computeTotals for why the
+                    // workbook's own totals leave no other option.
                     subPlanMan   += (r.planMan   || 0);
                     subPlanOtMan += (r.planOtMan || 0);
-                    subPlanHrs   += OTDash.r0(r.planHours);
-                    subPlanAmt   += OTDash.r0(r.planAmount);
+                    subPlanHrs   += (r.planHours  || 0);
+                    subPlanAmt   += (r.planAmount || 0);
                     subActMan    += (r.actualMan || 0);
-                    subActHrs    += OTDash.r0(r.actualHours);
-                    subActAmt    += OTDash.r0(r.actualAmount);
+                    subActHrs    += (r.actualHours  || 0);
+                    subActAmt    += (r.actualAmount || 0);
                     subAvgMan    += (r.avgMan || 0);
-                    subDeltaHrs  += OTDash.r0(r.deltaHours);
-                    subDeltaAmt  += OTDash.r0(r.deltaAmount);
+                    subDeltaHrs  += (r.deltaHours  || 0);
+                    subDeltaAmt  += (r.deltaAmount || 0);
 
                     // Row output — always rendered into the DOM (never skipped) so that
                     // collapsing a group is a pure CSS show/hide (see applyGroupVisibility)
@@ -1686,9 +1741,16 @@
                         // commentable on purpose: freezing locks the figures, not the
                         // explanation of them. maxlength matches ot_month_remark's nvarchar(255).
                         const remark = r.remark || '';
-                        const cmtCell = (IS_HR || IS_ACCOUNTING)
-                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-orig="${OTDash.esc(remark)}" value="${OTDash.esc(remark)}" placeholder="Add comment…" maxlength="255">`
+                        const cmtCell = CAN_EDIT
+                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-field="actual" data-orig="${OTDash.esc(remark)}" value="${OTDash.esc(remark)}" placeholder="Add comment…" maxlength="255">`
                             : (remark ? OTDash.esc(remark) : '<span style="color:#c3cbd6">–</span>');
+
+                        // Second comment column — same box, same autosave, stored in
+                        // ot_month_remark_compare instead (data-field routes it server-side).
+                        const remarkCmp = r.remarkCompare || '';
+                        const cmpCell = CAN_EDIT
+                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-field="compare" data-orig="${OTDash.esc(remarkCmp)}" value="${OTDash.esc(remarkCmp)}" placeholder="Add comment…" maxlength="255">`
+                            : (remarkCmp ? OTDash.esc(remarkCmp) : '<span style="color:#c3cbd6">–</span>');
 
                         tbodyHtml += `
                             <tr data-dept="${r.deptCode}" data-group="${grpKey}" style="${rowDisplay}">
@@ -1708,12 +1770,13 @@
                                 <td class="td-cell">${OTDash.n(r.actualAmount)}</td>
                                 <td class="td-cell" style="color:${OTDash.pctColor(bp)}; font-weight:700;">${bp === null || bp === undefined ? '–' : bp + '%'}</td>
                                 <td class="td-cell td-comment">${cmtCell}</td>
+                                <td class="td-cell td-comment">${cmpCell}</td>
                             </tr>
                         `;
                     } else if (tab === 'weekly') {
                         const hp = r.actualHrsPct;
                         const bp = r.actualBahtPct;
-                        const rowEditable = IS_HR && !frozen && !r.isFrozen;
+                        const rowEditable = CAN_EDIT && !frozen && !r.isFrozen;
                         const deptLabel = OTDash.esc(displayName(r));
 
                         const editingActual = OTDash.state.isEditActual && rowEditable && r.otWeekId;
@@ -1797,6 +1860,7 @@
                             <td class="td-cell">${OTDash.n(subActAmt)}</td>
                             <td class="td-cell" style="color:${OTDash.pctColor(subBp)};">${subBp}%</td>
                             <td class="td-cell td-comment"></td>
+                            <td class="td-cell td-comment"></td>
                         </tr>
                     `;
                 } else if (tab === 'weekly') {
@@ -1846,6 +1910,7 @@
                         <td class="td-cell">${OTDash.n(gt.actAmt)}</td>
                         <td class="td-cell">${gbp}%</td>
                         <td class="td-cell td-comment"></td>
+                        <td class="td-cell td-comment"></td>
                     </tr>
                 `;
             } else if (tab === 'weekly') {
@@ -1878,6 +1943,19 @@
             return `Changes from ${MONTH_SHORT[prevM - 1]}'${String(prevY).slice(2)}`;
         },
 
+        // The two Monthly Overview comment columns, captioned the way the workbook captions
+        // them ("Comment Actual Jul", "Comment Jul vs Jun revised") — the same headers the
+        // Excel import matches on, so a reader can line the two up column for column.
+        commentActualLabel() {
+            return `Comment Actual ${MONTH_SHORT[OTDash.state.month - 1]}`;
+        },
+
+        commentCompareLabel() {
+            const m = OTDash.state.month;
+            const prevM = m === 1 ? 12 : m - 1;
+            return `Comment ${MONTH_SHORT[m - 1]} vs ${MONTH_SHORT[prevM - 1]} revised`;
+        },
+
         // The covered range comes from the week dates Accounting configured; with none set
         // there is nothing honest to print, so the caption stays bare.
         actualLabel() {
@@ -1907,7 +1985,7 @@
         // ── Edit-trigger visibility (Actual / Plan share one rule) ────────────
         restoreEditTriggers() {
             const frozen = OTDash.state.data?.isFrozen;
-            const display = (frozen || !IS_HR) ? 'none' : 'inline-block';
+            const display = (frozen || !CAN_EDIT) ? 'none' : 'inline-block';
             ['btnEditPlan', 'btnEditActual'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.style.display = display;
@@ -1932,8 +2010,8 @@
 
         cancelEditActual() {
             OTDash.state.isEditActual = false;
-            // Buttons are HR-only (rendered only when isHr) — absent for Accounting, so guard
-            // the writes or this throws and aborts the caller (e.g. onPeriodChange) before load().
+            // Buttons render only for HR/Accounting — absent for anyone else, so guard the
+            // writes or this throws and aborts the caller (e.g. onPeriodChange) before load().
             const btnSave = document.getElementById('btnSaveActual');
             if (btnSave) btnSave.style.display = 'none';
             const btnCancel = document.getElementById('btnCancelActual');
@@ -1998,8 +2076,8 @@
             if (!OTDash.validateNumericInputs()) return;
             const week = OTDash.state.week;
             const rows = [];
-            // The week's date range isn't sent — the server stamps it from TrnOTWeekConfig,
-            // which Accounting owns via "Set Weeks".
+            // The week's date range isn't sent — a newly-created week inherits it server-side
+            // from a sibling week row of the same period, which Accounting owns via "Set Weeks".
             document.querySelectorAll('.inp-plan-man').forEach(inp => {
                 const deptCode = inp.dataset.dept;
                 const otManEl  = document.querySelector(`.inp-plan-otman[data-dept="${deptCode}"]`);
@@ -2166,10 +2244,14 @@
         },
 
         // Single source of truth for every roll-up on the page (KPI strip + Grand Total).
-        // Hrs/Baht are rounded per row FIRST and only then summed, so a column's printed
-        // figures always add up to the total printed under it. Man/Man-Plan-OT are already
-        // whole numbers, and AvgMan is deliberately kept at 1 decimal, so neither is touched.
-        // The DB still stores the raw 4-decimal values — this rounding is display-only.
+        // Hrs/Baht are summed RAW and rounded only where they are printed — the same thing the
+        // "OT yy" sheet does (its cells are #,##0 over full-precision values, and every Total is
+        // a SUM of those raw values). Rounding per row first would drift: Aug'26 has enough .5s
+        // (TL 186.5, QC 277.5, WH 74.7 …) to push the month to 6,880 against the workbook's
+        // 6,879, and to make the four weekly totals stop adding up to the monthly one.
+        // A printed column can therefore look one off its own total; that is Excel's behaviour
+        // too, and matching the workbook wins. Man/Man-Plan-OT are whole numbers already, and
+        // AvgMan is deliberately kept at 1 decimal, so neither is touched.
         computeTotals(rows) {
             const t = {
                 planMan: 0, planOtMan: 0, planHrs: 0, planAmt: 0,
@@ -2179,14 +2261,14 @@
             (rows || []).forEach(r => {
                 t.planMan     += (r.planMan     || 0);
                 t.planOtMan   += (r.planOtMan   || 0);
-                t.planHrs     += OTDash.r0(r.planHours);
-                t.planAmt     += OTDash.r0(r.planAmount);
+                t.planHrs     += (r.planHours   || 0);
+                t.planAmt     += (r.planAmount  || 0);
                 t.actMan      += (r.actualMan   || 0);
-                t.actHrs      += OTDash.r0(r.actualHours);
-                t.actAmt      += OTDash.r0(r.actualAmount);
+                t.actHrs      += (r.actualHours || 0);
+                t.actAmt      += (r.actualAmount|| 0);
                 t.avgMan      += (r.avgMan      || 0);
-                t.deltaHrs    += OTDash.r0(r.deltaHours);
-                t.deltaAmt    += OTDash.r0(r.deltaAmount);
+                t.deltaHrs    += (r.deltaHours  || 0);
+                t.deltaAmt    += (r.deltaAmount || 0);
             });
             return t;
         },
@@ -2275,10 +2357,12 @@
             if (val === orig) return;
 
             const isWeekly = OTDash.state.tab === 'weekly';
+            // Monthly Overview has two comment columns; data-field says which one the box is.
+            const field = el.dataset.field || 'actual';
             const url = isWeekly ? '/BudgetControl/SaveOtWeekRemark' : '/BudgetControl/SaveOtMonthRemark';
             const payload = isWeekly
                 ? { Year: OTDash.state.year, Month: OTDash.state.month, DeptCode: el.dataset.dept, WeekNo: OTDash.state.week, Remark: val }
-                : { Year: OTDash.state.year, Month: OTDash.state.month, DeptCode: el.dataset.dept, Remark: val };
+                : { Year: OTDash.state.year, Month: OTDash.state.month, DeptCode: el.dataset.dept, Remark: val, Field: field };
 
             el.disabled = true;
             try {
@@ -2296,7 +2380,11 @@
                     // Keep the cached row in step — renderTable() redraws straight from
                     // state.data, so a stale remark here would resurrect the old text.
                     const row = OTDash.state.data?.rows?.find(r => r.deptCode === el.dataset.dept);
-                    if (row) { if (isWeekly) row.weekRemark = val || null; else row.remark = val || null; }
+                    if (row) {
+                        if (isWeekly)                   row.weekRemark    = val || null;
+                        else if (field === 'compare')   row.remarkCompare = val || null;
+                        else                            row.remark        = val || null;
+                    }
                     OTDash.toast('success', 'Comment saved');
                 } else {
                     el.value = orig;
@@ -2354,18 +2442,127 @@
                 }
             },
 
+            // ── Preview modal ────────────────────────────────────────────────
+            // Built around one question: what in the portal is about to change? The effects
+            // panel answers it row by row — every line maps to a flag the parser resolved and
+            // to a branch the write path actually takes — and the table below is only there to
+            // check the figures against the workbook.
+
+            // Renders "Wk1-2" / "Wk1, Wk3" from a bool[4], for the effect notes.
+            weekList(flags, wanted) {
+                const nos = [1, 2, 3, 4].filter(no => !!flags?.[no - 1] === wanted);
+                if (nos.length === 0) return '';
+                if (nos.length === 4) return 'Wk1-4';
+                // Collapse consecutive runs so four weeks never print as a comma soup.
+                const runs = [];
+                nos.forEach(no => {
+                    const last = runs[runs.length - 1];
+                    if (last && no === last[1] + 1) last[1] = no;
+                    else runs.push([no, no]);
+                });
+                return runs.map(([a, b]) => a === b ? `Wk${a}` : `Wk${a}-${b}`).join(', ');
+            },
+
+            // name · state tag · plain-language note. `state` is 'write' | 'keep' | 'part'.
+            effectRow(name, state, label, note) {
+                const esc = OTDash.esc;
+                return `
+                    <div class="imp-eff-row">
+                        <span class="imp-eff-name">${esc(name)}</span>
+                        <span class="imp-tag imp-tag-${state}">${esc(label)}</span>
+                        <span class="imp-eff-note">${note}</span>
+                    </div>`;
+            },
+
+            // Every line of the effects panel, in the order the write path performs them.
+            effectsHtml(p) {
+                const esc = OTDash.esc, wl = OTDash.import.weekList, row = OTDash.import.effectRow;
+                const tag  = p.monthLabel || '';
+                const rows = p.rows || [];
+                const out  = [];
+
+                // 1. Week dates (SaveOtWeekConfigAsync) — only weeks the sheet dated.
+                const dated = (p.weeks || []).filter(w => w.startDate);
+                const fixedCount = dated.filter(w => w.correctedFrom).length;
+                out.push(dated.length === 0
+                    ? row('Week dates', 'keep', 'NOT SET', 'the sheet carried no dated week header')
+                    : row('Week dates', dated.length === 4 ? 'write' : 'part',
+                          dated.length === 4 ? 'SET' : `SET ${dated.length}/4`,
+                          dated.map(w => `Wk${w.weekNo} ${String(w.startDate).slice(0, 10)}→${String(w.endDate).slice(0, 10)}`).join(' · ')
+                          + (fixedCount ? ` · <span class="imp-wk-fixed">${fixedCount} corrected onto ${esc(tag)}</span>` : '')));
+
+                // 2. Weekly Plan — a week the sheet said nothing about is skipped, not zeroed.
+                const wkWrite = wl(p.weekPlanProvided, true);
+                const wkKeep  = wl(p.weekPlanProvided, false);
+                out.push(!wkWrite
+                    ? row('Weekly Plan', 'keep', 'KEPT', `no weekly Plan figures for ${esc(tag)} in the sheet`)
+                    : row('Weekly Plan', wkKeep ? 'part' : 'write',
+                          wkKeep ? 'PARTIAL' : 'OVERWRITE',
+                          `${wkWrite} replaced` + (wkKeep ? ` · ${wkKeep} kept (empty in the sheet)` : '')));
+
+                // 3. Monthly Plan — stamped from the sheet's monthly block; without one the
+                //    figures are left to the week roll-up instead of being zeroed.
+                out.push(p.hasMonthlyBlock
+                    ? row('Monthly Plan', 'write', 'OVERWRITE', `Man · Man Plan OT · Hrs · Baht from the ${esc(tag)} block`)
+                    : row('Monthly Plan', 'keep', 'ROLLED UP', `no monthly block for ${esc(tag)} — Hrs/Baht re-summed from the weeks`));
+
+                // 4-6. Actual — the workbook leaves it blank until the month closes.
+                const awWrite = wl(p.weekActualProvided, true);
+                const awKeep  = wl(p.weekActualProvided, false);
+                out.push(!awWrite
+                    ? row('Weekly Actual', 'keep', 'KEPT', 'the sheet carried no weekly Actual')
+                    : row('Weekly Actual', awKeep ? 'part' : 'write',
+                          awKeep ? 'PARTIAL' : 'OVERWRITE',
+                          `${awWrite} replaced` + (awKeep ? ` · ${awKeep} kept (empty in the sheet)` : '')));
+
+                out.push(p.monthActualManProvided
+                    ? row('Monthly Actual Man', 'write', 'OVERWRITE', 'Man and Avg Man from the sheet')
+                    : row('Monthly Actual Man', 'keep', 'KEPT', 'empty in the sheet'));
+
+                out.push(p.monthActualAmountProvided
+                    ? row('Monthly Actual Hrs / Baht', 'write', 'OVERWRITE', 'from the sheet')
+                    : row('Monthly Actual Hrs / Baht', 'keep', 'KEPT', 'empty in the sheet'));
+
+                // 7-8. Comments — a blank cell never overwrites what is in the portal.
+                const cmtCount = rows.filter(r => (r.comment || '').trim()).length;
+                out.push(!p.commentColumnFound
+                    ? row('Comment Actual', 'keep', 'KEPT', `the sheet has no "Comment Actual ${esc(tag)}" column`)
+                    : cmtCount === 0
+                        ? row('Comment Actual', 'keep', 'KEPT', `"${esc(p.commentColumnHeader)}" is empty for every department`)
+                        : row('Comment Actual', cmtCount === rows.length ? 'write' : 'part',
+                              cmtCount === rows.length ? 'OVERWRITE' : `${cmtCount}/${rows.length}`,
+                              `from "${esc(p.commentColumnHeader)}" · departments with a blank cell keep theirs`));
+
+                const cmpCount = rows.filter(r => (r.commentCompare || '').trim()).length;
+                out.push(!p.compareCommentColumnFound
+                    ? row('Comment vs revised', 'keep', 'KEPT', `the sheet has no "Comment ${esc(tag)} vs … revised" column`)
+                    : cmpCount === 0
+                        ? row('Comment vs revised', 'keep', 'KEPT', `"${esc(p.compareCommentColumnHeader)}" is empty for every department`)
+                        : row('Comment vs revised', cmpCount === rows.length ? 'write' : 'part',
+                              cmpCount === rows.length ? 'OVERWRITE' : `${cmpCount}/${rows.length}`,
+                              `from "${esc(p.compareCommentColumnHeader)}" · departments with a blank cell keep theirs`));
+
+                return `<div class="imp-effects">
+                            <div class="imp-effects-title">What this import will change</div>
+                            ${out.join('')}
+                        </div>`;
+            },
+
+            // Button text spells out what is actually replaced, so the last thing read before
+            // clicking matches the effects panel rather than promising a blanket overwrite.
+            confirmText(p) {
+                const parts = [];
+                if ((p.weekPlanProvided || []).some(x => x) || p.hasMonthlyBlock) parts.push('Plan');
+                if ((p.weekActualProvided || []).some(x => x) || p.monthActualManProvided || p.monthActualAmountProvided) parts.push('Actual');
+                const count = (p.rows || []).length;
+                return parts.length === 0
+                    ? 'Import — set week dates only'
+                    : `Import — overwrite ${parts.join(' + ')} for ${count} dept${count === 1 ? '' : 's'}`;
+            },
+
             async showPreview(p) {
                 const esc = OTDash.esc, n = OTDash.n;
-                // These are the dates Set Weeks will be stamped with, so they are spelled out in
-                // full — including any whose month the workbook had wrong and the import moved.
-                const weekText = (p.weeks || []).map(w => {
-                    if (!w.startDate) return `<span class="imp-wk-none">Wk${w.weekNo} not set</span>`;
-                    const range = `${String(w.startDate).slice(0, 10)}→${String(w.endDate).slice(0, 10)}`;
-                    const fixedNote = w.correctedFrom
-                        ? `<span class="imp-wk-fixed" title="The workbook wrote ${esc(w.correctedFrom)}">corrected from ${esc(w.correctedFrom)}</span>`
-                        : '';
-                    return `Wk${w.weekNo} ${range}${fixedNote}`;
-                }).join(' · ') || '—';
+                const rows = p.rows || [];
 
                 const warnings = [...(p.warnings || []),
                     ...((p.unmatchedLabels || []).length
@@ -2375,64 +2572,92 @@
                     ? `<div class="imp-warn"><b>Please review:</b><ul>${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`
                     : '';
 
-                // An Actual column the sheet left empty is not written at all — showing its 0.00
-                // here would read as "will be set to zero", which is exactly what it no longer does.
-                const keep = `<span class="imp-keep" title="Empty in the sheet — the value already in the portal is kept">kept</span>`;
-                const actualMan   = v => p.monthActualManProvided    ? n(v) : keep;
-                const actualAmt   = v => p.monthActualAmountProvided ? n(v) : keep;
+                // A figure the import will not write is greyed rather than replaced with a word:
+                // it is still what the sheet holds, it just isn't going anywhere.
+                const wkSkip  = i => (p.weekPlanProvided || [])[i] ? '' : ' imp-col-skip';
+                const planSkip = p.hasMonthlyBlock ? '' : ' imp-col-skip';
+                const manSkip  = p.monthActualManProvided    ? '' : ' imp-col-skip';
+                const amtSkip  = p.monthActualAmountProvided ? '' : ' imp-col-skip';
+                const skipNote = cls => cls ? '<span class="imp-skip-note">not written</span>' : '';
 
-                // Comment follows the same rule: a blank cell keeps whatever is in the portal.
                 const commentCell = c => (c && c.trim())
                     ? `<span class="imp-cmt" title="${esc(c)}">${esc(c)}</span>`
-                    : keep;
+                    : `<span class="imp-keep" title="Blank in the sheet — the comment already in the portal is kept">kept</span>`;
 
-                const rowsHtml = (p.rows || []).map(r => `
+                const newCount = rows.filter(r => r.isNew).length;
+
+                const rowsHtml = rows.map(r => `
                     <tr>
                         <td>${esc(r.deptLabel)}<span class="imp-badge ${r.isNew ? 'imp-badge-new' : 'imp-badge-ovr'}">${r.isNew ? 'new' : 'overwrite'}</span></td>
-                        ${(r.weekPlanHours || []).map(h => `<td>${n(h)}</td>`).join('')}
-                        <td>${n(r.monthPlanMan)}</td>
-                        <td>${n(r.monthPlanHours)}</td>
-                        <td>${n(r.monthPlanAmount)}</td>
-                        <td>${actualMan(r.monthActualAvgMan)}</td>
-                        <td>${actualAmt(r.monthActualHours)}</td>
-                        <td>${actualAmt(r.monthActualAmount)}</td>
+                        ${(r.weekPlanHours || []).map((h, i) => `<td class="${wkSkip(i).trim()}">${n(h)}</td>`).join('')}
+                        <td class="${planSkip.trim()}">${n(r.monthPlanMan)}</td>
+                        <td class="${planSkip.trim()}">${n(r.monthPlanHours)}</td>
+                        <td class="${planSkip.trim()}">${n(r.monthPlanAmount)}</td>
+                        <td class="${manSkip.trim()}">${n(r.monthActualAvgMan)}</td>
+                        <td class="${amtSkip.trim()}">${n(r.monthActualHours)}</td>
+                        <td class="${amtSkip.trim()}">${n(r.monthActualAmount)}</td>
                         <td class="imp-cmt-cell">${commentCell(r.comment)}</td>
                     </tr>
                 `).join('');
 
+                // Totals let the sheet and the preview be compared at a glance. Man is a headcount
+                // across departments, which does add up — the same SUM the workbook's Total rows do.
+                const sum = pick => rows.reduce((a, r) => a + (Number(pick(r)) || 0), 0);
+                const totalHtml = `
+                    <tr class="imp-total">
+                        <td>Total · ${rows.length} dept${rows.length === 1 ? '' : 's'}</td>
+                        ${[0, 1, 2, 3].map(i => `<td class="${wkSkip(i).trim()}">${n(sum(r => (r.weekPlanHours || [])[i]))}</td>`).join('')}
+                        <td class="${planSkip.trim()}">${n(sum(r => r.monthPlanMan))}</td>
+                        <td class="${planSkip.trim()}">${n(sum(r => r.monthPlanHours))}</td>
+                        <td class="${planSkip.trim()}">${n(sum(r => r.monthPlanAmount))}</td>
+                        <td class="${manSkip.trim()}">${n(sum(r => r.monthActualAvgMan))}</td>
+                        <td class="${amtSkip.trim()}">${n(sum(r => r.monthActualHours))}</td>
+                        <td class="${amtSkip.trim()}">${n(sum(r => r.monthActualAmount))}</td>
+                        <td></td>
+                    </tr>`;
+
                 const result = await Swal.fire({
                     title: `Import ${MONTH_NAMES[OTDash.state.month - 1]} ${OTDash.state.year}`,
-                    width: 980,
+                    width: 1040,
                     html: `
                         <div class="imp-meta">
                             Sheet <b>${esc(p.sheetName)}</b> · block <b>${esc(p.monthLabel)}</b> ·
-                            <b>${(p.rows || []).length}</b> departments<br>Weeks: ${weekText}
-                            ${p.commentColumnFound ? `<br>Comment column: <b>${esc(p.commentColumnHeader)}</b>` : ''}
+                            <b>${rows.length}</b> departments
+                            (<b>${newCount}</b> new · <b>${rows.length - newCount}</b> existing)
                         </div>
                         ${warnHtml}
+                        ${OTDash.import.effectsHtml(p)}
                         <div class="imp-scroll">
                             <table class="imp-table">
                                 <thead>
                                     <tr>
                                         <th rowspan="2">Department</th>
                                         <th colspan="4">Plan Hrs by week</th>
-                                        <th colspan="3">Month Plan</th>
+                                        <th colspan="3" class="${planSkip.trim()}">Month Plan</th>
                                         <th colspan="3">Month Actual</th>
                                         <th rowspan="2">Comment</th>
                                     </tr>
                                     <tr>
-                                        <th>Wk1</th><th>Wk2</th><th>Wk3</th><th>Wk4</th>
-                                        <th>Man</th><th>Hrs</th><th>Baht</th>
-                                        <th>Avg Man</th><th>Hrs</th><th>Baht</th>
+                                        ${[0, 1, 2, 3].map(i => `<th class="${wkSkip(i).trim()}">Wk${i + 1}${skipNote(wkSkip(i))}</th>`).join('')}
+                                        <th class="${planSkip.trim()}">Man${skipNote(planSkip)}</th>
+                                        <th class="${planSkip.trim()}">Hrs</th>
+                                        <th class="${planSkip.trim()}">Baht</th>
+                                        <th class="${manSkip.trim()}">Avg Man${skipNote(manSkip)}</th>
+                                        <th class="${amtSkip.trim()}">Hrs${skipNote(amtSkip)}</th>
+                                        <th class="${amtSkip.trim()}">Baht</th>
                                     </tr>
                                 </thead>
-                                <tbody>${rowsHtml}</tbody>
+                                <tbody>${rowsHtml}${totalHtml}</tbody>
                             </table>
+                        </div>
+                        <div class="imp-legend">
+                            Greyed columns are marked <b>not written</b> — the sheet left them empty,
+                            so whatever is already in the portal stays.
                         </div>
                     `,
                     showCancelButton: true,
                     confirmButtonColor: '#1B7F4B',
-                    confirmButtonText: 'Import — overwrite this period',
+                    confirmButtonText: OTDash.import.confirmText(p),
                     cancelButtonText: 'Cancel'
                 });
 

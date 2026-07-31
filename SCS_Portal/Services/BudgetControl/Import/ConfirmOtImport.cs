@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
+using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
@@ -40,6 +41,7 @@ namespace SCS_Portal.Services.BudgetControl
             // Re-derived from the rows, not read off the preview — the payload came back from the
             // browser, and this decides whether Actual gets overwritten.
             var actualScope = ResolveOtImportActualScope(preview.Rows);
+            var planScope   = ResolveOtImportPlanScope(preview.Rows);
 
             using var tx = await _s1context.Database.BeginTransactionAsync();
             try
@@ -73,12 +75,17 @@ namespace SCS_Portal.Services.BudgetControl
                 }
 
                 // 2. Weekly Plan — reuses the same path HR's inline editing takes, so the
-                //    month/week rows are created exactly the same way.
+                //    month/week rows are created exactly the same way. Only the weeks the sheet
+                //    actually carried figures for: a period the workbook has not laid out yet has
+                //    no weekly block, every figure parses as 0, and writing those would zero the
+                //    weekly Plan HR keyed into the dashboard.
                 var planRows = new List<OtWeekPlanSaveRow>();
                 foreach (var r in preview.Rows)
                 {
                     for (int i = 0; i < 4; i++)
                     {
+                        if (!planScope.Week[i]) continue;
+
                         planRows.Add(new OtWeekPlanSaveRow
                         {
                             Year       = preview.Year,
@@ -99,6 +106,10 @@ namespace SCS_Portal.Services.BudgetControl
                     await tx.RollbackAsync();
                     return (false, $"Could not save the weekly plan: {planMsg}");
                 }
+
+                // A sheet with no weekly Plan and no dated weeks has created nothing so far, yet
+                // the monthly figures below still need a month row per department to land on.
+                await EnsureOtMonthsAsync(preview.Year, preview.Month, deptCodes, modifierName, now);
 
                 // 3. Weekly Actual — the week rows exist by now, so write them directly rather
                 //    than going through SaveOtWeekActualAsync (which is keyed by ot_week_id).
@@ -188,6 +199,21 @@ namespace SCS_Portal.Services.BudgetControl
                     commentCount++;
                 }
 
+                // 6. "Comment <MON> vs <PREV> revised" — the second comment column, same pass and
+                //    same blank-never-overwrites rule as the one above.
+                var compareCommentCount = 0;
+                foreach (var r in preview.Rows)
+                {
+                    var comment = TrimOtRemark(r.CommentCompare);
+                    if (comment == null) continue;
+                    if (!monthByDept.TryGetValue(r.DeptCode, out var otMonth)) continue;
+
+                    otMonth.ot_month_remark_compare = comment;
+                    otMonth.modified_by             = modifierName;
+                    otMonth.modified_date           = now;
+                    compareCommentCount++;
+                }
+
                 await _s1context.SaveChangesAsync();
                 await tx.CommitAsync();
 
@@ -195,6 +221,13 @@ namespace SCS_Portal.Services.BudgetControl
                 msg += commentCount > 0
                     ? $" {commentCount} comment(s) applied."
                     : " No comments in the sheet, so existing comments were left untouched.";
+                msg += compareCommentCount > 0
+                    ? $" {compareCommentCount} \"vs revised\" comment(s) applied."
+                    : " No \"vs revised\" comments in the sheet, so those were left untouched.";
+                if (!planScope.AnyWeek)
+                    msg += " The sheet carried no weekly Plan, so the weekly Plan was left untouched.";
+                else if (planScope.Week.Any(w => !w))
+                    msg += " Some weeks had no Plan in the sheet and were left untouched.";
                 if (actualScope.None)
                     msg += " The sheet carried no Actual figures, so Actual was left untouched.";
                 else if (!actualScope.AnyWeek || !actualScope.MonthAmount || !actualScope.MonthMan)
@@ -207,6 +240,40 @@ namespace SCS_Portal.Services.BudgetControl
                 await tx.RollbackAsync();
                 return (false, ex.InnerException?.Message ?? ex.Message);
             }
+        }
+
+        /// Creates the TrnOTMonth rows the import is about to write to, for any department that
+        /// doesn't have one for the period yet. Normally SaveOtWeekConfigAsync or
+        /// SaveOtWeekPlanAsync has already done this; neither runs when the sheet carried no
+        /// dated weeks and no weekly Plan, which is exactly when the monthly block is all there is.
+        private async Task EnsureOtMonthsAsync(int year, int month, List<string> deptCodes,
+                                               string modifierName, DateTime now)
+        {
+            var existing = await _s1context.TrnOTMonth
+                .Where(m => m.ot_month_budget_year  == year
+                         && m.ot_month_budget_month == month
+                         && m.ot_month_isactive     == true)
+                .Select(m => m.dept_cmb2code)
+                .ToListAsync();
+            var existingSet = existing.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var missing = deptCodes.Where(d => !existingSet.Contains(d)).Distinct().ToList();
+            if (missing.Count == 0) return;
+
+            foreach (var dept in missing)
+            {
+                _s1context.TrnOTMonth.Add(new TrnOTMonthModel
+                {
+                    ot_month_budget_year  = year,
+                    ot_month_budget_month = month,
+                    dept_cmb2code         = dept,
+                    ot_month_isactive     = true,
+                    created_by            = modifierName,
+                    created_date          = now
+                });
+            }
+
+            await _s1context.SaveChangesAsync();
         }
     }
 }

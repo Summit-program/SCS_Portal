@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
-using Microsoft.EntityFrameworkCore;
 
 namespace SCS_Portal.Services.BudgetControl
 {
@@ -181,12 +180,11 @@ namespace SCS_Portal.Services.BudgetControl
             var curLabel = new DateTime(year, month, 1).ToString("MMM yyyy", CultureInfo.InvariantCulture);
             var prevLabel = prevDate.ToString("MMM yyyy", CultureInfo.InvariantCulture);
 
-            // Lean value source — see BuildExecValuesByRAsync. The summary only ever reads each
-            // row's Month Total Plan/Actual by R, so this replaces two whole-worksheet
-            // GetPdPlanAsync builds (sections, week configs, per-week versions, last-month
-            // comparison, OT week loop — all unused here).
-            var curByR = await BuildExecValuesByRAsync(year, month);
-            var prevByR = await BuildExecValuesByRAsync(prevDate.Year, prevDate.Month);
+            // Value source — see BuildExecValuesByRAsync. Reads the same worksheet PD Plan
+            // renders, derived cells included, so every figure below matches what a user sees
+            // in that page's Month Total column.
+            var curByR = await BuildExecValuesByRAsync(year, month, employeeId);
+            var prevByR = await BuildExecValuesByRAsync(prevDate.Year, prevDate.Month, employeeId);
 
             double? CurPlan(int r) => Val(curByR, r, 0);
             double? CurActual(int r) => Val(curByR, r, 1);
@@ -434,80 +432,29 @@ namespace SCS_Portal.Services.BudgetControl
 
         // ── Helpers ───────────────────────────────────────────────────────────────
 
-        // Lean value source for the Executive Summary. GetPdPlanAsync builds the entire
-        // worksheet — sections, week date configs, per-week TrnBudgetWeekVersion rows, the
-        // last-month comparison tab, the OT week loop — and the summary called it twice
-        // (current + comparison period), yet only ever reads each row's Month Total Plan and
-        // Actual by R. This reads just TrnBudgetMonth + its current TrnBudgetMonthVersion,
-        // keyed straight off budget_item_row_r (== the worksheet R), then re-applies the two
-        // enrichments GetPdPlanAsync layers on that the summary depends on: Direct labor
-        // (ExecRow.DirectLabor) from the GL group summary and the bare OT row
-        // (ExecRow.SaleAdminOt) from the OT module. Every other figure GetPdPlanAsync computed
-        // is unused by the summary and skipped.
-        private async Task<Dictionary<int, PdPlanRow>> BuildExecValuesByRAsync(int year, int month)
+        // Value source for the Executive Summary, keyed by the worksheet R.
+        //
+        // This deliberately goes through the whole GetPdPlanAsync build rather than reading
+        // TrnBudgetMonth directly. A leaner query was tried and was wrong: most of what the
+        // summary reads is never stored. Sale "Total", "Total used (Good+Setup)" Kgs,
+        // "Total NG", "Ending materials", "Ending Inventory (ERP)", "Total WIP" / "Total FG"
+        // have no TrnBudgetMonth row at all — PD Plan computes them, and every Odoo-fed figure
+        // (GL group mappings, GL account-code mappings, the OT module's Actual) is layered on
+        // by GetPdPlanAsync too. Reading the database alone returned nulls across the board and
+        // the page rendered every section empty.
+        //
+        // ApplyExecDerivations then reproduces the client-side derive pass (see ExecDerive.cs)
+        // so the Month Total figures here are the ones PD Plan actually shows.
+        private async Task<Dictionary<int, PdPlanRow>> BuildExecValuesByRAsync(int year, int month, string employeeId)
         {
-            var months = await _s1context.TrnBudgetMonth.AsNoTracking()
-                .Where(m => m.budget_year == year
-                         && m.budget_month_no == month
-                         && m.budget_month_isactive)
-                .ToListAsync();
-
-            var monthIds = months.Select(m => m.budget_month_id).ToList();
-
-            var currentMonthVersionByMonthId = await _s1context.TrnBudgetMonthVersion.AsNoTracking()
-                .Where(v => monthIds.Contains(v.budget_month_id) && v.budget_month_version_iscurrent)
-                .ToDictionaryAsync(v => v.budget_month_id);
+            var pdPlan = await GetPdPlanAsync(new PdPlanParams { Year = year, Month = month }, employeeId);
+            ApplyExecDerivations(pdPlan.Sections);
 
             var byR = new Dictionary<int, PdPlanRow>();
-            foreach (var m in months)
-            {
-                double? plan = currentMonthVersionByMonthId.TryGetValue(m.budget_month_id, out var mv)
-                    ? (double?)mv.budget_month_version_plan
-                    : null;
-                double? actual = m.budget_month_actual.HasValue ? (double?)m.budget_month_actual.Value : null;
-
-                // Last write wins if two active month rows ever share an R — mirrors the
-                // dictionary GetExecutiveSummaryAsync used to build from the sections.
-                byR[m.budget_item_row_r] = new PdPlanRow
-                {
-                    R = m.budget_item_row_r,
-                    ParentItemId = m.budget_item_id,
-                    Values = new PdPlanValues { M = new double?[] { plan, actual, null } }
-                };
-            }
-
-            // Direct labor (ExecRow.DirectLabor): its Month Plan comes from the COGS Budget Rev
-            // and its Actual from the same GL group's actual — the two ApplyPdPlanDirectLabor*
-            // overrides GetPdPlanAsync applies. GetGlGroupSummaryAsync already swallows Odoo
-            // failures internally, so a GL outage just leaves the raw TrnBudgetMonth figure.
-            var glSummary = await GetGlGroupSummaryAsync(new GlGroupSummaryParams { Year = year, Month = month });
-            var directLaborGroup = glSummary.Rows.FirstOrDefault(x =>
-                NormalizePdPlanGlGroupName(x.GroupName) ==
-                NormalizePdPlanGlGroupName("6. COGS - Direct labor (Wages +Welfare)"));
-            if (directLaborGroup != null)
-            {
-                var row = GetOrAddExecRow(byR, ExecRow.DirectLabor);
-                row.Values.M[0] = (double)directLaborGroup.BudgetRev;
-                row.Values.M[1] = (double)directLaborGroup.Actual;
-            }
-
-            // Bare OT row (ExecRow.SaleAdminOt): Actual comes from the OT module, overriding the
-            // raw figure — same as ApplyOtActualToSection5. Only the Month Total is read here.
-            var otActual = await GetOtActualForPdPlanAsync(year, month);
-            GetOrAddExecRow(byR, ExecRow.SaleAdminOt).Values.M[1] =
-                otActual.M.HasValue ? (double?)otActual.M.Value : null;
+            foreach (var row in pdPlan.Sections.SelectMany(s => s.Rows).Where(r => r.Kind != "spacer"))
+                byR[row.R] = row;   // last write wins if two rows ever share an R
 
             return byR;
-        }
-
-        private static PdPlanRow GetOrAddExecRow(Dictionary<int, PdPlanRow> byR, int r)
-        {
-            if (!byR.TryGetValue(r, out var row))
-            {
-                row = new PdPlanRow { R = r, Values = new PdPlanValues() };
-                byR[r] = row;
-            }
-            return row;
         }
 
         private static double? Val(Dictionary<int, PdPlanRow> byR, int r, int idx)

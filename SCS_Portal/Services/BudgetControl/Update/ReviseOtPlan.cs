@@ -137,33 +137,46 @@ namespace SCS_Portal.Services.BudgetControl
 
                     await _s1context.SaveChangesAsync();
 
-                    // 3. Recompute the month version's totals from every week's EFFECTIVE
+                    // 3. Recompute the month version's figures from every week's EFFECTIVE
                     //    current value — the value just saved for edited weeks, otherwise
                     //    that week's existing current revision, otherwise its plain Plan value.
-                    int     totalMan = 0, totalOtMan = 0;
+                    //    Hrs/Baht sum across the weeks; Man / Man-Plan-OT must not, because
+                    //    they are a headcount — a dept staffed 7 every week is 7 for the month,
+                    //    not 28. The workbook says the same: the monthly Hrs/Baht are week
+                    //    formulas while the monthly Man columns are typed in on their own.
+                    int     lastMan = 0, lastOtMan = 0;
                     decimal totalHours = 0, totalAmount = 0;
 
-                    foreach (var w in allWeeksForMonth)
+                    foreach (var w in allWeeksForMonth.OrderBy(w => w.ot_week_no))
                     {
+                        int     man, otMan;
+                        decimal hours, amount;
+
                         if (editedByWeekId.TryGetValue(w.ot_week_id, out var editedRow))
                         {
-                            totalMan    += editedRow.RevPlanMan;
-                            totalOtMan  += editedRow.RevPlanOtMan;
-                            totalHours  += editedRow.RevPlanHours;
-                            totalAmount += editedRow.RevPlanAmount;
+                            man    = editedRow.RevPlanMan;
+                            otMan  = editedRow.RevPlanOtMan;
+                            hours  = editedRow.RevPlanHours;
+                            amount = editedRow.RevPlanAmount;
                         }
                         else
                         {
                             var existing = currentWeekVersions.FirstOrDefault(v => v.ot_week_id == w.ot_week_id);
-                            totalMan    += existing?.ot_week_version_plan_man     ?? w.ot_week_plan_man     ?? 0;
-                            totalOtMan  += existing?.ot_week_version_plan_manplan ?? w.ot_week_plan_manplan ?? 0;
-                            totalHours  += existing?.ot_week_version_plan_hours   ?? w.ot_week_plan_hours    ?? 0;
-                            totalAmount += existing?.ot_week_version_plan_amount  ?? w.ot_week_plan_amount   ?? 0;
+                            man    = existing?.ot_week_version_plan_man     ?? w.ot_week_plan_man     ?? 0;
+                            otMan  = existing?.ot_week_version_plan_manplan ?? w.ot_week_plan_manplan ?? 0;
+                            hours  = existing?.ot_week_version_plan_hours   ?? w.ot_week_plan_hours    ?? 0;
+                            amount = existing?.ot_week_version_plan_amount  ?? w.ot_week_plan_amount   ?? 0;
                         }
+
+                        // Last week that reports a headcount wins — mirrors LastWeekHeadcount.
+                        if (man   != 0) lastMan   = man;
+                        if (otMan != 0) lastOtMan = otMan;
+                        totalHours  += hours;
+                        totalAmount += amount;
                     }
 
-                    newMonthVersion.ot_month_version_plan_man     = totalMan;
-                    newMonthVersion.ot_month_version_plan_manplan = totalOtMan;
+                    newMonthVersion.ot_month_version_plan_man     = lastMan;
+                    newMonthVersion.ot_month_version_plan_manplan = lastOtMan;
                     newMonthVersion.ot_month_version_plan_hours   = totalHours;
                     newMonthVersion.ot_month_version_plan_amount  = totalAmount;
                 }

@@ -286,6 +286,15 @@ namespace SCS_Portal.Controllers
 
         // ── OT Dashboard CRUD (moved from OtApiController) ──
 
+        /// <summary>
+        /// OT dashboard editing is open to HR and Accounting alike — HR keys the figures in,
+        /// Accounting corrects them while closing the period. Freeze/UnFreeze and the week
+        /// date config stay Accounting-only.
+        /// </summary>
+        private async Task<bool> CanEditOtAsync(string employeeId)
+            => await _budgetControlService.IsHrUserAsync(employeeId)
+            || await _budgetControlService.IsAccountingUserAsync(employeeId);
+
         // POST /BudgetControl/SaveOtWeekActual
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -295,8 +304,8 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId))
-                return Json(new { success = false, message = "Access denied. HR only." });
+            if (!await CanEditOtAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekActualAsync(rows, employeeId);
             return Json(new { success, message });
@@ -345,8 +354,8 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId))
-                return Json(new { success = false, message = "Access denied. HR only." });
+            if (!await CanEditOtAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekPlanAsync(rows, employeeId);
             return Json(new { success, message });
@@ -361,8 +370,8 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId))
-                return Json(new { success = false, message = "Access denied. HR only." });
+            if (!await CanEditOtAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekReviseAsync(rows, employeeId);
             return Json(new { success, message });
@@ -377,8 +386,8 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId))
-                return Json(new { success = false, message = "Access denied. HR only." });
+            if (!await CanEditOtAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtMonthActualAsync(row, employeeId);
             return Json(new { success, message });
@@ -395,8 +404,7 @@ namespace SCS_Portal.Controllers
 
             // HR and Accounting both explain the month's figures, and a frozen month is still
             // commentable — freezing locks the numbers, not the explanation.
-            if (!await _budgetControlService.IsHrUserAsync(employeeId)
-             && !await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!await CanEditOtAsync(employeeId))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtMonthRemarkAsync(row, employeeId);
@@ -412,8 +420,8 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId))
-                return Json(new { success = false, message = "Access denied. HR only." });
+            if (!await CanEditOtAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekRemarkAsync(row, employeeId);
             return Json(new { success, message });
@@ -448,8 +456,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId)
-             && !await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!await CanEditOtAsync(employeeId))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, preview, message) = await _budgetControlService.PreviewOtImportAsync(file, year, month);
@@ -465,8 +472,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsHrUserAsync(employeeId)
-             && !await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!await CanEditOtAsync(employeeId))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.ConfirmOtImportAsync(preview, employeeId);

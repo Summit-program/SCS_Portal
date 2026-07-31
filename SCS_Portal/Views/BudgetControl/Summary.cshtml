@@ -96,7 +96,7 @@
     @@keyframes spin { to { transform: rotate(360deg); } }
 
     /* ── Table ── */
-    #accountCodeTable { border-collapse: collapse; font-size: 0.83rem; width: 100%; }
+    #accountCodeTable { border-collapse: collapse; width: 100%; min-width: 1560px; }
 
     #accountCodeTable thead tr th {
         background: #f8fafc; color: #6b7a8f; font-weight: 600; font-size: 0.75rem;
@@ -111,6 +111,8 @@
         padding: 11px 13px; vertical-align: middle;
         border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f3f6fa;
     }
+    #accountCodeTable tbody tr td.text-end,
+    #accountCodeTable tbody tr td.text-center { white-space: nowrap; }
     #accountCodeTable tbody tr td:last-child { border-right: none; }
     #accountCodeTable tbody tr:hover td { background: #f8faff; }
     #accountCodeTable tbody tr:last-child td { border-bottom: none; }
@@ -135,7 +137,7 @@
     #accountCodeTfoot tr td {
         background: #f4f7fb; font-weight: 700; color: #1a2942;
         border-top: 2px solid #dce3ed; padding: 11px 13px;
-        font-size: 0.84rem;
+        white-space: nowrap;
         position: sticky; bottom: 0; z-index: 1;
     }
 
@@ -187,12 +189,25 @@
     }
     .sum-kpi .k-sub { font-size: 14px; color: #98a4b6; margin-top: 2px; }
 
+    /* Kept identical to .ot-k-col-select on the OTDashboard page. Custom SVG caret instead
+       of the native arrow so the gap to the selected name is ours (~4px), and
+       `field-sizing: content` sizes the control to the selected option rather than the
+       longest one. Browsers without field-sizing fall back to `width: auto`. */
     .k-col-select {
         border: none; background: transparent; outline: none; cursor: pointer;
         font-size: 14px; font-weight: 600; color: #8592a6;
-        width: auto; padding: 1px 16px 1px 2px;
+        width: auto; field-sizing: content;
+        -webkit-appearance: none; appearance: none;
+        padding: 1px 13px 1px 2px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238592a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right center;
+        background-size: 9px;
     }
-    .sum-kpi.is-dark .k-col-select { color: #c3d1f2; }
+    .sum-kpi.is-dark .k-col-select {
+        color: #c3d1f2;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c3d1f2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
     .k-col-select option { color: #1a2942; }
 
     /* ไล่โทนน้ำเงินอ่อน → เข้ม ตามลำดับการ์ด */
@@ -378,7 +393,7 @@ const AccountCode = {
         },
         bgtRevVsAct: {
             label: 'Bgt rev. vs Act', totalLabel: 'Total Bgt rev. vs Total Act',
-            value: t => t.totalBgtRevVsAct, dynamicBg: true,
+            value: t => t.totalBgtRevVsAct,
             sub: (t, period) => {
                 const pct = +t.totalBgtRevVsActPct || 0;
                 return { text: `Used ${pct}% of Budget Rev. · ${period}`, cls: '' };
@@ -482,17 +497,8 @@ const AccountCode = {
                 subEl.textContent = sub.text;
                 subEl.className = `k-sub ${sub.cls}`;
 
-                // พื้นหลังการ์ดเด่นบอกสถานะการใช้งบ (เกินงบ/ใกล้เต็ม/ปกติ) ย้ายตามการ์ดที่แสดง Bgt rev. vs Act
-                if (def.dynamicBg) {
-                    const pct = +t.totalBgtRevVsActPct || 0;
-                    const bg = pct > 100 ? '#a21caf' : (pct >= 90 ? '#1e3a8a' : '#0F2A63');
-                    card.style.backgroundColor = bg;
-                    card.style.borderColor = bg;
-                } else {
-                    card.style.backgroundColor = '';
-                    card.style.borderColor = '';
-                }
-                card.classList.toggle('is-dark', AccountCode.kpiPositionDark[i] || !!def.dynamicBg);
+                // สีการ์ดคงที่ตามตำแหน่ง (.k1-.k4) ไม่เปลี่ยนตามค่า/คอลัมน์ที่เลือก
+                card.classList.toggle('is-dark', AccountCode.kpiPositionDark[i]);
 
                 AccountCode.render.kpiSelectOptions(slot);
             });
@@ -617,9 +623,20 @@ const AccountCode = {
             document.getElementById('hdrCount').textContent = query ? `${visibleCount} / ${totalCount}` : totalCount;
         },
 
+        // Imports Actual from Odoo through the same endpoint the Expenses page uses — Actual on
+        // this page is the TrnExpense figure, so nothing else can put a number in it. (It used to
+        // POST account-descriptions?forceRefresh=true, which only refreshes GL names from Odoo,
+        // and then reported success regardless — the button always said "synced" and no amount
+        // ever moved.) Descriptions come down with the rows now, so load() alone refreshes them.
         async syncActual() {
             const btn = document.getElementById('btnSyncActual');
             if (!btn) return;
+
+            // "Total" (month 0) spans the whole year — the import runs one month at a time.
+            if (AccountCode.state.month === 0) {
+                Swal.fire({ icon: 'info', title: 'Select a month', text: 'Pick a single month before syncing Actual — "Total" covers the whole year.' });
+                return;
+            }
 
             const conf = await Swal.fire({
                 icon: 'question',
@@ -638,23 +655,42 @@ const AccountCode = {
             btn.innerHTML = `<i class="bi bi-arrow-repeat"></i>Syncing…`;
 
             try {
-                const codes = AccountCode.state.rows.map(r => r.accountCode);
-                if (codes.length > 0) {
-                    const resp = await fetch('/api/budget/account-descriptions?forceRefresh=true', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(codes)
-                    });
-                    if (resp.ok) {
-                        // forceRefresh ล้าง server cache ของชื่อ GL ทิ้งแล้วดึงใหม่จาก Odoo —
-                        // โหลดตารางซ้ำเพื่อให้ description ที่ฝังมากับ row เป็นค่าล่าสุด
-                        await AccountCode.report.load();
-                        Swal.fire({ icon: 'success', title: 'Saved!', text: 'Actuals synced successfully', timer: 1500, showConfirmButton: false });
-                    } else {
-                        Swal.fire({ icon: 'error', title: 'Error', text: 'Sync failed' });
-                    }
+                const resp = await fetch('/api/budget/import-expense-actual', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        year: AccountCode.state.year,
+                        month: AccountCode.state.month
+                    })
+                });
+
+                const res = await resp.json();
+
+                if (!resp.ok || !res.success) {
+                    const message = res.message ?? 'Sync failed';
+                    console.error('Sync Actual error:', message);
+                    Swal.fire({ icon: 'error', title: 'Error', text: message });
+                    return;
                 }
+
+                const previewRowCount = res.result?.previewRowCount ?? 0;
+                const mappedRowCount  = res.result?.mappedRowCount ?? 0;
+
+                // Odoo answered but nothing landed — a success toast here is what made the old
+                // button look like it worked. Report each dead end on its own terms instead.
+                if (previewRowCount === 0) {
+                    Swal.fire({ icon: 'warning', title: 'Nothing to sync', text: 'No Odoo actual record found for this period.' });
+                    return;
+                }
+                if (mappedRowCount === 0) {
+                    Swal.fire({ icon: 'warning', title: 'Nothing mapped', text: 'Odoo returned rows, but no GL mapping matched — check GL Management.' });
+                    return;
+                }
+
+                await AccountCode.report.load();
+                Swal.fire({ icon: 'success', title: 'Saved!', text: `Actuals synced successfully (${mappedRowCount} rows)`, timer: 1500, showConfirmButton: false });
             } catch (err) {
+                console.error('Sync Actual connection error:', err);
                 Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error during sync' });
             } finally {
                 btn.classList.remove('syncing');
