@@ -60,10 +60,15 @@ namespace SCS_Portal.Services.BudgetControl
                 for (var index = 0; index < rows.Count; index++)
                 {
                     var input = rows[index];
-                    var normalizedRow = normalizedRows
-                        .FirstOrDefault(r => r.budget_item_row_order == index + 1);
+                    MasBudgetItemRowModel? normalizedRow;
 
-                    if (normalizedRow == null)
+                    if (input.RowId is int rowId)
+                    {
+                        normalizedRow = normalizedRows.FirstOrDefault(r => r.budget_item_row_id == rowId);
+                        if (normalizedRow == null)
+                            return (false, "One or more rows no longer match the current item layout. Reload and try again.");
+                    }
+                    else
                     {
                         normalizedRow = new MasBudgetItemRowModel
                         {

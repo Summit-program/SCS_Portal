@@ -232,7 +232,6 @@ namespace SCS_Portal.Services.BudgetControl
                             budget_item_iscalculated = isCalculated,
                             calculation_key = isCalculated ? "BAHT_DIV_PCS" : null,
                             actual_source_type = null,
-                            odoo_mapping_code = null,
                             budget_item_row_isactive = true,
                             created_by = creatorName,
                             created_date = now

@@ -81,6 +81,11 @@ namespace SCS_Portal.Services.BudgetControl
         /// "Set Weeks" modal. Unconfigured weeks come back with null dates and an empty Label.
         public List<BudgetWeekConfigDto> WeekConfigs { get; set; } = new();
         public List<PdPlanSection> Sections { get; set; } = new();
+
+        /// Rows whose ExpenseGlGroup/ExpenseGlAccountCode mapping didn't fully resolve against
+        /// live Odoo/Expense Summary data this load — a mapping typo or an Odoo-side rename, not a
+        /// genuine zero. Shown to Accounting so a bad mapping is caught instead of silently zeroed.
+        public List<string> UnresolvedMappingWarnings { get; set; } = new();
     }
 
     public partial class BudgetControlService
@@ -140,7 +145,10 @@ namespace SCS_Portal.Services.BudgetControl
                 Year = year,
                 Month = month
             });
-            ApplyPdPlanExpenseGlGroupMappings(valuesByRow, dbItems, rowConfigsByItemId, glSummary);
+            var knownGlGroupNames = (await _glAccountService.GetAllAccountGroupRangesAsync())
+                .Select(r => NormalizePdPlanGlGroupName(r.GroupName))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var glGroupWarnings = ApplyPdPlanExpenseGlGroupMappings(valuesByRow, dbItems, rowConfigsByItemId, glSummary, knownGlGroupNames);
 
             var expenseSummary = await GetExpensesTableAsync(new ExpensesTableParams
             {
@@ -148,7 +156,16 @@ namespace SCS_Portal.Services.BudgetControl
                 Month = month,
                 DeptCode = null
             });
-            ApplyPdPlanExpenseAccountCodeMappings(valuesByRow, dbItems, rowConfigsByItemId, expenseSummary);
+            var knownAccountCodes = (await _s1context.MasMapGlDept
+                    .AsNoTracking()
+                    .Where(m => m.map_gl_dept_isactive)
+                    .Select(m => m.account_code)
+                    .Distinct()
+                    .ToListAsync())
+                .Select(NormalizePdPlanAccountCode)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var accountCodeWarnings = ApplyPdPlanExpenseAccountCodeMappings(valuesByRow, dbItems, rowConfigsByItemId, expenseSummary, knownAccountCodes);
+            var duplicateAccountCodeWarnings = FindDuplicateAccountCodeMappings(dbItems, rowConfigsByItemId);
             await ApplyLastMonthPlanAsync(valuesByRow, itemIds, lastYear, lastMonth);
 
             var response = new PdPlanResponse
@@ -161,6 +178,7 @@ namespace SCS_Portal.Services.BudgetControl
                 Weeks = weeks,
                 WeekConfigs = weekConfigs,
                 Sections = BuildSectionsFromDb(dbCategories, dbItems, rowConfigsByItemId, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments),
+                UnresolvedMappingWarnings = glGroupWarnings.Concat(accountCodeWarnings).Concat(duplicateAccountCodeWarnings).ToList(),
             };
 
             var otActual = await GetOtActualForPdPlanAsync(year, month);
@@ -360,12 +378,14 @@ namespace SCS_Portal.Services.BudgetControl
         // mapped MasBudgetItemRow points to one or more group names, so this method can feed
         // the same monthly Actual and BudgetRev values to every confirmed 5.2 item without
         // adding another Odoo call or hardcoding item names here.
-        private static void ApplyPdPlanExpenseGlGroupMappings(
+        private static List<string> ApplyPdPlanExpenseGlGroupMappings(
             Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow,
             List<MasBudgetItemModel> items,
             IReadOnlyDictionary<int, List<BudgetItemRowConfig>> rowConfigsByItemId,
-            GlGroupSummaryResponse glSummary)
+            GlGroupSummaryResponse glSummary,
+            IReadOnlySet<string> knownGlGroupNames)
         {
+            var warnings = new List<string>();
             var groupsByName = glSummary.Rows
                 .GroupBy(row => NormalizePdPlanGlGroupName(row.GroupName))
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
@@ -379,21 +399,31 @@ namespace SCS_Portal.Services.BudgetControl
                 {
                     var row = rows[index];
                     if (row.IsCalculated ||
-                        !string.Equals(row.ActualSourceType?.Trim(), "ExpenseGlGroup", StringComparison.OrdinalIgnoreCase) ||
-                        string.IsNullOrWhiteSpace(row.MappingCode) ||
+                        !string.Equals(row.ActualSourceType?.Trim(), PdPlanActualSourceType.ExpenseGlGroup, StringComparison.OrdinalIgnoreCase) ||
+                        row.MappingCodes.Count == 0 ||
                         !string.Equals(row.Unit.Trim(), "Baht", StringComparison.OrdinalIgnoreCase))
                         continue;
 
-                    var mappedGroups = row.MappingCode
-                        .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Select(NormalizePdPlanGlGroupName)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                    var mappedGroups = row.MappingCodes
+                        .Select(g => (Original: g, Normalized: NormalizePdPlanGlGroupName(g)))
+                        .GroupBy(pair => pair.Normalized, StringComparer.OrdinalIgnoreCase)
+                        .Select(g => g.First())
                         .ToList();
-                    if (mappedGroups.Count == 0 || mappedGroups.Any(group => !groupsByName.ContainsKey(group)))
+                    var unresolved = mappedGroups.Where(pair => !knownGlGroupNames.Contains(pair.Normalized)).ToList();
+                    if (mappedGroups.Count == 0 || unresolved.Count > 0)
+                    {
+                        if (unresolved.Count > 0)
+                        {
+                            warnings.Add($"{item.budget_item_name}: GL group not found in Odoo — " +
+                                string.Join(", ", unresolved.Select(p => $"\"{p.Original}\"")));
+                        }
                         continue;
+                    }
 
-                    var budgetRev = mappedGroups.Sum(group => groupsByName[group].BudgetRev);
-                    var actual = mappedGroups.Sum(group => groupsByName[group].Actual);
+                    // Existence in Odoo is confirmed; a group with zero activity this period
+                    // legitimately contributes zero rather than being treated as unresolved.
+                    var budgetRev = mappedGroups.Sum(pair => groupsByName.TryGetValue(pair.Normalized, out var g) ? g.BudgetRev : 0m);
+                    var actual = mappedGroups.Sum(pair => groupsByName.TryGetValue(pair.Normalized, out var g) ? g.Actual : 0m);
                     var rowR = row.R ?? (item.budget_item_id * 100 + index);
                     if (!valuesByRow.TryGetValue((item.budget_item_id, rowR), out var values))
                     {
@@ -405,6 +435,8 @@ namespace SCS_Portal.Services.BudgetControl
                     values.M[1] = (double)actual;
                 }
             }
+
+            return warnings;
         }
 
         private static string NormalizePdPlanGlGroupName(string value) =>
@@ -413,12 +445,14 @@ namespace SCS_Portal.Services.BudgetControl
         // Account-code PDPlan rows use the existing Expense Summary detail rows. Missing
         // accounts in a configured list contribute zero; any matching account row is enough
         // to populate the mapped PDPlan row. Other Expenses is intentionally not mapped yet.
-        private static void ApplyPdPlanExpenseAccountCodeMappings(
+        private static List<string> ApplyPdPlanExpenseAccountCodeMappings(
             Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow,
             List<MasBudgetItemModel> items,
             IReadOnlyDictionary<int, List<BudgetItemRowConfig>> rowConfigsByItemId,
-            ExpensesTableResponse expenseSummary)
+            ExpensesTableResponse expenseSummary,
+            IReadOnlySet<string> knownAccountCodes)
         {
+            var warnings = new List<string>();
             var accountsByCode = expenseSummary.Rows
                 .Where(row => !string.IsNullOrWhiteSpace(row.AccountCode))
                 .GroupBy(row => NormalizePdPlanAccountCode(row.AccountCode))
@@ -440,18 +474,27 @@ namespace SCS_Portal.Services.BudgetControl
                 {
                     var row = rows[index];
                     if (row.IsCalculated ||
-                        !string.Equals(row.ActualSourceType?.Trim(), "ExpenseGlAccountCode", StringComparison.OrdinalIgnoreCase) ||
-                        string.IsNullOrWhiteSpace(row.MappingCode) ||
+                        !string.Equals(row.ActualSourceType?.Trim(), PdPlanActualSourceType.ExpenseGlAccountCode, StringComparison.OrdinalIgnoreCase) ||
+                        row.MappingCodes.Count == 0 ||
                         !string.Equals(row.Unit.Trim(), "Baht", StringComparison.OrdinalIgnoreCase))
                         continue;
 
-                    var mappedCodes = row.MappingCode
-                        .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Select(NormalizePdPlanAccountCode)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                    var mappedCodes = row.MappingCodes
+                        .Select(c => (Original: c, Normalized: NormalizePdPlanAccountCode(c)))
+                        .GroupBy(pair => pair.Normalized, StringComparer.OrdinalIgnoreCase)
+                        .Select(g => g.First())
                         .ToList();
+
+                    var unknown = mappedCodes.Where(pair => !knownAccountCodes.Contains(pair.Normalized)).ToList();
+                    if (unknown.Count > 0)
+                    {
+                        warnings.Add($"{item.budget_item_name}: account code not found in Expense Summary — " +
+                            string.Join(", ", unknown.Select(p => $"\"{p.Original}\"")));
+                    }
+
                     var matchedCodes = mappedCodes
-                        .Where(code => accountsByCode.ContainsKey(code))
+                        .Where(pair => accountsByCode.ContainsKey(pair.Normalized))
+                        .Select(pair => pair.Normalized)
                         .ToList();
                     if (matchedCodes.Count == 0)
                         continue;
@@ -469,6 +512,58 @@ namespace SCS_Portal.Services.BudgetControl
                     values.M[1] = (double)actual;
                 }
             }
+
+            return warnings;
+        }
+
+        // Catches an account code assigned to more than one PDPlan item — e.g. a code meant for
+        // "Machine Part" also left in "Other Expenses" — which would otherwise double-count that
+        // code's Actual/BudgetRev into two different rows. Checks the mapping configuration itself,
+        // independent of any period's live data.
+        private static List<string> FindDuplicateAccountCodeMappings(
+            List<MasBudgetItemModel> items,
+            IReadOnlyDictionary<int, List<BudgetItemRowConfig>> rowConfigsByItemId)
+        {
+            var warnings = new List<string>();
+            var itemsByCode = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var item in items)
+            {
+                if (!rowConfigsByItemId.TryGetValue(item.budget_item_id, out var rows))
+                    continue;
+
+                foreach (var row in rows)
+                {
+                    if (row.IsCalculated ||
+                        !string.Equals(row.ActualSourceType?.Trim(), PdPlanActualSourceType.ExpenseGlAccountCode, StringComparison.OrdinalIgnoreCase) ||
+                        row.MappingCodes.Count == 0)
+                        continue;
+
+                    foreach (var code in row.MappingCodes
+                                 .Select(NormalizePdPlanAccountCode)
+                                 .Distinct(StringComparer.OrdinalIgnoreCase))
+                    {
+                        if (!itemsByCode.TryGetValue(code, out var owners))
+                        {
+                            owners = new List<string>();
+                            itemsByCode[code] = owners;
+                        }
+                        if (!owners.Contains(item.budget_item_name))
+                            owners.Add(item.budget_item_name);
+                    }
+                }
+            }
+
+            foreach (var (code, owners) in itemsByCode)
+            {
+                if (owners.Count > 1)
+                {
+                    warnings.Add($"Account code \"{code}\" is mapped to multiple items: " +
+                        $"{string.Join(", ", owners)} — remove the duplicate.");
+                }
+            }
+
+            return warnings;
         }
 
         private static string NormalizePdPlanAccountCode(string value) =>
@@ -546,6 +641,14 @@ namespace SCS_Portal.Services.BudgetControl
                 .ThenBy(r => r.budget_item_row_id)
                 .ToListAsync();
 
+            var rowIds = normalizedRows.Select(r => r.budget_item_row_id).ToList();
+            var mappingCodesByRowId = (await _s1context.MasBudgetItemRowMapping
+                    .AsNoTracking()
+                    .Where(m => rowIds.Contains(m.budget_item_row_id))
+                    .ToListAsync())
+                .GroupBy(m => m.budget_item_row_id)
+                .ToDictionary(g => g.Key, g => g.Select(m => m.mapping_code).ToList());
+
             var rowsByItemId = normalizedRows
                 .GroupBy(r => r.budget_item_id)
                 .ToDictionary(
@@ -553,12 +656,13 @@ namespace SCS_Portal.Services.BudgetControl
                     g => g.Select(r => new BudgetItemRowConfig
                     {
                         Unit = r.budget_item_unit,
+                        RowId = r.budget_item_row_id,
                         Kind = r.budget_item_kind,
                         Color = r.budget_item_color,
                         Indent = r.budget_item_indent,
                         R = r.budget_item_row_r,
                         ActualSourceType = r.actual_source_type,
-                        MappingCode = r.odoo_mapping_code,
+                        MappingCodes = mappingCodesByRowId.GetValueOrDefault(r.budget_item_row_id, new List<string>()),
                         IsCalculated = r.budget_item_iscalculated
                     }).ToList());
 

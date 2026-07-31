@@ -32,6 +32,15 @@ namespace SCS_Portal.Services.BudgetControl
 
                 var normalizedName = itemName.ToUpper();
 
+                // saveItemName() on the client always resubmits the current name alongside every
+                // units/mapping save, not just genuine renames — so an unchanged name must be a
+                // no-op. Otherwise two items that legitimately share a display name (e.g. items
+                // 93/1011, both "Other expenses" in Category 5 — same pattern as Bonus/
+                // Depreciation, Steps 5-7) can never be saved at all, even when the name itself
+                // isn't changing.
+                if (string.Equals(itemName, item.budget_item_name?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return (true, "Item name unchanged.");
+
                 var duplicateExists = await _s1context.MasBudgetItem.AnyAsync(
                     i =>
                         i.budget_item_id != itemId

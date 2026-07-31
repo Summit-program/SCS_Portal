@@ -662,6 +662,30 @@ namespace SCS_Portal.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateBudgetItemRowMapping([FromBody] UpdateBudgetItemRowMappingRequest? request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+            {
+                return Json(new { success = false, message = "Session expired." });
+            }
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            {
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+            }
+
+            if (request == null)
+            {
+                return Json(new { success = false, message = "Invalid mapping request." });
+            }
+
+            var (success, message) = await _budgetControlService.UpdateBudgetItemRowMappingAsync(request, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteBudgetItem([FromBody] DeleteBudgetItemRequest? request)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
