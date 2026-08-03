@@ -75,8 +75,12 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
             var dateStr = FormatThaiDate(date);
             var opts = _options.CurrentValue;
 
+            // close_outcome guard: a cancelled close sets status = "cancelled" so it's already excluded, but
+            // any other path that voids a job without flipping the status (e.g. an arrival no-show) must never
+            // be announced either.
             var approved = _s1.TrnVisitorRequest.AsNoTracking()
                 .Where(r => r.visitor_request_status == "approved"
+                         && r.visitor_request_close_outcome != "cancelled"
                          && r.visitor_request_visit_date == date)
                 .OrderBy(r => r.visitor_request_dept_code)
                 .ThenBy(r => r.visitor_request_time_in)   // within each dept, earliest start time first
@@ -183,7 +187,7 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
 
             if (req == null)
                 return new DigestRunResult { success = false, message = "Request not found." };
-            if (req.visitor_request_status != "approved")
+            if (req.visitor_request_status != "approved" || req.visitor_request_close_outcome == "cancelled")
                 return new DigestRunResult { success = false, message = "Only approved requests are notified." };
             if (req.visitor_request_is_notified_line)
                 return new DigestRunResult { success = true, message = "Already notified.", requestCount = 0 };

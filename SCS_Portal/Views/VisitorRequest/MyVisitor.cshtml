@@ -426,7 +426,12 @@
                 const ocSel = document.querySelector('input[name="oc"]:checked');
                 if (ocSel) tasks.push({ url: VisitorClosure.urls.visit, data: { id: d.visitor_request_id, outcome: ocSel.value } });
 
-                const hasOut = (d.materials || []).some(m => m.direction === 'out');
+                // Cancelled = the visit is off: the request moves to Cancelled and arrival/safety/material are
+                // voided server-side, so nothing else in this batch applies (and the follow-up posts would be
+                // rejected by their own guards). Send the close on its own.
+                const cancelled = ocSel && ocSel.value === 'cancelled';
+
+                const hasOut = !cancelled && (d.materials || []).some(m => m.direction === 'out');
                 if (hasOut) {
                     const mgSel = document.querySelector('input[name="mg"]:checked');
                     if (mgSel) {
@@ -440,7 +445,7 @@
                 }
 
                 // Incoming material check (reuses SetMaterialOut — writes the per-item out_status fields).
-                const hasIn = (d.materials || []).some(m => m.direction === 'in');
+                const hasIn = !cancelled && (d.materials || []).some(m => m.direction === 'in');
                 if (hasIn) {
                     const items = [...document.querySelectorAll('#mi-tbody tr[data-mid]')].map(tr => ({
                         material_id: parseInt(tr.dataset.mid, 10),

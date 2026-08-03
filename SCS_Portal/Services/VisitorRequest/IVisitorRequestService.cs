@@ -29,7 +29,7 @@ namespace SCS_Portal.Services.VisitorRequest
 
         // Job-closure lifecycle (§6.7–6.9)
         ClosureDatatableResponse GetClosureDatatable(ClosureDatatableParams p);
-        Task<(bool success, string message)> CloseVisitAsync(int id, string outcome, string employeeCode);
+        Task<(bool success, string message, bool notify)> CloseVisitAsync(int id, string outcome, string employeeCode);
         Task<(bool success, string message)> SetSafetyAsync(int id, bool safetyRelated, string? actionsNote, bool safetyClosed, string employeeCode);
         Task<(bool success, string message)> CloseSafetyAsync(int id, string employeeCode);
         Task<(bool success, string message)> CloseMaterialReturnAsync(int id, string employeeCode);
