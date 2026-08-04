@@ -48,6 +48,69 @@
         flex-wrap: wrap;
     }
 
+    /* Action buttons — same set as the Expenses page's .tbl-actions bar (.btn-revise /
+       .btn-freeze there), so the two Budget Control screens read as one product. The
+       unfreeze state has no counterpart on Expenses (it freezes month by month, one way),
+       so .btn-unfreeze follows the same recipe in green. */
+    .btn-revise {
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 6px 16px;
+        background: #fff;
+        color: #374151;
+        border: 1px solid #d1d9e0;
+        border-radius: 8px;
+        transition: background .15s, border-color .15s;
+        cursor: pointer;
+    }
+
+        .btn-revise:hover {
+            background: #f3f4f6;
+            border-color: #9ca3af;
+        }
+
+    .btn-freeze,
+    .btn-unfreeze {
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 6px 18px;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: background .15s, box-shadow .15s;
+        cursor: pointer;
+    }
+
+    .btn-freeze {
+        background: #d97706;
+        box-shadow: 0 1px 4px rgba(217,119,6,.30);
+    }
+
+        .btn-freeze:hover {
+            background: #b45309;
+            box-shadow: 0 2px 8px rgba(217,119,6,.40);
+            color: #fff;
+        }
+
+    .btn-unfreeze {
+        background: #16a34a;
+        box-shadow: 0 1px 4px rgba(22,163,74,.25);
+    }
+
+        .btn-unfreeze:hover {
+            background: #15803d;
+            box-shadow: 0 2px 8px rgba(22,163,74,.35);
+            color: #fff;
+        }
+
+        .btn-freeze .bi,
+        .btn-unfreeze .bi {
+            font-size: 0.90rem;
+        }
+
     .plan-filter-card,
     .plan-card {
         width: 100%;
@@ -334,25 +397,6 @@
             </h4>
             <div class="plan-page-subtitle">วางแผนค่าใช้จ่ายประจำปี</div>
         </div>
-
-        <div class="plan-toolbar">
-            <span class="badge text-bg-success align-self-center" id="planFreezeStatus">Annual Plan Open</span>
-            @if (isAccounting)
-            {
-                <button type="button" class="btn btn-outline-danger" id="btnTogglePlanFreeze">
-                    <i class="bi bi-lock-fill me-1"></i>Freeze Annual Plan
-                </button>
-            }
-            <button type="button" class="btn btn-primary" id="btnEditPlan">
-                วางแผน
-            </button>
-            <button type="button" class="btn btn-success d-none" id="btnSavePlan">
-                บันทึก
-            </button>
-            <button type="button" class="btn btn-outline-danger d-none" id="btnCancelPlan">
-                ยกเลิก
-            </button>
-        </div>
     </div>
 
     <div class="plan-filter-card">
@@ -377,6 +421,27 @@
             <div class="col-md-3">
                 <div class="plan-info-box" id="planInfoBox">
                     <div><strong>Department:</strong> <span id="deptCodeText">-</span></div>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <div class="plan-toolbar justify-content-end">
+                    <span class="badge text-bg-success align-self-center" id="planFreezeStatus">Annual Plan Open</span>
+                    @if (isAccounting)
+                    {
+                        <button type="button" class="btn-freeze" id="btnTogglePlanFreeze">
+                            <i class="bi bi-lock-fill"></i>Freeze Annual Plan
+                        </button>
+                    }
+                    <button type="button" class="btn-revise" id="btnEditPlan">
+                        วางแผน
+                    </button>
+                    <button type="button" class="btn btn-sm btn-success px-3 d-none" id="btnSavePlan">
+                        <i class="bi bi-check-circle me-1"></i>บันทึก
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger px-3 d-none" id="btnCancelPlan">
+                        <i class="bi bi-x-circle me-1"></i>ยกเลิก
+                    </button>
                 </div>
             </div>
         </div>
@@ -754,10 +819,10 @@
 
                 if (button) {
                     button.innerHTML = this.isPlanFrozen
-                        ? '<i class="bi bi-unlock-fill me-1"></i>Unfreeze Annual Plan'
-                        : '<i class="bi bi-lock-fill me-1"></i>Freeze Annual Plan';
-                    button.classList.toggle('btn-outline-success', this.isPlanFrozen);
-                    button.classList.toggle('btn-outline-danger', !this.isPlanFrozen);
+                        ? '<i class="bi bi-unlock-fill"></i>Unfreeze Annual Plan'
+                        : '<i class="bi bi-lock-fill"></i>Freeze Annual Plan';
+                    button.classList.toggle('btn-unfreeze', this.isPlanFrozen);
+                    button.classList.toggle('btn-freeze', !this.isPlanFrozen);
                 }
             },
 

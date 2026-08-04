@@ -58,14 +58,20 @@ namespace SCS_Portal.Services.BudgetControl
         public decimal ActualAmount  { get; set; }
     }
 
-    /// Monthly Overview "Comment Actual" — keyed by dept/period rather than OtMonthId so a
+    /// Monthly Overview comments — keyed by dept/period rather than OtMonthId so a
     /// department with no plan yet still gets a comment box (the month row is auto-created).
+    /// The tab has two comment columns; <see cref="Field"/> picks which one this row writes.
     public class OtMonthRemarkSaveRow
     {
         public int     Year     { get; set; }
         public int     Month    { get; set; }
         public string  DeptCode { get; set; } = string.Empty;
         public string? Remark   { get; set; }
+
+        /// "compare" → ot_month_remark_compare ("Comment <MON> vs <PREV> revised").
+        /// Anything else (including absent) → ot_month_remark ("Comment Actual <MON>"),
+        /// so an older caller that sends no Field keeps its original behaviour.
+        public string? Field    { get; set; }
     }
 
     /// Weekly Wk1-4 tab "Comment" — keyed by dept/period/week rather than OtWeekId so a
@@ -210,6 +216,9 @@ namespace SCS_Portal.Services.BudgetControl
 
         // ── Comment Actual (Monthly Overview + Plan vs Revise tabs, HR-editable) ─
         public string? Remark         { get; set; }
+
+        // ── Comment "<MON> vs <PREV> revised" (Monthly Overview, HR-editable) ────
+        public string? RemarkCompare  { get; set; }
 
         // ── Comment (Weekly Wk1-4 tab, HR-editable) ──────────────────────────
         public string? WeekRemark     { get; set; }

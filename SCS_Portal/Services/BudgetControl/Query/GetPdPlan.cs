@@ -86,6 +86,11 @@ namespace SCS_Portal.Services.BudgetControl
         /// live Odoo/Expense Summary data this load — a mapping typo or an Odoo-side rename, not a
         /// genuine zero. Shown to Accounting so a bad mapping is caught instead of silently zeroed.
         public List<string> UnresolvedMappingWarnings { get; set; } = new();
+
+        /// True once the period has been closed through Freeze. Drives the header badge and
+        /// hides Sync/edit triggers — the server-side guards in SyncPdPlanActualAsync and
+        /// SavePdPlanAsync are what actually enforce it.
+        public bool IsFrozen { get; set; }
     }
 
     public partial class BudgetControlService
@@ -174,14 +179,67 @@ namespace SCS_Portal.Services.BudgetControl
                 Month = month,
                 PeriodLabel = $"{monthName} {year}",
                 LastMonthLabel = lastMonthLabel,
-                ActualsSyncedAt = DateTime.Now.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture),
+                ActualsSyncedAt = await GetPdPlanActualsSyncedAtAsync(year, month),
                 Weeks = weeks,
                 WeekConfigs = weekConfigs,
                 Sections = BuildSectionsFromDb(dbCategories, dbItems, rowConfigsByItemId, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments),
                 UnresolvedMappingWarnings = glGroupWarnings.Concat(accountCodeWarnings).Concat(duplicateAccountCodeWarnings).ToList(),
+                IsFrozen = await IsBudgetMonthFrozenAsync(year, month),
             };
 
+            var otActual = await GetOtActualForPdPlanAsync(year, month);
+            ApplyOtActualToSection5(response.Sections, dbItems, otActual);
+
             return response;
+        }
+
+        // Real stamp behind the header's "Actuals synced from Odoo · …" label: the newest
+        // modified_date among the month's week rows that actually carry a synced figure
+        // (budget_week_actual — SyncPdPlanActualAsync writes that column and stamps the row
+        // on every run; hand-keyed corrections go to budget_week_actual_override instead).
+        // Empty when the month has never been synced, so the label can say so rather than
+        // claim a sync that never happened — it used to be DateTime.Now, which made every
+        // page load read as a fresh sync and hid a sync that silently did nothing.
+        //
+        // A row synced first and then hand-corrected reports the correction's timestamp;
+        // pinning the sync time exactly would need its own column on TrnBudgetWeek.
+        private async Task<string> GetPdPlanActualsSyncedAtAsync(int year, int month)
+        {
+            var lastSynced = await (from w in _s1context.TrnBudgetWeek.AsNoTracking()
+                                    join m in _s1context.TrnBudgetMonth.AsNoTracking()
+                                         on w.budget_month_id equals m.budget_month_id
+                                    where m.budget_year == year
+                                       && m.budget_month_no == month
+                                       && m.budget_month_isactive
+                                       && w.budget_week_isactive
+                                       && w.budget_week_actual != null
+                                    select w.modified_date)
+                                   .MaxAsync();
+
+            return lastSynced.HasValue
+                ? lastSynced.Value.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture)
+                : string.Empty;
+        }
+
+        // Bare "OT" item (5.3 Sale & Admin expenses) gets its Actual from the OT module instead
+        // of TrnBudgetMonth. Direct labor-OT/Indirect labor-OT (5.2) aren't covered — splitting by
+        // labor type needs a GL-group mapping that doesn't exist yet — those stay manual for now.
+        // "OT" is a single-row item (no Kgs/Baht siblings), so only the i==0 labeled row needs a value.
+        private static void ApplyOtActualToSection5(List<PdPlanSection> sections, List<MasBudgetItemModel> dbItems, OtActualBucket otActual)
+        {
+            static void SetActual(double?[] triple, decimal? actual) => triple[1] = actual.HasValue ? (double?)actual.Value : null;
+
+            var otItemId = dbItems.FirstOrDefault(i => i.budget_category_id == 5 && i.budget_item_name == "OT")?.budget_item_id;
+            if (otItemId == null) return;
+
+            foreach (var row in sections.SelectMany(s => s.Rows).Where(r => r.ParentItemId == otItemId))
+            {
+                SetActual(row.Values.W1, otActual.W1);
+                SetActual(row.Values.W2, otActual.W2);
+                SetActual(row.Values.W3, otActual.W3);
+                SetActual(row.Values.W4, otActual.W4);
+                SetActual(row.Values.M, otActual.M);
+            }
         }
 
         // Plan figures per worksheet row, keyed by (budget_item_id, budget_item_row_r) — each
@@ -281,10 +339,11 @@ namespace SCS_Portal.Services.BudgetControl
             return result;
         }
 
-        // Fills in LastM (last month's Month Total Plan) for the "This Month vs Last Month"
-        // comparison tab. Only Plan is sourced — Actual has no data source anywhere yet, so it
-        // stays null when no prior-period actual has been synced. Mutates valuesByRow in
-        // place, adding an entry for any (item, row) that had a plan last month but not this month.
+        // Fills in LastM (last month's Month Total [Plan, Actual]) for the "This Month vs Last
+        // Month" comparison tab — Plan from that month's current version, Actual from the same
+        // TrnBudgetMonth.budget_month_actual column this month's M reads, so the comparison tab
+        // and its KPI cards can pair Actual against Actual. Mutates valuesByRow in place, adding
+        // an entry for any (item, row) that had a plan last month but not this month.
         private async Task ApplyLastMonthPlanAsync(Dictionary<(int ItemId, int RowR), PdPlanValues> valuesByRow, List<int> itemIds, int lastYear, int lastMonth)
         {
             var lastMonths = await _s1context.TrnBudgetMonth.AsNoTracking()
@@ -315,7 +374,9 @@ namespace SCS_Portal.Services.BudgetControl
                     valuesByRow[key] = values;
                 }
 
-                values.LastM = new double?[] { lastPlan, null, null };
+                double? lastActual = m.budget_month_actual.HasValue ? (double?)m.budget_month_actual.Value : null;
+
+                values.LastM = new double?[] { lastPlan, lastActual, null };
             }
         }
 

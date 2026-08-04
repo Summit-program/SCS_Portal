@@ -86,7 +86,9 @@ namespace SCS_Portal.Services.BudgetControl
             foreach (var m in months)
             {
                 var wks = allWeeks.Where(w => w.ot_month_id == m.ot_month_id).ToList();
-                m.ot_month_actual_man    = LastWeekHeadcount(wks, w => w.ot_week_actual_man);
+                // Same split as the Plan roll-up: the sheet's monthly Actual Man (Jul's JS) is
+                // typed in, only Hrs/Baht are week formulas (JT = =IA+IK+IU+JE).
+                m.ot_month_actual_man    = SeedMonthHeadcount(m.ot_month_actual_man, wks, w => w.ot_week_actual_man);
                 m.ot_month_actual_hours  = wks.Sum(w => w.ot_week_actual_hours  ?? 0);
                 m.ot_month_actual_amount = wks.Sum(w => w.ot_week_actual_amount ?? 0);
                 m.modified_by            = modifierName;

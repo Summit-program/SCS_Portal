@@ -13,6 +13,11 @@ namespace SCS_Portal.Services.BudgetControl
         public int       WeekNo    { get; set; }
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate   { get; set; }
+
+        /// The range the sheet actually wrote, e.g. "1-12/7/26", when its month or year did not
+        /// match the period being imported and the day numbers had to be moved onto it. Null when
+        /// the header was already correct. Surfaced in the preview so the shift is never silent.
+        public string? CorrectedFrom { get; set; }
     }
 
     public class OtImportRow
@@ -41,6 +46,14 @@ namespace SCS_Portal.Services.BudgetControl
         public int     MonthActualMan     { get; set; }
         public decimal MonthActualHours   { get; set; }
         public decimal MonthActualAmount  { get; set; }
+
+        /// The sheet's "Comment Actual <MON>" text for this department. Empty when the cell was
+        /// blank — an empty comment never overwrites what is already in the portal.
+        public string Comment { get; set; } = string.Empty;
+
+        /// The sheet's "Comment <MON> vs <PREV> revised" text for this department. Same rule:
+        /// empty never overwrites.
+        public string CommentCompare { get; set; } = string.Empty;
     }
 
     public class OtImportPreview
@@ -55,6 +68,31 @@ namespace SCS_Portal.Services.BudgetControl
         /// then left to the week roll-up instead of being stamped over with zeroes.
         public bool HasMonthlyBlock { get; set; }
 
+        // ── Which figures the sheet carried (see OtImportPlanScope / OtImportActualScope) ──
+        // Displayed by the preview modal so the user can see what will be left untouched.
+        // The write path re-derives these from the rows rather than trusting them.
+
+        /// Index 0–3 = Wk1–Wk4. A week the sheet had no figures for is skipped, not zeroed.
+        public bool[] WeekPlanProvided      { get; set; } = new bool[4];
+        /// The monthly PLAN block carried figures.
+        public bool   MonthPlanProvided     { get; set; }
+
+        /// Index 0–3 = Wk1–Wk4.
+        public bool[] WeekActualProvided     { get; set; } = new bool[4];
+        public bool   MonthActualManProvided { get; set; }
+        public bool   MonthActualAmountProvided { get; set; }
+
+        /// False when the sheet has no "Comment Actual <MON>" column for this period — the
+        /// comments already in the portal are then left exactly as they are.
+        public bool   CommentColumnFound  { get; set; }
+        /// The header text the column was matched on, e.g. "Comment Actual Jul".
+        public string CommentColumnHeader { get; set; } = string.Empty;
+
+        /// Same pair for the "Comment <MON> vs <PREV> revised" column.
+        public bool   CompareCommentColumnFound  { get; set; }
+        /// The header text the column was matched on, e.g. "Comment Jul vs Jun revised".
+        public string CompareCommentColumnHeader { get; set; } = string.Empty;
+
         public List<OtImportWeekInfo> Weeks            { get; set; } = new();
         public List<OtImportRow>      Rows             { get; set; } = new();
         public List<string>           UnmatchedLabels  { get; set; } = new();
@@ -68,6 +106,7 @@ namespace SCS_Portal.Services.BudgetControl
         // names. Data occupies rows 5–31.
         private const int OtSheetGroupRow  = 3;
         private const int OtSheetLabelRow  = 2;
+        private const int OtSheetHeaderRow = 4;
         private const int OtSheetFirstData = 5;
         private const int OtSheetLastData  = 31;
 
@@ -92,6 +131,19 @@ namespace SCS_Portal.Services.BudgetControl
             new(@"Wk\s*(\d)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex OtWeekRangeRegex =
             new(@"Wk\s*\d\s*\(\s*(\d{1,2})\s*-\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{2,4})\s*\)",
+                RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        // "Comment Actual Jul" → JUL. Anchored so that the neighbouring "Comment Jul vs Jun
+        // revised" column — a different thing, comparing two months' plans — never matches:
+        // the month tag has to come straight after the word "Actual".
+        private static readonly Regex OtCommentActualRegex =
+            new(@"^\s*Comment\s+Actual\s+([A-Za-z]{3})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        // "Comment Jul vs Jun revised" → JUL. The counterpart of the regex above: no "Actual"
+        // after "Comment", and the month tag being compared against has to be there too, so the
+        // two columns can never be mistaken for one another.
+        private static readonly Regex OtCommentCompareRegex =
+            new(@"^\s*Comment\s+([A-Za-z]{3})\s+vs\s+([A-Za-z]{3})\s+revised",
                 RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// A merged caption on row 3 together with the columns it spans.
@@ -131,11 +183,16 @@ namespace SCS_Portal.Services.BudgetControl
                 using var stream = file.OpenReadStream();
                 using var wb = new XLWorkbook(stream);
 
-                var sheetName = $"OT {year % 100:D2}";
-                if (!wb.Worksheets.Contains(sheetName))
-                    return (false, null, $"Sheet \"{sheetName}\" not found in the workbook.");
-                var ws = wb.Worksheet(sheetName);
-                preview.SheetName = sheetName;
+                var ws = FindOtWorksheet(wb, year);
+                if (ws == null)
+                {
+                    var names = wb.Worksheets.Select(s => $"\"{s.Name}\"").ToList();
+                    return (false, null,
+                        "No OT sheet found in the workbook — expected a sheet named \"OT\" "
+                        + $"(or \"OT {year % 100:D2}\"). Sheets in this file: "
+                        + (names.Count > 0 ? string.Join(", ", names) : "none") + ".");
+                }
+                preview.SheetName = ws.Name;
 
                 var groups = ReadOtHeaderGroups(ws);
 
@@ -177,7 +234,7 @@ namespace SCS_Portal.Services.BudgetControl
                 }
 
                 if (weeklyBlocks.Count == 0 && monthPlan == null)
-                    return (false, null, $"No \"{monthTag}\" data blocks found in sheet \"{sheetName}\".");
+                    return (false, null, $"No \"{monthTag}\" data blocks found in sheet \"{ws.Name}\".");
 
                 // ── Week numbers + date ranges from the row-2 labels ──────────
                 var weekBlockByNo = new Dictionary<int, (OtHeaderGroup plan, OtHeaderGroup actual)>();
@@ -192,15 +249,27 @@ namespace SCS_Portal.Services.BudgetControl
                     if (weekNo < 1 || weekNo > 4) continue;
 
                     weekBlockByNo[weekNo] = (plan, actual);
-                    preview.Weeks.Add(ParseWeekDates(label, weekNo, year, month, preview.Warnings));
+                    preview.Weeks.Add(ParseWeekDates(label, weekNo, year, month, monthTag, preview.Warnings));
                 }
                 preview.Weeks = preview.Weeks.OrderBy(w => w.WeekNo).ToList();
 
                 if (weeklyBlocks.Count != 4)
                     preview.Warnings.Add($"Found {weeklyBlocks.Count} weekly block(s) for {monthTag} instead of 4.");
+
+                ValidateOtWeekCoverage(preview.Weeks, year, month, monthTag, preview.Warnings);
                 preview.HasMonthlyBlock = monthPlan != null && monthActual != null;
                 if (!preview.HasMonthlyBlock)
                     preview.Warnings.Add($"No monthly block found for {monthTag} — monthly figures will be rolled up from the weeks instead.");
+
+                // ── "Comment Actual <MON>" ────────────────────────────────────
+                var commentCol = FindOtCommentColumn(ws, monthTag, out var commentHeader);
+                preview.CommentColumnFound  = commentCol > 0;
+                preview.CommentColumnHeader = commentHeader;
+
+                // ── "Comment <MON> vs <PREV> revised" ─────────────────────────
+                var compareCol = FindOtCompareCommentColumn(ws, monthTag, out var compareHeader);
+                preview.CompareCommentColumnFound  = compareCol > 0;
+                preview.CompareCommentColumnHeader = compareHeader;
 
                 // ── Rows ──────────────────────────────────────────────────────
                 foreach (var rowNo in Enumerable.Range(OtSheetFirstData, OtSheetLastData - OtSheetFirstData + 1))
@@ -244,6 +313,12 @@ namespace SCS_Portal.Services.BudgetControl
                         row.MonthActualAmount = GetDec(ws, rowNo, monthActual.FirstCol + 4);
                     }
 
+                    if (commentCol > 0)
+                        row.Comment = TrimOtRemark(GetMergedAwareString(ws, rowNo, commentCol)) ?? string.Empty;
+
+                    if (compareCol > 0)
+                        row.CommentCompare = TrimOtRemark(GetMergedAwareString(ws, rowNo, compareCol)) ?? string.Empty;
+
                     preview.Rows.Add(row);
                 }
             }
@@ -254,6 +329,57 @@ namespace SCS_Portal.Services.BudgetControl
 
             if (preview.Rows.Count == 0)
                 return (false, null, "No department rows could be read from the sheet.");
+
+            // The sheet's Actual columns stay empty until the month closes, and empty reads as 0.
+            // Report which ones carried nothing so the user sees — before approving — that those
+            // figures will be left as they are instead of being zeroed.
+            var actualScope = ResolveOtImportActualScope(preview.Rows);
+            preview.WeekActualProvided        = actualScope.Week;
+            preview.MonthActualManProvided    = actualScope.MonthMan;
+            preview.MonthActualAmountProvided = actualScope.MonthAmount;
+
+            // Plan follows the same rule as Actual: a week the sheet carried nothing for is left
+            // alone rather than zeroed (see OtImportPlanScope).
+            var planScope = ResolveOtImportPlanScope(preview.Rows);
+            preview.WeekPlanProvided  = planScope.Week;
+            preview.MonthPlanProvided = planScope.Month;
+
+            var blankPlanWeeks = Enumerable.Range(1, 4)
+                .Where(no => !planScope.Week[no - 1])
+                .ToList();
+            if (blankPlanWeeks.Count == 4)
+                preview.Warnings.Add($"No weekly Plan figures for {monthTag} in the sheet — the weekly Plan already in the portal is kept, not zeroed.");
+            else if (blankPlanWeeks.Count > 0)
+                preview.Warnings.Add($"No Plan figures for {string.Join(", ", blankPlanWeeks.Select(n => $"Wk{n}"))} in the sheet — those weeks keep the Plan already in the portal.");
+
+            // Only complain about weeks the sheet actually had a block for — a missing block is
+            // already reported separately.
+            var blankWeeks = preview.Weeks
+                .Select(w => w.WeekNo)
+                .Where(no => no >= 1 && no <= 4 && !actualScope.Week[no - 1])
+                .OrderBy(no => no)
+                .ToList();
+            if (blankWeeks.Count > 0)
+                preview.Warnings.Add($"No Actual figures for {string.Join(", ", blankWeeks.Select(n => $"Wk{n}"))} in the sheet — the Actual already in the portal is kept, not overwritten.");
+
+            if (preview.HasMonthlyBlock && !actualScope.MonthAmount)
+                preview.Warnings.Add("No monthly Actual Hrs / Baht in the sheet — the values already in the portal are kept, not overwritten.");
+            if (preview.HasMonthlyBlock && !actualScope.MonthMan)
+                preview.Warnings.Add("No monthly Actual Man / Avg Man in the sheet — the values already in the portal are kept, not overwritten.");
+
+            // Same rule for Comment: only a non-empty cell overwrites, so an absent or empty
+            // column leaves whatever HR or Accounting typed in the dashboard intact.
+            var commentCount = preview.Rows.Count(r => !string.IsNullOrWhiteSpace(r.Comment));
+            if (!preview.CommentColumnFound)
+                preview.Warnings.Add($"No \"Comment Actual {monthTag}\" column in the sheet — comments in the portal are left as they are.");
+            else if (commentCount == 0)
+                preview.Warnings.Add($"\"{preview.CommentColumnHeader}\" is empty for every department — comments in the portal are left as they are.");
+
+            var compareCount = preview.Rows.Count(r => !string.IsNullOrWhiteSpace(r.CommentCompare));
+            if (!preview.CompareCommentColumnFound)
+                preview.Warnings.Add($"No \"Comment {monthTag} vs … revised\" column in the sheet — those comments in the portal are left as they are.");
+            else if (compareCount == 0)
+                preview.Warnings.Add($"\"{preview.CompareCommentColumnHeader}\" is empty for every department — those comments in the portal are left as they are.");
 
             var existing = await _s1context.TrnOTMonth
                 .AsNoTracking()
@@ -269,6 +395,37 @@ namespace SCS_Portal.Services.BudgetControl
         }
 
         // ── Sheet-reading helpers ─────────────────────────────────────────────
+
+        /// Locates the OT sheet. A plain "OT" wins outright — that is what the maintained
+        /// workbook uses; the year-suffixed forms ("OT 26", "OT26", "OT 2026") are still
+        /// accepted for older files that keep one sheet per year, preferring the year being
+        /// imported. Null when the workbook carries no OT sheet at all.
+        private static IXLWorksheet? FindOtWorksheet(XLWorkbook wb, int year)
+        {
+            static string Norm(string s) => s.Trim();
+
+            var sheets = wb.Worksheets.ToList();
+
+            var plain = sheets.FirstOrDefault(s =>
+                Norm(s.Name).Equals("OT", StringComparison.OrdinalIgnoreCase));
+            if (plain != null) return plain;
+
+            // "OT 26" / "OT26" / "OT 2026" for the period's own year.
+            var yy = year % 100;
+            var forYear = sheets.FirstOrDefault(s =>
+            {
+                var m = Regex.Match(Norm(s.Name), @"^OT\s*(\d{2}|\d{4})$", RegexOptions.IgnoreCase);
+                if (!m.Success) return false;
+                var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                return n == yy || n == year;
+            });
+            if (forYear != null) return forYear;
+
+            // Any remaining OT-shaped sheet, so a mismatched year still imports rather than
+            // failing outright — the month block itself is what the parse keys on.
+            return sheets.FirstOrDefault(s =>
+                Regex.IsMatch(Norm(s.Name), @"^OT\s*\d*$", RegexOptions.IgnoreCase));
+        }
 
         private static List<OtHeaderGroup> ReadOtHeaderGroups(IXLWorksheet ws)
         {
@@ -310,11 +467,14 @@ namespace SCS_Portal.Services.BudgetControl
             return string.Join(" ", parts);
         }
 
-        /// The sheet's week captions are hand-maintained and go stale (an August block can still
-        /// read "1-12/7/26"), so a range is only accepted when its month and year match the
-        /// period being imported. A mismatch is reported rather than silently applied.
+        /// The sheet's week captions are hand-maintained: a month's block gets copied, the day
+        /// numbers are updated, and the month token behind them is left as it was — which is why
+        /// an August block still reads "1-12/7/26". The days are the part the author actually
+        /// maintains, so they are taken at face value and applied to the period being imported,
+        /// with the original text reported so the shift shows up in the preview. Days that cannot
+        /// be a range in that month are still refused outright.
         private static OtImportWeekInfo ParseWeekDates(
-            string label, int weekNo, int year, int month, List<string> warnings)
+            string label, int weekNo, int year, int month, string monthTag, List<string> warnings)
         {
             var info = new OtImportWeekInfo { WeekNo = weekNo };
 
@@ -331,22 +491,138 @@ namespace SCS_Portal.Services.BudgetControl
             var yy = int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture);
             var yyyy = yy < 100 ? 2000 + yy : yy;
 
-            if (mm != month || yyyy != year)
-            {
-                warnings.Add($"Wk{weekNo}: header reads {d1}-{d2}/{mm}/{yy}, which is not the period being imported — week dates left unchanged.");
-                return info;
-            }
-
             var lastDay = DateTime.DaysInMonth(year, month);
             if (d1 < 1 || d2 < 1 || d1 > lastDay || d2 > lastDay || d2 < d1)
             {
-                warnings.Add($"Wk{weekNo}: header date range {d1}-{d2} is not valid for this month — week dates left unchanged.");
+                warnings.Add($"Wk{weekNo}: header date range {d1}-{d2} is not a valid range for {monthTag} {year} — week dates left unchanged.");
                 return info;
+            }
+
+            if (mm != month || yyyy != year)
+            {
+                info.CorrectedFrom = $"{d1}-{d2}/{mm}/{yy}";
+                warnings.Add($"Wk{weekNo}: header still reads {d1}-{d2}/{mm}/{yy} — days {d1}–{d2} were applied to {monthTag} {year} instead. Check the workbook.");
             }
 
             info.StartDate = new DateTime(year, month, d1);
             info.EndDate   = new DateTime(year, month, d2);
             return info;
+        }
+
+        /// Cross-checks the weeks against each other and against the month once they are all
+        /// parsed: a half-updated block shows up here as an overlap or a hole, which is far
+        /// cheaper to catch now than after a department's hours have landed in the wrong week.
+        private static void ValidateOtWeekCoverage(
+            List<OtImportWeekInfo> weeks, int year, int month, string monthTag, List<string> warnings)
+        {
+            var dated = weeks
+                .Where(w => w.StartDate.HasValue && w.EndDate.HasValue)
+                .OrderBy(w => w.WeekNo)
+                .ToList();
+
+            if (dated.Count == 0) return;
+
+            for (int i = 1; i < dated.Count; i++)
+            {
+                var prev = dated[i - 1];
+                var cur  = dated[i];
+
+                if (cur.StartDate!.Value <= prev.EndDate!.Value)
+                {
+                    warnings.Add($"Wk{cur.WeekNo} starts on day {cur.StartDate.Value.Day} but Wk{prev.WeekNo} runs to day {prev.EndDate.Value.Day} — the weeks overlap.");
+                }
+            }
+
+            var lastDay = DateTime.DaysInMonth(year, month);
+            var covered = new bool[lastDay + 2];
+
+            foreach (var w in dated)
+                for (var d = w.StartDate!.Value.Day; d <= w.EndDate!.Value.Day; d++)
+                    covered[d] = true;
+
+            var missing = Enumerable.Range(1, lastDay).Where(d => !covered[d]).ToList();
+            if (missing.Count > 0)
+            {
+                warnings.Add($"{missing.Count} day(s) of {monthTag} {year} are in no week: {FormatDayRanges(missing)}. Any OT on those days has nowhere to go.");
+            }
+        }
+
+        /// 29, 30 → "29–30"; 3, 5, 6 → "3, 5–6".
+        private static string FormatDayRanges(List<int> days)
+        {
+            var parts = new List<string>();
+            for (int i = 0; i < days.Count;)
+            {
+                int start = days[i], end = start;
+                while (i + 1 < days.Count && days[i + 1] == end + 1) { end = days[++i]; }
+                parts.Add(start == end ? $"{start}" : $"{start}–{end}");
+                i++;
+            }
+            return string.Join(", ", parts);
+        }
+
+        /// The column holding this period's "Comment Actual" text, or 0 when the sheet has none.
+        /// Lives on the header row rather than the merged caption row, so it is found by scanning
+        /// row 4 outright instead of going through ReadOtHeaderGroups.
+        private static int FindOtCommentColumn(IXLWorksheet ws, string monthTag, out string header)
+        {
+            header = string.Empty;
+            var lastCol = ws.LastColumnUsed()?.ColumnNumber() ?? 0;
+
+            for (int c = 1; c <= lastCol; c++)
+            {
+                var text = ws.Cell(OtSheetHeaderRow, c).GetString().Trim();
+                if (text.Length == 0) continue;
+
+                var m = OtCommentActualRegex.Match(text);
+                if (!m.Success) continue;
+                if (!string.Equals(m.Groups[1].Value, monthTag, StringComparison.OrdinalIgnoreCase)) continue;
+
+                header = text;
+                return c;
+            }
+
+            return 0;
+        }
+
+        /// The column holding this period's "Comment &lt;MON&gt; vs &lt;PREV&gt; revised" text, or 0
+        /// when the sheet has none. Matched on the same header row as FindOtCommentColumn, and
+        /// anchored on the first month tag so a sheet carrying several periods side by side
+        /// still yields the one being imported.
+        private static int FindOtCompareCommentColumn(IXLWorksheet ws, string monthTag, out string header)
+        {
+            header = string.Empty;
+            var lastCol = ws.LastColumnUsed()?.ColumnNumber() ?? 0;
+
+            for (int c = 1; c <= lastCol; c++)
+            {
+                var text = ws.Cell(OtSheetHeaderRow, c).GetString().Trim();
+                if (text.Length == 0) continue;
+
+                var m = OtCommentCompareRegex.Match(text);
+                if (!m.Success) continue;
+                if (!string.Equals(m.Groups[1].Value, monthTag, StringComparison.OrdinalIgnoreCase)) continue;
+
+                header = text;
+                return c;
+            }
+
+            return 0;
+        }
+
+        /// A comment written once across vertically merged rows belongs to every department it
+        /// covers — the sheet does this when one explanation applies to several (e.g. FM and TP
+        /// share "OT FM/TP/FI ปรับลดลง…"). Only the merge's anchor cell holds the text, so the
+        /// rows underneath have to be redirected to it.
+        private static string GetMergedAwareString(IXLWorksheet ws, int row, int col)
+        {
+            var cell = ws.Cell(row, col);
+            if (cell.IsMerged())
+            {
+                var anchor = cell.MergedRange()?.FirstCell();
+                if (anchor != null) return anchor.GetString().Trim();
+            }
+            return cell.GetString().Trim();
         }
 
         private static decimal GetDec(IXLWorksheet ws, int row, int col)

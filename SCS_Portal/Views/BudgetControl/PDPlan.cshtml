@@ -82,18 +82,67 @@
         transition: box-shadow .15s ease, transform .15s ease, background-color .2s ease;
     }
     .pdp-kpi:hover { box-shadow: 0 6px 18px rgba(0,0,0,.10); transform: translateY(-2px); }
-    /* featured card — filled accent like OTDashboard's highlighted KPI */
-    .pdp-kpi.is-featured { background: #1A3FA0; border-color: #1A3FA0; }
-    .pdp-kpi.is-featured .k-label,
-    .pdp-kpi.is-featured .k-sub,
-    .pdp-kpi.is-featured .k-plan { color: #c3d1f2; }
-    .pdp-kpi.is-featured .k-main { color: #fff; }
-    .pdp-kpi .k-label { font-weight: 600; font-size: 0.78rem; color: #5f7183; }
+
+    /* Same single-hue ramp as .sum-kpi (Summary) and .ot-kpi-card (OTDashboard), stretched
+       from four steps to six: palest on the left, navy on the right. The shade belongs to
+       the card's position, so the strip reads as one object and nothing repaints itself —
+       good/bad is said in the badge instead. */
+    .pdp-kpi.k1 { background: #E8F1FC; border-color: #d3e3f7; }
+    .pdp-kpi.k2 { background: #3B7DD8; border-color: #3B7DD8; }
+    .pdp-kpi.k3 { background: #2563C8; border-color: #2563C8; }
+    .pdp-kpi.k4 { background: #1A3FA0; border-color: #1A3FA0; }
+    .pdp-kpi.k5 { background: #15347F; border-color: #15347F; }
+    .pdp-kpi.k6 { background: #0F2A63; border-color: #0F2A63; }
+
+    .pdp-kpi.is-dark .k-label,
+    .pdp-kpi.is-dark .k-sub,
+    .pdp-kpi.is-dark .k-plan { color: #c3d1f2; }
+    .pdp-kpi.is-dark .k-main { color: #fff; }
+    .pdp-kpi.is-dark .pdp-k-col-select { color: #c3d1f2; }
+
+    /* Row picker. Same job as .k-col-select (Summary) and .ot-k-col-select (OT Dashboard),
+       but rendered as a fixed 22px icon button: six cards share this row, so a control sized
+       by its text ("Ending inventory · Baht/Pcs") wouldn't fit on any of them. The real
+       <select> lies transparent on top of the ▾ so clicking still opens the native dropdown —
+       the row name reads in .k-label beside it and in the button's title. */
+    .pdp-kpi .k-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+    .pdp-kpi .k-head > div { min-width: 0; }   /* let a long name clamp instead of squeezing the picker out */
+    .pdp-k-pick {
+        position: relative; flex: 0 0 auto; width: 22px; height: 22px;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid #d5dce6; border-radius: 6px; background: rgba(255,255,255,.65);
+        color: #6b7a8d; font-size: 11px; line-height: 1;
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+    .pdp-k-pick:hover      { background: #fff; border-color: #b9c5d4; }
+    .pdp-k-pick:focus-within { border-color: #2563C8; box-shadow: 0 0 0 2px rgba(37,99,200,.25); }
+    .pdp-kpi.is-dark .pdp-k-pick { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.35); color: #e8eefb; }
+    .pdp-kpi.is-dark .pdp-k-pick:hover { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.55); }
+    .pdp-k-col-select {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        opacity: 0; cursor: pointer; border: none; padding: 0;
+    }
+    .pdp-k-col-select option { color: #1a2942; }
+
+    /* Row names run long and vary — clamp to two lines so every card keeps the same height
+       and the number below it never gets pushed out of view. */
+    .pdp-kpi .k-label {
+        font-weight: 600; font-size: 0.78rem; color: #5f7183;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+        overflow: hidden; overflow-wrap: anywhere;
+    }
     .pdp-kpi .k-sub   { font-size: 0.64rem; color: #9aa7b5; text-transform: uppercase; letter-spacing: .04em; }
     .pdp-kpi .k-main  { font-weight: 700; font-size: 1.3rem; color: #1f2d3d; line-height: 1; font-variant-numeric: tabular-nums; }
     .pdp-kpi .k-foot  { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pdp-kpi .k-badge { font-size: 0.72rem; font-weight: 700; }
     .pdp-kpi .k-plan  { font-size: 0.72rem; color: #93a1b0; font-variant-numeric: tabular-nums; }
+
+    /* Attainment badge: saturated on the pale card, pastel on the navy ones — the original
+       green/orange go muddy against #0F2A63. Matches OTDashboard's status shades. */
+    .pdp-kpi .k-badge.is-ok           { color: #0f9d76; }
+    .pdp-kpi .k-badge.is-warn         { color: #d98324; }
+    .pdp-kpi.is-dark .k-badge.is-ok   { color: #A7F3D0; }
+    .pdp-kpi.is-dark .k-badge.is-warn { color: #FCD9A0; }
 
     /* ── Section accordions ───────────────────────────────────────── */
     .pdp-sections { display: flex; flex-direction: column; gap: 12px; }
@@ -714,11 +763,6 @@
 </style>
 
 <div>
-    <div class="pdp-breadcrumb">
-        <span>Budget Control</span>
-        <span class="bc-sep">›</span>
-        <span class="bc-active">Sale &amp; PD Plan</span>
-    </div>
     <h4 class="mb-3 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
         <i class="bi bi-clipboard-data me-2" style="color:#2563eb; font-size:1.2rem;"></i>Sale &amp; PD Plan
     </h4>
@@ -768,6 +812,9 @@
                 <span class="dot"></span>
                 <span id="pdpSyncText">Actuals synced from Odoo</span>
             </div>
+            <span class="badge bg-secondary ms-2" id="pdpFrozenBadge" style="display:none">
+                <i class="bi bi-lock-fill me-1"></i>Frozen
+            </span>
         </div>
     </div>
 
@@ -789,6 +836,16 @@
 
                 <button type="button" class="btn-set-weeks" id="pdpSyncActual">
                     <i class="bi bi-cloud-arrow-down me-1"></i>Sync Odoo Actual
+                </button>
+
+                <!-- Closing the period is the only thing that stops a later Odoo sync from
+                     moving already-reported figures (an MO cancelled after the close). -->
+                <button type="button" class="btn-set-weeks" id="pdpFreeze">
+                    <i class="bi bi-lock me-1"></i>Freeze
+                </button>
+
+                <button type="button" class="btn-set-weeks" id="pdpUnfreeze" style="display:none">
+                    <i class="bi bi-unlock me-1"></i>Unfreeze
                 </button>
 
                 <button type="button" class="btn-set-weeks" id="pdpEditCategories">
@@ -861,7 +918,9 @@
         // Child-table-backed mapping types offered in the editor (see UpdateBudgetItemRowMapping.cs).
         // OdooInvoiceLineNamePrefix/OdooMrpProduction are intentionally still left out — not a
         // technical limit (both moved onto MasBudgetItemRowMapping same as these, 2026-07-31),
-        // just never added here.
+        // just never added here. OdooMrpRawMaterial is also deliberately excluded: its mapping
+        // codes encode a query shape (a raw-material token plus a metric suffix like
+        // "RM-_PD_OUT_KG"), not a plain business value, so it's seeded by SQL instead of hand-edited.
         const PDP_MAPPING_TYPE_OPTIONS = [
             { value: 'ExpenseGlGroup', label: 'GL Group' },
             { value: 'ExpenseGlAccountCode', label: 'Account Code' },
@@ -882,8 +941,19 @@
                 // are UI-only for now — PD Plan has no Actual persistence yet — so they reset on
                 // reload / period change.
                 isEditActual: false, actuals: {},
+                // Which worksheet row each KPI card shows, by row r — user-picked through the
+                // per-card <select> and remembered in localStorage (same control as the Summary
+                // and OT Dashboard KPI strips).
+                kpiRows: [],
                 token: document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? ''
             },
+
+            kpiStorageKey: 'PDPlanKpiRows',
+            // Defaults, in card order — the strip the page shipped with.
+            kpiDefaultRows: [13, 12, 57, 54, 102, 64],
+            // Rows where a lower number is the good news; everything else reads higher = better.
+            // Row colour 'ng' (scrap/reject rows) counts as inverse too — see util.kpiMeta.
+            kpiInverseRows: [54, 64],
 
             // ── pure helpers ────────────────────────────────────────────────
             util: {
@@ -921,11 +991,13 @@
                 },
                 fmtInt(v) { if (v == null) return ''; const r = Math.round(v); return (r === 0 ? 0 : r).toLocaleString('en-US'); },
                 fmtPct(v) { return (v == null) ? '–' : Math.round(v * 100) + '%'; },
-                // cell = [plan, actual, pct] for the active tab
+                // cell = [plan, actual, pct] for the active tab. The comparison tab ('cmp') has no
+                // column of its own — its "This Month" side is Month Total, so it resolves to V.m
+                // (without this, 'w' + Number('cmp') would look up a non-existent "wNaN" key).
                 period(row) {
                     const V = row.values || {};
                     const t = SalePdPlan.state.tab;
-                    return t === 'm' ? (V.m || [null, null, null]) : (V['w' + (Number(t) + 1)] || [null, null, null]);
+                    return (t === 'm' || t === 'cmp') ? (V.m || [null, null, null]) : (V['w' + (Number(t) + 1)] || [null, null, null]);
                 },
                 rowTint(row) {
                     if (row.color === 'ng')   return '#c0392b';
@@ -946,6 +1018,34 @@
                     const m = {};
                     (SalePdPlan.state.data?.sections || []).forEach(s => s.rows.forEach(r => { m[r.r] = r; }));
                     return m;
+                },
+                // **bold** / !!red!! are display markers for the worksheet label — strip them for
+                // the KPI picker, where the text goes inside an <option>.
+                plainLabel(v) { return String(v ?? '').replace(/\*\*/g, '').replace(/!!/g, '').trim(); },
+                // Everything a KPI card can be pointed at, in one walk: `groups` feeds the
+                // per-card <select> (one <optgroup> per section), `byR` resolves a picked row to
+                // its display name/unit. Built from the loaded worksheet, not a fixed list, so a
+                // row added through Budget Item management appears in the picker with no code
+                // change. An item's blank-label siblings (its Baht/Price rows) inherit the label
+                // above them — that's how the worksheet itself reads.
+                kpiIndex() {
+                    const U = SalePdPlan.util;
+                    const groups = [], byR = {};
+                    (SalePdPlan.state.data?.sections || []).forEach(sec => {
+                        let owner = '';
+                        const items = [];
+                        (sec.rows || []).forEach(row => {
+                            if (row.kind === 'spacer' || row.kind === 'sub') return;
+                            if (row.label) owner = U.plainLabel(row.label);
+                            if (!owner) return;
+                            const unit = row.unit || '';
+                            const entry = { r: row.r, name: owner, unit, option: unit ? `${owner} · ${unit}` : owner };
+                            items.push(entry);
+                            byR[row.r] = entry;
+                        });
+                        if (items.length) groups.push({ title: sec.title, items });
+                    });
+                    return { groups, byR };
                 },
                 periodLabel() {
                     const w = (SalePdPlan.state.data?.weeks || []).find(x => x.key === SalePdPlan.state.tab);
@@ -1709,6 +1809,29 @@
                     }));
                 },
 
+                // Weekly stock roll-forward: only Week 1's Beginning is entered by hand — each
+                // later week carries in the prior week's Ending, so Beginning[wN] = Ending[wN-1]
+                // and Ending[wN] = Beginning[wN] + incFn(wN). Runs the Plan (slot 0) and Actual
+                // (slot 1) passes independently, each sequential w1→w4, and OVERWRITES only the
+                // week columns — planOrg / Month Total / lastM keep the standalone Ending formula
+                // setDerived already wrote. Tags Week 2-4 Beginning `autoCols` so the renderer
+                // shows them read-only instead of as inputs. Call after setDerived(endRow, …).
+                rollForwardWeeks(beginRow, endRow, incFn) {
+                    if (!beginRow || !endRow) return;
+                    const U = SalePdPlan.util;
+                    const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+                    const weeks = ['w1', 'w2', 'w3', 'w4'];
+                    [[0, U.planOf], [1, U.actualOf]].forEach(([slot, P]) => {
+                        weeks.forEach((col, i) => {
+                            if (!beginRow.values[col]) beginRow.values[col] = [null, null, null];
+                            if (!endRow.values[col])   endRow.values[col]   = [null, null, null];
+                            if (i > 0) beginRow.values[col][slot] = endRow.values[weeks[i - 1]][slot];
+                            endRow.values[col][slot] = add(beginRow.values[col][slot], incFn(col, P));
+                        });
+                    });
+                    beginRow.autoCols = ['w2', 'w3', 'w4'];
+                },
+
                 // Section 4 · Materials (Excel rows 66-91) + Inventory WIP/FG (93-123). Depends on
                 // Sections 1-3 (reads Sale totals, Purchase FG, Net Output). Resolves everything
                 // inside the Materials category by label/unit, reaching cross-section only for the
@@ -1766,6 +1889,15 @@
                     // Ending = Beginning + Add(PD) + Add(Engineer) + Used  (Used already negative).
                     U.setDerived(endKgs, (k, P) => add(add(P(kgs(beginItem), k), P(kgs(addPdItem), k)), add(P(usedKgs, k), P(kgs(addEngItem), k))));
                     U.setDerived(endBaht, (k, P) => add(add(P(baht(beginItem), k), P(baht(addPdItem), k)), add(P(usedBaht, k), P(baht(addEngItem), k))));
+                    // Weekly carry-in: Beginning[w2..w4] = prior week's Ending, so only Week 1's
+                    // Beginning is keyed by hand. The increment is Add(PD)+Add(Engineer)+Used
+                    // (Used already negative) — the same terms the Ending formula above sums onto
+                    // Beginning. Overwrites the week columns setDerived just wrote with the chained
+                    // sequence; Month Total / lastM / Before Revised keep the standalone formula.
+                    const incKgs  = (k, P) => add(add(P(kgs(addPdItem), k), P(kgs(addEngItem), k)), P(usedKgs, k));
+                    const incBaht = (k, P) => add(add(P(baht(addPdItem), k), P(baht(addEngItem), k)), P(usedBaht, k));
+                    U.rollForwardWeeks(kgs(beginItem), endKgs, incKgs);
+                    U.rollForwardWeeks(baht(beginItem), endBaht, incBaht);
                     // Cost/Kgs = Ending Baht ÷ Ending Kgs.
                     U.setDerived(U.unitRowForItem(mat, endItem, 'Cost/Kgs'), (k, P) => div(P(endBaht, k), P(endKgs, k)));
                     // % Stock Materials per sale = Ending Baht ÷ Sale total Baht — the denominator
@@ -1821,6 +1953,29 @@
 
                     // Opening balances first — Total Inventory and Stock Count read their Actual.
                     U.mirrorPlanToActual([stockBeginRow, stockDiffRow]);
+
+                    // Week 1 Stock Beginning (ERP) opens on last month's Ending Inventory (ERP)
+                    // Actual — the stock carried into the new month. That last-month actual isn't
+                    // on file yet (PD Plan has no Actual persistence; endingInvRow.lastM[1] is
+                    // null), so today the cell just stays an editable blank input; it pre-fills
+                    // automatically once that value exists. Weeks 2-4 carry Week 1 forward
+                    // unchanged — one opening stock for the whole month — rendered read-only via
+                    // autoCols. Runs before the Inventory chain so Total Inventory / Ending
+                    // Inventory below compute off the carried-forward Beginning.
+                    if (stockBeginRow) {
+                        const lastEndingInvActual = endingInvRow?.values?.lastM?.[1] ?? null;
+                        if (!stockBeginRow.values.w1) stockBeginRow.values.w1 = [null, null, null];
+                        if (stockBeginRow.values.w1[0] == null && lastEndingInvActual != null) {
+                            stockBeginRow.values.w1[0] = lastEndingInvActual;
+                            stockBeginRow.values.w1[1] = lastEndingInvActual;
+                        }
+                        ['w2', 'w3', 'w4'].forEach(col => {
+                            if (!stockBeginRow.values[col]) stockBeginRow.values[col] = [null, null, null];
+                            stockBeginRow.values[col][0] = stockBeginRow.values.w1[0];
+                            stockBeginRow.values[col][1] = stockBeginRow.values.w1[1];
+                        });
+                        stockBeginRow.autoCols = ['w2', 'w3', 'w4'];
+                    }
 
                     U.setDerived(addPurchaseFgRow, (k, P) => P(purchaseFgPcs, k));
                     U.setDerived(addPdOutputRow, (k, P) => P(netOutputPcs, k));
@@ -1969,30 +2124,64 @@
                     const rows = toolSec.rows.filter(r => r.kind !== 'spacer');
                     const add = (a, b) => (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
 
-                    // Index of each Ending row; its block spans back to the nearest Beginning row.
-                    for (let e = 0; e < rows.length; e++) {
-                        if (!U.rowKey(rows[e].label).startsWith('ending tool')) continue;
-                        let b = e - 1;
-                        while (b >= 0 && !U.rowKey(rows[b].label).startsWith('beginning')) b--;
-                        if (b < 0) continue;
+                    const isBeg = r => U.rowKey(r.label).startsWith('beginning');
+                    const isEnd = r => U.rowKey(r.label).startsWith('ending tool');
 
-                        // Beginning Actual = Plan (BJ=BI), Plan itself stays user-entered. Must come
-                        // before the Ending sum below, which counts Beginning among its terms.
-                        U.mirrorPlanToActual(['Pcs', 'Baht'].map(unit => U.unitRowForItem(rows, rows[b], unit)));
-
-                        // Ending row is an item with a Pcs row and a Baht row; sum each unit over the
-                        // block rows above it (exclude the Ending rows themselves).
-                        ['Pcs', 'Baht'].forEach(unit => {
-                            const endRow = U.unitRowForItem(rows, rows[e], unit);
-                            if (!endRow) return;
-                            const endIdx = rows.indexOf(endRow);
-                            U.setDerived(endRow, (k, P) => {
-                                let s = null;
-                                for (let i = b; i < endIdx; i++) if (rows[i].unit === unit) s = add(s, P(rows[i], k));
-                                return s;
+                    // Ending[unit] = Σ of that unit's rows from its block's nearest preceding
+                    // Beginning down to just above the Ending. Wrapped so it can run twice — once
+                    // to establish each block's Ending(Week 1), then again after the weekly
+                    // carry-forward below rewrites the later weeks' Beginning.
+                    const computeEndings = () => {
+                        for (let e = 0; e < rows.length; e++) {
+                            if (!isEnd(rows[e])) continue;
+                            let b = e - 1;
+                            while (b >= 0 && !isBeg(rows[b])) b--;
+                            if (b < 0) continue;
+                            ['Pcs', 'Baht'].forEach(unit => {
+                                const endRow = U.unitRowForItem(rows, rows[e], unit);
+                                if (!endRow) return;
+                                const endIdx = rows.indexOf(endRow);
+                                U.setDerived(endRow, (k, P) => {
+                                    let s = null;
+                                    for (let i = b; i < endIdx; i++) if (rows[i].unit === unit) s = add(s, P(rows[i], k));
+                                    return s;
+                                });
                             });
+                        }
+                    };
+
+                    // Beginning Actual = Plan (BJ=BI), Plan itself stays user-entered on Week 1.
+                    // Must come before the Ending sum, which counts Beginning among its terms.
+                    rows.forEach(r => { if (isBeg(r)) U.mirrorPlanToActual(['Pcs', 'Baht'].map(unit => U.unitRowForItem(rows, r, unit))); });
+
+                    computeEndings(); // pass 1 — each block's Ending(Week 1)
+
+                    // Weekly carry-forward (blocks 6.1-6.4): Week 1 Beginning stays keyed by hand;
+                    // Weeks 2-4 all show this block's Ending Tool Before dead stock — its FIRST
+                    // Ending row — at Week 1, i.e. one opening stock repeated across the rest of the
+                    // month (Pcs & Baht, Plan & Actual). Rendered read-only via autoCols.
+                    for (let bi = 0; bi < rows.length; bi++) {
+                        if (!isBeg(rows[bi])) continue;
+                        let ei = -1;
+                        for (let i = bi + 1; i < rows.length && !isBeg(rows[i]); i++) {
+                            if (isEnd(rows[i])) { ei = i; break; }
+                        }
+                        if (ei < 0) continue;
+                        ['Pcs', 'Baht'].forEach(unit => {
+                            const begRow = U.unitRowForItem(rows, rows[bi], unit);
+                            const endRow = U.unitRowForItem(rows, rows[ei], unit);
+                            if (!begRow || !endRow) return;
+                            const endW1 = endRow.values.w1 || [null, null, null];
+                            ['w2', 'w3', 'w4'].forEach(col => {
+                                if (!begRow.values[col]) begRow.values[col] = [null, null, null];
+                                begRow.values[col][0] = endW1[0];
+                                begRow.values[col][1] = endW1[1];
+                            });
+                            begRow.autoCols = ['w2', 'w3', 'w4'];
                         });
                     }
+
+                    computeEndings(); // pass 2 — Weeks 2-4 Ending now reflect the carried-forward Beginning
                 },
 
                 deriveAll(secs) {
@@ -2095,25 +2284,67 @@
 
                 kpis() {
                     const el = document.getElementById('pdpKpis');
+                    // Every KPI row (Section 1's Totals, PD Net Output, the three %-rows) is a
+                    // derived cell the server never sends — derive here rather than relying on a
+                    // prior render.sections() call, so a freshly loaded period (page load, or the
+                    // reload right after a Save) shows values instead of "–".
+                    SalePdPlan.util.deriveAll(SalePdPlan.state.data?.sections || []);
                     const byR = SalePdPlan.util.byR();
                     const U = SalePdPlan.util;
-                    const defs = [
-                        { r: 13,  label: 'Sales',            sub: 'Baht',              kind: 'val', featured: true },
-                        { r: 12,  label: 'Sales',            sub: 'Pieces',            kind: 'val' },
-                        { r: 57,  label: 'PD Net Output',    sub: 'Pieces',            kind: 'val' },
-                        { r: 54,  label: 'Total NG / FM',    sub: '% of output',       kind: 'pct', inverse: true },
-                        { r: 102, label: 'Ending Inventory', sub: '% of sale plan',    kind: 'pct' },
-                        { r: 64,  label: 'Material Cost',    sub: '% of selling price',kind: 'pct', inverse: true },
-                    ];
-                    const tone = good => good ? '#0f9d76' : '#d98324';
+                    // Which row sits in which card is the user's choice (per-card <select>,
+                    // remembered in localStorage) — resolved against this period's rows here so a
+                    // stale saved pick can never blank a card.
+                    const index = U.kpiIndex();
+                    const picked = SalePdPlan.actions.resolveKpiRows(index);
+                    SalePdPlan.state.kpiRows = picked;
+                    const tone = good => good ? 'is-ok' : 'is-warn';
                     const pf   = x => x == null ? '–' : (x * 100).toFixed(1) + '%';
+                    // On the comparison tab the baseline is last month instead of this period's
+                    // Plan (see the isCmp branch below).
+                    const isCmp = SalePdPlan.state.tab === 'cmp';
 
-                    el.innerHTML = defs.map(d => {
-                        const row  = byR[d.r];
+                    el.innerHTML = picked.map((pickedR, i) => {
+                        const row  = byR[pickedR];
+                        const meta = index.byR[pickedR] || { name: '—', unit: '' };
+                        const unit = row ? row.unit : meta.unit;
+                        // A % or ฿/unit row is a ratio, not a quantity: it's compared against its
+                        // target rather than as an attainment percentage, and "lower is better" on
+                        // scrap/cost rows flips which direction reads green.
+                        const d = {
+                            r: pickedR,
+                            label: meta.name,
+                            sub: meta.unit,
+                            kind: U.isPct(unit) ? 'pct' : 'val',
+                            inverse: SalePdPlan.kpiInverseRows.includes(pickedR) || row?.color === 'ng'
+                        };
                         const p    = row ? U.period(row) : [null, null, null];
-                        const unit = row ? row.unit : '';
-                        const main = d.kind === 'pct' ? pf(p[1]) : U.fmt(p[1], unit);
-                        let badge = '', bt = '#8593a3', planTxt = '';
+                        const show = v => d.kind === 'pct' ? pf(v) : U.fmt(v, unit);
+                        let badge = '', bt = '', planTxt = '';
+
+                        // "This Month vs Last Month" compares like for like: Actual vs Actual when
+                        // both months have one, otherwise Plan vs Plan (not every row gets an
+                        // Actual). The footer says which basis the card is on, so a mixed strip
+                        // stays readable. Falls back to showing whichever figure exists when the
+                        // two months can't be paired at all.
+                        if (isCmp) {
+                            const lm = row?.values?.lastM || [null, null, null];
+                            const onActual = p[1] != null && lm[1] != null;
+                            const paired   = onActual || (p[0] != null && lm[0] != null);
+                            const cur  = paired ? (onActual ? p[1] : p[0]) : (p[1] ?? p[0]);
+                            const last = paired ? (onActual ? lm[1] : lm[0]) : null;
+                            if (last != null) planTxt = 'Last Month ' + (onActual ? 'Actual ' : 'Plan ') + show(last);
+                            if (last != null && cur != null) {
+                                const up   = cur >= last;
+                                const good = d.inverse ? !up : up;
+                                bt = tone(good);
+                                badge = d.kind === 'pct'
+                                    ? (up ? '▲' : '▼') + ' vs ' + pf(last)
+                                    : (last !== 0 ? (up ? '▲ ' : '▼ ') + Math.round((cur / last) * 100) + '%' : (up ? '▲' : '▼'));
+                            }
+                            return SalePdPlan.render.kpiCard(i, d, index, show(cur), badge, bt, planTxt);
+                        }
+
+                        const main = show(p[1]);
                         if (d.kind === 'val') {
                             if (p[0] != null) planTxt = 'Plan ' + U.fmt(p[0], unit);
                             if (p[0] != null && p[1] != null && p[0] !== 0) {
@@ -2127,19 +2358,49 @@
                                 bt = tone(good); badge = (p[1] >= p[0] ? '▲' : '▼') + ' vs ' + pf(p[0]);
                             }
                         }
-                        return `
-                            <div class="pdp-kpi ${d.featured ? 'is-featured' : ''}">
-                                <div>
-                                    <div class="k-label">${U.esc(d.label)}</div>
-                                    <div class="k-sub">${U.esc(d.sub)}</div>
-                                </div>
-                                <div class="k-main">${main}</div>
-                                <div class="k-foot">
-                                    ${badge ? `<span class="k-badge" style="color:${bt}">${badge}</span>` : ''}
-                                    ${planTxt ? `<span class="k-plan">${planTxt}</span>` : ''}
-                                </div>
-                            </div>`;
+                        return SalePdPlan.render.kpiCard(i, d, index, main, badge, bt, planTxt);
                     }).join('');
+                },
+
+                // One KPI card. `slot` drives the colour ramp: card 1 is the pale tint, 2–6 sit
+                // on solid blue and need light type — the shade belongs to the position, never to
+                // whichever row the user dropped into it.
+                kpiCard(slot, def, index, main, badge, badgeTone, footText) {
+                    const U = SalePdPlan.util;
+                    const shade = `k${slot + 1}${slot > 0 ? ' is-dark' : ''}`;
+                    return `
+                        <div class="pdp-kpi ${shade}">
+                            <div class="k-head">
+                                <div>
+                                    <div class="k-label" title="${U.esc(def.label)}">${U.esc(def.label)}</div>
+                                    <div class="k-sub">${U.esc(def.sub)}</div>
+                                </div>
+                                ${SalePdPlan.render.kpiSelect(slot, def.r, index)}
+                            </div>
+                            <div class="k-main">${main}</div>
+                            <div class="k-foot">
+                                ${badge ? `<span class="k-badge ${badgeTone}">${badge}</span>` : ''}
+                                ${footText ? `<span class="k-plan">${footText}</span>` : ''}
+                            </div>
+                        </div>`;
+                },
+
+                // Row picker for one card — every worksheet row, grouped by section. Unlike the OT
+                // Dashboard's strip the rows already taken by other cards stay listed: picking one
+                // swaps the two cards (see actions.onKpiColChange), which beats hiding entries from
+                // a list this long.
+                kpiSelect(slot, currentR, index) {
+                    const U = SalePdPlan.util;
+                    const groups = index.groups.map(g => `
+                        <optgroup label="${U.esc(g.title)}">
+                            ${g.items.map(it => `<option value="${it.r}"${it.r === currentR ? ' selected' : ''}>${U.esc(it.option)}</option>`).join('')}
+                        </optgroup>`).join('');
+                    const title = index.byR[currentR]?.option || '';
+                    return `
+                        <span class="pdp-k-pick" title="${U.esc(title)}">
+                            <span aria-hidden="true">▾</span>
+                            <select class="pdp-k-col-select" aria-label="Choose the figure this card shows" onchange="pdpKpiColChange(${slot}, this.value)">${groups}</select>
+                        </span>`;
                 },
 
                 sections() {
@@ -2550,7 +2811,10 @@
                     const per = U.period(row);
                     // Month Total's Plan is always computed (SUM of the four weeks), never
                     // entered directly — so it renders read-only regardless of row.kind/unit.
-                    const planEditable = editable && SalePdPlan.state.tab !== 'm';
+                    // A row.autoCols column is carried in from another cell (Beginning raw material
+                    // Week 2-4 = prior week's Ending), so it stays read-only too.
+                    const planEditable = editable && SalePdPlan.state.tab !== 'm'
+                        && !(row.autoCols && row.autoCols.includes(SalePdPlan.state.tab));
                     // Cells only turn into inputs while their matching edit mode is active
                     // ("Edit Plan" → Before Revised, "Edit Revise" → current-period Plan) —
                     // otherwise every row (including ones with no plan saved yet) stays read-only.
@@ -2673,11 +2937,26 @@
 
                 // Edit Plan / Edit Revise / Edit Actual triggers are mutually exclusive — entering
                 // one hides the others and shows only that mode's Save/Cancel pair.
+                // Header lock badge + the Freeze/Unfreeze pair. A frozen period is closed:
+                // the server rejects Sync and Save regardless, this just stops the user
+                // getting that far.
+                frozenState() {
+                    const frozen = SalePdPlan.state.data?.isFrozen === true;
+                    const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
+                    set('pdpFrozenBadge', frozen);
+                    set('pdpFreeze',      IS_ACCOUNTING && !frozen);
+                    set('pdpUnfreeze',    IS_ACCOUNTING && frozen);
+                    const sync = document.getElementById('pdpSyncActual');
+                    if (sync) sync.disabled = frozen;
+                },
+
                 editButtons() {
                     const s = SalePdPlan.state;
                     // "vs Last Month" is a read-only comparison report — nothing on it is
                     // editable, so the Edit Plan/Revise/Actual triggers hide entirely on that tab.
-                    const showTriggers = !s.isEditPlan && !s.isEditRevise && !s.isEditActual && s.tab !== 'cmp';
+                    // A frozen period hides them for the same reason: the save would be rejected.
+                    const showTriggers = !s.isEditPlan && !s.isEditRevise && !s.isEditActual
+                        && s.tab !== 'cmp' && s.data?.isFrozen !== true;
                     const canEditAnySection = (s.data?.sections || []).some(sec => sec.canEdit !== false);
                     const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
                     // "Before Revised" only renders on Month Total, so its Edit Plan trigger is
@@ -2700,6 +2979,51 @@
 
             // ── actions ─────────────────────────────────────────────────────
             actions: {
+                // ── KPI card row picker ───────────────────────────────────────────
+                loadKpiRows() {
+                    try {
+                        const raw = localStorage.getItem(SalePdPlan.kpiStorageKey);
+                        if (raw) {
+                            const arr = JSON.parse(raw);
+                            if (Array.isArray(arr)) return arr.map(Number).filter(Number.isFinite);
+                        }
+                    } catch (err) { /* corrupt or blocked storage — fall back to the defaults */ }
+                    return SalePdPlan.kpiDefaultRows.slice();
+                },
+
+                // Reconciles the saved picks against the rows this period actually has: keeps the
+                // valid ones in order, drops duplicates and rows that no longer exist, then pads
+                // from the defaults and finally from anything left in the catalog, so the strip
+                // always fills its six cards.
+                resolveKpiRows(index = SalePdPlan.util.kpiIndex()) {
+                    const all = index.groups.flatMap(g => g.items.map(it => it.r));
+                    const picked = [];
+                    const take = r => {
+                        if (picked.length < 6 && all.includes(r) && !picked.includes(r)) picked.push(r);
+                    };
+                    SalePdPlan.state.kpiRows.forEach(take);
+                    SalePdPlan.kpiDefaultRows.forEach(take);
+                    all.forEach(take);
+                    return picked;
+                },
+
+                onKpiColChange(slot, value) {
+                    const r = Number(value);
+                    if (!Number.isFinite(r)) return;
+                    const rows = SalePdPlan.actions.resolveKpiRows();
+                    if (slot < 0 || slot >= rows.length) return;
+                    // Picking a row another card already shows swaps the two — no card ends up
+                    // duplicated, and none is left empty.
+                    const taken = rows.indexOf(r);
+                    if (taken !== -1) rows[taken] = rows[slot];
+                    rows[slot] = r;
+                    SalePdPlan.state.kpiRows = rows;
+                    try {
+                        localStorage.setItem(SalePdPlan.kpiStorageKey, JSON.stringify(rows));
+                    } catch (err) { /* storage unavailable — the pick just won't persist */ }
+                    SalePdPlan.render.kpis();
+                },
+
                 async load() {
                     const year  = document.getElementById('pdpYear').value;
                     const month = document.getElementById('pdpMonth').value;
@@ -2724,10 +3048,12 @@
                         (data.sections || []).forEach(s => { SalePdPlan.state.open[s.id] = true; });
                         SalePdPlan.render.toggleAllButton(true);
                         SalePdPlan.render.editButtons();
-                        if (data.actualsSyncedAt) {
-                            document.getElementById('pdpSyncText').textContent =
-                                `Actuals synced from Odoo · ${data.actualsSyncedAt}`;
-                        }
+                        // Empty stamp means this period has never been synced — say so instead of
+                        // leaving the markup's default text, which reads as "already synced".
+                        document.getElementById('pdpSyncText').textContent = data.actualsSyncedAt
+                            ? `Actuals synced from Odoo · ${data.actualsSyncedAt}`
+                            : 'Actuals not synced from Odoo yet';
+                        SalePdPlan.render.frozenState();
                         SalePdPlan.render.tabs();
                         SalePdPlan.render.kpis();
                         SalePdPlan.render.mappingWarnings();
@@ -3430,6 +3756,53 @@
                     }
                 },
 
+                // Freeze and Unfreeze differ only in endpoint and wording, so they share one
+                // implementation rather than two near-identical copies.
+                async setFrozen(freeze) {
+                    if (!IS_ACCOUNTING) return;
+
+                    const confirm = await Swal.fire({
+                        icon: 'warning',
+                        title: freeze ? 'Freeze this month?' : 'Unfreeze this month?',
+                        text: freeze
+                            ? 'Actual figures are snapshotted and the period is closed — Sync Odoo Actual and all edits are blocked until it is unfrozen.'
+                            : 'The period reopens. The next Odoo sync will overwrite the Actual figures with current Odoo data.',
+                        showCancelButton: true,
+                        confirmButtonText: freeze ? 'Freeze' : 'Unfreeze',
+                        confirmButtonColor: '#1A3FA0'
+                    });
+                    if (!confirm.isConfirmed) return;
+
+                    const button = document.getElementById(freeze ? 'pdpFreeze' : 'pdpUnfreeze');
+                    if (button) button.disabled = true;
+                    try {
+                        const resp = await fetch(freeze ? '/BudgetControl/FreezePdPlan' : '/BudgetControl/UnfreezePdPlan', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': SalePdPlan.state.token
+                            },
+                            body: JSON.stringify({
+                                Year: SalePdPlan.util.year(),
+                                Month: SalePdPlan.util.month()
+                            })
+                        });
+                        const result = await resp.json();
+                        if (!resp.ok || !result.success) {
+                            Swal.fire({ icon: 'error', title: freeze ? 'Freeze failed' : 'Unfreeze failed', text: result.message || 'Unable to change the freeze state.' });
+                            return;
+                        }
+
+                        Swal.fire({ icon: 'success', title: freeze ? 'Month frozen' : 'Month unfrozen', text: result.message, timer: 1800, showConfirmButton: false });
+                        await SalePdPlan.actions.load();
+                    } catch (error) {
+                        console.error(error);
+                        Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to change the freeze state.' });
+                    } finally {
+                        if (button) button.disabled = false;
+                    }
+                },
+
                 async saveWeekConfig(rows) {
                     try {
                         const resp = await fetch('/BudgetControl/SaveBudgetWeekConfig', {
@@ -3657,7 +4030,7 @@
                 },
 
                 setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpSetWeeks','pdpSyncActual','pdpToggleAll','pdpKpis',
-                        'pdpEditPlan','pdpEditRevise','pdpEditActual'];
+                        'pdpEditPlan','pdpEditRevise','pdpEditActual','pdpFreeze','pdpUnfreeze'];
                     hideWhileEditing.forEach(id => {const element = document.getElementById(id); if (element) {element.style.display = editing ? 'none' : '';}});
                     // Save/Cancel pairs must stay driven by isEditPlan/isEditRevise/isEditActual,
                     // not force-shown here — editButtons() is the single source of truth for them
@@ -3669,6 +4042,9 @@
                         });
                     } else {
                         SalePdPlan.render.editButtons();
+                        // The blanket display='' above would show Freeze and Unfreeze at once —
+                        // frozenState() is the single source of truth for which of the pair is live.
+                        SalePdPlan.render.frozenState();
                     }
                     const editButton = document.getElementById('pdpEditCategories');
                     const saveButton = document.getElementById('pdpSaveCategories');
@@ -4291,6 +4667,7 @@
             },
 
             init() {
+                SalePdPlan.state.kpiRows = SalePdPlan.actions.loadKpiRows();
                 document.getElementById('pdpYear').addEventListener('change', () => SalePdPlan.actions.load());
                 document.getElementById('pdpMonth').addEventListener('change', () => SalePdPlan.actions.load());
                 document.getElementById('pdpEditPlan').addEventListener('click', () => SalePdPlan.actions.toggleEditPlan());
@@ -4303,6 +4680,8 @@
                 document.getElementById('pdpSaveReviseBtn').addEventListener('click', () => SalePdPlan.actions.saveEditRevise());
                 document.getElementById('pdpCancelRevise').addEventListener('click', () => SalePdPlan.actions.cancelEditRevise());
                 document.getElementById('pdpSyncActual')?.addEventListener('click', () => SalePdPlan.actions.syncActual());
+                document.getElementById('pdpFreeze')?.addEventListener('click', () => SalePdPlan.actions.setFrozen(true));
+                document.getElementById('pdpUnfreeze')?.addEventListener('click', () => SalePdPlan.actions.setFrozen(false));
                 document.getElementById('pdpSaveCategories')?.addEventListener('click',() => SalePdPlan.actions.saveCategorySettings());
                 document.getElementById('pdpCancelCategories')?.addEventListener('click',() => SalePdPlan.actions.cancelCategoryEditMode());
                 document.getElementById('pdpEditCategories')?.addEventListener('click',() => SalePdPlan.actions.enterCategoryEditMode());
@@ -4315,6 +4694,7 @@
         function pdpToggle(id)      { SalePdPlan.actions.toggle(id); }
         function pdpToggleAll()     { SalePdPlan.actions.toggleAll(); }
         function pdpOpenWeekConfig(){ SalePdPlan.actions.openWeekConfig(); }
+        function pdpKpiColChange(slot, val) { SalePdPlan.actions.onKpiColChange(slot, val); }
 
         document.addEventListener('DOMContentLoaded', () => SalePdPlan.init());
     </script>

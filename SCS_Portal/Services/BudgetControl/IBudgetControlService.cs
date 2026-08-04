@@ -35,6 +35,10 @@ namespace SCS_Portal.Services.BudgetControl
         // ── Sale & PD Plan (budget-vs-actual worksheet) ───────────────────────
         Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId);
 
+        // ── PD Plan Freeze / Unfreeze (closes the period against further Odoo syncs) ──
+        Task<(bool success, string message)> FreezePdPlanAsync(FreezeMonthRequest request, string employeeId);
+        Task<(bool success, string message)> UnfreezePdPlanAsync(FreezeMonthRequest request, string employeeId);
+
         // ── Executive Summary (rollup of PD Plan across current & previous month) ──
         Task<ExecutiveSummaryResponse> GetExecutiveSummaryAsync(ExecutiveSummaryParams p, string employeeId);
 
@@ -61,6 +65,8 @@ namespace SCS_Portal.Services.BudgetControl
         Task<List<MasMapGlDeptDto>> GetGlDeptMappingsAsync();
         Task<List<DeptDto>> GetTigerDepartmentsAsync();
         Task<(bool success, string message)> ToggleAccountCodeActiveAsync(string accountCode, bool isActive, string employeeId);
+        Task<(bool success, string message)> ToggleMappingActiveAsync(int mapGlDeptId, bool isActive, string employeeId);
+        Task<GlMappingUsageResponse> GetGlMappingUsageAsync(GlMappingUsageParams p);
         Task<(bool success, string message)> CreateGlDeptMappingAsync(string accountCode, string deptCmb2Code, bool isActive, string employeeId);
         Task<(bool success, string message)> UpdateGlDeptMappingAsync(int id, string accountCode, string deptCmb2Code, bool isActive, string employeeId);
         Task<(bool success, string message)> DeleteGlDeptMappingAsync(int id, string employeeId);
@@ -133,6 +139,13 @@ namespace SCS_Portal.Services.BudgetControl
     {
         public int MapGlDeptId { get; set; }
         public string AccountCode { get; set; } = string.Empty;
+
+        // English description from Odoo (falls back to AccountCode when Odoo has no match)
+        public string AccountDescription { get; set; } = string.Empty;
+
+        // Thai description from Odoo
+        public string AccountDescriptionTh { get; set; } = string.Empty;
+
         public string? DeptCmb2Code { get; set; }
         public string? DeptName { get; set; }
         public bool IsActive { get; set; }

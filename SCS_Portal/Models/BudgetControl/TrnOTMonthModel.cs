@@ -45,8 +45,13 @@ namespace SCS_Portal.Models.BudgetControl
         [Column(TypeName = "decimal(18,4)")] public decimal? ot_month_actual_freeze_amount { get; set; }
 
         // ── Remark ────────────────────────────────────────────────────────────
-        /// Free-text "Comment Actual" shown on the Monthly Overview tab (HR-editable).
+        /// Free-text "Comment Actual <MON>" shown on the Monthly Overview tab (HR-editable).
         public string? ot_month_remark { get; set; }
+
+        /// Free-text "Comment <MON> vs <PREV> revised" — the second comment column on the
+        /// Monthly Overview tab, explaining this month's plan against the previous month's
+        /// revised one. Same 255-char limit and same "blank never overwrites" import rule.
+        public string? ot_month_remark_compare { get; set; }
 
         // ── Freeze ────────────────────────────────────────────────────────────
         public bool? ot_month_isfrozen { get; set; }

@@ -127,8 +127,10 @@ namespace SCS_Portal.Services.BudgetControl
             foreach (var m in months)
             {
                 var wks = allWeeks.Where(w => w.ot_month_id == m.ot_month_id).ToList();
-                m.ot_month_plan_man     = LastWeekHeadcount(wks, w => w.ot_week_plan_man);
-                m.ot_month_plan_manplan = LastWeekHeadcount(wks, w => w.ot_week_plan_manplan);
+                // Hrs/Baht roll up from the weeks; Man / Man-Plan-OT don't — the workbook keeps
+                // the month's own headcount and the weeks only seed it once (SeedMonthHeadcount).
+                m.ot_month_plan_man     = SeedMonthHeadcount(m.ot_month_plan_man,     wks, w => w.ot_week_plan_man);
+                m.ot_month_plan_manplan = SeedMonthHeadcount(m.ot_month_plan_manplan, wks, w => w.ot_week_plan_manplan);
                 m.ot_month_plan_hours   = wks.Sum(w => w.ot_week_plan_hours   ?? 0);
                 m.ot_month_plan_amount  = wks.Sum(w => w.ot_week_plan_amount  ?? 0);
                 m.modified_by           = modifierName;

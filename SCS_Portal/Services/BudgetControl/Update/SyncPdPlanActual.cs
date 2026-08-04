@@ -37,6 +37,13 @@ namespace SCS_Portal.Services.BudgetControl
         {
             public decimal Balance { get; set; }
             public decimal Quantity { get; set; }
+
+            /// <summary>
+            /// Set only by sources that already know the final figure in the row's own unit
+            /// (OdooMrpRawMaterial, whose metrics span Kgs/Pcs/Baht). When set it wins over the
+            /// Balance/Quantity-by-unit rule the other sources rely on.
+            /// </summary>
+            public decimal? Value { get; set; }
         }
 
         /// <summary>
@@ -76,7 +83,8 @@ namespace SCS_Portal.Services.BudgetControl
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationLayer ||
                              r.actual_source_type == PdPlanActualSourceType.OdooImportChargeFg ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationBeginningBalance ||
-                             r.actual_source_type == PdPlanActualSourceType.OdooStockValuationProductCode) &&
+                             r.actual_source_type == PdPlanActualSourceType.OdooStockValuationProductCode ||
+                             r.actual_source_type == PdPlanActualSourceType.OdooMrpRawMaterial) &&
                             (r.budget_item_unit == "Pcs" || r.budget_item_unit == "Baht" || r.budget_item_unit == "Kgs"))
                 .ToListAsync();
 
@@ -107,7 +115,7 @@ namespace SCS_Portal.Services.BudgetControl
 
             if (targets.Count == 0)
             {
-                response.Message = "No mapped Odoo Pcs/Baht rows were found to sync.";
+                response.Message = "No mapped Odoo Pcs/Baht/Kgs rows were found to sync.";
                 return response;
             }
 
@@ -150,6 +158,12 @@ namespace SCS_Portal.Services.BudgetControl
             var productCodePrefixes = targets
                 .Where(t => string.Equals(t.ActualSourceType,
                     PdPlanActualSourceType.OdooStockValuationProductCode, StringComparison.OrdinalIgnoreCase))
+                .Select(t => t.OdooMappingCode)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var rawMaterialMappings = targets
+                .Where(t => string.Equals(t.ActualSourceType,
+                    PdPlanActualSourceType.OdooMrpRawMaterial, StringComparison.OrdinalIgnoreCase))
                 .Select(t => t.OdooMappingCode)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -217,6 +231,16 @@ namespace SCS_Portal.Services.BudgetControl
                     foreach (var actual in productCodeActuals)
                     {
                         weekActuals[$"OdooStockValuationProductCode:{actual.Key}"] = actual.Value;
+                    }
+                }
+
+                if (rawMaterialMappings.Length > 0)
+                {
+                    var rawActuals = await ReadMrpRawMaterialActualAsync(
+                        odoo, config.StartDate!.Value, config.EndDate!.Value, rawMaterialMappings);
+                    foreach (var actual in rawActuals)
+                    {
+                        weekActuals[$"OdooMrpRawMaterial:{actual.Key}"] = actual.Value;
                     }
                 }
 
@@ -325,17 +349,20 @@ namespace SCS_Portal.Services.BudgetControl
                         continue;
                     }
 
-                    // Baht sign differs by source: Sale Forecast's Balance is an accounting
-                    // credit that needs flipping to read positive; sources in
+                    // group.Value, when set, wins outright — used by sources (OdooMrpRawMaterial)
+                    // that already compute the final figure in the row's own unit themselves.
+                    // Otherwise: Baht sign differs by source — Sale Forecast's Balance is an
+                    // accounting credit that needs flipping to read positive; sources in
                     // PdPlanActualNonNegatedBahtSources are already a positive cost figure and
                     // must not be negated. Every non-Baht unit (Pcs, Kgs, ...) uses Quantity —
                     // checked as "not Baht" rather than an allowlist of exactly "Pcs", so Kgs
                     // (Beginning raw material) is handled the same way without another branch.
                     var isNonNegatedBaht = PdPlanActualNonNegatedBahtSources.Contains(
                         target.ActualSourceType, StringComparer.OrdinalIgnoreCase);
-                    week.budget_week_actual = string.Equals(target.Unit, "Baht", StringComparison.OrdinalIgnoreCase)
-                        ? (isNonNegatedBaht ? group.Balance : -group.Balance)
-                        : group.Quantity;
+                    week.budget_week_actual = group.Value
+                        ?? (string.Equals(target.Unit, "Baht", StringComparison.OrdinalIgnoreCase)
+                            ? (isNonNegatedBaht ? group.Balance : -group.Balance)
+                            : group.Quantity);
                     week.modified_by = modifierName;
                     week.modified_date = now;
                 }
@@ -476,8 +503,7 @@ namespace SCS_Portal.Services.BudgetControl
         // "reference =ilike GR%" and the create_date plain-date range are fixed conventions for
         // this source type (not per-row configurable) — same pattern as Sale Forecast's hardcoded
         // account_id/journal filters. Unlike Sale Forecast's Balance, this value is already a
-        // positive purchase cost and must not be negated (see the isStockValuation branch in the
-        // main sync loop).
+        // positive purchase cost and must not be negated (see PdPlanActualNonNegatedBahtSources).
         private async Task<Dictionary<string, SaleForecastActualGroup>> ReadStockValuationActualAsync(
             Services.Odoo.OdooRpcClient odoo,
             DateTime startDate,
@@ -664,6 +690,140 @@ namespace SCS_Portal.Services.BudgetControl
             }
 
             return actuals;
+        }
+
+        /// <summary>
+        /// FM actuals, keyed off the MO's raw components (product_id ilike "RM-") rather than its
+        /// name/origin. All four metrics come from one search_read per raw-material token because
+        /// material_use_qty and scrap_qty are computed, not stored — read_group refuses them with
+        /// "Cannot convert mrp.production.scrap_qty to SQL because it is not stored".
+        /// </summary>
+        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadMrpRawMaterialActualAsync(
+            Services.Odoo.OdooRpcClient odoo,
+            DateTime startDate,
+            DateTime endDate,
+            IReadOnlyCollection<string> mappingCodes)
+        {
+            var actuals = new Dictionary<string, SaleForecastActualGroup>(
+                StringComparer.OrdinalIgnoreCase);
+
+            // Several rows (PD output / Setup / NG / Baht) normally share one token, so the MOs are
+            // fetched once per distinct token and every metric is derived from that one population.
+            var codesByToken = new Dictionary<string, List<(string Code, string Metric)>>(
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var mappingCode in mappingCodes)
+            {
+                if (!TryParseMrpRawMaterialMappingCode(mappingCode, out var token, out var metric))
+                    continue;
+
+                if (!codesByToken.TryGetValue(token, out var list))
+                {
+                    list = new List<(string, string)>();
+                    codesByToken[token] = list;
+                }
+                list.Add((mappingCode, metric));
+            }
+
+            foreach (var (token, codes) in codesByToken)
+            {
+                var result = await odoo.SearchReadAsync(
+                    "mrp.production",
+                    new object?[]
+                    {
+                        new object[] { "state", "=", "done" },
+                        new object[] { "date_finished", ">=", ToOdooProductionStart(startDate) },
+                        new object[] { "date_finished", "<=", ToOdooProductionEnd(endDate) },
+                        new object[] { "move_raw_ids.product_id", "ilike", token }
+                    },
+                    new[]
+                    {
+                        "material_use_qty", "scrap_qty", "setup_qty", "ng_qty", "qty_produced",
+                        "material_value", "material_setup_scrap_value"
+                    });
+
+                decimal materialUseQty = 0, scrapQty = 0, setupQty = 0, ngQty = 0, qtyProduced = 0;
+                decimal materialValue = 0, scrapValue = 0;
+                if (result.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var record in result.EnumerateArray())
+                    {
+                        materialUseQty += ReadDecimal(record, "material_use_qty");
+                        scrapQty += ReadDecimal(record, "scrap_qty");
+                        setupQty += ReadDecimal(record, "setup_qty");
+                        ngQty += ReadDecimal(record, "ng_qty");
+                        qtyProduced += ReadDecimal(record, "qty_produced");
+                        materialValue += ReadDecimal(record, "material_value");
+                        scrapValue += ReadDecimal(record, "material_setup_scrap_value");
+                    }
+                }
+
+                foreach (var (code, metric) in codes)
+                {
+                    // Odoo holds these weights in grams; the PD Plan rows are Kgs.
+                    var value = metric switch
+                    {
+                        RawMaterialMetric.PdOutputKg => (materialUseQty + scrapQty) / 1000m,
+                        RawMaterialMetric.SetupKg => setupQty / 1000m,
+                        RawMaterialMetric.NgQty => ngQty,
+                        RawMaterialMetric.TotalUsedPcs => qtyProduced,
+                        RawMaterialMetric.ValueBaht => materialValue + scrapValue,
+                        _ => 0m
+                    };
+
+                    actuals[code] = new SaleForecastActualGroup { Value = value };
+                }
+            }
+
+            return actuals;
+        }
+
+        private static class RawMaterialMetric
+        {
+            public const string PdOutputKg = "_PD_OUT_KG";
+            public const string SetupKg = "_SETUP_KG";
+            public const string NgQty = "_NG_QTY";
+
+            /// <summary>
+            /// "Total used (Good+Setup)" in Pcs — plain qty_produced, NG not added. Verified
+            /// against the June workbook ('Support 2026-06 Budget.xlsx', sheet "PD  Plan"):
+            /// week 2 (8-14 Jun) qty_produced is 16,278,768, matching cell BN29 exactly, and the
+            /// four week cells sum to 60,507,823 = qty_produced over the whole month.
+            /// </summary>
+            public const string TotalUsedPcs = "_TOTAL_USED_PCS";
+            public const string ValueBaht = "_VALUE_BAHT";
+        }
+
+        /// <summary>
+        /// Splits "&lt;token&gt;&lt;metric&gt;" (e.g. "RM-_PD_OUT_KG") into the raw-material product
+        /// prefix and the metric suffix. Keeping the token in the mapping code means a second
+        /// product family (EN, …) is a data row, not a code change.
+        /// </summary>
+        private static bool TryParseMrpRawMaterialMappingCode(
+            string mappingCode,
+            out string token,
+            out string metric)
+        {
+            var normalized = mappingCode.Trim().ToUpperInvariant();
+            var metrics = new[]
+            {
+                RawMaterialMetric.PdOutputKg, RawMaterialMetric.SetupKg,
+                RawMaterialMetric.ValueBaht, RawMaterialMetric.TotalUsedPcs,
+                RawMaterialMetric.NgQty
+            };
+
+            foreach (var candidate in metrics)
+            {
+                if (!normalized.EndsWith(candidate, StringComparison.Ordinal))
+                    continue;
+
+                token = normalized[..^candidate.Length];
+                metric = candidate;
+                return !string.IsNullOrWhiteSpace(token);
+            }
+
+            token = string.Empty;
+            metric = string.Empty;
+            return false;
         }
 
         private static bool TryParseMrpMappingCode(

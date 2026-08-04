@@ -593,11 +593,6 @@
 
 <div class="d-flex justify-content-between align-items-start mb-3">
     <div>
-        <div class="exp-page-breadcrumb">
-            <span>Budget Control</span>
-            <span class="bc-sep">›</span>
-            <span class="bc-active">Expenses</span>
-        </div>
         <h4 class="mb-0 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
             <i class="bi bi-folder2-open me-2" style="color:#2563eb; font-size:1.2rem;"></i>Expenses
         </h4>
@@ -1408,10 +1403,14 @@
                         const previewRowCount = res.result?.previewRowCount ?? res.result?.PreviewRowCount ?? 0;
                         const mappedRowCount = res.result?.mappedRowCount ?? res.result?.MappedRowCount ?? 0;
 
+                        // Both dead ends used to only rewrite the header line, which is easy to miss
+                        // right after a confirm dialog — the sync reads as done while no amount moved.
                         if (previewRowCount === 0) {
                             document.getElementById('hdrSync').textContent = 'No Odoo actual record found for this period';
+                            Swal.fire({ icon: 'warning', title: 'Nothing to sync', text: 'No Odoo actual record found for this period.' });
                         } else if (mappedRowCount === 0) {
                             document.getElementById('hdrSync').textContent = 'Odoo returned rows, but no mapping matched';
+                            Swal.fire({ icon: 'warning', title: 'Nothing mapped', text: 'Odoo returned rows, but no GL mapping matched — check GL Management.' });
                         } else {
                             document.getElementById('hdrSync').textContent =
                                 `Actuals synced from Odoo · ${new Date().toLocaleString('en-GB', {

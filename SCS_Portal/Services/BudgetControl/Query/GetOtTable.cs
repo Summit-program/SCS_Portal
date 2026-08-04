@@ -161,6 +161,7 @@ namespace SCS_Portal.Services.BudgetControl
                     DeltaAmtPct   = prevAmount > 0 ? Math.Round(deltaAmt / prevAmount * 100, 0)  : 0,
 
                     Remark        = m.ot_month_remark,
+                    RemarkCompare = m.ot_month_remark_compare,
                     WeekRemark    = weekRemark,
 
                     IsFrozen      = m.ot_month_isfrozen == true,
