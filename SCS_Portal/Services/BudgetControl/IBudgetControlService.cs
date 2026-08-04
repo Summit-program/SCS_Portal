@@ -35,6 +35,10 @@ namespace SCS_Portal.Services.BudgetControl
         // ── Sale & PD Plan (budget-vs-actual worksheet) ───────────────────────
         Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId);
 
+        // ── PD Plan Freeze / Unfreeze (closes the period against further Odoo syncs) ──
+        Task<(bool success, string message)> FreezePdPlanAsync(FreezeMonthRequest request, string employeeId);
+        Task<(bool success, string message)> UnfreezePdPlanAsync(FreezeMonthRequest request, string employeeId);
+
         // ── Executive Summary (rollup of PD Plan across current & previous month) ──
         Task<ExecutiveSummaryResponse> GetExecutiveSummaryAsync(ExecutiveSummaryParams p, string employeeId);
 

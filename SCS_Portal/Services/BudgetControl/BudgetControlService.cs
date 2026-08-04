@@ -78,6 +78,14 @@ namespace SCS_Portal.Services.BudgetControl
         {
             public const string OdooInvoiceLineNamePrefix = "OdooInvoiceLineNamePrefix";
             public const string OdooMrpProduction = "OdooMrpProduction";
+
+            /// <summary>
+            /// FM production, identified by the MO's raw components rather than its name/origin:
+            /// domain ("move_raw_ids.product_id", "ilike", &lt;token&gt;). Kept separate from
+            /// OdooMrpProduction because the domain differs and the NG reason_id filter does not
+            /// apply here — the business counts every NG piece on an RM- run.
+            /// </summary>
+            public const string OdooMrpRawMaterial = "OdooMrpRawMaterial";
             public const string ExpenseGlGroup = "ExpenseGlGroup";
             public const string ExpenseGlAccountCode = "ExpenseGlAccountCode";
         }
@@ -86,6 +94,7 @@ namespace SCS_Portal.Services.BudgetControl
         {
             PdPlanActualSourceType.OdooInvoiceLineNamePrefix,
             PdPlanActualSourceType.OdooMrpProduction,
+            PdPlanActualSourceType.OdooMrpRawMaterial,
             PdPlanActualSourceType.ExpenseGlGroup,
             PdPlanActualSourceType.ExpenseGlAccountCode
         };

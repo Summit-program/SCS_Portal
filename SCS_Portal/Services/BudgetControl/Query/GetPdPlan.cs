@@ -86,6 +86,11 @@ namespace SCS_Portal.Services.BudgetControl
         /// live Odoo/Expense Summary data this load — a mapping typo or an Odoo-side rename, not a
         /// genuine zero. Shown to Accounting so a bad mapping is caught instead of silently zeroed.
         public List<string> UnresolvedMappingWarnings { get; set; } = new();
+
+        /// True once the period has been closed through Freeze. Drives the header badge and
+        /// hides Sync/edit triggers — the server-side guards in SyncPdPlanActualAsync and
+        /// SavePdPlanAsync are what actually enforce it.
+        public bool IsFrozen { get; set; }
     }
 
     public partial class BudgetControlService
@@ -179,6 +184,7 @@ namespace SCS_Portal.Services.BudgetControl
                 WeekConfigs = weekConfigs,
                 Sections = BuildSectionsFromDb(dbCategories, dbItems, rowConfigsByItemId, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments),
                 UnresolvedMappingWarnings = glGroupWarnings.Concat(accountCodeWarnings).Concat(duplicateAccountCodeWarnings).ToList(),
+                IsFrozen = await IsBudgetMonthFrozenAsync(year, month),
             };
 
             var otActual = await GetOtActualForPdPlanAsync(year, month);

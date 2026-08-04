@@ -812,6 +812,9 @@
                 <span class="dot"></span>
                 <span id="pdpSyncText">Actuals synced from Odoo</span>
             </div>
+            <span class="badge bg-secondary ms-2" id="pdpFrozenBadge" style="display:none">
+                <i class="bi bi-lock-fill me-1"></i>Frozen
+            </span>
         </div>
     </div>
 
@@ -833,6 +836,16 @@
 
                 <button type="button" class="btn-set-weeks" id="pdpSyncActual">
                     <i class="bi bi-cloud-arrow-down me-1"></i>Sync Odoo Actual
+                </button>
+
+                <!-- Closing the period is the only thing that stops a later Odoo sync from
+                     moving already-reported figures (an MO cancelled after the close). -->
+                <button type="button" class="btn-set-weeks" id="pdpFreeze">
+                    <i class="bi bi-lock me-1"></i>Freeze
+                </button>
+
+                <button type="button" class="btn-set-weeks" id="pdpUnfreeze" style="display:none">
+                    <i class="bi bi-unlock me-1"></i>Unfreeze
                 </button>
 
                 <button type="button" class="btn-set-weeks" id="pdpEditCategories">
@@ -902,9 +915,10 @@
         const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
         // Mirrors BudgetControlService.BudgetItemUnitOptions — the server re-validates regardless.
         const PDP_UNIT_OPTIONS = ['Pcs','Baht','Kgs','Cost/Kgs','Cost/Pcs','Price/Pcs','%NG','% NG Rework','% NG per FM','% Cost per unit/Price (FM)','% Cost per unit/Price (TD)','% Pur TD/Sale TD','% Per cost mat /Selling price','% Ending Inv/Sale Plan(Qty)','% Per sale (Price/Unit)','% Stock Materials per sale'];
-        // The two child-table-backed mapping types (see UpdateBudgetItemRowMapping.cs).
-        // OdooInvoiceLineNamePrefix/OdooMrpProduction aren't offered here — they were never
-        // migrated off odoo_mapping_code and still require raw SQL to change.
+        // Only the two GL mapping types are editable from this screen (see
+        // UpdateBudgetItemRowMapping.cs). The Odoo types — OdooInvoiceLineNamePrefix,
+        // OdooMrpProduction, OdooMrpRawMaterial — are seeded by SQL: their codes encode a
+        // query shape, not a business value, so they aren't safe to hand-edit here.
         const PDP_MAPPING_TYPE_OPTIONS = [
             { value: 'ExpenseGlGroup', label: 'GL Group' },
             { value: 'ExpenseGlAccountCode', label: 'Account Code' }
@@ -2916,11 +2930,26 @@
 
                 // Edit Plan / Edit Revise / Edit Actual triggers are mutually exclusive — entering
                 // one hides the others and shows only that mode's Save/Cancel pair.
+                // Header lock badge + the Freeze/Unfreeze pair. A frozen period is closed:
+                // the server rejects Sync and Save regardless, this just stops the user
+                // getting that far.
+                frozenState() {
+                    const frozen = SalePdPlan.state.data?.isFrozen === true;
+                    const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
+                    set('pdpFrozenBadge', frozen);
+                    set('pdpFreeze',      IS_ACCOUNTING && !frozen);
+                    set('pdpUnfreeze',    IS_ACCOUNTING && frozen);
+                    const sync = document.getElementById('pdpSyncActual');
+                    if (sync) sync.disabled = frozen;
+                },
+
                 editButtons() {
                     const s = SalePdPlan.state;
                     // "vs Last Month" is a read-only comparison report — nothing on it is
                     // editable, so the Edit Plan/Revise/Actual triggers hide entirely on that tab.
-                    const showTriggers = !s.isEditPlan && !s.isEditRevise && !s.isEditActual && s.tab !== 'cmp';
+                    // A frozen period hides them for the same reason: the save would be rejected.
+                    const showTriggers = !s.isEditPlan && !s.isEditRevise && !s.isEditActual
+                        && s.tab !== 'cmp' && s.data?.isFrozen !== true;
                     const canEditAnySection = (s.data?.sections || []).some(sec => sec.canEdit !== false);
                     const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
                     // "Before Revised" only renders on Month Total, so its Edit Plan trigger is
@@ -3017,6 +3046,7 @@
                         document.getElementById('pdpSyncText').textContent = data.actualsSyncedAt
                             ? `Actuals synced from Odoo · ${data.actualsSyncedAt}`
                             : 'Actuals not synced from Odoo yet';
+                        SalePdPlan.render.frozenState();
                         SalePdPlan.render.tabs();
                         SalePdPlan.render.kpis();
                         SalePdPlan.render.mappingWarnings();
@@ -3719,6 +3749,53 @@
                     }
                 },
 
+                // Freeze and Unfreeze differ only in endpoint and wording, so they share one
+                // implementation rather than two near-identical copies.
+                async setFrozen(freeze) {
+                    if (!IS_ACCOUNTING) return;
+
+                    const confirm = await Swal.fire({
+                        icon: 'warning',
+                        title: freeze ? 'Freeze this month?' : 'Unfreeze this month?',
+                        text: freeze
+                            ? 'Actual figures are snapshotted and the period is closed — Sync Odoo Actual and all edits are blocked until it is unfrozen.'
+                            : 'The period reopens. The next Odoo sync will overwrite the Actual figures with current Odoo data.',
+                        showCancelButton: true,
+                        confirmButtonText: freeze ? 'Freeze' : 'Unfreeze',
+                        confirmButtonColor: '#1A3FA0'
+                    });
+                    if (!confirm.isConfirmed) return;
+
+                    const button = document.getElementById(freeze ? 'pdpFreeze' : 'pdpUnfreeze');
+                    if (button) button.disabled = true;
+                    try {
+                        const resp = await fetch(freeze ? '/BudgetControl/FreezePdPlan' : '/BudgetControl/UnfreezePdPlan', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': SalePdPlan.state.token
+                            },
+                            body: JSON.stringify({
+                                Year: SalePdPlan.util.year(),
+                                Month: SalePdPlan.util.month()
+                            })
+                        });
+                        const result = await resp.json();
+                        if (!resp.ok || !result.success) {
+                            Swal.fire({ icon: 'error', title: freeze ? 'Freeze failed' : 'Unfreeze failed', text: result.message || 'Unable to change the freeze state.' });
+                            return;
+                        }
+
+                        Swal.fire({ icon: 'success', title: freeze ? 'Month frozen' : 'Month unfrozen', text: result.message, timer: 1800, showConfirmButton: false });
+                        await SalePdPlan.actions.load();
+                    } catch (error) {
+                        console.error(error);
+                        Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to change the freeze state.' });
+                    } finally {
+                        if (button) button.disabled = false;
+                    }
+                },
+
                 async saveWeekConfig(rows) {
                     try {
                         const resp = await fetch('/BudgetControl/SaveBudgetWeekConfig', {
@@ -3946,7 +4023,7 @@
                 },
 
                 setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpSetWeeks','pdpSyncActual','pdpToggleAll','pdpKpis',
-                        'pdpEditPlan','pdpEditRevise','pdpEditActual'];
+                        'pdpEditPlan','pdpEditRevise','pdpEditActual','pdpFreeze','pdpUnfreeze'];
                     hideWhileEditing.forEach(id => {const element = document.getElementById(id); if (element) {element.style.display = editing ? 'none' : '';}});
                     // Save/Cancel pairs must stay driven by isEditPlan/isEditRevise/isEditActual,
                     // not force-shown here — editButtons() is the single source of truth for them
@@ -3958,6 +4035,9 @@
                         });
                     } else {
                         SalePdPlan.render.editButtons();
+                        // The blanket display='' above would show Freeze and Unfreeze at once —
+                        // frozenState() is the single source of truth for which of the pair is live.
+                        SalePdPlan.render.frozenState();
                     }
                     const editButton = document.getElementById('pdpEditCategories');
                     const saveButton = document.getElementById('pdpSaveCategories');
@@ -4564,6 +4644,8 @@
                 document.getElementById('pdpSaveReviseBtn').addEventListener('click', () => SalePdPlan.actions.saveEditRevise());
                 document.getElementById('pdpCancelRevise').addEventListener('click', () => SalePdPlan.actions.cancelEditRevise());
                 document.getElementById('pdpSyncActual')?.addEventListener('click', () => SalePdPlan.actions.syncActual());
+                document.getElementById('pdpFreeze')?.addEventListener('click', () => SalePdPlan.actions.setFrozen(true));
+                document.getElementById('pdpUnfreeze')?.addEventListener('click', () => SalePdPlan.actions.setFrozen(false));
                 document.getElementById('pdpSaveCategories')?.addEventListener('click',() => SalePdPlan.actions.saveCategorySettings());
                 document.getElementById('pdpCancelCategories')?.addEventListener('click',() => SalePdPlan.actions.cancelCategoryEditMode());
                 document.getElementById('pdpEditCategories')?.addEventListener('click',() => SalePdPlan.actions.enterCategoryEditMode());

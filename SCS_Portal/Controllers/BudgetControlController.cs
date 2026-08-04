@@ -343,6 +343,42 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
+        // ── PD Plan Freeze / Unfreeze ─────────────────────────────────────────
+        // Closing the month is what stops a later Odoo sync from moving figures that have
+        // already been reported — an MO cancelled after the close would otherwise change them.
+
+        // POST /BudgetControl/FreezePdPlan
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> FreezePdPlan([FromBody] FreezeMonthRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            var (success, message) = await _budgetControlService.FreezePdPlanAsync(req, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/UnfreezePdPlan
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UnfreezePdPlan([FromBody] FreezeMonthRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            var (success, message) = await _budgetControlService.UnfreezePdPlanAsync(req, employeeId);
+            return Json(new { success, message });
+        }
+
         // ── OT Plan / Revise (inline weekly-tab editing) ──────────────────────
 
         // POST /BudgetControl/SaveOtWeekPlan

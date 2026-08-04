@@ -37,6 +37,23 @@
         font-size: 13px;
         color: #8592a6;
     }
+    /* The period the figures on screen actually belong to. It reads off the same state the
+       fetch uses, so it is the one place a period mismatch would show itself — the KPI strip
+       no longer carries the period in any card's second line. */
+    .ot-period-stamp {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 6px;
+        padding: 3px 9px;
+        border: 1px solid #dbe3ef;
+        border-radius: 999px;
+        background: #f6f8fc;
+        font-size: 12px;
+        font-weight: 600;
+        color: #4a5a72;
+        font-variant-numeric: tabular-nums;
+    }
 
     /* ── Breadcrumb ──────────────────────────────────────────── */
     .ot-breadcrumb {
@@ -105,7 +122,15 @@
         font-size: 28px; font-weight: 700; color: #161d2b; margin-top: 5px;
         font-variant-numeric: tabular-nums;
     }
-    .ot-k-sub { font-size: 14px; color: #98a4b6; margin-top: 2px; }
+    /* #98a4b6 at 14px came out around 2.8:1 against the pale k1 card — under the 4.5:1
+       floor, and it is the line carrying the comparison the number alone doesn't give. */
+    .ot-k-sub {
+        font-size: 15px;
+        color: #6b7a90;
+        font-weight: 500;
+        margin-top: 3px;
+        line-height: 1.35;
+    }
 
     .ot-kpi-card.is-dark .ot-k-label,
     .ot-kpi-card.is-dark .ot-k-sub        { color: #c3d1f2; }
@@ -311,7 +336,14 @@
         text-align: left;
         min-width: 230px;
         padding: 5px 10px;
+        /* td-cell sets nowrap for the figure columns. A comment has to wrap instead, or a
+           read-only viewer (no input box, plain text) stretches the column to the full
+           length of the sentence and pushes the rest of the table off screen. */
+        white-space: normal;
     }
+    /* Monthly Overview only — its two comment columns hold whole sentences, so they get
+       the wider box. The Weekly tab keeps the narrow .td-comment above. */
+    .ot-table td.td-comment-lg { min-width: 340px; }
     .cmt-in {
         width: 100%;
         font-size: 12.5px;
@@ -323,6 +355,14 @@
         outline: none;
         box-sizing: border-box;
         transition: border-color .15s, background .15s;
+        /* A <textarea> inherits neither of these, and the Monthly Overview boxes are
+           textareas so a long comment is readable without scrolling. Their height is
+           driven by their content (autoSizeComment) — hence no scrollbar and no drag
+           handle, which the next keystroke would overwrite anyway. */
+        font-family: inherit;
+        line-height: 1.4;
+        resize: none;
+        overflow-y: hidden;
     }
     .cmt-in:hover:not(:disabled) {
         border-color: #dbe3ef;
@@ -372,6 +412,15 @@
     }
     .ot-table tr:hover td { background: #f8faff; }
     .ot-table tr:hover td.td-name { background: #f8faff; }
+    /* A department that carries either Monthly Overview comment — the row is tinted so the
+       explained months stand out while scanning. Declared after the :hover rules on purpose:
+       same specificity, so this wins on a row that has a comment, and the :hover pair below
+       keeps hover feedback alive on those rows instead of losing it. td-name is a sticky
+       column and needs its own opaque background or the cells scroll through underneath. */
+    .ot-table tr.has-cmt td,
+    .ot-table tr.has-cmt td.td-name { background: #fff8ec; }
+    .ot-table tr.has-cmt:hover td,
+    .ot-table tr.has-cmt:hover td.td-name { background: #fff1da; }
     /* Group header row (collapsible) — matches OTPlan otp-tr-group */
     .ot-table tr.tr-group td {
         background: #f4f7fb !important;
@@ -778,7 +827,10 @@
     <div class="ot-card">
         <!-- Card Header -->
         <div class="ot-card-header">
-            <div class="ot-card-sub">Plan · Actual · Changes — Monthly/weekly manpower & OT-hour budget</div>
+            <div>
+                <div class="ot-card-sub">Plan · Actual · Changes — Monthly/weekly manpower & OT-hour budget</div>
+                <div class="ot-period-stamp" id="periodStamp">—</div>
+            </div>
 
             <!-- Period + Freeze controls -->
             <div style="display:flex;align-items:center;gap:10px">
@@ -1016,7 +1068,7 @@
             year         : @currentYear,
             month        : @currentMonth,
             tab          : 'overview', // 'overview' | 'weekly'
-            week         : 1,          // 1, 2, 3, 4 (0 = monthly)
+            week         : 0,          // 1, 2, 3, 4 (0 = monthly) — must match the 'overview' tab's monthly scope on first load
             data         : null,
             isEditActual : false,
             isEditPlan   : false,
@@ -1029,54 +1081,83 @@
 
         // `sub` returns a class, not a hex — see OTDash.pctClass. `mainColored` tints the big
         // number by the same bands.
+        // Every card's second line is built by kpiSubLine, so the strip reads the same way
+        // left to right. The cards used to phrase it four different ways — "Actual
+        // attendance 52", "Plan 52", "/ plan 1,240 · 87%", "Actual 1,080 / Plan 1,240" —
+        // and comparing two of them meant re-parsing each one first.
+        //
+        // Each card prints only the side its big number is NOT already showing: an Actual
+        // card gives the plan it is measured against, a Plan card gives the actual run up
+        // against it, and the two percentage cards give both because the number above them
+        // is neither. Same reason the % itself is dropped from those two.
         kpiDefs: {
             planMan: {
                 label: 'Planned Headcount (Man)',
                 value: c => c.planMan,
-                sub: c => ({ text: `Actual attendance ${OTDash.n(c.actMan)}`, cls: '' })
+                sub: c => {
+                    const p = OTDash.pct(c.actMan, c.planMan);
+                    return { text: OTDash.kpiSubLine(c.actMan, c.planMan, p, 'actual'), cls: OTDash.pctClass(p) };
+                }
             },
             actMan: {
                 label: 'Actual Headcount (Man)',
                 value: c => c.actMan,
-                sub: c => ({ text: `Plan ${OTDash.n(c.planMan)}`, cls: '' })
+                sub: c => {
+                    const p = OTDash.pct(c.actMan, c.planMan);
+                    return { text: OTDash.kpiSubLine(c.actMan, c.planMan, p, 'plan'), cls: OTDash.pctClass(p) };
+                }
             },
             planHrs: {
                 label: 'Planned Hours (Hrs)',
                 value: c => c.planHrs,
-                sub: c => ({ text: `Actual ${OTDash.n(c.actHrs)} · ${OTDash.pctText(c.hp)}`, cls: OTDash.pctClass(c.hp) })
+                sub: c => ({ text: OTDash.kpiSubLine(c.actHrs, c.planHrs, c.hp, 'actual'), cls: OTDash.pctClass(c.hp) })
             },
             actHrs: {
                 label: 'Working Hours (Hrs)',
                 value: c => c.actHrs,
-                sub: c => ({ text: `/ plan ${OTDash.n(c.planHrs)} · ${OTDash.pctText(c.hp)}`, cls: OTDash.pctClass(c.hp) })
+                sub: c => ({ text: OTDash.kpiSubLine(c.actHrs, c.planHrs, c.hp, 'plan'), cls: OTDash.pctClass(c.hp) })
             },
             planBaht: {
                 label: 'Planned Budget (Baht)',
                 value: c => c.planAmt,
-                sub: c => ({ text: `Actual ${OTDash.n(c.actAmt)} · ${OTDash.pctText(c.bp)}`, cls: OTDash.pctClass(c.bp) })
+                sub: c => ({ text: OTDash.kpiSubLine(c.actAmt, c.planAmt, c.bp, 'actual'), cls: OTDash.pctClass(c.bp) })
             },
             actBaht: {
                 label: 'Hour Budget (Baht)',
                 value: c => c.actAmt,
-                sub: c => ({ text: `/ plan ${OTDash.n(c.planAmt)} · ${OTDash.pctText(c.bp)}`, cls: OTDash.pctClass(c.bp) })
+                sub: c => ({ text: OTDash.kpiSubLine(c.actAmt, c.planAmt, c.bp, 'plan'), cls: OTDash.pctClass(c.bp) })
             },
             pctHrs: {
                 label: '% Hrs of Plan',
                 value: c => c.hp, isPct: true, mainColored: true,
-                sub: c => ({ text: `Actual ${OTDash.n(c.actHrs)} / Plan ${OTDash.n(c.planHrs)}`, cls: '' })
+                sub: c => ({ text: OTDash.kpiSubLine(c.actHrs, c.planHrs, null, 'both'), cls: '' })
             },
             pctBaht: {
                 label: 'Total % per Plan (Baht)',
                 value: c => c.bp, isPct: true, mainColored: true,
-                // Going over plan used to repaint the whole card magenta. It now says so in
-                // words instead, so the strip keeps one colour family end to end.
+                // Going over plan used to repaint the whole card magenta. It says so in words
+                // instead, so the strip keeps one colour family end to end.
                 sub: c => {
-                    const period = `${MONTH_NAMES[OTDash.state.month - 1]} ${OTDash.state.year} · ${OTDash.state.data?.isFrozen ? 'Period closed' : 'Entering Actual'}`;
+                    const line = OTDash.kpiSubLine(c.actAmt, c.planAmt, null, 'both');
                     return (c.bp !== null && c.bp !== undefined && c.bp > 100)
-                        ? { text: `⚠ Over plan · ${period}`, cls: 'is-bad' }
-                        : { text: period, cls: '' };
+                        ? { text: `${line} · ⚠ Over plan`, cls: 'is-bad' }
+                        : { text: line, cls: '' };
                 }
             }
+        },
+
+        /// The second line of a KPI card: the comparison its big number can't give on its
+        /// own. `side` names the figure to print — 'plan' and 'actual' leave out the one the
+        /// number above already shows, 'both' is for the percentage cards, where neither is
+        /// a repeat. The % drops itself when there is no plan to divide by, since "· – of
+        /// plan" reads as a figure rather than as its absence.
+        kpiSubLine(actual, plan, p, side) {
+            const pctPart = (p === null || p === undefined || isNaN(p)) ? '' : ` · ${p}% of plan`;
+
+            if (side === 'plan')   return `/ Plan ${OTDash.n(plan)}${pctPart}`;
+            if (side === 'actual') return `Actual ${OTDash.n(actual)}${pctPart}`;
+
+            return `Actual ${OTDash.n(actual)} / Plan ${OTDash.n(plan)}${pctPart}`;
         },
 
         async init() {
@@ -1141,11 +1222,26 @@
             tbody.addEventListener('focusout', e => {
                 if (e.target.matches('.cmt-in')) OTDash.saveComment(e.target);
             });
+            // The Monthly Overview boxes follow their own text as it is typed. "input" also
+            // covers paste and undo, which "keydown" would miss.
+            tbody.addEventListener('input', e => {
+                if (e.target.matches('textarea.cmt-in')) OTDash.autoSizeComment(e.target);
+            });
+            // Enter saves the Weekly tab's single-line comment box. The Monthly Overview
+            // boxes are textareas, where Enter belongs to the text — Ctrl/Cmd+Enter saves
+            // those instead, for anyone who reaches for Enter out of habit.
             tbody.addEventListener('keydown', e => {
-                if (e.key === 'Enter' && e.target.matches('.cmt-in')) e.target.blur();
+                if (e.key !== 'Enter' || !e.target.matches('.cmt-in')) return;
+
+                if (e.target.tagName === 'TEXTAREA') {
+                    if (e.ctrlKey || e.metaKey) e.target.blur();
+                    return;
+                }
+                e.target.blur();
             });
 
             OTDash.state.kpiCols = OTDash.loadKpiCols();
+            OTDash.syncPeriodFromSelects();
             await OTDash.load();
         },
 
@@ -1160,9 +1256,22 @@
         },
 
         // ── Period Selectors ──────────────────────────────────────────────────
+        /// The two <select>s are the single source of truth for the period, not the
+        /// Razor-stamped state defaults. Both agree on the first load, but a browser that
+        /// restores form state — Back out of this page and in again, or a plain reload —
+        /// puts the month the user last picked back into the <select> while state is rebuilt
+        /// at today's month. Reading them here keeps the header and the figures on the same
+        /// period; without it the strip and the table quietly showed a different month than
+        /// the one on screen.
+        syncPeriodFromSelects() {
+            const month = +document.getElementById('fMonth').value;
+            const year  = +document.getElementById('fYear').value;
+            if (Number.isFinite(month) && month >= 1 && month <= 12) OTDash.state.month = month;
+            if (Number.isFinite(year)  && year  > 0)                 OTDash.state.year  = year;
+        },
+
         onPeriodChange() {
-            OTDash.state.month = +document.getElementById('fMonth').value;
-            OTDash.state.year  = +document.getElementById('fYear').value;
+            OTDash.syncPeriodFromSelects();
             OTDash.cancelAllEdits();
             OTDash.load();
         },
@@ -1246,6 +1355,14 @@
             tbody.querySelectorAll(`tr[data-group="${key}"]:not(.tr-group)`).forEach(tr => {
                 tr.style.display = collapsed ? 'none' : '';
             });
+
+            // A hidden box measures as zero height, so any comment box in a group that was
+            // collapsed when the table rendered was sized to nothing. Size them now that the
+            // group is on screen — this is the first moment the measurement is meaningful.
+            if (!collapsed) {
+                tbody.querySelectorAll(`tr[data-group="${key}"] textarea.cmt-in`)
+                     .forEach(OTDash.autoSizeComment);
+            }
         },
 
         toggleGroup(key) {
@@ -1305,6 +1422,11 @@
             document.getElementById('loadingState').style.display = (mode === 'loading') ? 'block' : 'none';
             document.getElementById('emptyState').style.display = (mode === 'empty') ? 'block' : 'none';
             document.getElementById('tableWrap').style.display = (mode === 'table') ? 'block' : 'none';
+
+            // load() renders the table while tableWrap is still display:none, so the comment
+            // boxes could not be measured then (a hidden element has no height). This is the
+            // first moment they are on screen — size them here.
+            if (mode === 'table') OTDash.autoSizeAllComments();
         },
 
         // ── Week Date Config (Accounting-owned, month-level) ──────────────────
@@ -1522,6 +1644,15 @@
         renderHeaderControls(data) {
             // Status Freeze toggle
             const frozen = data.isFrozen;
+
+            // Built from state, not from the <select>s — state is what the fetch was keyed
+            // on, so a stamp that disagrees with the Period control is the mismatch showing
+            // rather than hiding.
+            const stamp = document.getElementById('periodStamp');
+            if (stamp) {
+                const scope = OTDash.state.tab === 'weekly' ? `Wk${OTDash.state.week}` : 'Monthly';
+                stamp.textContent = `${MONTH_NAMES[OTDash.state.month - 1]} ${OTDash.state.year} · ${scope} · ${frozen ? 'Period closed' : 'Entering Actual'}`;
+            }
             const statusColor = frozen ? '#8a6d15' : '#1B7F4B';
             const statusBg = frozen ? '#fbf3dc' : '#e7f6ec';
             const statusBorder = frozen ? '#cdb36b' : '#bcdcc7';
@@ -1590,7 +1721,10 @@
             const tab = OTDash.state.tab;
             const frozen = data.isFrozen;
 
-            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '1220px' : '1870px';
+            // Overview: 1730 = 2090 less the four "Changes from <prev month>" columns at the
+            // 90px minimum each. The comment columns are the wide ones (340 apiece) and the
+            // table has to be told, or they just squeeze the figure columns instead.
+            document.getElementById('otTable').style.minWidth = (tab === 'weekly') ? '1220px' : '1730px';
 
             // 1. Group rows by Department Section (fixed dept list, same as OTPlan)
             const groups = {};
@@ -1611,28 +1745,23 @@
                     <tr>
                         <th class="th-base" rowspan="2">Department</th>
                         <th class="th-group" colspan="4" style="background:#1A3FA0;">PLAN</th>
-                        <th class="th-group" colspan="4" style="background:#3d4a5e;">${OTDash.esc(OTDash.changesLabel())}</th>
                         <th class="th-group" colspan="6" style="background:#2563C8;">${OTDash.esc(OTDash.actualLabel())}</th>
-                        <th class="th-group" style="background:#3d4a5e; min-width:230px;">${OTDash.esc(OTDash.commentActualLabel())}</th>
-                        <th class="th-group" style="background:#3d4a5e; min-width:230px;">${OTDash.esc(OTDash.commentCompareLabel())}</th>
+                        <th class="th-group" style="background:#3d4a5e; min-width:340px;">${OTDash.esc(OTDash.commentActualLabel())}</th>
+                        <th class="th-group" style="background:#3d4a5e; min-width:340px;">${OTDash.esc(OTDash.commentCompareLabel())}</th>
                     </tr>
                     <tr>
                         <th class="th-sub">Man</th>
                         <th class="th-sub">Man Plan OT</th>
                         <th class="th-sub">Hrs</th>
                         <th class="th-sub">Baht</th>
-                        <th class="th-sub">Hrs</th>
-                        <th class="th-sub">%</th>
-                        <th class="th-sub">Baht</th>
-                        <th class="th-sub">%</th>
                         <th class="th-sub">Avg Man</th>
                         <th class="th-sub">Man</th>
                         <th class="th-sub">Hrs</th>
                         <th class="th-sub">% per plan</th>
                         <th class="th-sub">Baht</th>
                         <th class="th-sub">% per plan</th>
-                        <th class="th-sub" style="min-width:230px;">&nbsp;</th>
-                        <th class="th-sub" style="min-width:230px;">&nbsp;</th>
+                        <th class="th-sub" style="min-width:340px;">&nbsp;</th>
+                        <th class="th-sub" style="min-width:340px;">&nbsp;</th>
                     </tr>
                 `;
             } else if (tab === 'weekly') {
@@ -1676,8 +1805,8 @@
                 const deptCount = grpKey === 'other' ? gRows.length : grpInfo.depts.length;
 
                 // Group header row (matches OTPlan otp-tr-group style)
-                // overview = 14 data columns + 2 trailing Comment columns, weekly = 9 + 1
-                const spanCol = (tab === 'weekly') ? 11 : 17;
+                // overview = 10 data columns + 2 trailing Comment columns, weekly = 9 + 1
+                const spanCol = (tab === 'weekly') ? 11 : 13;
                 tbodyHtml += `
                     <tr class="tr-group ${collapsed ? 'collapsed' : ''}" data-group="${grpKey}" onclick="OTDash.toggleGroup('${grpKey}')">
                         <td class="td-name"><span class="grp-arrow">▾</span>${grpName}<span class="grp-count">(${deptCount} depts)</span></td>
@@ -1688,7 +1817,6 @@
                 // Subtotal accumulator variables
                 let subPlanMan = 0, subPlanOtMan = 0, subPlanHrs = 0, subPlanAmt = 0;
                 let subActMan = 0, subActHrs = 0, subActAmt = 0, subAvgMan = 0;
-                let subDeltaHrs = 0, subDeltaAmt = 0;
 
                 let rowsToRender = [];
                 if (grpKey !== 'other') {
@@ -1703,7 +1831,6 @@
                                 planMan: 0, planOtMan: 0, planHours: 0, planAmount: 0,
                                 actualMan: 0, actualHours: 0, actualAmount: 0, avgMan: 0,
                                 actualHrsPct: null, actualBahtPct: null,
-                                deltaHours: 0, deltaAmount: 0, deltaHrsPct: null, deltaAmtPct: null,
                                 remark: null, weekRemark: null,
                                 isFrozen: false, otWeekId: null, otMonthId: null
                             });
@@ -1724,8 +1851,6 @@
                     subActHrs    += (r.actualHours  || 0);
                     subActAmt    += (r.actualAmount || 0);
                     subAvgMan    += (r.avgMan || 0);
-                    subDeltaHrs  += (r.deltaHours  || 0);
-                    subDeltaAmt  += (r.deltaAmount || 0);
 
                     // Row output — always rendered into the DOM (never skipped) so that
                     // collapsing a group is a pure CSS show/hide (see applyGroupVisibility)
@@ -1740,37 +1865,43 @@
                         // HR and Accounting both write these, and a frozen month stays
                         // commentable on purpose: freezing locks the figures, not the
                         // explanation of them. maxlength matches ot_month_remark's nvarchar(255).
+                        // A <textarea> rather than an <input>: these hold whole sentences and
+                        // wrap instead of scrolling sideways. rows="1" is only the floor —
+                        // autoSizeComment grows each box to its own text, so a department
+                        // with nothing to say costs one line instead of two. The text is
+                        // element content here, not a value= attribute.
                         const remark = r.remark || '';
                         const cmtCell = CAN_EDIT
-                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-field="actual" data-orig="${OTDash.esc(remark)}" value="${OTDash.esc(remark)}" placeholder="Add comment…" maxlength="255">`
+                            ? `<textarea class="cmt-in" rows="1" data-dept="${r.deptCode}" data-field="actual" data-orig="${OTDash.esc(remark)}" placeholder="Add comment…" maxlength="255">${OTDash.esc(remark)}</textarea>`
                             : (remark ? OTDash.esc(remark) : '<span style="color:#c3cbd6">–</span>');
 
                         // Second comment column — same box, same autosave, stored in
                         // ot_month_remark_compare instead (data-field routes it server-side).
                         const remarkCmp = r.remarkCompare || '';
                         const cmpCell = CAN_EDIT
-                            ? `<input type="text" class="cmt-in" data-dept="${r.deptCode}" data-field="compare" data-orig="${OTDash.esc(remarkCmp)}" value="${OTDash.esc(remarkCmp)}" placeholder="Add comment…" maxlength="255">`
+                            ? `<textarea class="cmt-in" rows="1" data-dept="${r.deptCode}" data-field="compare" data-orig="${OTDash.esc(remarkCmp)}" placeholder="Add comment…" maxlength="255">${OTDash.esc(remarkCmp)}</textarea>`
                             : (remarkCmp ? OTDash.esc(remarkCmp) : '<span style="color:#c3cbd6">–</span>');
 
+                        // Either comment tints the whole row (see .has-cmt), so an explained
+                        // department is visible while scanning. saveComment() keeps this in
+                        // step as boxes are typed into — it doesn't redraw the table.
+                        const hasCmt = (remark || remarkCmp) ? ' has-cmt' : '';
+
                         tbodyHtml += `
-                            <tr data-dept="${r.deptCode}" data-group="${grpKey}" style="${rowDisplay}">
+                            <tr class="${hasCmt.trim()}" data-dept="${r.deptCode}" data-group="${grpKey}" style="${rowDisplay}">
                                 <td class="td-name">${OTDash.esc(displayName(r))} ${r.isFrozen ? '<span class="frozen-badge"><i class="bi bi-lock-fill"></i> Frozen</span>' : ''}</td>
                                 <td class="td-cell">${OTDash.n(r.planMan)}</td>
                                 <td class="td-cell">${OTDash.n(r.planOtMan)}</td>
                                 <td class="td-cell">${OTDash.n(r.planHours)}</td>
                                 <td class="td-cell">${OTDash.n(r.planAmount)}</td>
-                                ${OTDash.renderChangeCell(r.deltaHours, false)}
-                                ${OTDash.renderChangeCell(r.deltaHrsPct, true)}
-                                ${OTDash.renderChangeCell(r.deltaAmount, false)}
-                                ${OTDash.renderChangeCell(r.deltaAmtPct, true)}
                                 <td class="td-cell">${OTDash.n(r.avgMan)}</td>
                                 <td class="td-cell">${OTDash.n(r.actualMan)}</td>
                                 <td class="td-cell">${OTDash.n(r.actualHours)}</td>
                                 <td class="td-cell" style="color:${OTDash.pctColor(hp)}; font-weight:700;">${hp === null || hp === undefined ? '–' : hp + '%'}</td>
                                 <td class="td-cell">${OTDash.n(r.actualAmount)}</td>
                                 <td class="td-cell" style="color:${OTDash.pctColor(bp)}; font-weight:700;">${bp === null || bp === undefined ? '–' : bp + '%'}</td>
-                                <td class="td-cell td-comment">${cmtCell}</td>
-                                <td class="td-cell td-comment">${cmpCell}</td>
+                                <td class="td-cell td-comment td-comment-lg">${cmtCell}</td>
+                                <td class="td-cell td-comment td-comment-lg">${cmpCell}</td>
                             </tr>
                         `;
                     } else if (tab === 'weekly') {
@@ -1838,10 +1969,6 @@
                 const subBp = OTDash.pct(subActAmt, subPlanAmt) ?? 0;
 
                 if (tab === 'overview') {
-                    // % of change is against the previous month, which is this month's plan
-                    // minus the delta — the same reconstruction the per-row figures use.
-                    const subDeltaHrsPct = OTDash.pct(subDeltaHrs, subPlanHrs - subDeltaHrs) ?? 0;
-                    const subDeltaAmtPct = OTDash.pct(subDeltaAmt, subPlanAmt - subDeltaAmt) ?? 0;
                     tbodyHtml += `
                         <tr class="tr-subtotal">
                             <td class="td-name">${OTDash.esc(subTotalName)}</td>
@@ -1849,18 +1976,14 @@
                             <td class="td-cell">${OTDash.n(subPlanOtMan)}</td>
                             <td class="td-cell">${OTDash.n(subPlanHrs)}</td>
                             <td class="td-cell">${OTDash.n(subPlanAmt)}</td>
-                            ${OTDash.renderChangeCell(subDeltaHrs, false)}
-                            ${OTDash.renderChangeCell(subDeltaHrsPct, true)}
-                            ${OTDash.renderChangeCell(subDeltaAmt, false)}
-                            ${OTDash.renderChangeCell(subDeltaAmtPct, true)}
                             <td class="td-cell">${OTDash.n(subAvgMan)}</td>
                             <td class="td-cell">${OTDash.n(subActMan)}</td>
                             <td class="td-cell">${OTDash.n(subActHrs)}</td>
                             <td class="td-cell" style="color:${OTDash.pctColor(subHp)};">${subHp}%</td>
                             <td class="td-cell">${OTDash.n(subActAmt)}</td>
                             <td class="td-cell" style="color:${OTDash.pctColor(subBp)};">${subBp}%</td>
-                            <td class="td-cell td-comment"></td>
-                            <td class="td-cell td-comment"></td>
+                            <td class="td-cell td-comment td-comment-lg"></td>
+                            <td class="td-cell td-comment td-comment-lg"></td>
                         </tr>
                     `;
                 } else if (tab === 'weekly') {
@@ -1890,8 +2013,6 @@
             const gbp = OTDash.pct(gt.actAmt, gt.planAmt) ?? 0;
 
             if (tab === 'overview') {
-                const gDeltaHrsPct = OTDash.pct(gt.deltaHrs, gt.planHrs - gt.deltaHrs) ?? 0;
-                const gDeltaAmtPct = OTDash.pct(gt.deltaAmt, gt.planAmt - gt.deltaAmt) ?? 0;
                 tbodyHtml += `
                     <tr class="tr-grand">
                         <td class="td-name">Total</td>
@@ -1899,18 +2020,14 @@
                         <td class="td-cell">${OTDash.n(gt.planOtMan)}</td>
                         <td class="td-cell">${OTDash.n(gt.planHrs)}</td>
                         <td class="td-cell">${OTDash.n(gt.planAmt)}</td>
-                        ${OTDash.renderChangeCell(gt.deltaHrs, false)}
-                        ${OTDash.renderChangeCell(gDeltaHrsPct, true)}
-                        ${OTDash.renderChangeCell(gt.deltaAmt, false)}
-                        ${OTDash.renderChangeCell(gDeltaAmtPct, true)}
                         <td class="td-cell">${OTDash.n(gt.avgMan)}</td>
                         <td class="td-cell">${OTDash.n(gt.actMan)}</td>
                         <td class="td-cell">${OTDash.n(gt.actHrs)}</td>
                         <td class="td-cell">${ghp}%</td>
                         <td class="td-cell">${OTDash.n(gt.actAmt)}</td>
                         <td class="td-cell">${gbp}%</td>
-                        <td class="td-cell td-comment"></td>
-                        <td class="td-cell td-comment"></td>
+                        <td class="td-cell td-comment td-comment-lg"></td>
+                        <td class="td-cell td-comment td-comment-lg"></td>
                     </tr>
                 `;
             } else if (tab === 'weekly') {
@@ -1932,15 +2049,35 @@
             }
 
             tbody.innerHTML = tbodyHtml;
+
+            // A comment already in the portal has to open at its own height. This covers the
+            // re-renders that happen with the table already on screen (tab switches, leaving
+            // an edit mode); the first render of all is done while tableWrap is still hidden,
+            // and uiShow('table') sizes those.
+            OTDash.autoSizeAllComments();
         },
 
-        // Monthly Overview group captions — worded like the workbook's own merged headers
-        // ("Changes from Jul'26", "Actual (1-23/08/2026)") so the two read identically.
-        changesLabel() {
-            const m = OTDash.state.month, y = OTDash.state.year;
-            const prevM = m === 1 ? 12 : m - 1;
-            const prevY = m === 1 ? y - 1 : y;
-            return `Changes from ${MONTH_SHORT[prevM - 1]}'${String(prevY).slice(2)}`;
+        /// Grows (or shrinks) a comment box to fit its text, so the row is exactly as tall as
+        /// the comment needs and no taller. Height is cleared first because scrollHeight can
+        /// only report the content's full height while the element isn't already stretched to
+        /// it — without the reset a box that lost a line would keep the taller height forever.
+        /// The +2 covers the 1px top and bottom border, which box-sizing includes in height
+        /// but scrollHeight leaves out; skipping it costs a permanent 2px of scroll.
+        ///
+        /// A hidden box measures as zero, and writing that back would flatten it to an
+        /// unreadable sliver — so leave it at the height rows="1" gives it and let whoever
+        /// reveals it (uiShow, applyGroupVisibility) measure again for real.
+        autoSizeComment(el) {
+            el.style.height = 'auto';
+
+            const contentHeight = el.scrollHeight;
+            if (contentHeight === 0) return;
+
+            el.style.height = (contentHeight + 2) + 'px';
+        },
+
+        autoSizeAllComments() {
+            document.querySelectorAll('#otTbody textarea.cmt-in').forEach(OTDash.autoSizeComment);
         },
 
         // The two Monthly Overview comment columns, captioned the way the workbook captions
@@ -1969,17 +2106,6 @@
                 return `${+dd}/${mm}/${yy}`;
             };
             return `Actual (${+starts[0].slice(8)}-${fmt(ends[ends.length - 1])})`;
-        },
-
-        renderChangeCell(val, isPct) {
-            if (val === null || val === undefined || val === 0) {
-                return `<td class="td-cell" style="color:#9aa6b8;">–</td>`;
-            }
-            const up = val > 0;
-            const color = up ? '#C0392B' : '#1B7F4B'; // increase is red (budget consumption), decrease is green (budget saved)
-            const arrow = up ? '▲ ' : '▼ ';
-            const valText = isPct ? Math.abs(val) + '%' : OTDash.n(Math.abs(val));
-            return `<td class="td-cell" style="color:${color}; font-weight:700;">${arrow}${valText}</td>`;
         },
 
         // ── Edit-trigger visibility (Actual / Plan share one rule) ────────────
@@ -2255,8 +2381,7 @@
         computeTotals(rows) {
             const t = {
                 planMan: 0, planOtMan: 0, planHrs: 0, planAmt: 0,
-                actMan: 0, actHrs: 0, actAmt: 0, avgMan: 0,
-                deltaHrs: 0, deltaAmt: 0
+                actMan: 0, actHrs: 0, actAmt: 0, avgMan: 0
             };
             (rows || []).forEach(r => {
                 t.planMan     += (r.planMan     || 0);
@@ -2267,8 +2392,6 @@
                 t.actHrs      += (r.actualHours || 0);
                 t.actAmt      += (r.actualAmount|| 0);
                 t.avgMan      += (r.avgMan      || 0);
-                t.deltaHrs    += (r.deltaHours  || 0);
-                t.deltaAmt    += (r.deltaAmount || 0);
             });
             return t;
         },
@@ -2385,18 +2508,37 @@
                         else if (field === 'compare')   row.remarkCompare = val || null;
                         else                            row.remark        = val || null;
                     }
+                    if (!isWeekly) OTDash.syncCommentHighlight(el);
                     OTDash.toast('success', 'Comment saved');
                 } else {
                     el.value = orig;
+                    // Put the box back to the height the restored text needs.
+                    if (el.tagName === 'TEXTAREA') OTDash.autoSizeComment(el);
                     Swal.fire({ icon: 'error', title: 'Error', text: res.message });
                 }
             } catch (err) {
                 console.error(err);
                 el.value = orig;
+                if (el.tagName === 'TEXTAREA') OTDash.autoSizeComment(el);
                 OTDash.toastError('Unable to save the comment');
             } finally {
                 el.disabled = false;
             }
+        },
+
+        /// Re-tints the Monthly Overview row a comment box belongs to. saveComment() writes
+        /// straight to the cached row and deliberately does not redraw the table — redrawing
+        /// would tear the focus out of the box being typed in — so the .has-cmt class has to
+        /// be kept in step here or the row would only change colour on the next reload.
+        /// Both boxes of the row are read: clearing one while the other still carries text
+        /// leaves the row highlighted.
+        syncCommentHighlight(el) {
+            const tr = el.closest('tr');
+            if (!tr) return;
+
+            const anyComment = Array.from(tr.querySelectorAll('.cmt-in'))
+                .some(box => box.value.trim() !== '');
+            tr.classList.toggle('has-cmt', anyComment);
         },
 
         // ── Import from the budget workbook ("OT yy" sheet) ───────────────────

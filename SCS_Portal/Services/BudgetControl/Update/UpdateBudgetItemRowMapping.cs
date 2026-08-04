@@ -26,7 +26,8 @@ namespace SCS_Portal.Services.BudgetControl
             try
             {
                 var isSingleValueType = request.MappingType == PdPlanActualSourceType.OdooInvoiceLineNamePrefix ||
-                    request.MappingType == PdPlanActualSourceType.OdooMrpProduction;
+                    request.MappingType == PdPlanActualSourceType.OdooMrpProduction ||
+                    request.MappingType == PdPlanActualSourceType.OdooMrpRawMaterial;
                 if (!isSingleValueType &&
                     request.MappingType != PdPlanActualSourceType.ExpenseGlGroup &&
                     request.MappingType != PdPlanActualSourceType.ExpenseGlAccountCode)
@@ -43,9 +44,9 @@ namespace SCS_Portal.Services.BudgetControl
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-                // OdooInvoiceLineNamePrefix/OdooMrpProduction are always single-value — never a
-                // pipe list, unlike GL group/account code (see SyncPdPlanActual.cs's ActualKey,
-                // which assumes exactly one code per row for these two types).
+                // OdooInvoiceLineNamePrefix/OdooMrpProduction/OdooMrpRawMaterial are always
+                // single-value — never a pipe list, unlike GL group/account code (see
+                // SyncPdPlanActual.cs's ActualKey, which assumes exactly one code per row).
                 if (isSingleValueType && codes.Count > 1)
                     return (false, $"'{request.MappingType}' rows can only have one mapping code.");
 
