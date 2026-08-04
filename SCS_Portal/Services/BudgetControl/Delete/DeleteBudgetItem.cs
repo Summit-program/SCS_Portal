@@ -57,6 +57,13 @@ namespace SCS_Portal.Services.BudgetControl
                 var normalizedRows = await _s1context.MasBudgetItemRow
                     .Where(r => r.budget_item_id == itemId)
                     .ToListAsync();
+                var normalizedRowIds = normalizedRows.Select(r => r.budget_item_row_id).ToList();
+
+                var rowMappings = normalizedRowIds.Count > 0
+                    ? await _s1context.MasBudgetItemRowMapping
+                        .Where(m => normalizedRowIds.Contains(m.budget_item_row_id))
+                        .ToListAsync()
+                    : new List<MasBudgetItemRowMappingModel>();
 
                 await using var transaction = await _s1context.Database.BeginTransactionAsync();
 
@@ -71,8 +78,9 @@ namespace SCS_Portal.Services.BudgetControl
                 if (weekRows.Count > 0) _s1context.TrnBudgetWeek.RemoveRange(weekRows);
                 if (monthRows.Count > 0) _s1context.TrnBudgetMonth.RemoveRange(monthRows);
                 if (editDepartmentMappings.Count > 0) _s1context.MasBudgetItemEditDept.RemoveRange(editDepartmentMappings);
+                if (rowMappings.Count > 0) _s1context.MasBudgetItemRowMapping.RemoveRange(rowMappings);
                 if (normalizedRows.Count > 0) _s1context.MasBudgetItemRow.RemoveRange(normalizedRows);
-                if (weekRows.Count > 0 || monthRows.Count > 0 || normalizedRows.Count > 0 || editDepartmentMappings.Count > 0)
+                if (weekRows.Count > 0 || monthRows.Count > 0 || normalizedRows.Count > 0 || editDepartmentMappings.Count > 0 || rowMappings.Count > 0)
                     await _s1context.SaveChangesAsync();
 
                 _s1context.MasBudgetItem.Remove(item);

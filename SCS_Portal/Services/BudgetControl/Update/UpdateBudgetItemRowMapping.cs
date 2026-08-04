@@ -26,7 +26,11 @@ namespace SCS_Portal.Services.BudgetControl
             try
             {
                 var isSingleValueType = request.MappingType == PdPlanActualSourceType.OdooInvoiceLineNamePrefix ||
-                    request.MappingType == PdPlanActualSourceType.OdooMrpProduction;
+                    request.MappingType == PdPlanActualSourceType.OdooMrpProduction ||
+                    request.MappingType == PdPlanActualSourceType.OdooStockValuationLayer ||
+                    request.MappingType == PdPlanActualSourceType.OdooImportChargeFg ||
+                    request.MappingType == PdPlanActualSourceType.OdooStockValuationBeginningBalance ||
+                    request.MappingType == PdPlanActualSourceType.OdooStockValuationProductCode;
                 if (!isSingleValueType &&
                     request.MappingType != PdPlanActualSourceType.ExpenseGlGroup &&
                     request.MappingType != PdPlanActualSourceType.ExpenseGlAccountCode)

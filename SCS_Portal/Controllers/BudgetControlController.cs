@@ -632,8 +632,8 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Invalid item request." });
             }
 
-            var (success, message) = await _budgetControlService.UpdateBudgetItemUnitsAsync(request.ItemId, request.Rows, employeeId);
-            return Json(new { success, message });
+            var (success, message, rows) = await _budgetControlService.UpdateBudgetItemUnitsAsync(request.ItemId, request.Rows, employeeId);
+            return Json(new { success, message, rows });
         }
 
         [HttpPost]

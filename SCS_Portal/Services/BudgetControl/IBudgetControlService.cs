@@ -115,7 +115,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> CreateBudgetItemAsync(int categoryId, string name, List<string>? editDeptCodes, string employeeId);
         Task<(bool success, string message)> SaveBudgetCategorySettingsAsync(SaveBudgetCategorySettingsRequest request,string employeeId);
         Task<(bool success, string message)> RenameBudgetItemAsync(int itemId, string name, string employeeId);
-        Task<(bool success, string message)> UpdateBudgetItemUnitsAsync(int itemId, List<BudgetItemRowConfig> rows, string employeeId);
+        Task<(bool success, string message, List<BudgetItemRowConfig>? rows)> UpdateBudgetItemUnitsAsync(int itemId, List<BudgetItemRowConfig> rows, string employeeId);
         Task<(bool success, string message)> UpdateBudgetItemRowMappingAsync(UpdateBudgetItemRowMappingRequest request, string employeeId);
         Task<(bool success, string message)> DeleteBudgetItemAsync(int itemId, string employeeId);
 

@@ -858,12 +858,17 @@
         const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
         // Mirrors BudgetControlService.BudgetItemUnitOptions — the server re-validates regardless.
         const PDP_UNIT_OPTIONS = ['Pcs','Baht','Kgs','Cost/Kgs','Cost/Pcs','Price/Pcs','%NG','% NG Rework','% NG per FM','% Cost per unit/Price (FM)','% Cost per unit/Price (TD)','% Pur TD/Sale TD','% Per cost mat /Selling price','% Ending Inv/Sale Plan(Qty)','% Per sale (Price/Unit)','% Stock Materials per sale'];
-        // The two child-table-backed mapping types (see UpdateBudgetItemRowMapping.cs).
-        // OdooInvoiceLineNamePrefix/OdooMrpProduction aren't offered here — they were never
-        // migrated off odoo_mapping_code and still require raw SQL to change.
+        // Child-table-backed mapping types offered in the editor (see UpdateBudgetItemRowMapping.cs).
+        // OdooInvoiceLineNamePrefix/OdooMrpProduction are intentionally still left out — not a
+        // technical limit (both moved onto MasBudgetItemRowMapping same as these, 2026-07-31),
+        // just never added here.
         const PDP_MAPPING_TYPE_OPTIONS = [
             { value: 'ExpenseGlGroup', label: 'GL Group' },
-            { value: 'ExpenseGlAccountCode', label: 'Account Code' }
+            { value: 'ExpenseGlAccountCode', label: 'Account Code' },
+            { value: 'OdooStockValuationLayer', label: 'Stock Valuation (Category)' },
+            { value: 'OdooImportChargeFg', label: 'Import Charge FG (fixed)' },
+            { value: 'OdooStockValuationBeginningBalance', label: 'Stock Valuation Beginning Balance (Category ID)' },
+            { value: 'OdooStockValuationProductCode', label: 'Stock Valuation (Product Code Prefix)' }
         ];
 
         const SalePdPlan = {
@@ -1748,8 +1753,9 @@
                     const kgs = it => U.unitRowForItem(mat, it, 'Kgs');
                     const baht = it => U.unitRowForItem(mat, it, 'Baht');
 
-                    // Opening balance first — Ending (below) reads its Actual.
-                    U.mirrorPlanToActual([kgs(beginItem), baht(beginItem)]);
+                    // Beginning's Actual now comes from a real Odoo sync
+                    // (OdooStockValuationBeginningBalance) — no longer mirrored from Plan here.
+                    // Ending (below) reads Beginning's Actual as synced.
 
                     const usedKgs = kgs(usedItem), usedBaht = baht(usedItem);
                     // Less: Used = −(Total used (Good+Setup) Kgs + PD-Plan (EN) Kgs) ; Baht = −Net Output Baht.
@@ -3863,6 +3869,7 @@
                 if (!typeSelect || !codesInput) return;
                 typeSelect.addEventListener('change', () => {
                     codesInput.style.display = typeSelect.value ? '' : 'none';
+                    if (!typeSelect.value) codesInput.value = '';
                 });
             },
 
@@ -3873,7 +3880,18 @@
                     if (editor.querySelectorAll('.pdp-item-unit-row').length > 1) {
                         row.remove();
                     } else {
+                        // Last remaining row can't be removed from the DOM (saveItemName requires
+                        // at least one), so it's kept but blanked — including its mapping, or the
+                        // old Source type/Codes would still be submitted unchanged and keep
+                        // blocking that account code/GL group from being mapped elsewhere.
                         row.querySelector('.pdp-item-unit-select').value = '';
+                        const typeSelect = row.querySelector('.pdp-item-mapping-type-select');
+                        const codesInput = row.querySelector('.pdp-item-mapping-codes-input');
+                        if (typeSelect) typeSelect.value = '';
+                        if (codesInput) {
+                            codesInput.value = '';
+                            codesInput.style.display = 'none';
+                        }
                     }
                 });
             },
@@ -4014,6 +4032,9 @@
                         return;
                     }
 
+                    // The response carries the freshly-saved rows (with real RowIds for any row
+                    // that was just created), so the local state can be patched in place instead
+                    // of re-fetching the whole PDPlan dataset just to learn those IDs.
                     let savedRows = null;
                     const rowsResponse = await fetch('/BudgetControl/UpdateBudgetItemUnits', {
                         method: 'POST',
@@ -4024,7 +4045,7 @@
                     if (!rowsResponse.ok || !rowsResult.success) {
                         Swal.fire({ icon: 'error', title: 'Name saved, units not saved', text: rowsResult.message || 'Please try again.' });
                     } else {
-                        savedRows = rows;
+                        savedRows = rowsResult.rows || [];
                     }
 
                     // Mapping changes only ever target rows with an existing RowId (see
@@ -4042,6 +4063,15 @@
                             const mapResult = await mapResponse.json();
                             if (!mapResponse.ok || !mapResult.success) {
                                 mappingErrors.push(mapResult.message || `Row ${change.RowId}`);
+                            } else {
+                                // savedRows was fetched before this mapping loop ran, so it still
+                                // carries the pre-change mapping — patch it here from what we know
+                                // we just successfully sent, instead of a second server round-trip.
+                                const target = savedRows.find(r => Number(r.rowId) === change.RowId);
+                                if (target) {
+                                    target.actualSourceType = change.MappingCodes.length > 0 ? change.MappingType : null;
+                                    target.mappingCodes = change.MappingCodes.length > 0 ? change.MappingCodes : [];
+                                }
                             }
                         }
                         if (mappingErrors.length > 0) {
@@ -4049,16 +4079,21 @@
                         }
                     }
 
-                    if (savedRows) {
-                        await SalePdPlan.actions.refreshCategoryEditor();
-                    } else {
-                        (SalePdPlan.state.categoryManagement || []).forEach(category => {
-                            (category.items || []).forEach(item => {
-                                if (Number(item.itemId) === itemId) { item.itemName = name; }
-                            });
+                    // Soft re-render from patched in-memory state only — no full PDPlan reload.
+                    // That used to be required so a freshly-created row would get a real RowId
+                    // before a second save could target it (see log.md Step 3), but the row list
+                    // above already carries that from the server, so it's no longer needed here —
+                    // and skipping it means editing a second item doesn't lose whatever else was
+                    // mid-edit on the page.
+                    (SalePdPlan.state.categoryManagement || []).forEach(category => {
+                        (category.items || []).forEach(item => {
+                            if (Number(item.itemId) === itemId) {
+                                item.itemName = name;
+                                if (savedRows) item.rows = savedRows;
+                            }
                         });
-                        SalePdPlan.actions.rerenderCategoryEditor();
-                    }
+                    });
+                    SalePdPlan.actions.rerenderCategoryEditor();
                 } catch (error) {
                     console.error(error);
                     Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to rename the item.' });

@@ -20,7 +20,7 @@ namespace SCS_Portal.Services.BudgetControl
         // user newly adds via the editor arrive with no Kind/Color/R set — those get sensible
         // defaults ("data" kind, no color unless Baht, fresh R) purely because BudgetItemRowConfig
         // itself defaults that way, not because this method special-cases anything.
-        public async Task<(bool success, string message)>
+        public async Task<(bool success, string message, List<BudgetItemRowConfig>? rows)>
             UpdateBudgetItemUnitsAsync(
                 int itemId,
                 List<BudgetItemRowConfig> rows,
@@ -29,7 +29,7 @@ namespace SCS_Portal.Services.BudgetControl
             try
             {
                 if (rows == null || rows.Count == 0)
-                    return (false, "At least one row is required.");
+                    return (false, "At least one row is required.", null);
 
                 foreach (var row in rows)
                 {
@@ -40,13 +40,13 @@ namespace SCS_Portal.Services.BudgetControl
 
                 var invalidUnit = rows.FirstOrDefault(r => r.Unit.Length > 0 && !BudgetItemUnitOptions.Contains(r.Unit));
                 if (invalidUnit != null)
-                    return (false, $"'{invalidUnit.Unit}' is not a recognized unit.");
+                    return (false, $"'{invalidUnit.Unit}' is not a recognized unit.", null);
 
                 var item = await _s1context.MasBudgetItem
                     .FirstOrDefaultAsync(i => i.budget_item_id == itemId);
 
                 if (item == null)
-                    return (false, "Item not found.");
+                    return (false, "Item not found.", null);
 
                 var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
                 var now = DateTimeHelper.NowUnspecified;
@@ -66,7 +66,7 @@ namespace SCS_Portal.Services.BudgetControl
                     {
                         normalizedRow = normalizedRows.FirstOrDefault(r => r.budget_item_row_id == rowId);
                         if (normalizedRow == null)
-                            return (false, "One or more rows no longer match the current item layout. Reload and try again.");
+                            return (false, "One or more rows no longer match the current item layout. Reload and try again.", null);
                     }
                     else
                     {
@@ -104,11 +104,38 @@ namespace SCS_Portal.Services.BudgetControl
                     normalizedRow.modified_date = now;
                 }
 
-                foreach (var normalizedRow in normalizedRows.Where(r => r.budget_item_row_order > rows.Count))
+                // ID-diff, not position/count — a row removed from the middle of the list (not
+                // just the last one) must still be recognized as deactivated. Newly-added rows
+                // (budget_item_row_id == 0, not yet saved) are never in this set and are never
+                // matched by submittedRowIds, so they're correctly excluded either way.
+                var submittedRowIds = rows
+                    .Where(r => r.RowId.HasValue)
+                    .Select(r => r.RowId!.Value)
+                    .ToHashSet();
+                var deactivatedRows = normalizedRows
+                    .Where(r => r.budget_item_row_id != 0 && !submittedRowIds.Contains(r.budget_item_row_id))
+                    .ToList();
+                if (deactivatedRows.Count > 0)
                 {
-                    normalizedRow.budget_item_row_isactive = false;
-                    normalizedRow.modified_by = modifierName;
-                    normalizedRow.modified_date = now;
+                    // A deactivated row is invisible everywhere in the app (read paths filter to
+                    // active rows only), but its mapping rows would otherwise survive and keep
+                    // permanently blocking that account code / GL group from being mapped to any
+                    // other row via UX_MasBudgetItemRowMapping_AccountCode_Unique (which isn't
+                    // filtered by active state). Removing them here frees the code immediately.
+                    var deactivatedRowIds = deactivatedRows.Select(r => r.budget_item_row_id).ToList();
+                    var orphanedMappings = await _s1context.MasBudgetItemRowMapping
+                        .Where(m => deactivatedRowIds.Contains(m.budget_item_row_id))
+                        .ToListAsync();
+                    if (orphanedMappings.Count > 0)
+                        _s1context.MasBudgetItemRowMapping.RemoveRange(orphanedMappings);
+
+                    foreach (var normalizedRow in deactivatedRows)
+                    {
+                        normalizedRow.budget_item_row_isactive = false;
+                        normalizedRow.actual_source_type = null;
+                        normalizedRow.modified_by = modifierName;
+                        normalizedRow.modified_date = now;
+                    }
                 }
 
                 item.modified_by = modifierName;
@@ -116,13 +143,20 @@ namespace SCS_Portal.Services.BudgetControl
 
                 await _s1context.SaveChangesAsync();
 
-                return (true, "Units updated successfully.");
+                // Re-queried fresh (not built from the tracked entities above) so the caller gets
+                // real RowIds for any row that was just created — the frontend uses this to patch
+                // its local state and re-render without a full page/data reload.
+                var rowConfigsByItemId = await GetPdPlanRowConfigsAsync(new List<MasBudgetItemModel> { item });
+                var savedRowConfigs = rowConfigsByItemId.GetValueOrDefault(itemId, new List<BudgetItemRowConfig>());
+
+                return (true, "Units updated successfully.", savedRowConfigs);
             }
             catch (Exception ex)
             {
                 return (
                     false,
-                    ex.InnerException?.Message ?? ex.Message);
+                    ex.InnerException?.Message ?? ex.Message,
+                    null);
             }
         }
     }

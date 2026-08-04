@@ -61,6 +61,10 @@ namespace SCS_Portal.Services.BudgetControl
             public const string OdooMrpProduction = "OdooMrpProduction";
             public const string ExpenseGlGroup = "ExpenseGlGroup";
             public const string ExpenseGlAccountCode = "ExpenseGlAccountCode";
+            public const string OdooStockValuationLayer = "OdooStockValuationLayer";
+            public const string OdooImportChargeFg = "OdooImportChargeFg";
+            public const string OdooStockValuationBeginningBalance = "OdooStockValuationBeginningBalance";
+            public const string OdooStockValuationProductCode = "OdooStockValuationProductCode";
         }
 
         internal static readonly string[] PdPlanActualSourceOptions =
@@ -68,7 +72,22 @@ namespace SCS_Portal.Services.BudgetControl
             PdPlanActualSourceType.OdooInvoiceLineNamePrefix,
             PdPlanActualSourceType.OdooMrpProduction,
             PdPlanActualSourceType.ExpenseGlGroup,
-            PdPlanActualSourceType.ExpenseGlAccountCode
+            PdPlanActualSourceType.ExpenseGlAccountCode,
+            PdPlanActualSourceType.OdooStockValuationLayer,
+            PdPlanActualSourceType.OdooImportChargeFg,
+            PdPlanActualSourceType.OdooStockValuationBeginningBalance,
+            PdPlanActualSourceType.OdooStockValuationProductCode
+        };
+
+        // Baht sources whose value is already a positive cost/purchase figure and must not be
+        // negated — every other Baht-unit source (e.g. Sale Forecast's accounting-credit Balance)
+        // keeps the existing -balance flip. See SyncPdPlanActual.cs's main sync loop.
+        internal static readonly string[] PdPlanActualNonNegatedBahtSources =
+        {
+            PdPlanActualSourceType.OdooStockValuationLayer,
+            PdPlanActualSourceType.OdooImportChargeFg,
+            PdPlanActualSourceType.OdooStockValuationBeginningBalance,
+            PdPlanActualSourceType.OdooStockValuationProductCode
         };
 
     }
