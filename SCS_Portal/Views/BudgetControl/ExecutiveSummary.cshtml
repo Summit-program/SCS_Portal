@@ -188,19 +188,19 @@
     .es-delta { text-align: center; font-size: 0.81rem; font-weight: 700; margin-top: 12px; }
 
     /* ── §5 grouped chart ── */
-    .es-grouped { display: flex; align-items: flex-end; gap: 12px; }
-    .es-gcol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; }
-    .es-gpair { display: flex; align-items: flex-end; gap: 8px; height: 150px; }
-    /* The pair has no track element — the column itself is the 150px scale, so its
+    .es-grouped { display: flex; align-items: flex-end; gap: 18px; }
+    .es-gcol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .es-gpair { display: flex; align-items: flex-end; gap: 12px; height: 240px; }
+    /* The pair has no track element — the column itself is the 240px scale, so its
        bars size as a percentage of it. */
-    .es-gpair .es-bar-col { width: 28px; flex: none; height: 100%; justify-content: flex-end; gap: 5px; }
-    .es-gpair .es-bar { width: 28px; border-radius: 4px 4px 0 0; }
-    .es-gpair .es-bar-val { font-size: 0.66rem; font-weight: 400; color: #64748b; }
+    .es-gpair .es-bar-col { width: 46px; flex: none; height: 100%; justify-content: flex-end; gap: 7px; }
+    .es-gpair .es-bar { width: 46px; border-radius: 5px 5px 0 0; }
+    .es-gpair .es-bar-val { font-size: 0.78rem; font-weight: 400; color: #64748b; }
     /* On the shared scale the pair reads as one category, so the prior month keeps
        the light Plan tint rather than the mid-blue used against a Plan bar. */
     .es-gpair .es-bar.actual-prev { background: #bfdbfe; }
-    .es-gcat { font-size: 0.75rem; font-weight: 600; color: #0f172a; text-align: center; }
-    .es-gdelta { font-size: 0.69rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .es-gcat { font-size: 0.88rem; font-weight: 600; color: #0f172a; text-align: center; }
+    .es-gdelta { font-size: 0.81rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
     /* ── Stat cards (§3) ── */
     .es-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
@@ -225,10 +225,13 @@
     .es-target-name { width: 52px; font-size: 0.78rem; color: #64748b; }
     .es-target-track { position: relative; flex: 1; height: 20px; background: #eef1f5; border-radius: 6px; }
     .es-target-fill { height: 100%; border-radius: 6px; background: #f19a9a; }
-    .es-target-fill.cur { background: #dc2626; }
+    /* Colour tracks the target, not the row: over the black line reads red (bad), at/under it green. */
+    .es-target-fill.over  { background: #dc2626; }
+    .es-target-fill.under { background: #16a34a; }
     .es-target-tick { position: absolute; top: -3px; width: 2px; height: 26px; background: #0f172a; }
     .es-target-val { width: 52px; text-align: right; font-size: 0.78rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
-    .es-target-val.cur { color: #dc2626; }
+    .es-target-val.over  { color: #dc2626; }
+    .es-target-val.under { color: #16a34a; }
     .es-target-hint { font-size: 0.72rem; color: #94a3b8; margin-top: 10px; }
 
     /* ── Table ── */
@@ -664,14 +667,19 @@
 
                 const row = (name, val, isCur) => {
                     const fill = u.isNull(val) ? 0 : Math.min(100, (val / scale) * 100);
+                    // Over the black target line → red, at/under → green. A missing value or
+                    // unset target stays the neutral default rather than guessing a verdict.
+                    const state = u.isNull(val) || u.isNull(w.targetPct)
+                        ? ''
+                        : (val > w.targetPct ? ' over' : ' under');
                     return `
                         <div class="es-target-row">
                             <div class="es-target-name">${u.esc(name)}</div>
                             <div class="es-target-track">
-                                <div class="es-target-fill${isCur ? ' cur' : ''}" style="width:${fill}%"></div>
+                                <div class="es-target-fill${state}" style="width:${fill}%"></div>
                                 ${tick === null ? '' : `<div class="es-target-tick" style="left:${tick}%"></div>`}
                             </div>
-                            <div class="es-target-val${isCur ? ' cur' : ''}">${u.pct(val, 2)}</div>
+                            <div class="es-target-val${state}">${u.pct(val, 2)}</div>
                         </div>`;
                 };
 
@@ -801,16 +809,37 @@
         // ── Data ──────────────────────────────────────────────────────────────
         onPeriodChange() {
             const s = ExecSummary.state;
-            s.month = +document.getElementById('esMonth').value;
-            s.year = +document.getElementById('esYear').value;
+            const newMonth = +document.getElementById('esMonth').value;
+            const newYear = +document.getElementById('esYear').value;
+            // A user-set comparison period must stay distinct from the current one — comparing a
+            // month against itself is meaningless. Block the change and keep the last valid pick.
+            if (s.prevTouched && newYear === s.prevYear && newMonth === s.prevMonth) {
+                document.getElementById('esMonth').value = s.month;
+                document.getElementById('esYear').value = s.year;
+                Swal.fire({ icon: 'warning', title: 'เดือนซ้ำกัน', text: 'เดือนปัจจุบันต้องต่างจากเดือนเปรียบเทียบ' });
+                return;
+            }
+            s.month = newMonth;
+            s.year = newYear;
             if (!s.prevTouched) ExecSummary.syncPrevToPreviousMonth();
             ExecSummary.load();
         },
 
         onComparePeriodChange() {
             const s = ExecSummary.state;
-            s.prevMonth = +document.getElementById('esPrevMonth').value;
-            s.prevYear = +document.getElementById('esPrevYear').value;
+            const newPrevMonth = +document.getElementById('esPrevMonth').value;
+            const newPrevYear = +document.getElementById('esPrevYear').value;
+            // Same rule from the comparison side: reject a pick equal to the current period and
+            // restore the previous valid comparison month/year.
+            if (newPrevYear === s.year && newPrevMonth === s.month) {
+                document.getElementById('esPrevMonth').value = s.prevMonth;
+                ExecSummary.ensureYearOption(document.getElementById('esPrevYear'), s.prevYear);
+                document.getElementById('esPrevYear').value = s.prevYear;
+                Swal.fire({ icon: 'warning', title: 'เดือนซ้ำกัน', text: 'เดือนเปรียบเทียบต้องต่างจากเดือนปัจจุบัน' });
+                return;
+            }
+            s.prevMonth = newPrevMonth;
+            s.prevYear = newPrevYear;
             s.prevTouched = true;
             ExecSummary.load();
         },
