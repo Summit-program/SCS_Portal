@@ -556,75 +556,109 @@
         cursor: not-allowed;
     }
 
-    /* ── Import preview modal ────────────────────────────────────────── */
+    /* ── Import preview modal — a change-review sheet ─────────────────────────
+       The modal answers one question: what in the portal changes if I import?
+       The effects panel states it in words; the table below only verifies the
+       figures. Colour is a semantic system, consistent everywhere in the modal:
+         green  #1B7F4B  a value the import replaces (data coming in)
+         slate  #64748b  a value left exactly as the portal holds it
+         amber  #b45309  only some of a set is written — worth a second look
+       Brand blue #1A3FA0 carries structure (titles, table head) only. ───────── */
+
+    /* Summary strip — sheet · block · department split, the at-a-glance answer. */
     .imp-meta {
         font-size: 12.5px;
         color: #5b6981;
         text-align: left;
-        margin-bottom: 10px;
-    }
-    .imp-meta b { color: #1c2330; }
-    .imp-warn {
-        font-size: 12px;
-        color: #8a6d15;
-        background: #fbf3dc;
-        border: 1px solid #f0e0b0;
-        border-radius: 7px;
-        padding: 7px 10px;
-        text-align: left;
-        margin-bottom: 10px;
-    }
-    .imp-warn ul { margin: 4px 0 0; padding-left: 18px; }
-
-    /* ── "What this import will change" — one row per thing the write path touches, each
-       carrying the state the preview flags resolved to. This is the part of the modal a
-       user is meant to read: the table below is only for checking the numbers. ───────── */
-    .imp-effects {
+        line-height: 1.7;
+        background: #f7f9fc;
         border: 1px solid #e4e9f0;
         border-radius: 9px;
-        overflow: hidden;
+        padding: 9px 14px;
         margin-bottom: 12px;
+    }
+    .imp-meta b { color: #1c2330; font-weight: 700; }
+
+    .imp-warn {
+        font-size: 12px;
+        color: #7c5e12;
+        background: #fdf6e3;
+        border: 1px solid #f0e0b0;
+        border-left: 3px solid #d9a520;
+        border-radius: 7px;
+        padding: 8px 12px;
         text-align: left;
+        margin-bottom: 12px;
+    }
+    .imp-warn b { color: #6b4f0d; }
+    .imp-warn ul { margin: 4px 0 0; padding-left: 18px; }
+    .imp-warn li { margin: 1px 0; }
+
+    /* ── "What this import will change" — one row per thing the write path touches,
+       each carrying the state the preview flags resolved to. This is the part of the
+       modal a user is meant to read; the table below is only for the numbers. ─────── */
+    .imp-effects {
+        border: 1px solid #e0e6ee;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-bottom: 14px;
+        text-align: left;
+        box-shadow: 0 1px 2px rgba(20, 40, 90, .04);
     }
     .imp-effects-title {
         font-size: 11px;
         font-weight: 700;
-        letter-spacing: .5px;
+        letter-spacing: .6px;
         text-transform: uppercase;
-        color: #5b6981;
-        background: #f5f8fc;
-        padding: 7px 12px;
-        border-bottom: 1px solid #e4e9f0;
+        color: #1A3FA0;
+        background: #eef2fb;
+        padding: 8px 14px;
+        border-bottom: 1px solid #e0e6ee;
     }
     .imp-eff-row {
         display: grid;
-        grid-template-columns: 168px 104px 1fr;
+        grid-template-columns: 172px 116px 1fr;
         align-items: center;
-        gap: 10px;
-        padding: 6px 12px;
+        gap: 12px;
+        padding: 8px 14px 8px 11px;
         font-size: 12.5px;
         border-bottom: 1px solid #f1f5f9;
+        border-left: 3px solid transparent;
+        transition: background .12s;
     }
     .imp-eff-row:last-child { border-bottom: 0; }
+    .imp-eff-row:hover { background: #fafbfe; }
+    /* Left accent restates the state colour so the panel scans down its edge. */
+    .imp-eff-write { border-left-color: #1B7F4B; }
+    .imp-eff-keep  { border-left-color: #cdd5e0; }
+    .imp-eff-part  { border-left-color: #d9a520; }
     .imp-eff-name { font-weight: 600; color: #1c2330; }
-    .imp-eff-note { color: #6b7a90; font-size: 12px; }
+    .imp-eff-note { color: #6b7a90; font-size: 12px; line-height: 1.4; }
     .imp-tag {
         justify-self: start;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
         font-size: 10.5px;
         font-weight: 700;
-        letter-spacing: .4px;
-        padding: 2px 8px;
-        border-radius: 5px;
+        letter-spacing: .3px;
+        padding: 3px 9px;
+        border-radius: 999px;
         white-space: nowrap;
     }
+    .imp-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none; }
     .imp-tag-write { background: #e7f6ec; color: #14663c; }   /* value replaced */
+    .imp-tag-write::before { background: #1B7F4B; }
     .imp-tag-keep  { background: #eef2f7; color: #5b6981; }   /* left as it is  */
-    .imp-tag-part  { background: #fef3c7; color: #92400e; }   /* some, not all  */
+    .imp-tag-keep::before  { background: #94a3b8; }
+    .imp-tag-part  { background: #fdf1cf; color: #92400e; }   /* some, not all  */
+    .imp-tag-part::before  { background: #d9a520; }
+
     .imp-scroll {
         max-height: 46vh;
         overflow: auto;
-        border: 1px solid #e4e9f0;
-        border-radius: 8px;
+        border: 1px solid #e0e6ee;
+        border-radius: 9px;
     }
     .imp-table {
         width: 100%;
@@ -636,70 +670,101 @@
     .imp-table th {
         position: sticky;
         top: 0;
-        background: #eef2f8;
+        z-index: 1;
+        background: #eef2fb;
         color: #1A3FA0;
-        font-weight: 600;
-        padding: 6px 8px;
+        font-weight: 700;
+        padding: 7px 9px;
         text-align: right;
         white-space: nowrap;
-        border-bottom: 1px solid #dbe3ef;
+        border-bottom: 1px solid #d3ddef;
     }
-    .imp-table th:first-child, .imp-table td:first-child { text-align: left; }
+    /* The top header row groups the columns (Plan block / Actual block); its cells
+       carry a divider so the two blocks read apart at a glance. */
+    .imp-table thead tr:first-child th { border-bottom: 1px solid #c3d0e8; }
+    .imp-table th[colspan] { text-align: center; letter-spacing: .3px; }
+    .imp-table th:first-child, .imp-table td:first-child {
+        text-align: left; position: sticky; left: 0; z-index: 2;
+    }
+    .imp-table thead th:first-child { z-index: 3; }
+    .imp-table td:first-child { background: #fff; font-weight: 600; }
     .imp-table td {
-        padding: 5px 8px;
+        padding: 6px 9px;
         text-align: right;
         white-space: nowrap;
         border-bottom: 1px solid #f1f5f9;
         color: #2a3446;
     }
+    .imp-table tbody tr:hover td { background: #f6f9ff; }
+    .imp-table tbody tr:hover td:first-child { background: #f6f9ff; }
     .imp-badge {
-        font-size: 10.5px;
-        font-weight: 600;
-        padding: 1px 6px;
-        border-radius: 4px;
-        margin-left: 6px;
-    }
-    .imp-badge-new { background: #e7f6ec; color: #1B7F4B; }
-    .imp-badge-ovr { background: #eff6ff; color: #2563eb; }
-
-    /* A column block the import will not write — the figures stay visible (they are what the
-       sheet holds) but read as inactive, so nobody mistakes them for incoming values. */
-    .imp-table th.imp-col-skip { color: #97a3b6; background: #f4f6f9; }
-    .imp-table td.imp-col-skip { color: #a9b3c2; }
-    .imp-skip-note {
-        display: block;
         font-size: 9.5px;
         font-weight: 700;
         letter-spacing: .3px;
+        text-transform: uppercase;
+        padding: 1px 6px;
+        border-radius: 4px;
+        margin-left: 7px;
+        vertical-align: 1px;
+    }
+    .imp-badge-new { background: #e7f6ec; color: #1B7F4B; }
+    .imp-badge-ovr { background: #eef2f7; color: #64748b; }
+
+    /* A column block the import will not write — the figures stay visible (they are
+       what the sheet holds) but read as inactive, so nobody mistakes them for
+       incoming values. */
+    .imp-table th.imp-col-skip { color: #97a3b6; background: #f2f4f8; }
+    .imp-table td.imp-col-skip { color: #a9b3c2; background: #fbfcfe; }
+    .imp-table tbody tr:hover td.imp-col-skip { background: #f3f5f9; }
+    .imp-skip-note {
+        display: block;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: .3px;
+        text-transform: uppercase;
         color: #97a3b6;
     }
     .imp-table tr.imp-total td {
         position: sticky;
         bottom: 0;
-        background: #f5f8fc;
+        background: #eef2fb;
         font-weight: 700;
         color: #1c2330;
-        border-top: 1px solid #dbe3ef;
+        border-top: 2px solid #c3d0e8;
+        border-bottom: 0;
     }
+    .imp-table tr.imp-total td:first-child { background: #eef2fb; }
+    .imp-table tbody tr.imp-total:hover td { background: #eef2fb; }
+
+    /* Legend as an inline key — same dots/tints as the effects tags. */
     .imp-legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 16px;
         font-size: 11.5px;
         color: #6b7a90;
         text-align: left;
-        margin-top: 8px;
+        margin-top: 10px;
     }
+    .imp-key { display: inline-flex; align-items: center; gap: 6px; }
+    .imp-key::before { content: ''; width: 9px; height: 9px; border-radius: 3px; flex: none; }
+    .imp-key-write::before { background: #1B7F4B; }
+    .imp-key-skip::before  { background: #cdd5e0; }
+    .imp-key b { color: #46566b; font-weight: 700; }
 
-    /* Marks an Actual/Comment cell the sheet left empty — the import skips it instead of
-       overwriting whatever is already in the portal. */
+    /* Marks an Actual/Comment cell the sheet left empty — the import skips it instead
+       of overwriting whatever is already in the portal. */
     .imp-keep {
         font-size: 10.5px; font-weight: 600; font-style: italic;
         color: #8592a6; cursor: help;
     }
-    /* Week dates in the import preview: a week the workbook could not date, and one whose
-       month the import had to move onto the period being imported. */
+    /* Week dates in the import preview: a week the workbook could not date, and one
+       whose month the import had to move onto the period being imported. */
     .imp-wk-none  { color: #b45309; font-weight: 600; }
     .imp-wk-fixed {
         display: inline-block; margin-left: 4px; padding: 0 5px;
-        border-radius: 4px; background: #fef3c7; color: #92400e;
+        border-radius: 4px; background: #fdf1cf; color: #92400e;
         font-size: 10.5px; font-weight: 600; cursor: help;
     }
 
@@ -2609,7 +2674,7 @@
             effectRow(name, state, label, note) {
                 const esc = OTDash.esc;
                 return `
-                    <div class="imp-eff-row">
+                    <div class="imp-eff-row imp-eff-${state}">
                         <span class="imp-eff-name">${esc(name)}</span>
                         <span class="imp-tag imp-tag-${state}">${esc(label)}</span>
                         <span class="imp-eff-note">${note}</span>
@@ -2793,8 +2858,8 @@
                             </table>
                         </div>
                         <div class="imp-legend">
-                            Greyed columns are marked <b>not written</b> — the sheet left them empty,
-                            so whatever is already in the portal stays.
+                            <span class="imp-key imp-key-write"><b>Overwrite</b> — the import replaces this value</span>
+                            <span class="imp-key imp-key-skip"><b>Not written</b> — greyed columns were empty in the sheet, so the portal value stays</span>
                         </div>
                     `,
                     showCancelButton: true,
