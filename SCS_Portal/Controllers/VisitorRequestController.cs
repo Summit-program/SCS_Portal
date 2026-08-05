@@ -75,6 +75,21 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        // ---- AllVisitorRequests (Program Administrator overview: every request + full lifecycle in one view) ----
+        public IActionResult AllVisitorRequests()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            ViewBag.DeptCodes = _visitorService.GetDeptCodes().Where(d => d != "EX").ToList();   // EX is not a valid host dept
+            return View();
+        }
+
+        // ---- VisitorDashboard (owner overview: KPIs + charts, with MoM deltas) ----
+        public IActionResult VisitorDashboard(string? from = null, string? to = null)
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            return View(_visitorService.GetDashboard(from, to));
+        }
+
         // ---- VisitorSecurity (Security gate: arrival + material gate) ----
         // Public by direct link: hidden from the menu for anyone without the permission,
         // but reachable by URL with no login/permission check (see BaseController.OnActionExecuting).
@@ -207,6 +222,16 @@ namespace SCS_Portal.Controllers
 
         public IActionResult VisitorApprovalDatatable([FromQuery] VisitorDatatableParams p)
             => Json(_visitorService.GetDatatable(p));
+
+        public IActionResult AllRequestsDatatable([FromQuery] AllRequestsDatatableParams p)
+            => Json(_visitorService.GetAllRequestsDatatable(p));
+
+        public IActionResult ExportAllRequests([FromQuery] AllRequestsDatatableParams p)
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            var (bytes, fileName) = _visitorService.ExportAllRequestsExcel(p);
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        }
 
         public IActionResult GetVisitorDetail(int id)
         {
@@ -370,15 +395,15 @@ namespace SCS_Portal.Controllers
         public IActionResult ClosureDatatable([FromQuery] ClosureDatatableParams p)
             => Json(_visitorService.GetClosureDatatable(p));
 
-        // MyVisitor: same query, but forced to the logged-in user's own requests (created_by).
+        // MyVisitor: same query, but forced to the requests where the logged-in user is the responsible person.
         public async Task<IActionResult> MyVisitorDatatable([FromQuery] ClosureDatatableParams p)
         {
             var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new ClosureDatatableResponse { success = false });
 
-            p.createdBy = await GetEmployeeNameAsync(employeeId);   // server-side scope; ignore any client value
-            p.myRequests = true;                                    // all my statuses (active/history), not approved-only
+            p.myPersonName = await GetEmployeeNameAsync(employeeId);   // server-side scope; ignore any client value
+            p.myRequests = true;                                       // all my statuses (active/history), not approved-only
             return Json(_visitorService.GetClosureDatatable(p));
         }
 
@@ -390,7 +415,26 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please login again." });
 
-            var (success, message) = await _visitorService.CloseVisitAsync(id, outcome, employeeId);
+            var (success, message, notify) = await _visitorService.CloseVisitAsync(id, outcome, employeeId);
+
+            // Cancellation notice on a close-as-cancelled is DISABLED — notification quota. `notify` is still
+            // computed by CloseVisitAsync (already-announced visit, date not passed), so re-enabling is just
+            // uncommenting this block. Mirrors the CancelVisitorRequest email above. // TODO: re-enable
+            //if (success && notify)
+            //{
+            //    try
+            //    {
+            //        var body = await _digestService.BuildCancellationEmailHtmlAsync(id);
+            //        var rcp = _visitorService.GetApprovalEmailRecipients(id);
+            //        if (rcp.To.Count > 0 && !string.IsNullOrWhiteSpace(body))
+            //        {
+            //            SendEmail("ผู้เกี่ยวข้องทุกท่าน", string.Join(",", rcp.To), string.Join(",", rcp.Cc),
+            //                      $"แจ้งยกเลิกผู้เข้ามาติดต่อ #{id}", body, "Visitor Request");
+            //        }
+            //    }
+            //    catch (Exception ex) { writeEventLog($"Visitor cancel email failed (#{id}): {ex.Message}"); }
+            //}
+
             return Json(new { success, message });
         }
 

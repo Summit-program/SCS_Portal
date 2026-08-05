@@ -24,6 +24,7 @@ namespace SCS_Portal.Services.VisitorRequest
             if (string.IsNullOrWhiteSpace(req.company))            return (false, "Company is required.");
             if (req.num_people < 1)                                return (false, "Number of visitors must be at least 1.");
             if (string.IsNullOrWhiteSpace(req.purpose))            return (false, "Purpose is required.");
+            if (req.purpose!.Trim().Length > 80)                  return (false, "Purpose for Line Notification must not exceed 80 characters.");
             if (string.IsNullOrWhiteSpace(req.approver_email))     return (false, "Approver is required.");
 
             var visitors = (req.visitors ?? new())
@@ -96,6 +97,7 @@ namespace SCS_Portal.Services.VisitorRequest
                 entry.visitor_request_enters_production  = req.enters_production;
                 entry.visitor_request_production_reason  = null;
                 entry.visitor_request_purpose            = req.purpose!.Trim();
+                entry.visitor_request_purpose_detail     = string.IsNullOrWhiteSpace(req.purpose_detail) ? null : req.purpose_detail!.Trim();
                 entry.visitor_request_approver_email     = req.approver_email!.Trim();
                 entry.visitor_request_has_material_takeout = req.has_material_takeout && materials.Count > 0;
                 entry.modified_by   = name;

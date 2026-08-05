@@ -59,18 +59,30 @@ namespace SCS_Portal.Controllers
                 .Where(b => b.meeting_room_isactive == true)
                 .ToList();
 
-            // Get employee names from ApplicationDBContext using PersonCode
+            // Get employee names from ApplicationDBContext using PersonCode.
             var empCodes = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
             var employees = _tigercontext.PNT_Person
                 .Where(p => p.PersonCode != null && empCodes.Contains(p.PersonCode))
                 .Select(p => new
                 {
                     PersonCode = p.PersonCode,
-                    FullName = (p.FnameE + " " + p.LnameE).Trim()
+                    FullName = (p.FnameE + " " + p.LnameE).Trim(),
+                    p.ResignStatus,
+                    p.ChkDeletePerson
                 })
                 .ToList();
 
-            ViewBag.Employees = employees.ToDictionary(e => int.Parse(e.PersonCode!), e => e.FullName);
+            // Tiger HR can hold duplicate/ghost rows for one PersonCode (e.g. a soft-deleted
+            // ChkDeletePerson = false record). De-dup preferring the active row so ToDictionary
+            // can't throw on a duplicate key, and skip non-numeric codes.
+            ViewBag.Employees = employees
+                .Where(e => int.TryParse(e.PersonCode, out _))
+                .GroupBy(e => int.Parse(e.PersonCode!))
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(x => x.ChkDeletePerson)
+                          .ThenByDescending(x => x.ResignStatus)
+                          .First().FullName);
 
             return View(bookings);
         }

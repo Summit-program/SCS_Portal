@@ -35,6 +35,7 @@ namespace SCS_Portal.Services.VisitorRequest
         public int num_people { get; set; }
         public bool enters_production { get; set; }
         public string purpose { get; set; } = "";
+        public string? purpose_detail { get; set; }
         public string approver_email { get; set; } = "";
         public string status { get; set; } = "";
         public bool can_modify { get; set; }
@@ -71,6 +72,7 @@ namespace SCS_Portal.Services.VisitorRequest
                 num_people         = r.visitor_request_num_people,
                 enters_production  = r.visitor_request_enters_production,
                 purpose            = r.visitor_request_purpose,
+                purpose_detail     = r.visitor_request_purpose_detail,
                 approver_email     = r.visitor_request_approver_email,
                 status             = r.visitor_request_status,
                 can_modify         = CanModify(r),

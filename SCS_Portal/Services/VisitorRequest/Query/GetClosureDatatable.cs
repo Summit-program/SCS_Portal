@@ -11,7 +11,7 @@ namespace SCS_Portal.Services.VisitorRequest
         public string? jobStatus { get; set; }   // closure pages: open / closed  ·  MyVisitor: '' / open / closed (job filter)
         public string? status { get; set; }       // MyVisitor: approval-status tab (pending / approved / rejected / cancelled)
         public string? search { get; set; }
-        public string? createdBy { get; set; }    // when set, restrict to rows created by this user (MyVisitor)
+        public string? myPersonName { get; set; }  // when set, restrict to rows where this user is the responsible person (MyVisitor)
         public string? dateFrom { get; set; }      // visit_date >= dateFrom (SHE date filter)
         public string? dateTo { get; set; }        // visit_date <= dateTo   (SHE date filter)
         public bool myRequests { get; set; }       // MyVisitor: show all my statuses (active/history), not approved-only
@@ -90,8 +90,12 @@ namespace SCS_Portal.Services.VisitorRequest
                     query = query.Where(r => !r.visitor_request_job_status);
             }
 
-            if (!string.IsNullOrWhiteSpace(p.createdBy))
-                query = query.Where(r => r.created_by == p.createdBy);
+            // MyVisitor shows the logged-in user's requests as EITHER the creator or the responsible
+            // person, so both can see and close the same transaction. (The badge/reminder for closing,
+            // MyVisitorOpen, is intentionally narrower — responsible person only.)
+            if (!string.IsNullOrWhiteSpace(p.myPersonName))
+                query = query.Where(r => r.visitor_request_responsible_person == p.myPersonName
+                                      || r.created_by == p.myPersonName);
 
             if (DateOnly.TryParse(p.dateFrom, out var df))
                 query = query.Where(r => r.visitor_request_visit_date >= df);

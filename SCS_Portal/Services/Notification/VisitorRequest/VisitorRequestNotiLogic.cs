@@ -22,16 +22,19 @@ namespace SCS_Portal.Services.Notification.VisitorRequest
             ctx.S1.TrnVisitorRequest.Count(r => r.visitor_request_status == "approved"
                 && !r.visitor_request_safety_closed);
 
-        // openMyVisitor — the requester's OWN approved jobs still open (needs closure). Per-user:
-        // scoped by created_by, which stores "Fname Lname" (same string MyVisitor filters on).
+        // openMyVisitor — approved jobs still open where the logged-in user is the RESPONSIBLE person
+        // (they own closing the job). Per-user: scoped by visitor_request_responsible_person, which
+        // stores "Fname Lname" (same string the responsible-person picker and MyVisitor filter use).
         public int MyVisitorOpen(NotiContext ctx, IReadOnlyDictionary<string, int> computed)
         {
             if (string.IsNullOrEmpty(ctx.EmployeeId)) return 0;   // system/dispatch mode → no personal count
             var name = ctx.EmployeeLookup.GetEmployeeByCode(ctx.EmployeeId)?.Name;
             if (string.IsNullOrEmpty(name)) return 0;
+            var today = DateOnly.FromDateTime(ctx.Now);
             return ctx.S1.TrnVisitorRequest.Count(r => r.visitor_request_status == "approved"
                 && !r.visitor_request_job_status
-                && r.created_by == name);
+                && r.visitor_request_responsible_person == name
+                && r.visitor_request_visit_date <= today);   // don't nudge for visits that haven't happened yet
         }
     }
 }

@@ -27,21 +27,8 @@ namespace SCS_Portal.Services.VisitorRequest
 
                 if (status == "no_show")
                 {
-                    // Visitor never came — the visit didn't happen, so safety and material become not-applicable.
-                    // Void both and close the job so nothing lingers on the SHE / closure / material lists.
-                    entry.visitor_request_safety_related       = false;
-                    entry.visitor_request_safety_closed        = true;
-                    entry.visitor_request_safety_closed_by     = name;
-                    entry.visitor_request_safety_closed_time   = now;
-
-                    entry.visitor_request_has_material_takeout = false;
-
-                    // record the visit as closed (cancelled — it never happened) so the closure detail is coherent
-                    entry.visitor_request_close_outcome        = "cancelled";
-                    entry.visitor_request_closed_by            = name;
-                    entry.visitor_request_closed_datetime      = now;
-
-                    entry.visitor_request_job_status           = true;
+                    // Visitor never came — void safety + material and close the job completely.
+                    VoidAndCloseJob(entry, name, now);
                 }
                 else
                 {

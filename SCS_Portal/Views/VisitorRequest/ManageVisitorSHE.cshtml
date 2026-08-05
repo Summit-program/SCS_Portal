@@ -45,13 +45,13 @@
     <div class="tab-pane fade show active" id="she-open" role="tabpanel">
         <datatable-server id="sheOpenTable" api-url="/VisitorRequest/ClosureDatatable"
                           api-params='{"jobStatus":"open","safetyView":true}'
-                          columns="Date:visit_date, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Safety, Actions"
+                          columns="Date:visitor_request_visit_date, Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Responsible:visitor_request_responsible_person, Safety:visitor_request_safety_closed, Actions"
                           row-template="renderSheRow" page-size="10" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="she-closed" role="tabpanel">
         <datatable-server id="sheClosedTable" api-url="/VisitorRequest/ClosureDatatable"
                           api-params='{"jobStatus":"closed","safetyView":true}'
-                          columns="Date:visit_date, Dept:dept_code, Company:company, Purpose:purpose, Responsible:responsible_person, Safety, Actions"
+                          columns="Date:visitor_request_visit_date, Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Responsible:visitor_request_responsible_person, Safety:visitor_request_safety_closed, Actions"
                           row-template="renderSheRow" page-size="10" enable-search="false"></datatable-server>
     </div>
 </div>
@@ -329,6 +329,8 @@
                         <div class="col-md-3"><span class="sk">Time</span><div class="sv">${u.esc(d.time_in)} - ${u.esc(d.time_out)}</div></div>
                         <div class="col-md-6"><span class="sk">Responsible</span><div class="sv">${u.esc(d.responsible_person)}</div></div>
                         <div class="col-md-6"><span class="sk">Requester</span><div class="sv">${u.esc(d.requester_name)}</div></div>
+                        <div class="col-md-6"><span class="sk">Created by</span><div class="sv">${u.esc(d.created_by)}</div></div>
+                        <div class="col-md-6"><span class="sk">Created date</span><div class="sv">${u.esc(d.created_date)}</div></div>
                         <div class="col-md-6"><span class="sk">Enters production</span><div class="sv">${d.enters_production ? 'Yes' : 'No'}</div></div>
                         <div class="col-md-12"><span class="sk">Purpose</span><div class="sv">${u.esc(d.purpose)}</div></div>
                     </div>`;

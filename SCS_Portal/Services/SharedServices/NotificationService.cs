@@ -184,15 +184,107 @@ namespace SCS_Portal.Services.SharedServices
                 var items = grp
                     .Select(r => r.notification_code)
                     .Distinct()
-                    .Select(code => new { name = names.GetValueOrDefault(code) ?? code, count = counts.GetValueOrDefault(code) })
+                    .Select(code => (name: names.GetValueOrDefault(code) ?? code, count: counts.GetValueOrDefault(code)))
                     .OrderByDescending(x => x.count)
                     .ToList();
 
                 var fullName = $"{info.FnameE} {info.LnameE}".Trim();
                 var total = items.Sum(x => x.count);
 
-                // Task cards: blue left-accent bar, name, and a red count pill — highest first.
-                var rows = string.Join("", items.Select(x => $@"
+                result.Add(new NotificationEmailDto
+                {
+                    Email = info.Email!,
+                    Name = fullName,
+                    Subject = $"คุณมี {total} รายการที่รอดำเนินการ — S1-Digitalize",
+                    Body = BuildTaskEmailBody(portalUrl, items),
+                    Notifications = items.Select(x => x.name).ToList(),
+                    Items = items
+                });
+            }
+
+            return result;
+        }
+
+        // Personal email list: for each active company employee, compute their OWN personal
+        // notifications and, if any have pending items, build one email addressed to them.
+        // "Personal" is data-driven — a notification is personal when a menu item in the "Personal"
+        // module points at it (menu_item_notification == notification_code). Counts run in per-user
+        // mode (isSystem: false) so owner-scoped handlers produce a real count instead of 0.
+        public List<NotificationEmailDto> BuildPersonalEmails(string baseUrl)
+        {
+            var portalUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://s1.scseira.com" : baseUrl.TrimEnd('/');
+
+            // notification_code(s) referenced by an item in the "Personal" module.
+            var personalCodes = (from i in _s1context.MasMenuItem
+                                 join m in _s1context.MasMenuModule on i.menu_module_id equals m.menu_module_id
+                                 where m.menu_module_label == "Personal"
+                                       && i.menu_item_notification != null && i.menu_item_notification != ""
+                                 select i.menu_item_notification!)
+                                .Distinct()
+                                .ToList();
+
+            if (personalCodes.Count == 0) return new();
+
+            var defs = _s1context.MasNotification
+                .Where(n => n.notification_is_active && personalCodes.Contains(n.notification_code))
+                .OrderBy(n => n.notification_order)
+                .Select(n => new { n.notification_code, n.notification_name, n.notification_controller, n.notification_action })
+                .ToList();
+
+            if (defs.Count == 0) return new();
+
+            // Active company employees: PersonCode drives NotiContext; name/email build the message.
+            // Same join/filter shape as BuildResponsibleEmails (scseira addresses only).
+            var employees = (from p in _tigercontext.PNT_Person
+                             join d in _tigercontext.PNT_PersonDetail on p.PersonID equals d.PersonID
+                             where p.ResignStatus == true && p.ChkDeletePerson == true
+                                   && p.PersonCode != null && p.PersonCode != ""
+                                   && d.Email != null && d.Email != "" && d.Email.ToLower().Contains("scseira")
+                             select new { p.PersonCode, p.FnameE, p.LnameE, d.Email })
+                            .ToList();
+
+            var result = new List<NotificationEmailDto>();
+
+            foreach (var emp in employees)
+            {
+                var ctx = new NotiContext(emp.PersonCode, new HashSet<string>(), _s1context, _tigercontext, _employeeLookup, isSystem: false);
+                var computed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+                var items = new List<(string name, int count)>();
+                foreach (var def in defs)
+                {
+                    var count = Compute(def.notification_controller, def.notification_action, ctx, computed);
+                    computed[def.notification_code] = count;
+                    if (count > 0) items.Add((def.notification_name, count));
+                }
+
+                if (items.Count == 0) continue;
+
+                items = items.OrderByDescending(x => x.count).ToList();
+                var total = items.Sum(x => x.count);
+                var fullName = $"{emp.FnameE} {emp.LnameE}".Trim();
+
+                result.Add(new NotificationEmailDto
+                {
+                    Email = emp.Email!,
+                    Name = fullName,
+                    Subject = $"คุณมี {total} รายการที่รอดำเนินการ — S1-Digitalize",
+                    Body = BuildTaskEmailBody(portalUrl, items),
+                    Notifications = items.Select(x => x.name).ToList(),
+                    Items = items
+                });
+            }
+
+            return result;
+        }
+
+        // Shared branded task-list body: a red total card + one blue-accent card per notification
+        // (highest first) + a portal button. Used by both the responsible and personal digests.
+        private static string BuildTaskEmailBody(string portalUrl, List<(string name, int count)> items)
+        {
+            var total = items.Sum(x => x.count);
+
+            var rows = string.Join("", items.Select(x => $@"
                     <tr><td style=""padding:5px 0;"">
                       <table width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""border:1px solid #ececec;border-left:4px solid #0074a5;border-radius:8px;background:#ffffff;"">
                         <tr>
@@ -204,7 +296,7 @@ namespace SCS_Portal.Services.SharedServices
                       </table>
                     </td></tr>"));
 
-                var body = $@"
+            return $@"
                     <p style=""font-size:15px;color:#555555;margin:0 0 18px;"">คุณมีรายการที่รอการดำเนินการ กรุณาตรวจสอบและดำเนินการตามรายละเอียดด้านล่าง</p>
 
                     <table width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""margin:0 0 22px;"">
@@ -227,18 +319,6 @@ namespace SCS_Portal.Services.SharedServices
                     </table>
 
                     <p style=""font-size:13px;color:#999999;text-align:center;margin:16px 0 0;"">กรุณาเข้าสู่ระบบเพื่อดำเนินการโดยเร็ว · ขอบคุณค่ะ</p>";
-
-                result.Add(new NotificationEmailDto
-                {
-                    Email = info.Email!,
-                    Name = fullName,
-                    Subject = $"คุณมี {total} รายการที่รอดำเนินการ — S1-Digitalize",
-                    Body = body,
-                    Notifications = items.Select(x => x.name).ToList()
-                });
-            }
-
-            return result;
         }
     }
 }

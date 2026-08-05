@@ -150,43 +150,16 @@ namespace SCS_Portal.Controllers
             _s1context = s1context;
         }
 
-        public IActionResult SetSession(string con, string ac, string eid, string id, string text)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(text))
-                {
-                    // Store employee_id in session
-                    HttpContext.Session.SetString(SessionKeys.EmployeeId, eid);
-                }
-                else
-                {
-                    // Store with custom key name, convert int to string
-                    HttpContext.Session.SetString(text, eid.ToString());
-                }
-
-                return RedirectToAction(ac, con, new { id = id });
-            }
-            catch (Exception)
-            {
-                //writeEventLog(ex.Message);
-                return RedirectToAction("Login", "Home");
-            }
-        }
         protected bool SetLoginNameInViewData()
         {
             var employee_id = HttpContext.Session.GetString(SessionKeys.EmployeeId);
 
-            // If session is empty, check for Remember Me cookie
-            if (string.IsNullOrEmpty(employee_id))
+            // If session is empty, restore identity from the signed auth cookie (never a plaintext cookie)
+            if (string.IsNullOrEmpty(employee_id) && User.Identity?.IsAuthenticated == true)
             {
-                if (HttpContext.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieValue)
-                    && !string.IsNullOrEmpty(cookieValue))
-                {
-                    employee_id = cookieValue;
-                    // Restore session from cookie
+                employee_id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!string.IsNullOrEmpty(employee_id))
                     HttpContext.Session.SetString(SessionKeys.EmployeeId, employee_id);
-                }
             }
 
             var employee = _tigercontext.PNT_Person
@@ -345,6 +318,31 @@ namespace SCS_Portal.Controllers
         {
             var baseUrl = $"{Request.Scheme}://{Request.Host}";
             var emails = NotificationService.BuildResponsibleEmails(baseUrl);
+            int sent = 0;
+            var failed = new List<string>();
+
+            foreach (var e in emails)
+            {
+                try
+                {
+                    SendEmail(e.Name, e.Email, "", e.Subject, e.Body, "S1-Digitalize");
+                    sent++;
+                }
+                catch
+                {
+                    failed.Add(e.Email);
+                }
+            }
+
+            return (emails.Count, sent, failed);
+        }
+
+        // Personal digest: one email per employee with their own pending items (car not returned,
+        // visitor jobs to close, …). Recipients are the item owners, not MasNotificationResponsible.
+        protected (int recipients, int sent, List<string> failed) DispatchPersonalEmails()
+        {
+            var baseUrl = $"{Request.Scheme}://{Request.Host}";
+            var emails = NotificationService.BuildPersonalEmails(baseUrl);
             int sent = 0;
             var failed = new List<string>();
 
