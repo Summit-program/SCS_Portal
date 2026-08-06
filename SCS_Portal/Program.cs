@@ -6,6 +6,7 @@ using SCS_Portal.Constants;
 using SCS_Portal.Data;
 using SCS_Portal.Extensions;
 using SCS_Portal.Filters;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,31 +56,31 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseSession();
 
-app.Use(async (context, next) =>
+app.UseHttpsRedirection();
+app.UseStaticFiles(new StaticFileOptions
 {
-    var empId = context.Session.GetString(SessionKeys.EmployeeId);
-
-    if (string.IsNullOrEmpty(empId) &&
-        context.Request.Cookies.TryGetValue(SessionKeys.EmployeeId, out var cookieEmpId))
-    {
-        context.Session.SetString(SessionKeys.EmployeeId, cookieEmpId);
-    }
-
-    await next();
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(@"D:\S1_Images"),
+    RequestPath = "/Images"
 });
-
-//app.UseHttpsRedirection();
-//app.UseStaticFiles(new StaticFileOptions
-//{
-//    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(@"D:\S1_Images"),
-//    RequestPath = "/Images"
-//});
 
 app.UseStaticFiles();
 app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Restore session identity from the signed auth cookie only — never a client-supplied plaintext cookie.
+app.Use(async (context, next) =>
+{
+    if (string.IsNullOrEmpty(context.Session.GetString(SessionKeys.EmployeeId))
+        && context.User?.Identity?.IsAuthenticated == true)
+    {
+        var empId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(empId))
+            context.Session.SetString(SessionKeys.EmployeeId, empId);
+    }
+    await next();
+});
 
 app.MapStaticAssets();
 

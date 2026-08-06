@@ -58,6 +58,32 @@ namespace SCS_Portal.Services.BudgetControl
                 MappedRowCount = mappedRows.Count
             };
 
+            // ── Diagnostics ────────────────────────────────────────────────
+            // Surface exactly why Actual stayed 0: distinguishes an empty Odoo
+            // period (previewRows == 0) from Odoo returning rows that no GL
+            // mapping matched (previewRows > 0 but mapped == 0), and lists the
+            // unmapped reasons so a bad dept/account key is visible on the page.
+            var unmappedRows = previewRows
+                .Where(x => !x.IsMapped)
+                .ToList();
+
+            response.Messages.Add(
+                $"[DIAG] preview={previewRows.Count}, mapped={mappedRows.Count}, unmapped={unmappedRows.Count}, distinctMapGlDept={actualByMapGlDept.Count}.");
+
+            if (previewRows.Count == 0)
+            {
+                response.Messages.Add("[DIAG] Odoo returned no rows for this period (both account.analytic.line and account.move.line empty).");
+            }
+
+            foreach (var grp in unmappedRows
+                .GroupBy(x => x.MapMessage ?? "(no reason)")
+                .OrderByDescending(g => g.Count()))
+            {
+                var sample = grp.First();
+                response.Messages.Add(
+                    $"[UNMAPPED x{grp.Count()}] {grp.Key} — e.g. account {sample.AccountCode}, dept \"{sample.SourceDeptName}\" (short: {sample.DeptShortName ?? "?"}), amount {sample.ActualAmount:N2}.");
+            }
+
             var importedMapGlDeptIds = actualByMapGlDept
                 .Select(x => x.MapGlDeptId)
                 .ToHashSet();

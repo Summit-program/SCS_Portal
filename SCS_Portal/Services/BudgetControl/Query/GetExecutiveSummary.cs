@@ -293,7 +293,7 @@ namespace SCS_Portal.Services.BudgetControl
                 Title = "Materials & Stock",
                 Subtitle = "Purchase · Stock RM · Ending Inventory (ERP) · WIP / FG",
                 BarLayout = "none",
-                TableVariant = "achMom",
+                TableVariant = "full",
                 StatCards = new()
                 {
                     StatCard("Purchase in Month (Kgs)", "Kgs", purchaseKgsCurA, purchaseKgsCurP, false),
@@ -331,7 +331,7 @@ namespace SCS_Portal.Services.BudgetControl
                 Title = "Expenses — Tool & Plate",
                 Subtitle = "Tool (FM + Used PD + Supply/Accessory) · Plate Service",
                 BarLayout = "boxes",
-                TableVariant = "toolPlate",
+                TableVariant = "full",
                 BarGroups = new()
                 {
                     new ExecBarGroup

@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Services.Odoo;
+using System.Globalization;
 using System.Text.Json;
 
 namespace SCS_Portal.Services.BudgetControl
@@ -64,8 +65,12 @@ namespace SCS_Portal.Services.BudgetControl
             var dateFrom = new DateTime(year, month, 1);
             var dateTo = new DateTime(year, month, DateTime.DaysInMonth(year, month));
 
-            var dateFromText = dateFrom.ToString("yyyy-MM-dd");
-            var dateToText = dateTo.ToString("yyyy-MM-dd");
+            // MUST pin InvariantCulture: on a Thai-locale machine (th-TH) the default calendar is
+            // ThaiBuddhistCalendar, so "yyyy-MM-dd" renders the Buddhist year (2026 -> 2569). Odoo
+            // has no rows in year 2569, so the date filter silently matches nothing and every
+            // Actual imports as 0. SyncPdPlanActual already pins InvariantCulture for the same reason.
+            var dateFromText = dateFrom.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var dateToText = dateTo.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
             var odoo = BuildOdooClient();
 
@@ -174,8 +179,6 @@ namespace SCS_Portal.Services.BudgetControl
                     "general_account_id"
                 }
             );
-
-
 
             var rows = new List<ExpenseActualPreviewRow>();
 

@@ -1420,7 +1420,12 @@
                                     hour: '2-digit',
                                     minute: '2-digit'
                                 })}`;
-                            Swal.fire({ icon: 'success', title: 'Saved!', text: 'Actuals synced successfully', timer: 1500, showConfirmButton: false });
+                            const updatedRowCount = res.result?.updatedRowCount ?? res.result?.UpdatedRowCount ?? mappedRowCount;
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Saved!',
+                                text: `Actuals synced successfully — ${updatedRowCount} GL updated.`
+                            });
                         }
                     } else {
                         console.error('Sync Actual error:', res.message ?? res.result);

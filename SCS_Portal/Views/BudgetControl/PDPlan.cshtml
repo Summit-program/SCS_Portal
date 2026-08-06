@@ -127,15 +127,17 @@
     /* Row names run long and vary — clamp to two lines so every card keeps the same height
        and the number below it never gets pushed out of view. */
     .pdp-kpi .k-label {
-        font-weight: 600; font-size: 0.78rem; color: #5f7183;
+        font-weight: 500; font-size: 15px; color: #5f7183;
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
         overflow: hidden; overflow-wrap: anywhere;
     }
-    .pdp-kpi .k-sub   { font-size: 0.64rem; color: #9aa7b5; text-transform: uppercase; letter-spacing: .04em; }
-    .pdp-kpi .k-main  { font-weight: 700; font-size: 1.3rem; color: #1f2d3d; line-height: 1; font-variant-numeric: tabular-nums; }
-    .pdp-kpi .k-foot  { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .pdp-kpi .k-badge { font-size: 0.72rem; font-weight: 700; }
-    .pdp-kpi .k-plan  { font-size: 0.72rem; color: #93a1b0; font-variant-numeric: tabular-nums; }
+    /* Matched to OTDashboard's .ot-k-sub exactly (15px / #6b7a90 / 500), not the old ~10px
+       uppercase micro-label — the strip runs 6 columns here vs OT's 4, so a long sub can wrap. */
+    .pdp-kpi .k-sub   { font-size: 15px; color: #6b7a90; font-weight: 500; margin-top: 3px; line-height: 1.35; }
+    .pdp-kpi .k-main  { font-weight: 700; font-size: 28px; color: #1f2d3d; line-height: 1; font-variant-numeric: tabular-nums; }
+    .pdp-kpi .k-foot  { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
+    .pdp-kpi .k-badge { font-size: 1rem; font-weight: 700; }
+    .pdp-kpi .k-plan  { font-size: 1rem; color: #93a1b0; font-variant-numeric: tabular-nums; }
 
     /* Attainment badge: saturated on the pale card, pastel on the navy ones — the original
        green/orange go muddy against #0F2A63. Matches OTDashboard's status shades. */
@@ -224,7 +226,7 @@
     .pdp-table td.pdp-cmt { text-align: left; padding: 4px 8px; }
     .cmt-in {
         width: 100%;
-        font-size: 0.74rem;
+        font-size: 12.5px;
         padding: 5px 8px;
         border: 1px solid transparent;
         border-radius: 6px;
@@ -233,9 +235,17 @@
         outline: none;
         box-sizing: border-box;
         transition: border-color .15s, background .15s;
+        font-family: inherit;
+        line-height: 1.4;
+        resize: none;
+        overflow-y: hidden;
     }
-    .cmt-in:hover  { border-color: #dbe3ef; background: #fff; }
+    .cmt-in:hover:not(:disabled) { border-color: #dbe3ef; background: #fff; }
     .cmt-in:focus  { border-color: #1A3FA0; background: #fff; box-shadow: 0 0 0 2px rgba(26,63,160,.1); }
+    .cmt-in:disabled { background: transparent; color: #98a4b6; }
+    /* Cream tint on any row carrying a comment — mirrors OTDashboard's .has-cmt. */
+    .pdp-table tr.has-cmt td       { background: #fff8ec; }
+    .pdp-table tr.has-cmt:hover td { background: #fff1da; }
 
     .btn-set-weeks {
         font-size: 11.5px; font-weight: 600; padding: 5px 11px;
@@ -934,9 +944,8 @@
             accent: '#2563eb',
             state: {
                 data: null, tab: 'm', open: {}, edits: {}, isEditPlan: false, isEditRevise: false, editReviseSectionId: null, categoryEditMode: false, categoryManagement: [], deptOptions: [], categorySettingsDirty: false,
-                // Pending comment edits keyed "<budgetItemId>:<r>:<tab>". Existing comments are
-                // supplied by the API through row.values.remarks and remain visible after reload.
-                commentEdits: {},
+                // Comments autosave on blur (actions.saveComment) — no staging map needed.
+                // Existing comments are supplied by the API through row.values.remarks.
                 // Hand-keyed Actuals for the rows Odoo can't supply, keyed "<r>:a:<tab>". These
                 // are UI-only for now — PD Plan has no Actual persistence yet — so they reset on
                 // reload / period change.
@@ -1018,6 +1027,9 @@
                     const m = {};
                     (SalePdPlan.state.data?.sections || []).forEach(s => s.rows.forEach(r => { m[r.r] = r; }));
                     return m;
+                },
+                toast(icon, title) {
+                    Swal.fire({ toast: true, position: 'top-end', icon, title, timer: 1500, showConfirmButton: false, timerProgressBar: true });
                 },
                 // **bold** / !!red!! are display markers for the worksheet label — strip them for
                 // the KPI picker, where the text goes inside an <option>.
@@ -2019,6 +2031,25 @@
                             row.values[col][2] = div(row.values[col][1], PLAN(saleTotalPcs, col));
                         });
                     });
+
+                    // Stock Diff is a reconciliation line: it is zero unless a physical count
+                    // disagrees with the ledger, so Plan / Actual / % Per Plan — and the
+                    // Before-Revised trio beside them — all open at 0 rather than "–" and only
+                    // change when someone keys a difference. Runs after the %-of-sale pass above
+                    // so its % column is zeroed too, not recomputed.
+                    if (stockDiffRow) {
+                        const V = stockDiffRow.values;
+                        cols.forEach(col => {
+                            if (!V[col]) V[col] = [null, null, null];
+                            const t = V[col];
+                            t[0] ??= 0;
+                            t[1] ??= 0;
+                            t[2] ??= 0;
+                        });
+                        V.planOrg ??= 0;
+                        V.diff ??= 0;
+                        V.diffPct ??= 0;
+                    }
                 },
 
                 // Section 5 · Factory expenses (Excel rows 124-154). The three "Total" groups
@@ -2443,6 +2474,7 @@
                             </div>`;
                     }).join('');
                     SalePdPlan.render.bindInputs();
+                    SalePdPlan.render.autoSizeAllComments();
                 },
 
             categoryEditor() {
@@ -2770,6 +2802,11 @@
                     const labelColor = muted ? '#93a1b0' : (row.color === 'ng' ? '#c0392b' : '#1f2d3d');
                     let cls = row.kind === 'total' ? 'k-total' : (row.kind === 'metric' ? 'k-metric' : '');
                     if (row.blueTotal) cls += ' k-bluetotal';
+                    // Tint the row cream when it carries a comment for the active tab (OT's .has-cmt).
+                    const rowRemark = row.parentItemId != null
+                        ? (row.values.remarks?.[SalePdPlan.state.tab === 'cmp' ? 'm' : SalePdPlan.state.tab] ?? '')
+                        : '';
+                    if (rowRemark.trim() !== '') cls += ' has-cmt';
 
                     const triad = (per) => {
                         const plan = per[0], actual = per[1];
@@ -2827,6 +2864,11 @@
                     const labelColor = muted ? '#93a1b0' : (row.color === 'ng' ? '#c0392b' : '#1f2d3d');
                     let cls = row.kind === 'total' ? 'k-total' : (row.kind === 'metric' ? 'k-metric' : '');
                     if (row.blueTotal) cls += ' k-bluetotal';
+                    // Tint the row cream when it carries a comment for the active tab (OT's .has-cmt).
+                    const rowRemark = row.parentItemId != null
+                        ? (row.values.remarks?.[SalePdPlan.state.tab === 'cmp' ? 'm' : SalePdPlan.state.tab] ?? '')
+                        : '';
+                    if (rowRemark.trim() !== '') cls += ' has-cmt';
 
                     // Before-Revised group
                     let beforeRevisedCells = '';
@@ -2886,13 +2928,12 @@
                     if (!canEditSection || SalePdPlan.state.tab === 'cmp' || row.parentItemId == null) {
                         return `<span class="pdp-cmt-text">${SalePdPlan.util.esc(persistedRemark)}</span>`;
                     }
+                    // Autosave-on-blur textarea, mirroring OTDashboard. data-orig holds the persisted
+                    // value for change-detection (no more commentEdits staging); it auto-grows to fit.
                     const key = row.parentItemId + ':' + row.r + ':' + SalePdPlan.state.tab;
-                    const hasEdit = Object.prototype.hasOwnProperty.call(SalePdPlan.state.commentEdits, key);
-                    const val = hasEdit
-                        ? SalePdPlan.state.commentEdits[key]
-                        : (row.values.remarks?.[SalePdPlan.state.tab] ?? '');
-                    return `<input type="text" class="cmt-in" data-key="${SalePdPlan.util.esc(key)}"
-                                   value="${SalePdPlan.util.esc(val)}" placeholder="Add comment…" maxlength="255">`;
+                    const val = row.values.remarks?.[SalePdPlan.state.tab] ?? '';
+                    return `<textarea class="cmt-in" rows="1" data-key="${SalePdPlan.util.esc(key)}"
+                                   data-orig="${SalePdPlan.util.esc(val)}" placeholder="Add comment…" maxlength="255">${SalePdPlan.util.esc(val)}</textarea>`;
                 },
 
                 input(row, field, tint) {
@@ -2920,11 +2961,30 @@
                         inp.addEventListener('change', () => SalePdPlan.actions.onActualCommitted());
                         inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
                     });
-                    // Comment: commit on blur / Enter, mirroring OTDashboard's autosave.
+                    // Comment: autosave on blur, grow while typing — mirrors OTDashboard's box.
+                    // Ctrl/Cmd+Enter saves (blurs); plain Enter keeps a newline in the textarea.
                     document.querySelectorAll('#pdpSections .cmt-in').forEach(inp => {
-                        inp.addEventListener('focusout', () => SalePdPlan.actions.onComment(inp));
-                        inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+                        inp.addEventListener('focusout', () => SalePdPlan.actions.saveComment(inp));
+                        inp.addEventListener('input', () => SalePdPlan.render.autoSizeComment(inp));
+                        inp.addEventListener('keydown', e => {
+                            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) inp.blur();
+                        });
                     });
+                },
+
+                autoSizeComment(el) {
+                    el.style.height = 'auto';
+                    const h = el.scrollHeight;
+                    if (h === 0) return;
+                    el.style.height = (h + 2) + 'px';
+                },
+                autoSizeAllComments() {
+                    document.querySelectorAll('#pdpSections .cmt-in').forEach(SalePdPlan.render.autoSizeComment);
+                },
+                syncCommentHighlight(el) {
+                    const tr = el.closest('tr');
+                    if (!tr) return;
+                    tr.classList.toggle('has-cmt', el.value.trim() !== '');
                 },
 
                 toggleAllButton(isOpen) {
@@ -3039,8 +3099,6 @@
                         SalePdPlan.state.isEditRevise = false;
                         SalePdPlan.state.isEditActual = false;
                         SalePdPlan.state.editReviseSectionId = null;
-                        // Pending comment edits belong only to the current loaded period.
-                        SalePdPlan.state.commentEdits = {};
                         // Hand-keyed Actuals are UI-only, so a fresh period starts with a clean slate.
                         SalePdPlan.state.actuals = {};
                         // default: all sections expanded (matches prototype)
@@ -3609,11 +3667,54 @@
                     SalePdPlan.actions.liveApplySection3CostRatio(allRows, field, liveTotalCost, secs);
                 },
 
-                onComment(inp) {
-                    const val = inp.value.trim();
-                    // Keep an empty value as an explicit edit so an existing database comment
-                    // can be cleared and persisted as NULL.
-                    SalePdPlan.state.commentEdits[inp.dataset.key] = val;
+                // Autosave one comment the instant its box loses focus, mirroring OTDashboard's
+                // saveComment. Reuses the existing /BudgetControl/SavePdPlan endpoint with an empty
+                // Items list and a single Comments entry — no dedicated endpoint needed.
+                async saveComment(el) {
+                    const orig = el.dataset.orig ?? '';
+                    const val  = el.value.trim();
+                    if (val === orig) return;                 // no change → skip
+
+                    const [itemId, r, tab] = el.dataset.key.split(':');
+                    el.disabled = true;
+                    try {
+                        const resp = await fetch('/BudgetControl/SavePdPlan', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': SalePdPlan.state.token
+                            },
+                            body: JSON.stringify({
+                                Year: SalePdPlan.util.year(),
+                                Month: SalePdPlan.util.month(),
+                                Items: [],
+                                // Empty value stays an explicit edit so an existing comment clears to NULL.
+                                Comments: [{ BudgetItemId: Number(itemId), R: Number(r), Tab: tab, Remark: val || null }]
+                            })
+                        });
+                        const res = await resp.json();
+                        if (res.success) {
+                            el.dataset.orig = val;
+                            const row = SalePdPlan.util.byR()[r];
+                            if (row) {
+                                row.values.remarks = row.values.remarks || {};
+                                row.values.remarks[tab] = val || null;
+                            }
+                            SalePdPlan.render.syncCommentHighlight(el);
+                            SalePdPlan.util.toast('success', 'Comment saved');
+                        } else {
+                            el.value = orig;
+                            SalePdPlan.render.autoSizeComment(el);
+                            Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        el.value = orig;
+                        SalePdPlan.render.autoSizeComment(el);
+                        Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to save the comment' });
+                    } finally {
+                        el.disabled = false;
+                    }
                 },
 
                 // ── Week Date Config (Accounting-owned, month-level) ─────────────
@@ -3984,18 +4085,14 @@
                 async commitEdits(selector, successText, onDone) {
                     const edits = SalePdPlan.state.edits;
                     const keys = Object.keys(edits);
-                    const commentEdits = SalePdPlan.state.commentEdits;
-                    const commentKeys = Object.keys(commentEdits);
-                    if (!keys.length && !commentKeys.length) { Swal.fire({ icon: 'info', title: 'No changes', text: 'ยังไม่มีการแก้ไข' }); return; }
+                    if (!keys.length) { Swal.fire({ icon: 'info', title: 'No changes', text: 'ยังไม่มีการแก้ไข' }); return; }
                     // Collect edits into a save payload (item / row r / field / tab / value).
                     const items = keys.map(k => {
                         const [itemId, r, field, tab] = k.split(':');
                         return { BudgetItemId: Number(itemId), R: Number(r), Field: field, Tab: tab, Value: SalePdPlan.util.parseNum(edits[k]) };
                     });
-                    const comments = commentKeys.map(k => {
-                        const [itemId, r, tab] = k.split(':');
-                        return { BudgetItemId: Number(itemId), R: Number(r), Tab: tab, Remark: commentEdits[k] || null };
-                    });
+                    // Comments autosave separately, so the batch Save only carries figure edits.
+                    const comments = [];
 
                     const btns = document.querySelectorAll(selector);
                     btns.forEach(btn => { btn.disabled = true; });
