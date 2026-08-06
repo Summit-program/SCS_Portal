@@ -227,6 +227,8 @@
 
 </style>
 
+@Html.AntiForgeryToken()
+
 <div class="d-flex justify-content-between align-items-start mb-3">
     <div>
         <h4 class="mb-0 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
@@ -655,9 +657,12 @@ const AccountCode = {
             btn.innerHTML = `<i class="bi bi-arrow-repeat"></i>Syncing…`;
 
             try {
-                const resp = await fetch('/api/budget/import-expense-actual', {
+                const resp = await fetch('/BudgetControl/ImportExpenseActual', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
                     body: JSON.stringify({
                         year: AccountCode.state.year,
                         month: AccountCode.state.month

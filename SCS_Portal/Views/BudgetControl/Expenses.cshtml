@@ -1317,7 +1317,7 @@
                     btn.disabled = true;
 
                     try {
-                        const resp = await fetch('/api/budget/save-revisions', {
+                        const resp = await fetch('/BudgetControl/SaveRevisions', {
                             method: 'POST',
                             credentials: 'same-origin',
                             headers: {
@@ -1383,7 +1383,7 @@
                     document.getElementById('hdrSync').textContent = 'Syncing…';
 
                     try {
-                        const resp = await fetch('/api/budget/import-expense-actual', {
+                        const resp = await fetch('/BudgetControl/ImportExpenseActual', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -1470,7 +1470,7 @@
                     btn.disabled = true;
 
                     try {
-                        const resp = await fetch('/api/budget/freeze', {
+                        const resp = await fetch('/BudgetControl/FreezeExpenseMonth', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -1533,7 +1533,7 @@
                     let success = false;
 
                     try {
-                        const resp = await fetch('/api/budget/unfreeze', {
+                        const resp = await fetch('/BudgetControl/UnfreezeExpenseMonth', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -1736,7 +1736,7 @@
                     }
 
                     try {
-                        const resp = await fetch('/api/budget/save-remark', {
+                        const resp = await fetch('/BudgetControl/SaveRemark', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -2005,7 +2005,7 @@
                     }
 
                     try {
-                        const resp = await fetch('/api/budget/save-remark', {
+                        const resp = await fetch('/BudgetControl/SaveRemark', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -2135,7 +2135,7 @@
                     input.disabled = true;
 
                     try {
-                        const resp = await fetch('/api/budget/save-frozen-actual', {
+                        const resp = await fetch('/BudgetControl/SaveFrozenActual', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',

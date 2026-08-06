@@ -645,7 +645,7 @@
                 btn.disabled = true;
                 btn.innerHTML = 'กำลังบันทึก...';
                 try {
-                    const response = await fetch('/api/budget/create-expenses-plan', {
+                    const response = await fetch('/BudgetControl/CreateExpensesPlan', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -849,7 +849,7 @@
                 if (button) button.disabled = true;
 
                 try {
-                    const response = await fetch('/api/budget/expense-plan-freeze', {
+                    const response = await fetch('/BudgetControl/SetExpensePlanFreeze', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',

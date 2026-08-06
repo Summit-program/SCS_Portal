@@ -110,40 +110,6 @@ namespace SCS_Portal.Controllers.Api
             return Ok(await _service.GetExpensesPlanAsync(p));
         }
 
-        // POST api/budget/create-expenses-plan
-        [HttpPost("create-expenses-plan")]
-        public async Task<IActionResult> CreateExpensesPlan([FromBody] CreateExpensesPlan request)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            var (deptCode, _, _) = await _service.GetPersonDeptCodeAsync(employeeId);
-            if (string.IsNullOrWhiteSpace(deptCode))
-                return Ok(new { success = false, message = "ไม่พบแผนกของผู้ใช้งาน" });
-
-            var (success, message) = await _service.CreateExpensesPlanAsync(request, employeeId, deptCode);
-            return Ok(new { success, message });
-        }
-
-        // POST api/budget/expense-plan-freeze
-        [HttpPost("expense-plan-freeze")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SetExpensePlanFreeze([FromBody] ExpensePlanFreezeRequest request)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            if (!await _service.IsAccountingUserAsync(employeeId))
-                return Forbid();
-
-            var (success, message) = await _service.SetExpensePlanFreezeAsync(
-                request.Year,
-                request.IsPlanFrozen,
-                employeeId);
-
-            return Ok(new { success, message });
-        }
-
         // ── Sale & PD Plan (budget-vs-actual worksheet) ────────────────────────
         // GET api/budget/pd-plan?year=2026&month=6
         [HttpGet("pd-plan")]
@@ -159,33 +125,6 @@ namespace SCS_Portal.Controllers.Api
             };
 
             return Ok(await _service.GetPdPlanAsync(p, employeeId));
-        }
-
-        // ── PD Plan Actual (weekly Sale Forecast import from Odoo — Accounting only) ──
-        // POST api/budget/import-pdplan-actual
-        [HttpPost("import-pdplan-actual")]
-        public async Task<IActionResult> ImportPdPlanActual([FromBody] ImportExpenseActualRequest req)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            if (!await _service.IsAccountingUserAsync(employeeId))
-                return Forbid();
-
-            if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
-            {
-                return Ok(new { success = false, message = "Invalid year or month." });
-            }
-
-            try
-            {
-                var result = await _service.SyncPdPlanActualAsync(req.Year, req.Month, employeeId);
-                return Ok(new { success = result.Success, result.Message, result });
-            }
-            catch (Exception ex)
-            {
-                return Ok(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
-            }
         }
 
         // ── Executive Summary (rollup of PD Plan — current vs comparison month) ──
@@ -207,68 +146,6 @@ namespace SCS_Portal.Controllers.Api
             };
 
             return Ok(await _service.GetExecutiveSummaryAsync(p, employeeId));
-        }
-
-        // ── Expense Actual (import/preview from Odoo analytic lines — Accounting only) ──
-        // POST api/budget/import-expense-actual
-        [HttpPost("import-expense-actual")]
-        public async Task<IActionResult> ImportExpenseActual([FromBody] ImportExpenseActualRequest req)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            if (!await _service.IsAccountingUserAsync(employeeId))
-                return Forbid();
-
-            if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
-            {
-                return Ok(new { success = false, message = "Invalid year or month." });
-            }
-
-            try
-            {
-                if (await _service.IsExpenseMonthFrozenAsync(req.Year, req.Month))
-                {
-                    return Ok(new
-                    {
-                        success = false,
-                        message = "This month is frozen. Unfreeze it before syncing Actual."
-                    });
-                }
-
-                var result = await _service.ImportExpenseActualAsync(req.Year, req.Month, employeeId);
-                return Ok(new { success = true, result });
-            }
-            catch (Exception ex)
-            {
-                return Ok(new { success = false, message = ex.Message });
-            }
-        }
-
-        // POST api/budget/expense-actual-preview
-        [HttpPost("expense-actual-preview")]
-        public async Task<IActionResult> ExpenseActualPreview([FromBody] ImportExpenseActualRequest req)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            if (!await _service.IsAccountingUserAsync(employeeId))
-                return Forbid();
-
-            if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
-            {
-                return Ok(new { success = false, message = "Invalid year or month." });
-            }
-
-            try
-            {
-                var rows = await _service.PreviewExpenseActualAsync(req.Year, req.Month);
-                return Ok(new { success = true, year = req.Year, month = req.Month, rows });
-            }
-            catch (Exception ex)
-            {
-                return Ok(new { success = false, message = ex.Message });
-            }
         }
 
         // ── Manage Mappings ───────────────────────────────────────────────────────
@@ -343,103 +220,5 @@ namespace SCS_Portal.Controllers.Api
             });
         }
 
-        [HttpPost("save-remark")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveRemark([FromBody] SaveRemarkRequest req)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            var (success, message) = await _service.SaveRemarkAsync(
-                req.ExpenseId,
-                req.MapGlDeptId,
-                req.Year,
-                req.Month,
-                req.Remark,
-                employeeId
-            );
-
-            return Ok(new { success, message });
-        }
-
-        [HttpPost("save-frozen-actual")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveFrozenActual([FromBody] SaveFrozenActualRequest req)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            if (!await _service.IsAccountingUserAsync(employeeId))
-                return Forbid();
-
-            var (success, message) = await _service.SaveFrozenActualAsync(
-                req.ExpenseId,
-                req.MapGlDeptId,
-                req.Year,
-                req.Month,
-                req.Actual,
-                employeeId);
-
-            return Ok(new { success, message });
-        }
-
-        [HttpPost("save-revisions")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveRevisions([FromBody] SaveRevisionsRequest req)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            var (success, message) = await _service.SaveRevisionsAsync(
-                req.RevisionItems,
-                employeeId,
-                req.BudgetPlans
-            );
-
-            return Ok(new { success, message });
-        }
-
-        [HttpPost("freeze")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Freeze([FromBody] FreezeMonthRequest req)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            if (!await _service.IsAccountingUserAsync(employeeId))
-                return Forbid();
-
-            var (success, message) = await _service.FreezeMonthAsync(
-                req.Year,
-                req.Month,
-                employeeId
-            );
-
-            return Ok(new { success, message });
-        }
-
-        [HttpPost("unfreeze")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Unfreeze([FromBody] FreezeMonthRequest req)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            if (!await _service.IsAccountingUserAsync(employeeId))
-                return Forbid();
-
-            var (success, message) = await _service.UnfreezeMonthAsync(
-                req.Year,
-                req.Month,
-                employeeId
-            );
-
-            return Ok(new { success, message });
-        }
     }
 }

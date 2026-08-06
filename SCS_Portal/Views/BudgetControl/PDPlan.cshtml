@@ -3829,7 +3829,7 @@
                     const button = document.getElementById('pdpSyncActual');
                     if (button) button.disabled = true;
                     try {
-                        const resp = await fetch('/api/budget/import-pdplan-actual', {
+                        const resp = await fetch('/BudgetControl/ImportPdPlanActual', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',

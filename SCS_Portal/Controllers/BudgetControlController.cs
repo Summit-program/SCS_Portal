@@ -743,6 +743,131 @@ namespace SCS_Portal.Controllers
             var (success, message) = await _budgetControlService.DeleteBudgetItemAsync(request.ItemId, employeeId);
             return Json(new { success, message });
         }
+
+        // ── Annual Expenses Plan (moved from BudgetControlApiController per README: CRUD stays in the MVC controller) ──
+
+        // POST /BudgetControl/CreateExpensesPlan
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateExpensesPlan([FromBody] CreateExpensesPlan request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            var (deptCode, _, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
+            if (string.IsNullOrWhiteSpace(deptCode))
+                return Json(new { success = false, message = "ไม่พบแผนกของผู้ใช้งาน" });
+
+            var (success, message) = await _budgetControlService.CreateExpensesPlanAsync(request, employeeId, deptCode);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/SetExpensePlanFreeze
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetExpensePlanFreeze([FromBody] ExpensePlanFreezeRequest request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Only Accounting can freeze or unfreeze the Annual Plan." });
+
+            var (success, message) = await _budgetControlService.SetExpensePlanFreezeAsync(
+                request.Year,
+                request.IsPlanFrozen,
+                employeeId);
+
+            return Json(new { success, message });
+        }
+
+        // ── Actual import & frozen-Actual edit (moved from BudgetControlApiController) ──
+
+        // POST /BudgetControl/ImportPdPlanActual — weekly Sale Forecast sync from Odoo (Accounting only)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ImportPdPlanActual([FromBody] ImportExpenseActualRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
+                return Json(new { success = false, message = "Invalid year or month." });
+
+            try
+            {
+                var result = await _budgetControlService.SyncPdPlanActualAsync(req.Year, req.Month, employeeId);
+                return Json(new { success = result.Success, result.Message, result });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
+        // POST /BudgetControl/ImportExpenseActual — monthly Actual sync from Odoo analytic lines (Accounting only)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ImportExpenseActual([FromBody] ImportExpenseActualRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
+                return Json(new { success = false, message = "Invalid year or month." });
+
+            try
+            {
+                if (await _budgetControlService.IsExpenseMonthFrozenAsync(req.Year, req.Month))
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = "This month is frozen. Unfreeze it before syncing Actual."
+                    });
+                }
+
+                var result = await _budgetControlService.ImportExpenseActualAsync(req.Year, req.Month, employeeId);
+                return Json(new { success = true, result });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        // POST /BudgetControl/SaveFrozenActual — Accounting-only Actual override on a frozen month
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveFrozenActual([FromBody] SaveFrozenActualRequest req)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            var (success, message) = await _budgetControlService.SaveFrozenActualAsync(
+                req.ExpenseId,
+                req.MapGlDeptId,
+                req.Year,
+                req.Month,
+                req.Actual,
+                employeeId);
+
+            return Json(new { success, message });
+        }
     }
     public class ToggleActiveRequest
     {
