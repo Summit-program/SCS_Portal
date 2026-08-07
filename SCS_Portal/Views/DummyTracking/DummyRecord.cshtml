@@ -193,8 +193,12 @@ const DummyRecord = {
             });
         },
 
-        cameraSections(cameras, editData) {
+        // wcId marks which cards are cameras the machine actually has — only those require a photo.
+        // A card without data-required is a legacy camera kept visible on an old record (see above),
+        // so editing that record isn't blocked by a photo it never had.
+        cameraSections(cameras, editData, wcId) {
             const html = cameras.map(cam => {
+                const onMachine = cam.isactive && (!wcId || !cam.excluded_work_center_ids.includes(parseInt(wcId)));
                 // Active reasons always; an inactive reason only when the record being edited
                 // has it ticked — it stays visible/kept there but can't be picked on new records.
                 const camReasons = cam.reasons.filter(r =>
@@ -205,8 +209,11 @@ const DummyRecord = {
                         ${DummyRecord.util.esc(r.reason_cam_desc)}${r.isactive ? '' : ' <small>(inactive)</small>'}
                     </label>`).join('');
                 return `
-                <div class="cam-card" id="camCard_${cam.camera_id}">
-                    <div class="cam-title"><i class="bi bi-camera-fill me-1"></i>${DummyRecord.util.esc(cam.name)}</div>
+                <div class="cam-card" id="camCard_${cam.camera_id}" data-cam-name="${DummyRecord.util.esc(cam.name)}"${onMachine ? ' data-required="1"' : ''}>
+                    <div class="cam-title">
+                        <i class="bi bi-camera-fill me-1"></i>${DummyRecord.util.esc(cam.name)}
+                        ${onMachine ? '<span class="text-danger">*</span>' : ''}
+                    </div>
                     <div class="cam-photo-btn">
                         <button type="button" class="btn btn-outline-primary btn-sm" onclick="takePhoto(${cam.image_slot})">
                             <i class="bi bi-camera me-1"></i>Take Photo
@@ -340,27 +347,20 @@ const DummyRecord = {
             if (!document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select a Work Center.' }); return; }
             if (!document.getElementById('operatorPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select an Operator.' }); return; }
 
-            const hasPhoto = [1,2,3,4,5,6].some(i => {
-                const preview = document.getElementById(`imgPreview${i}`);
-                const input = document.getElementById(`imgFile${i}`);
-                return (preview && preview.style.display !== 'none' && preview.src) ||
-                       (input && input.files && input.files.length > 0);
-            });
-            if (!hasPhoto) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please take at least 1 photo.' }); return; }
-
-            // Block save if a camera has an NG reason selected but no photo for that same camera.
+            // Every camera this machine has must be photographed. On edit, a photo already saved in the slot
+            // counts, so changing a field doesn't force a re-shoot. This also covers the old "NG reason ticked
+            // but no photo" rule — that camera is required now regardless of its reasons.
             const camsMissingPhoto = [];
-            document.querySelectorAll('.cam-card').forEach(card => {
-                if (!card.querySelector('.reason-check:checked')) return;
+            document.querySelectorAll('.cam-card[data-required]').forEach(card => {
                 const fileInput = card.querySelector('input[type="file"]');
                 const preview = card.querySelector('.cam-preview');
                 const camHasPhoto = (fileInput && fileInput.files && fileInput.files.length > 0) ||
                                     (preview && preview.style.display !== 'none' && preview.src);
-                if (!camHasPhoto) camsMissingPhoto.push(card.querySelector('.cam-title').textContent.trim());
+                if (!camHasPhoto) camsMissingPhoto.push(card.dataset.camName);
             });
             if (camsMissingPhoto.length) {
                 Swal.fire({ icon: 'warning', title: 'Photo Required',
-                    text: `Please add a photo for ${camsMissingPhoto.join(', ')} — an NG reason is selected but no photo was taken for it.` });
+                    text: `A photo is required for every camera on this machine. Missing: ${camsMissingPhoto.join(', ')}.` });
                 return;
             }
 
@@ -437,7 +437,7 @@ const DummyRecord = {
 
             const apply = () => {
                 DummyRecord.state.lastWcId = wcId;
-                DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(wcId, null));
+                DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(wcId, null), null, wcId);
             };
             if (!dirty) { apply(); return; }
 
@@ -476,7 +476,7 @@ const DummyRecord = {
 
             // Rebuild the camera sections for this record's machine before filling photos/reasons.
             DummyRecord.state.lastWcId = d.map_work_center_id.toString();
-            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(d.map_work_center_id, d), d);
+            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(d.map_work_center_id, d), d, d.map_work_center_id);
 
             document.getElementById('partInput').value = d.part || '';
             document.getElementById('lotInput').value = d.lot || '';
@@ -526,7 +526,7 @@ const DummyRecord = {
         } else {
             // No machine picked yet — show all active cameras (same as before); the section
             // narrows down as soon as a work center is chosen.
-            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(null, null));
+            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(null, null), null, null);
         }
 
         // search-picker fires a bubbling 'change' on its hidden input when the user picks a value
