@@ -85,7 +85,7 @@
     <span><i class="bi bi-fire text-danger"></i> Back order (&gt; 0)</span>
     <span><span class="d-inline-block border" style="width:14px;height:14px;background:#fff3cd;"></span> Partial stock (some on-hand but short, due today/later)</span>
     <span><span class="d-inline-block border" style="width:14px;height:14px;background:#f2dcdb;"></span> Critical (no stock for a back-order, or overdue &amp; under-stocked)</span>
-    <span><b>Left</b> = Qty &minus; Delivery Qty · <b>FG</b> = running FG stock per SCS part (each row deducts the row above's Left; <span class="text-danger fw-semibold">red</span> = short)</span>
+    <span><b>Left</b> = Qty &minus; Delivery Qty · <b>FG</b> = running FG stock per SCS part (each row deducts the row above's Left; <span class="text-danger fw-semibold">red</span> = short) · <b>Diff</b> = FG &minus; Left · <b>Total FG</b> = the part's FG01 on-hand before any deduction</span>
 </div>
 
 <div id="loading" class="text-center py-5">
@@ -124,6 +124,8 @@
                 <th class="text-end">FI</th>
                 <th class="text-end">OS</th>
                 <th class="text-end">FG</th>
+                <th class="text-end">Diff</th>
+                <th class="text-end">Total FG</th>
             </tr>
         </thead>
         <tbody id="tbody"></tbody>
@@ -194,6 +196,8 @@
                         <td class="text-end">${u.num(r.fi)}</td>
                         <td class="text-end">${u.num(r.os)}</td>
                         <td class="text-end">${u.numSigned(r.fg)}</td>
+                        <td class="text-end">${u.numSigned(r.diff)}</td>
+                        <td class="text-end">${u.num(r.totalFg)}</td>
                     </tr>`;
                 },
                 table(rows) {
