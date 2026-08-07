@@ -289,10 +289,13 @@
     </div>
 </div>
 
+@Html.AntiForgeryToken()
+
 <script src="~/lib/tom-select/tom-select.complete.min.js"></script>
 <script>
 const MappingManage = {
     state: {
+        token: document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '',
         rows: [],             // ทุก mapping ดิบจาก API (1 แถว = account code × แผนก)
         departments: [],      // แผนกทั้งหมดจาก Tiger — ใช้เฉพาะ dropdown ใน modal เท่านั้น
         deptFilter: '',       // '' = All Departments
@@ -666,7 +669,7 @@ const MappingManage = {
             try {
                 const resp = await fetch('/BudgetControl/ToggleMappingActive', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': MappingManage.state.token },
                     body: JSON.stringify({ MapGlDeptId: mapGlDeptId, IsActive: isActive })
                 });
                 const res = await resp.json();
@@ -703,7 +706,7 @@ const MappingManage = {
             try {
                 const resp = await fetch('/BudgetControl/ToggleAccountCodeActive', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': MappingManage.state.token },
                     body: JSON.stringify({ AccountCode: accountCode, IsActive: isActive })
                 });
                 const res = await resp.json();
@@ -737,7 +740,7 @@ const MappingManage = {
             try {
                 const resp = await fetch('/BudgetControl/DeleteMapping', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': MappingManage.state.token },
                     body: JSON.stringify({ MapGlDeptId: id })
                 });
                 const res = await resp.json();
@@ -856,7 +859,7 @@ const MappingManage = {
                     try {
                         const resp = await fetch(url, {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': MappingManage.state.token },
                             body: JSON.stringify(payload)
                         });
                         const res = await resp.json();

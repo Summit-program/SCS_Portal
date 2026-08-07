@@ -60,14 +60,19 @@ namespace SCS_Portal.Controllers
                 .OrderBy(x => x.deptCode)
                 .ToListAsync();
 
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            ViewData["isAccounting"] = !string.IsNullOrWhiteSpace(employeeId) && await _budgetControlService.IsAccountingUserAsync(employeeId);
             ViewData["deptList"] = deptList;
             return View();
         }
 
         // Annual expense plan grid — data (dept scoping) resolved server-side by the API.
-        public IActionResult ExpensesPlan()
+        public async Task<IActionResult> ExpensesPlan()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            ViewData["isAccounting"] = !string.IsNullOrWhiteSpace(employeeId) && await _budgetControlService.IsAccountingUserAsync(employeeId);
             return View();
         }
 
@@ -98,15 +103,13 @@ namespace SCS_Portal.Controllers
             return RedirectToAction("OTDashboard");
         }
 
-        public IActionResult OTDashboard()
+        public async Task<IActionResult> OTDashboard()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var deptCode = ViewData["deptCode"] as string;
-            var dept = ViewData["dept"] as string;
-            var isHr = !string.IsNullOrEmpty(deptCode) && deptCode.Contains("HR");
-            var isAccounting = (!string.IsNullOrEmpty(deptCode) && deptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase))
-                             || dept == "บัญชีและการเงิน";
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            var isHr = !string.IsNullOrWhiteSpace(employeeId) && await _budgetControlService.IsHrUserAsync(employeeId);
+            var isAccounting = !string.IsNullOrWhiteSpace(employeeId) && await _budgetControlService.IsAccountingUserAsync(employeeId);
 
             if (!isHr && !isAccounting)
             {
@@ -208,6 +211,7 @@ namespace SCS_Portal.Controllers
 
         // POST /BudgetControl/ToggleAccountCodeActive
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleAccountCodeActive([FromBody] ToggleActiveRequest req)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
@@ -223,6 +227,7 @@ namespace SCS_Portal.Controllers
 
         // POST /BudgetControl/ToggleMappingActive — ปิด/เปิดเฉพาะแผนกเดียว (mapping ใบเดียว)
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleMappingActive([FromBody] ToggleMappingActiveRequest req)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
@@ -238,6 +243,7 @@ namespace SCS_Portal.Controllers
 
         // POST /BudgetControl/CreateMapping
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateMapping([FromBody] ManageMappingRequest req)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
@@ -253,6 +259,7 @@ namespace SCS_Portal.Controllers
 
         // POST /BudgetControl/UpdateMapping
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateMapping([FromBody] ManageMappingRequest req)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
@@ -271,6 +278,7 @@ namespace SCS_Portal.Controllers
 
         // POST /BudgetControl/DeleteMapping
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteMapping([FromBody] DeleteMappingRequest req)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);

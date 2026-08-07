@@ -29,6 +29,7 @@ namespace SCS_Portal.Controllers.Api
 
         // POST api/budget/account-descriptions?forceRefresh=true
         [HttpPost("account-descriptions")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> GetAccountDescriptions([FromBody] List<string> codes, [FromQuery] bool forceRefresh = false)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
@@ -65,9 +66,8 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            var (deptCode, deptName, _) = await _service.GetPersonDeptCodeAsync(employeeId);
-            var isAccounting = (deptCode != null && deptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase))
-                            || deptName == "บัญชีและการเงิน";
+            var (deptCode, _, _) = await _service.GetPersonDeptCodeAsync(employeeId);
+            var isAccounting = await _service.IsAccountingUserAsync(employeeId);
 
             if (!isAccounting)
                 p.DeptCode = deptCode ?? string.Empty;

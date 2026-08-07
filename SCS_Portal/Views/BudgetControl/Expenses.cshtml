@@ -5,7 +5,7 @@
     var userDeptName = ViewData["dept"] as string ?? "";
     var userDeptCode = ViewData["deptCode"] as string ?? "";
     var userDeptShortName = !string.IsNullOrWhiteSpace(userDeptCode) && userDeptCode.Length >= 4 ? userDeptCode.Substring(2, 2) : userDeptCode;
-    var isAccounting = userDeptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase) || userDeptName == "บัญชีและการเงิน";
+    var isAccounting = (bool)(ViewData["isAccounting"] ?? false);
 }
 
 <style>

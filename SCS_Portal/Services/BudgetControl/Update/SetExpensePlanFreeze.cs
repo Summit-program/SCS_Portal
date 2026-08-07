@@ -22,6 +22,20 @@ namespace SCS_Portal.Services.BudgetControl
                 return (false, "Only Accounting can freeze or unfreeze the Annual Plan.");
             }
 
+            // Completeness gate: freezing locks every department's Budget for the year, so a
+            // department that never got a plan entered would be locked at zero permanently.
+            // Only checked when turning freeze ON — unfreezing always needs to go through.
+            if (isPlanFrozen)
+            {
+                var emptyDepartments = await GetDeptsWithZeroExpensePlanAsync(year);
+                if (emptyDepartments.Count > 0)
+                {
+                    return (false,
+                        $"Cannot freeze: the following departments have no Budget entered for {year}: " +
+                        $"{string.Join(", ", emptyDepartments)}.");
+                }
+            }
+
             await using var transaction = await _s1context.Database
                 .BeginTransactionAsync(IsolationLevel.Serializable);
 
@@ -59,6 +73,38 @@ namespace SCS_Portal.Services.BudgetControl
                 await transaction.RollbackAsync();
                 return (false, ex.InnerException?.Message ?? ex.Message);
             }
+        }
+
+        // Active department = one with at least one active MasMapGlDept row — the same set
+        // Expenses()/GetExpensesPlanAsync scope their department list to. A department with no
+        // TrnExpenses rows at all for the year counts as zero, same as one whose rows sum to zero.
+        private async Task<List<string>> GetDeptsWithZeroExpensePlanAsync(int year)
+        {
+            var deptCodeByMapId = await _s1context.MasMapGlDept
+                .AsNoTracking()
+                .Where(m => !string.IsNullOrWhiteSpace(m.dept_cmb2code))
+                .ToDictionaryAsync(m => m.map_gl_dept_id, m => m.dept_cmb2code!);
+
+            var activeDeptCodes = await _s1context.MasMapGlDept
+                .AsNoTracking()
+                .Where(m => m.map_gl_dept_isactive && !string.IsNullOrWhiteSpace(m.dept_cmb2code))
+                .Select(m => m.dept_cmb2code!)
+                .Distinct()
+                .ToListAsync();
+
+            var planByDept = (await _s1context.TrnExpenses
+                    .AsNoTracking()
+                    .Where(e => e.expense_isactive && e.expense_year == year)
+                    .Select(e => new { e.map_gl_dept_id, e.expense_plan })
+                    .ToListAsync())
+                .Where(e => deptCodeByMapId.ContainsKey(e.map_gl_dept_id))
+                .GroupBy(e => deptCodeByMapId[e.map_gl_dept_id], StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.Sum(e => e.expense_plan), StringComparer.OrdinalIgnoreCase);
+
+            return activeDeptCodes
+                .Where(code => !planByDept.TryGetValue(code, out var total) || total == 0)
+                .OrderBy(c => c)
+                .ToList();
         }
     }
 }

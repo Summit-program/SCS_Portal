@@ -15,11 +15,21 @@ namespace SCS_Portal.Services.BudgetControl
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IMemoryCache _cache;
 
-        public BudgetControlService(S1DigitalizeDBContext s1context, IEmployeeLookupService employeeLookup, IGlAccountService glAccountService, IConfiguration config, IHttpClientFactory httpClientFactory, IMemoryCache cache)
+        // field นี้ใช้ร่วมกันทั้ง partial class BudgetControlService (C# ไม่มีกลไก
+        // จำกัด field ต่อ partial file) ปัจจุบันใช้จริงใน: ManageAccountCodes.cs
+        // (GetGlDeptMappingsAsync, GetTigerDepartmentsAsync), ManageOtDeptGroups.cs
+        // (GetOtDeptGroupMappingsAsync) และ Query/GetPersonBudgetRole.cs
+        // (GetPersonDeptCodeAsync) — ทั้งหมดเป็น known deviation ที่ต้องการ
+        // deptCode/deptName ของแผนก (ทั้งบริษัทหรือรายคน) ซึ่ง IEmployeeLookupService
+        // ยังไม่รองรับ — ห้ามเพิ่มการใช้งานจุดใหม่โดยไม่ปรึกษาก่อน
+        private readonly ApplicationDBContext _tigercontext;
+
+        public BudgetControlService(S1DigitalizeDBContext s1context, IEmployeeLookupService employeeLookup, IGlAccountService glAccountService, ApplicationDBContext tigercontext, IConfiguration config, IHttpClientFactory httpClientFactory, IMemoryCache cache)
         {
             _s1context = s1context;
             _employeeLookup = employeeLookup;
             _glAccountService = glAccountService;
+            _tigercontext = tigercontext;
             _config = config;
             _httpClientFactory = httpClientFactory;
             _cache = cache;

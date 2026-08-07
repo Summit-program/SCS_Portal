@@ -1,9 +1,7 @@
 @{
     ViewData["Title"] = "Expenses Plan";
     var currentYear = DateTime.Now.Year;
-    var userDeptName = ViewData["dept"] as string ?? "";
-    var userDeptCode = ViewData["deptCode"] as string ?? "";
-    var isAccounting = userDeptCode.EndsWith("AF", StringComparison.OrdinalIgnoreCase) || userDeptName == "บัญชีและการเงิน";
+    var isAccounting = (bool)(ViewData["isAccounting"] ?? false);
 }
 
 <style>
