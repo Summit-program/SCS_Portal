@@ -188,10 +188,12 @@
     .pdp-table th.brd, .pdp-table td.brd { border-left: 1px solid #eef2f6; }
     .pdp-table .th-actual { color: #0f8a5f; }
     .pdp-desc { text-align: left; color: #1f2d3d; }
-    /* clamp to 2 lines only on data cells — a th needs to stay display:table-cell
-       (display:-webkit-box on the header broke its colspan/rowspan column tracking) */
-    td.pdp-desc {
-        white-space: normal; line-height: 1.25;
+    /* The td itself must stay display:table-cell so its background stretches to the row
+       height — a tall comment grows the row, and -webkit-box on the td painted only its
+       own 2 lines, leaving the cream tint short. The clamp lives on an inner span instead.
+       (Same reason the th can't take it: it broke colspan/rowspan column tracking.) */
+    td.pdp-desc { white-space: normal; line-height: 1.25; }
+    td.pdp-desc > .pdp-desc-clamp {
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
         overflow: hidden; text-overflow: ellipsis;
     }
@@ -243,9 +245,39 @@
     .cmt-in:hover:not(:disabled) { border-color: #dbe3ef; background: #fff; }
     .cmt-in:focus  { border-color: #1A3FA0; background: #fff; box-shadow: 0 0 0 2px rgba(26,63,160,.1); }
     .cmt-in:disabled { background: transparent; color: #98a4b6; }
-    /* Cream tint on any row carrying a comment — mirrors OTDashboard's .has-cmt. */
-    .pdp-table tr.has-cmt td       { background: #fff8ec; }
-    .pdp-table tr.has-cmt:hover td { background: #fff1da; }
+    /* A row carrying a comment gets a blue edge marker in the page's own accent (#2563eb)
+       plus the faintest wash — mirrors OTDashboard's .has-cmt.
+       The marker is an inset box-shadow rather than a border-left: a border takes up width,
+       so a commented row's Description column would sit 3px wider than every other row's and
+       drag the figure columns out of line with the header.
+       Row-type shading wins over the wash — a commented TOTAL has to stay recognisable as a
+       total — so the wash skips those rows and only the edge marker carries the signal. */
+    .pdp-table tr.has-cmt td:first-child { box-shadow: inset 4px 0 0 #1A3FA0; }
+    .pdp-table tr.has-cmt:not(.k-total):not(.k-metric):not(.k-bluetotal):not(.k-sub) td       { background: #dfe9fb; }
+    .pdp-table tr.has-cmt:not(.k-total):not(.k-metric):not(.k-bluetotal):not(.k-sub):hover td { background: #d0dff8; }
+
+    /* Character counter — shown only while a box has focus, so a worksheet holding hundreds
+       of comments isn't peppered with numbers. The focused box grows an 18px strip at the
+       bottom for the chip to sit in, rather than the chip covering the last line of text;
+       showCommentCount/hideCommentCount re-run autoSizeComment because that padding counts
+       toward the height. */
+    .pdp-table td.pdp-cmt { position: relative; }
+    .cmt-in:focus { padding-bottom: 18px; }
+    .cmt-count {
+        position: absolute;
+        right: 12px;
+        bottom: 8px;
+        font-size: 10.5px;
+        line-height: 1;
+        color: #8a97ab;
+        background: #fff;
+        padding: 1px 2px;
+        border-radius: 3px;
+        pointer-events: none;
+        font-variant-numeric: tabular-nums;
+    }
+    .cmt-count.warn { color: #b26a00; }
+    .cmt-count.full { color: #c0392b; font-weight: 600; }
 
     .btn-set-weeks {
         font-size: 11.5px; font-weight: 600; padding: 5px 11px;
@@ -923,6 +955,9 @@
         // (React DCLogic prototype → vanilla JS, project Namespace-Object pattern)
         const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
         const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        // Short forms for the Comment column captions, worded exactly as OT Dashboard words its
+        // two comment columns ("Comment Actual Aug", "Comment Aug vs Jul revised").
+        const MONTH_SHORT   = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         // Mirrors BudgetControlService.BudgetItemUnitOptions — the server re-validates regardless.
         const PDP_UNIT_OPTIONS = ['Pcs','Baht','Kgs','Cost/Kgs','Cost/Pcs','Price/Pcs','%NG','% NG Rework','% NG per FM','% Cost per unit/Price (FM)','% Cost per unit/Price (TD)','% Pur TD/Sale TD','% Per cost mat /Selling price','% Ending Inv/Sale Plan(Qty)','% Per sale (Price/Unit)','% Stock Materials per sale'];
         // Child-table-backed mapping types offered in the editor (see UpdateBudgetItemRowMapping.cs).
@@ -950,6 +985,8 @@
                 // are UI-only for now — PD Plan has no Actual persistence yet — so they reset on
                 // reload / period change.
                 isEditActual: false, actuals: {},
+                // Debounce handle for the window-resize re-measure of the comment boxes.
+                cmtResizeTimer: null,
                 // Which worksheet row each KPI card shows, by row r — user-picked through the
                 // per-card <select> and remembered in localStorage (same control as the Summary
                 // and OT Dashboard KPI strips).
@@ -1016,6 +1053,15 @@
                 // row.derived (set by deriveSection1) marks a cell as computed, not entered —
                 // e.g. Section 1's "Total" Pcs/Baht and every triplet's Price/Pcs.
                 editable(row) { return row.kind !== 'spacer' && row.kind !== 'sub' && !row.derived && !SalePdPlan.util.isPct(row.unit) && !SalePdPlan.util.isPrice(row.unit); },
+                // Same gate as editable(), except a derived row may still own its Actual when the
+                // derive pass says so (actualDespiteDerived). NG Rework is the case: its Plan is a
+                // formula off the Pcs row above it, but the pieces actually reworked are counted by
+                // hand — no source can derive that number.
+                editableActual(row) {
+                    if (row.derived && row.actualDespiteDerived !== true) return false;
+                    return row.kind !== 'spacer' && row.kind !== 'sub'
+                        && !SalePdPlan.util.isPct(row.unit) && !SalePdPlan.util.isPrice(row.unit);
+                },
                 // resolved plan value (respecting an in-progress edit) for row/field/tab
                 planVal(row, field) {
                     const base = field === 'o' ? row.values.planOrg : SalePdPlan.util.period(row)[0];
@@ -1068,6 +1114,20 @@
 
                 year()  { return +document.getElementById('pdpYear').value; },
                 month() { return +document.getElementById('pdpMonth').value; },
+
+                // Caption for the Comment column, named after whichever tab is showing — the same
+                // phrasing OT Dashboard uses, so the two pages (and the workbook they come from)
+                // read alike. Each tab keeps its own comment, so the caption has to say which one.
+                commentLabel() {
+                    const mon = MONTH_SHORT[SalePdPlan.util.month() - 1] ?? '';
+                    const tab = SalePdPlan.state.tab;
+                    if (tab === 'm') return `Comment Actual ${mon}`;
+                    if (tab === 'cmp') {
+                        const prev = MONTH_SHORT[(SalePdPlan.util.month() + 10) % 12] ?? '';
+                        return `Comment ${mon} vs ${prev} revised`;
+                    }
+                    return `Comment Actual W${Number(tab) + 1} (${mon})`;
+                },
 
                 // Last calendar day of the currently-selected month (day 0 of the next month).
                 monthLastDay() { return new Date(SalePdPlan.util.year(), SalePdPlan.util.month(), 0).getDate(); },
@@ -1682,6 +1742,11 @@
                     U.markManualActual(U.itemRowGroup(allRows, byLabel('3.2 PD-Plan (EN)')));
                     U.markManualActual(U.itemRowGroup(allRows, byLabelContaining('Plan Rework')));
                     U.markManualActual(U.itemRowGroup(allRows, byLabelContaining('Hold')));
+                    // NG Rework is its own item, not part of the Plan Rework group above, and
+                    // applyNgRate has just marked it derived for its ×50% Plan. The reworked
+                    // pieces are counted by hand, so open the Actual side only — %NG Rework then
+                    // divides that entry by the same Pcs base its Plan side uses.
+                    U.markManualActualOnDerived([byLabel('NG Rework')]);
 
                     const netOutputItemRow = byLabel('Net Output');
                     const netOutputRow = U.pcsRowForItem(allRows, netOutputItemRow);
@@ -1765,6 +1830,16 @@
                 // calls in deriveSection3/4/5) so no hardcoded R or label list is needed here.
                 markManualActual(rows) {
                     rows.filter(Boolean).forEach(r => { r.manualActual = true; });
+                },
+
+                // markManualActual for a row whose Plan is a formula: the Actual input is gated on
+                // the row not being derived as well, so both flags have to be set (see
+                // util.editableActual). Only the Actual opens up — the Plan cell stays computed.
+                markManualActualOnDerived(rows) {
+                    rows.filter(Boolean).forEach(r => {
+                        r.manualActual = true;
+                        r.actualDespiteDerived = true;
+                    });
                 },
 
                 // An item row plus its blank-label detail rows (e.g. "Add/Less: Stock adj" and the
@@ -2718,7 +2793,7 @@
                                 <th rowspan="2" class="pdp-unit">Unit</th>
                                 <th colspan="3" class="grp grp-before">Before Revised</th>
                                 <th colspan="3" class="grp grp-period">${SalePdPlan.util.esc(SalePdPlan.util.periodLabel())}</th>
-                                <th class="grp grp-comment">Comment</th>
+                                <th class="grp grp-comment">${SalePdPlan.util.esc(SalePdPlan.util.commentLabel())}</th>
                             </tr>
                             <tr>
                                 <th class="num brd">Plan</th>
@@ -2741,7 +2816,7 @@
                                 <th rowspan="2" class="pdp-desc">Description</th>
                                 <th rowspan="2" class="pdp-unit">Unit</th>
                                 <th colspan="3" class="grp grp-period">${SalePdPlan.util.esc(SalePdPlan.util.periodLabel())}</th>
-                                <th class="grp grp-comment">Comment</th>
+                                <th class="grp grp-comment">${SalePdPlan.util.esc(SalePdPlan.util.commentLabel())}</th>
                             </tr>
                             <tr>
                                 <th class="num brd">Plan</th>
@@ -2760,7 +2835,9 @@
                     const rows = sec.rows.map(r => {
                         if (r.kind === 'sub') return SalePdPlan.render.subRow(r, colCount);
                         if (r.kind === 'spacer') return SalePdPlan.render.spacerRow(r, colCount);
-                        return isCompare ? SalePdPlan.render.compareRow(r) : SalePdPlan.render.dataRow(r, showBeforeRevised, sec.id, sec.canEdit !== false);
+                        return isCompare
+                            ? SalePdPlan.render.compareRow(r, sec.canEdit !== false)
+                            : SalePdPlan.render.dataRow(r, showBeforeRevised, sec.id, sec.canEdit !== false);
                     }).join('');
                     const head = isCompare ? SalePdPlan.render.theadCompare() : (showBeforeRevised ? SalePdPlan.render.thead() : SalePdPlan.render.theadWeek());
                     return `<table class="pdp-table">${SalePdPlan.render.colgroup(isCompare || showBeforeRevised)}${head}<tbody>${rows}</tbody></table>`;
@@ -2780,7 +2857,7 @@
                                 <th rowspan="2" class="pdp-unit">Unit</th>
                                 <th colspan="3" class="grp grp-before">Last Month · ${U.esc(lastLabel)}</th>
                                 <th colspan="3" class="grp grp-period">This Month · ${U.esc(thisLabel)}</th>
-                                <th class="grp grp-comment">Comment</th>
+                                <th class="grp grp-comment">${SalePdPlan.util.esc(SalePdPlan.util.commentLabel())}</th>
                             </tr>
                             <tr>
                                 <th class="num brd">Plan</th>
@@ -2794,8 +2871,11 @@
                         </thead>`;
                 },
 
-                compareRow(row) {
+                compareRow(row, canEditSection = true) {
                     const U = SalePdPlan.util;
+                    // Figures stay read-only here, but the Comment box is the same editable one as
+                    // Month Total's — gated by the same section/row permission as dataRow.
+                    const canEditRow = canEditSection && row.canEdit !== false;
                     const muted = !row.label;
                     const labelTxt = row.label;
                     const pad = 10 + (row.indent + (muted ? 1 : 0)) * 24;
@@ -2804,7 +2884,7 @@
                     if (row.blueTotal) cls += ' k-bluetotal';
                     // Tint the row cream when it carries a comment for the active tab (OT's .has-cmt).
                     const rowRemark = row.parentItemId != null
-                        ? (row.values.remarks?.[SalePdPlan.state.tab === 'cmp' ? 'm' : SalePdPlan.state.tab] ?? '')
+                        ? (row.values.remarks?.[SalePdPlan.state.tab] ?? '')
                         : '';
                     if (rowRemark.trim() !== '') cls += ' has-cmt';
 
@@ -2821,11 +2901,11 @@
 
                     return `
                         <tr class="${cls}" data-r="${row.r}">
-                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}">${U.richText(labelTxt)}</td>
+                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}"><span class="pdp-desc-clamp">${U.richText(labelTxt)}</span></td>
                             <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
                             ${triad(row.values.lastM || [null, null, null])}
                             ${triad(row.values.m || [null, null, null])}
-                            <td class="pdp-cmt">${SalePdPlan.render.comment(row, false)}</td>
+                            <td class="pdp-cmt">${SalePdPlan.render.comment(row, canEditRow)}</td>
                         </tr>`;
                 },
 
@@ -2866,7 +2946,7 @@
                     if (row.blueTotal) cls += ' k-bluetotal';
                     // Tint the row cream when it carries a comment for the active tab (OT's .has-cmt).
                     const rowRemark = row.parentItemId != null
-                        ? (row.values.remarks?.[SalePdPlan.state.tab === 'cmp' ? 'm' : SalePdPlan.state.tab] ?? '')
+                        ? (row.values.remarks?.[SalePdPlan.state.tab] ?? '')
                         : '';
                     if (rowRemark.trim() !== '') cls += ' has-cmt';
 
@@ -2902,15 +2982,14 @@
                     // an Odoo source is mapped. Calculated, percentage, and price rows remain read-only.
                     const actualEditing = SalePdPlan.state.isEditActual &&
                         (row.manualActual || (SalePdPlan.state.tab !== 'm' && row.actualCanEdit)) &&
-                        U.editable(row) &&
-                        !row.derived;
+                        U.editableActual(row);
                     const actualCell = actualEditing
                         ? SalePdPlan.render.actualInput(row, tint)
                         : `<span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span>`;
 
                     return `
                         <tr class="${cls}" data-r="${row.r}">
-                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}">${U.richText(labelTxt)}</td>
+                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}"><span class="pdp-desc-clamp">${U.richText(labelTxt)}</span></td>
                             <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
                             ${beforeRevisedCells}
                             <td class="num brd" data-field="p" style="color:${tint}">${planCell}</td>
@@ -2923,15 +3002,17 @@
                 // Open to every viewer (no role gate) and scoped to the active tab, so a note left
                 // on Week 1 doesn't bleed into Week 2 or the Month Total.
                 comment(row, canEditSection = true) {
-                    const displayTab = SalePdPlan.state.tab === 'cmp' ? 'm' : SalePdPlan.state.tab;
-                    const persistedRemark = row.values.remarks?.[displayTab] ?? '';
-                    if (!canEditSection || SalePdPlan.state.tab === 'cmp' || row.parentItemId == null) {
-                        return `<span class="pdp-cmt-text">${SalePdPlan.util.esc(persistedRemark)}</span>`;
+                    // Every tab owns its comment, the comparison tab included — 'cmp' is stored on
+                    // its own column (TrnBudgetMonth.budget_month_remark_compare), not shared with
+                    // Month Total's.
+                    const tab = SalePdPlan.state.tab;
+                    const val = row.values.remarks?.[tab] ?? '';
+                    if (!canEditSection || row.parentItemId == null) {
+                        return `<span class="pdp-cmt-text">${SalePdPlan.util.esc(val)}</span>`;
                     }
                     // Autosave-on-blur textarea, mirroring OTDashboard. data-orig holds the persisted
                     // value for change-detection (no more commentEdits staging); it auto-grows to fit.
-                    const key = row.parentItemId + ':' + row.r + ':' + SalePdPlan.state.tab;
-                    const val = row.values.remarks?.[SalePdPlan.state.tab] ?? '';
+                    const key = row.parentItemId + ':' + row.r + ':' + tab;
                     return `<textarea class="cmt-in" rows="1" data-key="${SalePdPlan.util.esc(key)}"
                                    data-orig="${SalePdPlan.util.esc(val)}" placeholder="Add comment…" maxlength="255">${SalePdPlan.util.esc(val)}</textarea>`;
                 },
@@ -2964,23 +3045,71 @@
                     // Comment: autosave on blur, grow while typing — mirrors OTDashboard's box.
                     // Ctrl/Cmd+Enter saves (blurs); plain Enter keeps a newline in the textarea.
                     document.querySelectorAll('#pdpSections .cmt-in').forEach(inp => {
-                        inp.addEventListener('focusout', () => SalePdPlan.actions.saveComment(inp));
-                        inp.addEventListener('input', () => SalePdPlan.render.autoSizeComment(inp));
+                        inp.addEventListener('focusin', () => SalePdPlan.render.showCommentCount(inp));
+                        inp.addEventListener('focusout', () => {
+                            // Chip goes first: saveComment can re-measure the box, and it has to
+                            // measure it without the focus padding the chip sits in.
+                            SalePdPlan.render.hideCommentCount(inp);
+                            SalePdPlan.actions.saveComment(inp);
+                        });
+                        inp.addEventListener('input', () => {
+                            SalePdPlan.render.autoSizeComment(inp);
+                            SalePdPlan.render.updateCommentCount(inp);
+                        });
                         inp.addEventListener('keydown', e => {
                             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) inp.blur();
                         });
                     });
                 },
 
+                // Grows (or shrinks) one comment box to its own text. Height is cleared first
+                // because scrollHeight only reports the full content height while the element
+                // isn't already stretched to it. The +2 covers the 1px top/bottom border, which
+                // box-sizing counts in height but scrollHeight leaves out.
+                //
+                // A box inside a collapsed section measures as zero — writing that back would
+                // flatten it, so it is left at the height rows="1" gives it and re-measured by
+                // whoever reveals it (actions.toggle / toggleAll).
                 autoSizeComment(el) {
                     el.style.height = 'auto';
                     const h = el.scrollHeight;
                     if (h === 0) return;
                     el.style.height = (h + 2) + 'px';
                 },
-                autoSizeAllComments() {
-                    document.querySelectorAll('#pdpSections .cmt-in').forEach(SalePdPlan.render.autoSizeComment);
+                // root defaults to the whole worksheet; pass one .pdp-sec to size just that
+                // section's boxes (the selector still resolves against the document tree).
+                autoSizeAllComments(root) {
+                    (root || document).querySelectorAll('#pdpSections .cmt-in')
+                        .forEach(SalePdPlan.render.autoSizeComment);
                 },
+                // "123 / 255" for the box being typed into. The chip is built on focus and
+                // dropped on blur — one node at a time, so a re-rendered worksheet can't leave
+                // stale chips behind and hundreds of idle boxes cost nothing.
+                showCommentCount(el) {
+                    const td = el.closest('td');
+                    if (!td || td.querySelector('.cmt-count')) return;
+                    const chip = document.createElement('span');
+                    chip.className = 'cmt-count';
+                    td.appendChild(chip);
+                    SalePdPlan.render.updateCommentCount(el);
+                    SalePdPlan.render.autoSizeComment(el);
+                },
+                // Reads the limit off the element so the box stays the single source of truth for
+                // it (maxlength="255" mirrors TrnBudgetMonth.budget_month_remark's nvarchar(255)).
+                updateCommentCount(el) {
+                    const chip = el.closest('td')?.querySelector('.cmt-count');
+                    if (!chip) return;
+                    const max = Number(el.getAttribute('maxlength')) || 255;
+                    const n = el.value.length;
+                    chip.textContent = `${n} / ${max}`;
+                    chip.classList.toggle('warn', n >= max - 25 && n < max);
+                    chip.classList.toggle('full', n >= max);
+                },
+                hideCommentCount(el) {
+                    el.closest('td')?.querySelector('.cmt-count')?.remove();
+                    SalePdPlan.render.autoSizeComment(el);
+                },
+
                 syncCommentHighlight(el) {
                     const tr = el.closest('tr');
                     if (!tr) return;
@@ -3145,10 +3274,14 @@
                     SalePdPlan.render.sections();
                 },
 
+                // A comment box inside a collapsed section measures as zero, so it was skipped
+                // when the worksheet rendered — this is the first moment it can be sized for real.
                 toggle(secId) {
                     SalePdPlan.state.open[secId] = !SalePdPlan.state.open[secId];
                     const el = document.querySelector(`.pdp-sec[data-sec="${CSS.escape(secId)}"]`);
-                    if (el) el.classList.toggle('is-open', SalePdPlan.state.open[secId]);
+                    if (!el) return;
+                    el.classList.toggle('is-open', SalePdPlan.state.open[secId]);
+                    if (SalePdPlan.state.open[secId]) SalePdPlan.render.autoSizeAllComments(el);
                 },
 
                 toggleAll() {
@@ -3157,6 +3290,7 @@
                     ids.forEach(id => { SalePdPlan.state.open[id] = !anyOpen; });
                     document.querySelectorAll('.pdp-sec').forEach(el => el.classList.toggle('is-open', !anyOpen));
                     SalePdPlan.render.toggleAllButton(!anyOpen);
+                    if (!anyOpen) SalePdPlan.render.autoSizeAllComments();
                 },
 
                 onEdit(inp) {
@@ -4782,6 +4916,25 @@
                 document.getElementById('pdpSaveCategories')?.addEventListener('click',() => SalePdPlan.actions.saveCategorySettings());
                 document.getElementById('pdpCancelCategories')?.addEventListener('click',() => SalePdPlan.actions.cancelCategoryEditMode());
                 document.getElementById('pdpEditCategories')?.addEventListener('click',() => SalePdPlan.actions.enterCategoryEditMode());
+
+                // A comment box is sized from the text's footprint at render time, and two things
+                // move that footprint afterwards — leaving every box at a height its text no
+                // longer fills (blank space below) or no longer fits (clipped, overflow is hidden):
+                //   · Kanit arrives late (template.css pulls it in through a CSS import, with
+                //     display=swap), so the first layout wraps Thai in a wider fallback face
+                //     than the one finally shown.
+                //   · The Comment column's width follows the container: the table is
+                //     table-layout:fixed over a px colgroup, so the browser spreads whatever
+                //     space is left over the columns.
+                // Re-measure at both moments. 'load' is the backstop for that chained import,
+                // whose font request can still be pending when fonts.ready resolves.
+                document.fonts?.ready.then(() => SalePdPlan.render.autoSizeAllComments());
+                window.addEventListener('load', () => SalePdPlan.render.autoSizeAllComments());
+                window.addEventListener('resize', () => {
+                    clearTimeout(SalePdPlan.state.cmtResizeTimer);
+                    SalePdPlan.state.cmtResizeTimer = setTimeout(() => SalePdPlan.render.autoSizeAllComments(), 150);
+                });
+
                 SalePdPlan.actions.load();
             }
         };

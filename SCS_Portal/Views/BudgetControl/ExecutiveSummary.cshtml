@@ -169,7 +169,17 @@
     .es-bars.compact .es-bar-track { height: 130px; }
     .es-bars.compact .es-bar       { width: 58%; border-radius: 4px 4px 0 0; }
     .es-bars.compact .es-bar-val   { font-size: 0.86rem; }
-    .es-bars.compact .es-bar-label { font-size: 0.83rem; }
+    /* §2 spells its months out in full ("May Plan"), same as §1, but fits three groups across
+       one row — so between the 1100px stacking breakpoint and a wide desktop the label can be
+       wider than its column. Wrapping to a second line keeps it readable there; on a wide
+       screen there is room for one line and it reads identically to §1.
+       The two-line min-height is reserved whether or not it wraps: "May Plan" fits on one line
+       where "May Actual" doesn't, and without it the Ach. % underneath would sit a line lower
+       on some bars than its neighbours. */
+    .es-bars.compact .es-bar-label {
+        font-size: 0.83rem; white-space: normal; text-align: center;
+        line-height: 1.25; min-height: 2.5em;
+    }
     .es-bars.compact .es-bar-pct   { font-size: 0.79rem; min-height: 16px; }
 
     /* Two-bar comparison (§4) — wide bars, centred in their panel. */
@@ -226,14 +236,15 @@
     .es-target-name { width: 64px; font-size: 0.97rem; color: #64748b; }
     .es-target-track { position: relative; flex: 1; height: 20px; background: #eef1f5; border-radius: 6px; }
     .es-target-fill { height: 100%; border-radius: 6px; background: #f87171; }
-    /* Both states are red — %NG is never good news. Depth carries the verdict: still
-       under the black target line reads light red, past it reads dark red. */
-    .es-target-fill.over  { background: #991b1b; }
-    .es-target-fill.under { background: #f87171; }
+    /* The whole bar is one light red — %NG is never good news. Only the slice past the
+       black target line darkens, so the overshoot itself carries the verdict. */
+    .es-target-over {
+        position: absolute; top: 0; height: 100%;
+        background: #dc2626; border-radius: 0 6px 6px 0;
+    }
     .es-target-tick { position: absolute; top: -3px; width: 2px; height: 26px; background: #0f172a; }
     .es-target-val { width: 64px; text-align: right; font-size: 0.97rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
-    .es-target-val.over  { color: #991b1b; }
-    .es-target-val.under { color: #dc2626; }
+    .es-target-val.over, .es-target-val.under { color: #dc2626; }
     .es-target-hint { font-size: 0.90rem; color: #94a3b8; margin-top: 10px; }
 
     /* ── Table ── */
@@ -673,16 +684,20 @@
 
                 const row = (name, val, isCur) => {
                     const fill = u.isNull(val) ? 0 : Math.min(100, (val / scale) * 100);
-                    // Over the black target line → red, at/under → green. A missing value or
-                    // unset target stays the neutral default rather than guessing a verdict.
+                    // The bar itself is always light red; only the segment past the black target
+                    // line is overlaid dark. A missing value or unset target has no verdict to draw.
                     const state = u.isNull(val) || u.isNull(w.targetPct)
                         ? ''
                         : (val > w.targetPct ? ' over' : ' under');
+                    const overlay = state === ' over'
+                        ? `<div class="es-target-over" style="left:${tick}%;width:${fill - tick}%"></div>`
+                        : '';
                     return `
                         <div class="es-target-row">
                             <div class="es-target-name">${u.esc(name)}</div>
                             <div class="es-target-track">
-                                <div class="es-target-fill${state}" style="width:${fill}%"></div>
+                                <div class="es-target-fill" style="width:${fill}%"></div>
+                                ${overlay}
                                 ${tick === null ? '' : `<div class="es-target-tick" style="left:${tick}%"></div>`}
                             </div>
                             <div class="es-target-val${state}">${u.pct(val, 2)}</div>
@@ -709,17 +724,13 @@
                 const dash = `<span class="dash">—</span>`;
                 const fmt = (r, v) => u.isNull(v) ? dash : (isPctRow(r) ? u.pct(v, 2) : u.num(v));
 
-                // A ratio row is graded against a target, an amount row against its plan —
-                // so an Alert reads "Over target" on one and "…% over plan" on the other.
-                const ach = (r, pct, status) => {
-                    if (u.isNull(pct)) return dash;
-                    if (status !== 'Alert') return u.pct(pct);
-                    return isPctRow(r) ? 'Over target' : `${u.pct(pct)} over plan`;
-                };
-                // achStatus, not status: a row graded on its MoM move (§3 stock, §4 Tool, §5)
-                // would otherwise print "…% over plan" off a verdict that never looked at Plan.
-                const achText = r => ach(r, r.achPct, r.achStatus);
-                const prevAchText = r => ach(r, r.prevAchPct, r.prevStatus);
+                // The Ach. columns carry the percentage and nothing else — an Alert used to spell
+                // its verdict out here ("Over target", "…% over plan"), which the Status pill and
+                // the cell's own colour already say, at the cost of a column that no longer lined
+                // up figure under figure.
+                const ach = (pct) => u.isNull(pct) ? dash : u.pct(pct);
+                const achText = r => ach(r.achPct);
+                const prevAchText = r => ach(r.prevAchPct);
                 const momText = r => u.isNull(r.momPct) ? dash : u.signedPct(r.momPct);
 
                 let heads, cells;

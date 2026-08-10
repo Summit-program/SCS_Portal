@@ -29,7 +29,9 @@ namespace SCS_Portal.Services.BudgetControl
         /// Month" comparison tab only. Actual is populated when a previous period has been synced.
         public double?[] LastM { get; set; } = { null, null, null };
 
-        /// Current persisted comments keyed by "m" for Month Total or "0".."3" for Week 1-4.
+        /// Current persisted comments keyed by "m" for Month Total, "0".."3" for Week 1-4, or
+        /// "cmp" for This Month vs Last Month. Each key is its own comment — "cmp" used to be
+        /// shown from "m" and is now stored separately (TrnBudgetMonth.budget_month_remark_compare).
         public Dictionary<string, string?> Remarks { get; set; } = new();
     }
 
@@ -299,6 +301,8 @@ namespace SCS_Portal.Services.BudgetControl
                 };
                 if (currentMonthVersion != null)
                     values.Remarks["m"] = currentMonthVersion.budget_month_version_remark;
+                // The comparison comment hangs off the month row itself, not the plan revision.
+                values.Remarks["cmp"] = m.budget_month_remark_compare;
 
                 if (planOrg != null && monthCurrentPlan != null)
                 {

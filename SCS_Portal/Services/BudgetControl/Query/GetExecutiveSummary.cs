@@ -143,14 +143,21 @@ namespace SCS_Portal.Services.BudgetControl
             public const int SalesPcs = 12, SalesBaht = 13;                       // Category 1 "Total"
             public const int ProdKgs = 28, ProdPcs = 29;                          // Category 3 "Total used (Good+Setup)"
             public const int NgPcs = 53;                                         // Category 3 "Total NG (FM&TP&FI&Other)"
-            public const int PurchaseKgsPd = 69, PurchaseBahtPd = 70;             // Category 4 "Add: Purchase in Month PD" / "PD"
-            public const int PurchaseKgsEng = 71, PurchaseBahtEng = 72;           // Category 4 "...Engineer" / "Engineer"
+            // Category 4 "Add: Purchase in Month PD". The Baht side was re-created as r3001 and
+            // the item behind the old r70 ("PD") is inactive, so reading 70 returned nothing.
+            // The Engineer purchase pair (old r71 Kgs / r72 Baht) is gone from the worksheet
+            // entirely — both items inactive — so Purchase is now the PD lines alone. A summed
+            // Actual is strict about missing parts, and those two dead rows were nulling the
+            // whole Purchase total even though PD itself had figures.
+            public const int PurchaseKgsPd = 69, PurchaseBahtPd = 3001;
             public const int StockRmKgs = 77, StockRmBaht = 78;                   // Category 4 "Ending materials"
             public const int EndingInvPcs = 101;                                 // Category 4 "Ending Inventory (ERP)"
             // Stock detail. PD Plan only carries these in Pcs — swap the constant and the
             // card's Unit together if a Baht row is added later.
             public const int StockWipPcs = 114, StockFgPcs = 120;                // Category 4 "Total WIP" / "Total FG"
-            public const int ToolFm = 125, ToolUsedPdAdj = 126, ToolSupply = 127; // Category 5 5.1 Tool block
+            // Category 5 5.1 Tool block. "Tool used PD - Adjustment" (old r126) is inactive —
+            // dropped for the same reason as the Engineer rows above.
+            public const int ToolFm = 125, ToolSupply = 127;
             public const int PlateService = 131;                                 // Category 5 "Plate service"
             public const int DirectLabor = 138, IndirectLabor = 140;             // Category 5 5.2
             public const int DirectLaborOt = 139, IndirectLaborOt = 141;         // Category 5 5.2
@@ -243,9 +250,9 @@ namespace SCS_Portal.Services.BudgetControl
                 TableVariant = "full",
                 BarGroups = new()
                 {
-                    QuadBarsCompact("Production (Kgs)", "Kgs", prevShort, curShort, false, PrevPlan(ExecRow.ProdKgs), PrevActual(ExecRow.ProdKgs), CurPlan(ExecRow.ProdKgs), CurActual(ExecRow.ProdKgs)),
-                    QuadBarsCompact("Production (Pcs)", "Pcs", prevShort, curShort, false, PrevPlan(ExecRow.ProdPcs), PrevActual(ExecRow.ProdPcs), CurPlan(ExecRow.ProdPcs), CurActual(ExecRow.ProdPcs)),
-                    QuadBarsCompact("Total NG (Pcs)", "Pcs", prevShort, curShort, true, PrevPlan(ExecRow.NgPcs), PrevActual(ExecRow.NgPcs), CurPlan(ExecRow.NgPcs), CurActual(ExecRow.NgPcs)),
+                    QuadBars("Production (Kgs)", "Kgs", prevShort, curShort, false, PrevPlan(ExecRow.ProdKgs), PrevActual(ExecRow.ProdKgs), CurPlan(ExecRow.ProdKgs), CurActual(ExecRow.ProdKgs)),
+                    QuadBars("Production (Pcs)", "Pcs", prevShort, curShort, false, PrevPlan(ExecRow.ProdPcs), PrevActual(ExecRow.ProdPcs), CurPlan(ExecRow.ProdPcs), CurActual(ExecRow.ProdPcs)),
+                    QuadBars("Total NG (Pcs)", "Pcs", prevShort, curShort, true, PrevPlan(ExecRow.NgPcs), PrevActual(ExecRow.NgPcs), CurPlan(ExecRow.NgPcs), CurActual(ExecRow.NgPcs)),
                 },
                 NgTarget = new ExecNgTargetWidget
                 {
@@ -277,15 +284,17 @@ namespace SCS_Portal.Services.BudgetControl
             };
 
             // ── Section 3 — Materials & Stock ───────────────────────────────────
-            var purchaseKgsCurP = SumLenient(CurPlan(ExecRow.PurchaseKgsPd), CurPlan(ExecRow.PurchaseKgsEng));
-            var purchaseKgsCurA = SumStrict(CurActual(ExecRow.PurchaseKgsPd), CurActual(ExecRow.PurchaseKgsEng));
-            var purchaseKgsPrevP = SumLenient(PrevPlan(ExecRow.PurchaseKgsPd), PrevPlan(ExecRow.PurchaseKgsEng));
-            var purchaseKgsPrevA = SumStrict(PrevActual(ExecRow.PurchaseKgsPd), PrevActual(ExecRow.PurchaseKgsEng));
+            // Purchase is a single pair of rows now (see ExecRow.PurchaseKgsPd), so there is
+            // nothing left to sum — the values are read straight off the PD lines.
+            var purchaseKgsCurP = CurPlan(ExecRow.PurchaseKgsPd);
+            var purchaseKgsCurA = CurActual(ExecRow.PurchaseKgsPd);
+            var purchaseKgsPrevP = PrevPlan(ExecRow.PurchaseKgsPd);
+            var purchaseKgsPrevA = PrevActual(ExecRow.PurchaseKgsPd);
 
-            var purchaseBahtCurP = SumLenient(CurPlan(ExecRow.PurchaseBahtPd), CurPlan(ExecRow.PurchaseBahtEng));
-            var purchaseBahtCurA = SumStrict(CurActual(ExecRow.PurchaseBahtPd), CurActual(ExecRow.PurchaseBahtEng));
-            var purchaseBahtPrevP = SumLenient(PrevPlan(ExecRow.PurchaseBahtPd), PrevPlan(ExecRow.PurchaseBahtEng));
-            var purchaseBahtPrevA = SumStrict(PrevActual(ExecRow.PurchaseBahtPd), PrevActual(ExecRow.PurchaseBahtEng));
+            var purchaseBahtCurP = CurPlan(ExecRow.PurchaseBahtPd);
+            var purchaseBahtCurA = CurActual(ExecRow.PurchaseBahtPd);
+            var purchaseBahtPrevP = PrevPlan(ExecRow.PurchaseBahtPd);
+            var purchaseBahtPrevA = PrevActual(ExecRow.PurchaseBahtPd);
 
             response.Section3 = new ExecSection
             {
@@ -317,10 +326,10 @@ namespace SCS_Portal.Services.BudgetControl
             };
 
             // ── Section 4 — Expenses: Tool & Plate ──────────────────────────────
-            var toolCurPlan = SumLenient(CurPlan(ExecRow.ToolFm), CurPlan(ExecRow.ToolUsedPdAdj), CurPlan(ExecRow.ToolSupply));
-            var toolCurActual = SumStrict(CurActual(ExecRow.ToolFm), CurActual(ExecRow.ToolUsedPdAdj), CurActual(ExecRow.ToolSupply));
-            var toolPrevPlan = SumLenient(PrevPlan(ExecRow.ToolFm), PrevPlan(ExecRow.ToolUsedPdAdj), PrevPlan(ExecRow.ToolSupply));
-            var toolPrevActual = SumStrict(PrevActual(ExecRow.ToolFm), PrevActual(ExecRow.ToolUsedPdAdj), PrevActual(ExecRow.ToolSupply));
+            var toolCurPlan = SumLenient(CurPlan(ExecRow.ToolFm), CurPlan(ExecRow.ToolSupply));
+            var toolCurActual = SumStrict(CurActual(ExecRow.ToolFm), CurActual(ExecRow.ToolSupply));
+            var toolPrevPlan = SumLenient(PrevPlan(ExecRow.ToolFm), PrevPlan(ExecRow.ToolSupply));
+            var toolPrevActual = SumStrict(PrevActual(ExecRow.ToolFm), PrevActual(ExecRow.ToolSupply));
 
             var toolMom = MomPct(toolCurActual, toolPrevActual);
             var plateAch = AchPct(CurActual(ExecRow.PlateService), CurPlan(ExecRow.PlateService));
@@ -559,7 +568,10 @@ namespace SCS_Portal.Services.BudgetControl
             };
         }
 
-        // §1 — four bars labelled "May Plan / May Actual / Jun Plan / Jun Actual".
+        // §1/§2 — four bars labelled "May Plan / May Actual / Jun Plan / Jun Actual". §2 packs
+        // three of these groups across one row, where the labels can run out of width — the
+        // view lets them wrap there (.es-bars.compact .es-bar-label) rather than abbreviating,
+        // so both sections read the months the same way.
         private static ExecBarGroup QuadBars(string label, string unit, string prevShort, string curShort, bool isNg,
             double? prevPlan, double? prevActual, double? curPlan, double? curActual)
             => new()
@@ -573,24 +585,6 @@ namespace SCS_Portal.Services.BudgetControl
                     new ExecBarColumn { Label = $"{prevShort} Actual", Tone = "actual-prev", Value = prevActual },
                     new ExecBarColumn { Label = $"{curShort} Plan", Tone = "plan-cur", Value = curPlan },
                     new ExecBarColumn { Label = $"{curShort} Actual", Tone = "actual-cur", Value = curActual },
-                },
-            };
-
-        // §2 — same four bars, abbreviated labels ("MayP / MayA / JunP / JunA") so three
-        // groups fit across one row.
-        private static ExecBarGroup QuadBarsCompact(string label, string unit, string prevShort, string curShort, bool isNg,
-            double? prevPlan, double? prevActual, double? curPlan, double? curActual)
-            => new()
-            {
-                Label = label,
-                Unit = unit,
-                IsNg = isNg,
-                Columns = new()
-                {
-                    new ExecBarColumn { Label = $"{prevShort}P", Tone = "plan-prev", Value = prevPlan },
-                    new ExecBarColumn { Label = $"{prevShort}A", Tone = "actual-prev", Value = prevActual },
-                    new ExecBarColumn { Label = $"{curShort}P", Tone = "plan-cur", Value = curPlan },
-                    new ExecBarColumn { Label = $"{curShort}A", Tone = "actual-cur", Value = curActual },
                 },
             };
 

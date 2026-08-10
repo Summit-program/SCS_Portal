@@ -791,7 +791,9 @@ const MappingManage = {
                 html: `
                     <div class="mapping-swal-form">
                         <label class="mapping-swal-label" for="swalAccountCode">Account Code</label>
-                        <input type="text" id="swalAccountCode" class="mapping-swal-input" placeholder="e.g. 74800" value="${isEdit ? u.esc(row.accountCode) : ''}">
+                        <input type="text" id="swalAccountCode" class="mapping-swal-input" placeholder="e.g. 74800"
+                               inputmode="numeric" maxlength="10" autocomplete="off"
+                               value="${isEdit ? u.esc(row.accountCode) : ''}">
 
                         <label class="mapping-swal-label" for="swalSelDept">Department</label>
                         <select id="swalSelDept">
@@ -810,6 +812,18 @@ const MappingManage = {
                     </div>
                 `,
                 didOpen: () => {
+                    // Account Code is digits only. Stripping on `input` catches typing, paste and
+                    // drag-drop in one place; the caret is put back where the text actually shrank
+                    // so cleaning a character mid-code doesn't kick the cursor to the end.
+                    const inpCode = document.getElementById('swalAccountCode');
+                    inpCode.addEventListener('input', () => {
+                        const digits = inpCode.value.replace(/\D/g, '');
+                        if (digits === inpCode.value) return;
+                        const pos = Math.max(0, (inpCode.selectionStart || 0) - (inpCode.value.length - digits.length));
+                        inpCode.value = digits;
+                        inpCode.setSelectionRange(pos, pos);
+                    });
+
                     if (isEdit) {
                         document.getElementById('swalSelDept').value = row.deptCmb2Code || '';
                     }
@@ -839,6 +853,11 @@ const MappingManage = {
 
                     if (!accountCode) {
                         Swal.showValidationMessage('Account Code is required');
+                        return false;
+                    }
+                    // Backstop for anything the input handler can't reach (autofill, DevTools edit)
+                    if (!/^\d+$/.test(accountCode)) {
+                        Swal.showValidationMessage('Account Code must contain numbers only');
                         return false;
                     }
                     if (!deptCmb2Code) {
