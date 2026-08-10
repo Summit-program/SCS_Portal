@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SCS_Portal.Data;
 using SCS_Portal.Models.VisitorRequest;
+using SCS_Portal.Services.ServiceInterfaces;
 
 namespace SCS_Portal.Services.VisitorRequest.Digest
 {
@@ -24,6 +25,11 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
         public string date { get; set; } = "";
         public int requestCount { get; set; }
         public bool supplementary { get; set; }
+
+        // true when the date is a company day off (weekend / TAM_Holiday) — nothing was pushed.
+        public bool holiday { get; set; }
+        public string? holidayReason { get; set; }
+
         public List<DigestGroupResult> groups { get; set; } = new();
     }
 
@@ -58,15 +64,38 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
     {
         private readonly S1DigitalizeDBContext _s1;
         private readonly ILineService _line;
+        private readonly IHolidayService _holiday;
         private readonly IOptionsMonitor<VisitorDigestOptions> _options;
         private readonly ILogger<DigestService> _logger;
 
-        public DigestService(S1DigitalizeDBContext s1, ILineService line, IOptionsMonitor<VisitorDigestOptions> options, ILogger<DigestService> logger)
+        public DigestService(S1DigitalizeDBContext s1, ILineService line, IHolidayService holiday, IOptionsMonitor<VisitorDigestOptions> options, ILogger<DigestService> logger)
         {
             _s1 = s1;
             _line = line;
+            _holiday = holiday;
             _options = options;
             _logger = logger;
+        }
+
+        // Day-off guard — SCS does not work on weekends or TAM_Holiday dates, so nothing is pushed to LINE.
+        // Returns the short-circuit result on a day off, null on a working day.
+        // Deliberately runs before any notified_line marking: a request skipped here is still pending,
+        // so the next working day's digest round picks it up.
+        private DigestRunResult? DayOffResult(DateOnly date)
+        {
+            if (!_holiday.IsDayOff(date)) return null;
+
+            var reason = _holiday.GetDayOffReason(date) ?? "วันหยุด";
+            _logger.LogInformation("Visitor digest skipped: {Date} is a day off ({Reason}).", date, reason);
+
+            return new DigestRunResult
+            {
+                date = FormatThaiDate(date),
+                requestCount = 0,
+                holiday = true,
+                holidayReason = reason,
+                message = $"Day off ({reason}) — no notification sent."
+            };
         }
 
         public async Task<DigestRunResult> RunAsync(DateTime targetDate, bool preview)
@@ -74,6 +103,9 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
             var date = DateOnly.FromDateTime(targetDate);
             var dateStr = FormatThaiDate(date);
             var opts = _options.CurrentValue;
+
+            var dayOff = DayOffResult(date);
+            if (dayOff != null) return dayOff;
 
             // close_outcome guard: a cancelled close sets status = "cancelled" so it's already excluded, but
             // any other path that voids a job without flipping the status (e.g. an arrival no-show) must never
@@ -182,6 +214,9 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
         // Idempotent: no-op if the request is not approved or was already notified.
         public async Task<DigestRunResult> SendSupplementaryAsync(int requestId)
         {
+            var dayOff = DayOffResult(DateOnly.FromDateTime(DateTime.Now));
+            if (dayOff != null) return dayOff;
+
             var opts = _options.CurrentValue;
             var req = await _s1.TrnVisitorRequest.FirstOrDefaultAsync(r => r.visitor_request_id == requestId);
 
@@ -227,6 +262,9 @@ namespace SCS_Portal.Services.VisitorRequest.Digest
         // Reuses BuildDigest for the per-request detail; does not touch notified_line.
         public async Task<DigestRunResult> SendCancellationAsync(int requestId)
         {
+            var dayOff = DayOffResult(DateOnly.FromDateTime(DateTime.Now));
+            if (dayOff != null) return dayOff;
+
             var opts = _options.CurrentValue;
             var req = await _s1.TrnVisitorRequest.FirstOrDefaultAsync(r => r.visitor_request_id == requestId);
             if (req == null)

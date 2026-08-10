@@ -37,6 +37,7 @@ namespace SCS_Portal.Extensions
             services.AddScoped<ICarBookingService, CarBookingService>();
             services.AddScoped<IDataTableService, DataTableService>();
             services.AddScoped<IEmployeeLookupService, EmployeeLookupService>();
+            services.AddScoped<IHolidayService, HolidayService>();
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IScrapRecorderService, ScrapRecorderService>();

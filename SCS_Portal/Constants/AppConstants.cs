@@ -37,6 +37,9 @@ namespace SCS_Portal.Constants
         public static class CacheKeys
         {
             public const string TigerHRDeptMap = "TigerHR_NameDeptMap";
+
+            // Per-year company holiday dates (TAM_Holiday) — suffix the year: TigerHRHolidays + "_2026"
+            public const string TigerHRHolidays = "TigerHR_Holidays";
         }
     }
 }
