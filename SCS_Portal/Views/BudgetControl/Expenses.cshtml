@@ -619,23 +619,23 @@
         <div class="tbl-actions" id="tableActions" style="display:none">
             @if (isAccounting)
             {
-                var depts = ViewData["deptList"] as IEnumerable<SCS_Portal.Models.TigerEHR.PNM_DeptModel>
-                    ?? Enumerable.Empty<SCS_Portal.Models.TigerEHR.PNM_DeptModel>();
+                var depts = ViewData["deptList"] as IEnumerable<SCS_Portal.Services.BudgetControl.DeptDto>
+                    ?? Enumerable.Empty<SCS_Portal.Services.BudgetControl.DeptDto>();
 
                 <select id="fDept" class="period-select" onchange="BudgetExpenses.report.load()">
                     @foreach (var d in depts)
                     {
-                        var deptShortName = !string.IsNullOrWhiteSpace(d.deptCode) && d.deptCode.Length >= 4
-                            ? d.deptCode.Substring(2, 2)
-                            : d.deptCode;
+                        var deptShortName = !string.IsNullOrWhiteSpace(d.DeptCode) && d.DeptCode.Length >= 4
+                            ? d.DeptCode.Substring(2, 2)
+                            : d.DeptCode;
 
-                        if (d.deptCode == userDeptCode)
+                        if (d.DeptCode == userDeptCode)
                         {
-                            <option value="@d.deptCode" selected>@deptShortName</option>
+                            <option value="@d.DeptCode" selected>@deptShortName</option>
                         }
                         else
                         {
-                            <option value="@d.deptCode">@deptShortName</option>
+                            <option value="@d.DeptCode">@deptShortName</option>
                         }
                     }
                 </select>

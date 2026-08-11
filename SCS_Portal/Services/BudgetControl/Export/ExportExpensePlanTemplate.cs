@@ -25,16 +25,16 @@ namespace SCS_Portal.Services.BudgetControl
 
         public async Task<ExpensePlanTemplateExport> ExportExpensePlanTemplateAsync(
             int year,
-            string loginDeptCode,
-            string? loginDeptName)
+            string employeeId)
         {
             if (year <= 0)
                 return new ExpensePlanTemplateExport { Message = "Invalid Budget Year." };
-            if (string.IsNullOrWhiteSpace(loginDeptCode))
-                return new ExpensePlanTemplateExport { Message = "Your department could not be identified." };
-
             try
             {
+                var (loginDeptCode, loginDeptName, _) = await GetPersonDeptCodeAsync(employeeId);
+                if (string.IsNullOrWhiteSpace(loginDeptCode))
+                    return new ExpensePlanTemplateExport { Message = "Your department could not be identified." };
+
                 var plan = await GetExpensesPlanAsync(new ExpensesPlanParams
                 {
                     Year = year,

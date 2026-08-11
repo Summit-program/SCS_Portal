@@ -51,7 +51,9 @@ namespace SCS_Portal.Services.BudgetControl
                 {
                     planFreeze = new MasExpensePlanFreezeModel
                     {
-                        Year = year
+                        Year = year,
+                        created_by = employeeId,
+                        created_date = now
                     };
 
                     _s1context.MasExpensePlanFreeze.Add(planFreeze);
@@ -60,6 +62,8 @@ namespace SCS_Portal.Services.BudgetControl
                 planFreeze.IsPlanFrozen = isPlanFrozen;
                 planFreeze.FrozenBy = isPlanFrozen ? modifierName : null;
                 planFreeze.FrozenDate = isPlanFrozen ? now : null;
+                planFreeze.modified_by = employeeId;
+                planFreeze.modified_date = now;
 
                 await _s1context.SaveChangesAsync();
                 await transaction.CommitAsync();

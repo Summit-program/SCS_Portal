@@ -44,11 +44,16 @@ namespace SCS_Portal.Services.BudgetControl
     {
         public async Task<(bool success, string message)> CreateExpensesPlanAsync(
             CreateExpensesPlan request,
-            string employeeId,
-            string loginDeptCode)
+            string employeeId)
         {
             try
             {
+                var (loginDeptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
+                if (string.IsNullOrWhiteSpace(loginDeptCode))
+                {
+                    return (false, "Your department could not be identified.");
+                }
+
                 if (request.Year <= 0)
                 {
                     return (false, "ปีไม่ถูกต้อง");

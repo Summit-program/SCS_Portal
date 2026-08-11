@@ -17,6 +17,16 @@ namespace SCS_Portal.Services.BudgetControl
                 };
             }
 
+            if (await IsExpenseMonthFrozenAsync(year, month))
+            {
+                return new ExpenseActualImportResponseModel
+                {
+                    Year = year,
+                    Month = month,
+                    Messages = { "This month is frozen. Unfreeze it before syncing Actual." }
+                };
+            }
+
             var now = DateTime.Now;
 
             var previewRows = await PreviewExpenseActualAsync(year, month);

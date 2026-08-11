@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Data;
 using SCS_Portal.Models.BudgetControl;
 using SCS_Portal.Models.Shared;
@@ -47,22 +46,10 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var mappedDeptCodes = await _s1context.MasMapGlDept
-                .AsNoTracking()
-                .Where(x => x.map_gl_dept_isactive)
-                .Select(x => x.dept_cmb2code)
-                .Distinct()
-                .ToListAsync();
-
-            var deptList = await _tigercontext.PNM_Dept
-                .AsNoTracking()
-                .Where(x => mappedDeptCodes.Contains(x.deptCode))
-                .OrderBy(x => x.deptCode)
-                .ToListAsync();
-
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            ViewData["isAccounting"] = !string.IsNullOrWhiteSpace(employeeId) && await _budgetControlService.IsAccountingUserAsync(employeeId);
-            ViewData["deptList"] = deptList;
+            var pageData = await _budgetControlService.GetExpensesPageDataAsync(employeeId ?? string.Empty);
+            ViewData["isAccounting"] = pageData.IsAccounting;
+            ViewData["deptList"] = pageData.Departments;
             return View();
         }
 
@@ -750,11 +737,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            var (deptCode, _, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
-            if (string.IsNullOrWhiteSpace(deptCode))
-                return Json(new { success = false, message = "ไม่พบแผนกของผู้ใช้งาน" });
-
-            var (success, message) = await _budgetControlService.CreateExpensesPlanAsync(request, employeeId, deptCode);
+            var (success, message) = await _budgetControlService.CreateExpensesPlanAsync(request, employeeId);
             return Json(new { success, message });
         }
 
@@ -767,11 +750,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            var (deptCode, _, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
-            if (string.IsNullOrWhiteSpace(deptCode))
-                return Json(new { success = false, message = "Your department could not be identified." });
-
-            var (success, preview, message) = await _budgetControlService.PreviewExpensePlanImportAsync(file, year, deptCode, months);
+            var (success, preview, message) = await _budgetControlService.PreviewExpensePlanImportAsync(file, year, employeeId, months);
             return Json(new { success, preview, message });
         }
 
@@ -784,12 +763,8 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            var (deptCode, _, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
-            if (string.IsNullOrWhiteSpace(deptCode))
-                return Json(new { success = false, message = "Your department could not be identified." });
-
             var (success, message) = await _budgetControlService
-                .ConfirmExpensePlanImportAsync(file, year, deptCode, employeeId, comments, months);
+                .ConfirmExpensePlanImportAsync(file, year, employeeId, comments, months);
             return Json(new { success, message });
         }
 
@@ -801,11 +776,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Unauthorized();
 
-            var (deptCode, deptName, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
-            if (string.IsNullOrWhiteSpace(deptCode))
-                return BadRequest("Your department could not be identified.");
-
-            var export = await _budgetControlService.ExportExpensePlanTemplateAsync(year, deptCode, deptName);
+            var export = await _budgetControlService.ExportExpensePlanTemplateAsync(year, employeeId);
             if (!export.Success || export.Bytes == null)
                 return BadRequest(export.Message);
 
@@ -877,15 +848,6 @@ namespace SCS_Portal.Controllers
 
             try
             {
-                if (await _budgetControlService.IsExpenseMonthFrozenAsync(req.Year, req.Month))
-                {
-                    return Json(new
-                    {
-                        success = false,
-                        message = "This month is frozen. Unfreeze it before syncing Actual."
-                    });
-                }
-
                 var result = await _budgetControlService.ImportExpenseActualAsync(req.Year, req.Month, employeeId);
                 return Json(new { success = result.Success, result });
             }

@@ -56,12 +56,14 @@ namespace SCS_Portal.Services.BudgetControl
         /// writes to the database; the later confirm operation will consume this validated contract.
         /// </summary>
         public async Task<(bool success, ExpensePlanImportPreview? preview, string message)>
-            PreviewExpensePlanImportAsync(IFormFile file, int year, string loginDeptCode, List<int>? months)
+            PreviewExpensePlanImportAsync(IFormFile file, int year, string employeeId, List<int>? months)
         {
             if (file == null || file.Length == 0)
                 return (false, null, "No Excel file was uploaded.");
             if (year <= 0)
                 return (false, null, "Invalid Budget Year.");
+
+            var (loginDeptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
             if (string.IsNullOrWhiteSpace(loginDeptCode))
                 return (false, null, "Your department could not be identified.");
             var (monthsValid, selectedMonths, monthsMessage) = NormalizeExpensePlanImportMonths(months);

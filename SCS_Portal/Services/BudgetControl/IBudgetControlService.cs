@@ -10,6 +10,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> DeleteExpenseAsync(int expense_id, string employee_id);
 
         // ── Expenses Table (report view) ──────────────────────────────────────────
+        Task<(bool IsAccounting, List<DeptDto> Departments)> GetExpensesPageDataAsync(string employeeId);
         Task<ExpensesTableResponse> GetExpensesTableAsync(ExpensesTableParams p);
 
         // ── GL Group Summary (company-wide rollup by Odoo GL group) ───────────────
@@ -28,7 +29,7 @@ namespace SCS_Portal.Services.BudgetControl
 
         // ── Expense Plan (annual plan grid) ───────────────────────────────────────
         Task<ExpensesPlanResponse> GetExpensesPlanAsync(ExpensesPlanParams p);
-        Task<(bool success, string message)> CreateExpensesPlanAsync(CreateExpensesPlan request, string employeeId, string loginDeptCode);
+        Task<(bool success, string message)> CreateExpensesPlanAsync(CreateExpensesPlan request, string employeeId);
         Task<bool> IsExpensePlanFrozenAsync(int year);
         Task<(bool success, string message)> SetExpensePlanFreezeAsync(int year, bool isPlanFrozen, string employeeId);
 
@@ -55,9 +56,9 @@ namespace SCS_Portal.Services.BudgetControl
         Task<ExpenseActualImportResponseModel> ImportExpenseActualAsync(int year, int month, string employeeId);
 
         // ── Expense Plan (department workbook preview; no database writes) ───────
-        Task<(bool success, ExpensePlanImportPreview? preview, string message)> PreviewExpensePlanImportAsync(IFormFile file, int year, string loginDeptCode, List<int>? months);
-        Task<(bool success, string message)> ConfirmExpensePlanImportAsync(IFormFile file, int year, string loginDeptCode, string employeeId, List<ExpensePlanImportCommentInput>? comments, List<int>? months);
-        Task<ExpensePlanTemplateExport> ExportExpensePlanTemplateAsync(int year, string loginDeptCode, string? loginDeptName);
+        Task<(bool success, ExpensePlanImportPreview? preview, string message)> PreviewExpensePlanImportAsync(IFormFile file, int year, string employeeId, List<int>? months);
+        Task<(bool success, string message)> ConfirmExpensePlanImportAsync(IFormFile file, int year, string employeeId, List<ExpensePlanImportCommentInput>? comments, List<int>? months);
+        Task<ExpensePlanTemplateExport> ExportExpensePlanTemplateAsync(int year, string employeeId);
 
         // ── PD Plan Actual (weekly Sale Forecast sync from Odoo) ───────────────
         Task<PdPlanActualSyncResponse> SyncPdPlanActualAsync(int year, int month, string employeeId);

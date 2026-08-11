@@ -19,10 +19,10 @@ namespace SCS_Portal.Services.BudgetControl
         /// values. Re-reading prevents a client from modifying the preview payload before save.
         /// </summary>
         public async Task<(bool success, string message)> ConfirmExpensePlanImportAsync(
-            IFormFile file, int year, string loginDeptCode, string employeeId,
+            IFormFile file, int year, string employeeId,
             List<ExpensePlanImportCommentInput>? comments, List<int>? months)
         {
-            var (previewOk, preview, previewMessage) = await PreviewExpensePlanImportAsync(file, year, loginDeptCode, months);
+            var (previewOk, preview, previewMessage) = await PreviewExpensePlanImportAsync(file, year, employeeId, months);
             if (!previewOk || preview == null)
                 return (false, previewMessage);
 
@@ -69,7 +69,7 @@ namespace SCS_Portal.Services.BudgetControl
             var maps = await _s1context.MasMapGlDept
                 .AsNoTracking()
                 .Where(x => x.map_gl_dept_isactive)
-                .Where(x => x.dept_cmb2code == loginDeptCode)
+                .Where(x => x.dept_cmb2code == preview.DeptCode)
                 .Where(x => x.account_code != null && accountCodes.Contains(x.account_code.Trim()))
                 .Select(x => new { x.map_gl_dept_id, AccountCode = x.account_code!.Trim() })
                 .ToListAsync();
