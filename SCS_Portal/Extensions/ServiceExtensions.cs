@@ -19,6 +19,7 @@ using SCS_Portal.Services.StockCount.StockCountWip;
 using SCS_Portal.Services.RPA_CS;
 using SCS_Portal.Services.BudgetControl;
 using SCS_Portal.Services.DummyTracking;
+using SCS_Portal.Services.PMCheckSheet;
 using SCS_Portal.Services.Notification;
 using SCS_Portal.Services.Notification.Manage;
 using SCS_Portal.Services.VisitorRequest;
@@ -37,6 +38,7 @@ namespace SCS_Portal.Extensions
             services.AddScoped<ICarBookingService, CarBookingService>();
             services.AddScoped<IDataTableService, DataTableService>();
             services.AddScoped<IEmployeeLookupService, EmployeeLookupService>();
+            services.AddScoped<IHolidayService, HolidayService>();
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IScrapRecorderService, ScrapRecorderService>();
@@ -55,6 +57,7 @@ namespace SCS_Portal.Extensions
             services.AddScoped<IBudgetControlService, BudgetControlService>();
             services.AddScoped<IGlAccountService, GlAccountService>();
             services.AddScoped<IDummyTrackingService, DummyTrackingService>();
+            services.AddScoped<IPMCheckSheetService, PMCheckSheetService>();
 
             // Notification logic — one class per controller (data-driven binding, option B).
             // NotificationService resolves notification_controller -> class, notification_action -> method.

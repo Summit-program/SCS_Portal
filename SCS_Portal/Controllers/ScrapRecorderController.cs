@@ -49,6 +49,17 @@ namespace SCS_Portal.Controllers
             return View(machines);
         }
 
+        // Opens (inline) a freshly generated PDF of machine QR codes — for printing and
+        // sticking on the physical machines. dept/machine mirror the page filters.
+        [HttpGet]
+        public async Task<IActionResult> MachineQrPdf(string? dept = null, string? machine = null)
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            var (bytes, fileName) = await _scrapService.GetMachineQrPdfAsync(dept, machine);
+            Response.Headers.ContentDisposition = $"inline; filename={fileName}";
+            return File(bytes, "application/pdf");
+        }
+
         public IActionResult ManageScrapReason()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");

@@ -35,6 +35,14 @@
                     <input type="date" class="form-control" id="va-date-to">
                 </div>
             </div>
+            <div class="col-6 col-sm-3 col-lg-2">
+                <label class="form-label fw-semibold small mb-1">Job Status</label>
+                <select class="form-select form-select-sm" id="va-job-status">
+                    <option value="">All</option>
+                    <option value="open">Open</option>
+                    <option value="closed">Closed</option>
+                </select>
+            </div>
             <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
                 <button class="btn btn-sm btn-primary" id="va-apply"><i class="bi bi-search me-1"></i>Search</button>
                 <button class="btn btn-sm btn-outline-secondary" id="va-clear">Clear</button>
@@ -72,7 +80,7 @@
         <datatable-server id="pendingTable"
                           api-url="/VisitorRequest/VisitorApprovalDatatable"
                           api-params='{"status":"pending"}'
-                          columns="Dept:dept_code, Company:company, Purpose:purpose, Date:visit_date, Time:time_range, Responsible:responsible_person, Requester:requester_name, People:num_people, Actions"
+                          columns="Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Date:visitor_request_visit_date, Time:visitor_request_time_in, Responsible:visitor_request_responsible_person, Requester:visitor_request_name, People:visitor_request_num_people, Actions"
                           row-template="renderPendingRow"
                           page-size="10" enable-search="false">
         </datatable-server>
@@ -82,7 +90,7 @@
         <datatable-server id="approvedTable"
                           api-url="/VisitorRequest/VisitorApprovalDatatable"
                           api-params='{"status":"approved"}'
-                          columns="Dept:dept_code, Company:company, Purpose:purpose, Date:visit_date, Time:time_range, Responsible:responsible_person, Requester:requester_name, People:num_people, Approved By:approved_by, Actions"
+                          columns="Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Date:visitor_request_visit_date, Time:visitor_request_time_in, Responsible:visitor_request_responsible_person, Requester:visitor_request_name, People:visitor_request_num_people, Approved By:visitor_request_approved_by, Actions"
                           row-template="renderApprovedRow"
                           page-size="10" enable-search="false">
         </datatable-server>
@@ -92,7 +100,7 @@
         <datatable-server id="rejectedTable"
                           api-url="/VisitorRequest/VisitorApprovalDatatable"
                           api-params='{"status":"rejected"}'
-                          columns="Dept:dept_code, Company:company, Purpose:purpose, Date:visit_date, Responsible:responsible_person, Requester:requester_name, Rejected By:approved_by, Actions"
+                          columns="Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Date:visitor_request_visit_date, Responsible:visitor_request_responsible_person, Requester:visitor_request_name, Rejected By:visitor_request_approved_by, Actions"
                           row-template="renderRejectedRow"
                           page-size="10" enable-search="false">
         </datatable-server>
@@ -102,7 +110,7 @@
         <datatable-server id="cancelledTable"
                           api-url="/VisitorRequest/VisitorApprovalDatatable"
                           api-params='{"status":"cancelled"}'
-                          columns="Dept:dept_code, Company:company, Purpose:purpose, Date:visit_date, Responsible:responsible_person, Requester:requester_name, Actions"
+                          columns="Dept:visitor_request_dept_code, Company:visitor_request_company, Purpose:visitor_request_purpose, Date:visitor_request_visit_date, Responsible:visitor_request_responsible_person, Requester:visitor_request_name, Actions"
                           row-template="renderCancelledRow"
                           page-size="10" enable-search="false">
         </datatable-server>
@@ -200,7 +208,8 @@
                 detailBody(d) {
                     const u = VisitorApproval.util;
                     const field = (k, v) => `<div class="col-md-6 vd-field"><div class="vd-k">${k}</div><div class="vd-v">${(v ?? '') === '' ? '-' : v}</div></div>`;
-                    const prod = d.enters_production ? 'Yes' : 'No';
+                    const full = (k, v) => `<div class="col-12 vd-field"><div class="vd-k">${k}</div><div class="vd-v">${(v ?? '') === '' ? '-' : v}</div></div>`;
+                    const yn = b => b ? 'Yes' : 'No';
 
                     const visitors = d.visitors.length
                         ? d.visitors.map(v => `<li>${u.esc(v.name)}${v.position ? ' <span class="text-muted">— ' + u.esc(v.position) + '</span>' : ''}</li>`).join('')
@@ -222,15 +231,18 @@
                                         <td class="text-center">${m.qty}</td>
                                         <td class="text-center">${dir}</td>
                                         <td>${u.esc(m.expected_return_date) || '-'}</td>
+                                        <td class="text-center">${m.is_returned ? 'Yes' : 'No'}</td>
+                                        <td>${u.esc(m.out_status) || '-'}</td>
+                                        <td>${u.esc(m.checked_out_datetime) || '-'}</td>
                                         <td class="text-center">${thumb}</td>
                                     </tr>`;
                         }).join('');
                         materialCard = `
                             <div class="vd-card">
-                                <div class="vd-section">Material Take-out / Bring-in</div>
+                                <div class="vd-section">Material Items (${d.materials.length})</div>
                                 <div class="table-responsive">
                                     <table class="table table-sm vd-mat">
-                                        <thead><tr><th>Item</th><th>Category</th><th>Model</th><th class="text-center">Qty</th><th class="text-center">Dir</th><th>Expected Return</th><th class="text-center">Photo</th></tr></thead>
+                                        <thead><tr><th>Item</th><th>Category</th><th>Model</th><th class="text-center">Qty</th><th class="text-center">Dir</th><th>Expected Return</th><th class="text-center">Returned</th><th>Out-Check</th><th>Checked-Out</th><th class="text-center">Photo</th></tr></thead>
                                         <tbody>${rows}</tbody>
                                     </table>
                                 </div>
@@ -243,12 +255,11 @@
                                <div class="vd-k mb-1">Reason (required only when rejecting)</div>
                                <input type="text" class="form-control" id="vr-reason-input" maxlength="255" placeholder="Enter rejection reason...">
                            </div>`
-                        : (d.status === 'rejected' && d.reject_reason
-                            ? `<div class="alert alert-danger py-2 mb-3"><b>Reject reason:</b> ${u.esc(d.reject_reason)}</div>` : '');
+                        : '';
 
                     return `
                         <div class="vd-card">
-                            <div class="vd-section">Request Details</div>
+                            <div class="vd-section">Request</div>
                             <div class="row">
                                 ${field('Company', u.esc(d.company))}
                                 ${field('Department', u.esc(d.dept_code))}
@@ -257,24 +268,69 @@
                                 ${field('People', d.num_people)}
                                 ${field('Responsible', u.esc(d.responsible_person))}
                                 ${field('Requester', u.esc(d.requester_name))}
-                                ${field('Enters Production', prod)}
-                                ${field('Approver', u.esc(d.approver_email))}
-                                <div class="col-12 vd-field"><div class="vd-k">Purpose</div><div class="vd-v">${u.esc(d.purpose)}</div></div>
-                                <div class="col-12 vd-field"><div class="vd-k">Status</div><div class="vd-v">${u.statusBadge(d.status)} ${d.approved_by ? '<span class="text-muted">by ' + u.esc(d.approved_by) + '</span>' : ''}</div></div>
+                                ${field('Requester Email', u.esc(d.requester_email))}
+                                ${field('Enters Production', yn(d.enters_production))}
+                                ${field('Production Reason', u.esc(d.production_reason))}
+                                ${field('Approver Email', u.esc(d.approver_email))}
+                                ${field('Timing Type', u.esc(d.timing_type))}
+                                ${field('Backdated', yn(d.backdated))}
+                                ${field('Created By', u.esc(d.created_by))}
+                                ${field('Created Date', u.esc(d.created_date))}
+                                ${full('Purpose (LINE)', u.esc(d.purpose))}
+                                ${full('Purpose Detail', u.esc(d.purpose_detail))}
                             </div>
                         </div>
+                        <div class="vd-card">
+                            <div class="vd-section">Approval</div>
+                            <div class="row">
+                                <div class="col-md-6 vd-field"><div class="vd-k">Status</div><div class="vd-v">${u.statusBadge(d.status)}</div></div>
+                                ${field('Approved / Rejected By', u.esc(d.approved_by))}
+                                ${field('Approved Datetime', u.esc(d.approved_datetime))}
+                                ${field('Notified LINE', yn(d.is_notified_line))}
+                                ${full('Reject Reason', u.esc(d.reject_reason))}
+                            </div>
+                        </div>
+                        <div class="vd-card">
+                            <div class="vd-section">Arrival &amp; Job Closure</div>
+                            <div class="row">
+                                ${field('Arrival Status', u.esc(d.arrival_status))}
+                                ${field('Arrival Note', u.esc(d.arrival_note))}
+                                ${field('Job Closed', yn(d.job_status))}
+                                ${field('Close Outcome', u.esc(d.close_outcome))}
+                                ${field('Closed By', u.esc(d.closed_by))}
+                                ${field('Closed Datetime', u.esc(d.closed_datetime))}
+                            </div>
+                        </div>
+                        <div class="vd-card">
+                            <div class="vd-section">Safety</div>
+                            <div class="row">
+                                ${field('Safety Related', yn(d.safety_related))}
+                                ${field('Safety Closed', yn(d.safety_closed))}
+                                ${field('Safety Closed By', u.esc(d.safety_closed_by))}
+                                ${field('Safety Closed Time', u.esc(d.safety_closed_time))}
+                                ${full('Safety Actions Note', u.esc(d.safety_actions_note))}
+                            </div>
+                        </div>
+                        <div class="vd-card">
+                            <div class="vd-section">Material</div>
+                            <div class="row">
+                                ${field('Has Material', yn(d.has_material_takeout))}
+                                ${field('Gate Status', u.esc(d.material_gate_status))}
+                                ${field('Returned Closed', yn(d.material_returned_closed))}
+                                ${full('Gate Note', u.esc(d.material_gate_note))}
+                            </div>
+                        </div>
+                        ${materialCard}
                         <div class="vd-card">
                             <div class="vd-section">Visitors (${d.visitors.length})</div>
                             <ol class="vd-visitors">${visitors}</ol>
                         </div>
-                        ${materialCard}
                         ${reasonBlock}
                         <div class="vd-card">
                             <div class="vd-section">GA Comment</div>
                             <textarea class="form-control form-control-sm mb-2" id="vr-ga-comment" rows="2" maxlength="500" placeholder="Internal note (GA) — does not affect job closure">${u.esc(d.ga_comment)}</textarea>
                             <button type="button" class="btn btn-sm btn-outline-primary" onclick="VisitorApproval.saveGaComment(${d.visitor_request_id}, this)"><i class="bi bi-save me-1"></i>Save comment</button>
-                        </div>
-                        <div class="vd-help">Approver: HR Manager or GA Officer</div>`;
+                        </div>`;
                 }
             },
 
@@ -398,17 +454,19 @@
             reloadAll() {
                 const dateFrom = document.getElementById('va-date-from').value;
                 const dateTo = document.getElementById('va-date-to').value;
+                const jobStatus = document.getElementById('va-job-status').value;
                 if (dateFrom && dateTo && dateFrom > dateTo) { Swal.fire({ icon:'warning', title:'วันที่ถึงต้องไม่ก่อนวันที่จาก', confirmButtonColor:'#3085d6' }); return; }
                 Object.entries(VisitorApproval.statusOf).forEach(([tid, st]) =>
-                    window[`${tid}_reload`]({ status: st, dateFrom, dateTo }));
+                    window[`${tid}_reload`]({ status: st, dateFrom, dateTo, jobStatus }));
                 VisitorApproval.fetchBadges();
             },
 
             fetchBadges() {
                 const df = encodeURIComponent(document.getElementById('va-date-from').value);
                 const dt = encodeURIComponent(document.getElementById('va-date-to').value);
+                const js = encodeURIComponent(document.getElementById('va-job-status').value);
                 ['pending', 'approved', 'rejected', 'cancelled'].forEach(status => {
-                    fetch(`${VisitorApproval.urls.datatable}?status=${status}&dateFrom=${df}&dateTo=${dt}&pageSize=1`)
+                    fetch(`${VisitorApproval.urls.datatable}?status=${status}&dateFrom=${df}&dateTo=${dt}&jobStatus=${js}&pageSize=1`)
                         .then(r => r.json())
                         .then(res => { document.getElementById(`badge-${status}`).textContent = res.totalCount ?? 0; })
                         .catch(() => {});
@@ -424,6 +482,7 @@
                 document.getElementById('va-clear').addEventListener('click', () => {
                     document.getElementById('va-date-from').value = '';
                     document.getElementById('va-date-to').value = '';
+                    document.getElementById('va-job-status').value = '';
                     VisitorApproval.reloadAll();
                 });
             }

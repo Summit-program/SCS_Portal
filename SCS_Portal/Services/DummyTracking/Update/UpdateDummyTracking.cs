@@ -38,6 +38,28 @@ namespace SCS_Portal.Services.DummyTracking
 
                 var adjusterName = await GetEmployeeNameAsync(adjusterEmployeeId);
 
+                var uploads = new[]
+                {
+                    request.image1, request.image2, request.image3,
+                    request.image4, request.image5, request.image6
+                };
+                var existingImages = new[]
+                {
+                    record.dummy_tracking_image1, record.dummy_tracking_image2, record.dummy_tracking_image3,
+                    record.dummy_tracking_image4, record.dummy_tracking_image5, record.dummy_tracking_image6
+                };
+
+                // Every camera on the (possibly newly picked) machine needs a photo — satisfied by a new
+                // upload or by the one already stored in that slot, so editing a field doesn't force a re-shoot.
+                var missing = (await GetRequiredCameraSlotsAsync(request.map_work_center_id))
+                    .Where(c => c.slot < 1 || c.slot > uploads.Length
+                                || ((uploads[c.slot - 1] == null || uploads[c.slot - 1]!.Length == 0)
+                                    && string.IsNullOrEmpty(existingImages[c.slot - 1])))
+                    .Select(c => c.name)
+                    .ToList();
+                if (missing.Any())
+                    return (false, $"A photo is required for every camera on this machine. Missing: {string.Join(", ", missing)}.");
+
                 record.map_work_center_id = request.map_work_center_id;
                 record.dummy_tracking_part = string.IsNullOrWhiteSpace(request.part) ? null : request.part.Trim();
                 record.dummy_tracking_lot = string.IsNullOrWhiteSpace(request.lot) ? null : request.lot.Trim();
@@ -51,12 +73,12 @@ namespace SCS_Portal.Services.DummyTracking
                 // parallel. A null result means "no new photo" for that slot, so the existing image is kept.
                 var imageBytes = new[]
                 {
-                    await ReadUploadAsync(request.image1),
-                    await ReadUploadAsync(request.image2),
-                    await ReadUploadAsync(request.image3),
-                    await ReadUploadAsync(request.image4),
-                    await ReadUploadAsync(request.image5),
-                    await ReadUploadAsync(request.image6)
+                    await ReadUploadAsync(uploads[0]),
+                    await ReadUploadAsync(uploads[1]),
+                    await ReadUploadAsync(uploads[2]),
+                    await ReadUploadAsync(uploads[3]),
+                    await ReadUploadAsync(uploads[4]),
+                    await ReadUploadAsync(uploads[5])
                 };
                 var updatedPaths = await Task.WhenAll(imageBytes.Select(SavePhotoAsync));
                 // For each replaced slot, delete the old file from disk before swapping in the new path.

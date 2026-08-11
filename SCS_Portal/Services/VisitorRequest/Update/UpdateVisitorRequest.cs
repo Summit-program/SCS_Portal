@@ -24,6 +24,7 @@ namespace SCS_Portal.Services.VisitorRequest
             if (string.IsNullOrWhiteSpace(req.company))            return (false, "Company is required.");
             if (req.num_people < 1)                                return (false, "Number of visitors must be at least 1.");
             if (string.IsNullOrWhiteSpace(req.purpose))            return (false, "Purpose is required.");
+            if (req.purpose!.Trim().Length > 80)                  return (false, "Purpose for Line Notification must not exceed 80 characters.");
             if (string.IsNullOrWhiteSpace(req.approver_email))     return (false, "Approver is required.");
 
             var visitors = (req.visitors ?? new())
@@ -60,6 +61,17 @@ namespace SCS_Portal.Services.VisitorRequest
                 if (!CanModify(entry))
                     return (false, "The visit period has passed; this request can no longer be edited.");
 
+                // Full edit — the visit date/time can always change (edit is admin/approver-driven for
+                // approved, and the requester's own pending requests). Only pending & approved reach here.
+                if (req.visit_date_start == null)
+                    return (false, "Visit date is required.");
+                if (string.IsNullOrWhiteSpace(req.time_in) || string.IsNullOrWhiteSpace(req.time_out))
+                    return (false, "Time in and time out are required.");
+                if (!TimeSpan.TryParse(req.time_in, out var newTimeIn))   return (false, "Invalid time in.");
+                if (!TimeSpan.TryParse(req.time_out, out var newTimeOut)) return (false, "Invalid time out.");
+                if (newTimeOut <= newTimeIn) return (false, "Time out must be after time in.");
+                var newVisitDate = DateOnly.FromDateTime(req.visit_date_start.Value.Date);
+
                 var name = await _employeeLookup.GetEmployeeNameAsync(employeeCode);
                 var now = DateTimeHelper.NowUnspecified;
 
@@ -73,7 +85,10 @@ namespace SCS_Portal.Services.VisitorRequest
 
                 await using var tx = await _s1context.Database.BeginTransactionAsync();
 
-                // Editable fields only — visit_date / time_in / time_out are intentionally untouched.
+                // Visit date/time are editable on every edit (validated above).
+                entry.visitor_request_visit_date = newVisitDate;
+                entry.visitor_request_time_in    = newTimeIn;
+                entry.visitor_request_time_out   = newTimeOut;
                 entry.visitor_request_name               = req.requester_name!.Trim();
                 entry.visitor_request_dept_code          = req.dept_code!.Trim();
                 entry.visitor_request_responsible_person = req.responsible_person!.Trim();
@@ -82,6 +97,7 @@ namespace SCS_Portal.Services.VisitorRequest
                 entry.visitor_request_enters_production  = req.enters_production;
                 entry.visitor_request_production_reason  = null;
                 entry.visitor_request_purpose            = req.purpose!.Trim();
+                entry.visitor_request_purpose_detail     = string.IsNullOrWhiteSpace(req.purpose_detail) ? null : req.purpose_detail!.Trim();
                 entry.visitor_request_approver_email     = req.approver_email!.Trim();
                 entry.visitor_request_has_material_takeout = req.has_material_takeout && materials.Count > 0;
                 entry.modified_by   = name;

@@ -22,6 +22,7 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
         public string ScsPart { get; set; } = "";        // scs_part_product display name
         public string Description { get; set; } = "";
         public decimal Qty { get; set; }
+        public decimal Left { get; set; }                // Qty - DeliveryQty (what still has to ship)
         public decimal DeliveryQty { get; set; }
         public decimal InvoicedQty { get; set; }
         public decimal Onhand { get; set; }              // scs_part_product qty_available
@@ -32,7 +33,11 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
         public decimal Ct { get; set; }   // CUTTING (CT01)
         public decimal Fi { get; set; }   // FINAL_INSPECTION (FI01)
         public decimal Os { get; set; }   // OUTSOURCE (OS01)
-        public decimal Fg { get; set; }   // FG01 on-hand, packaging rule (the part's own stock)
+        // FG01 on-hand, packaging rule (the part's own stock). Post-processed into a running
+        // balance per SCS part — see the FG allocation pass at the end of GetReportAsync.
+        public decimal Fg { get; set; }
+        public decimal Diff { get; set; }      // running Fg - Left: what this row leaves for the next one
+        public decimal TotalFg { get; set; }   // raw FG01 on-hand, never deducted (same for every row of a part)
     }
 
     public sealed class DailyDeliveryReportResult
@@ -361,6 +366,7 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                     ScsPart = scsPartName,
                     Description = desc,
                     Qty = qty,
+                    Left = remaining,
                     DeliveryQty = delivered,
                     InvoicedQty = invoiced,
                     Onhand = onhand,
@@ -372,7 +378,8 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                     Ct = ctVal,
                     Fi = fiVal,
                     Os = osVal,
-                    Fg = fgVal
+                    Fg = fgVal,
+                    TotalFg = fgVal
                 });
             }
 
@@ -385,10 +392,28 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                     $"{r.CustomerName} {r.ShortName} {r.CustomerCode}".ToLowerInvariant().Contains(c));
             }
 
+            var ordered = result.OrderBy(r => r.DeliveryDate).ThenBy(r => r.SoName).ToList();
+
+            // FG as a running stock balance per SCS part: the first row of a part shows its real
+            // FG01 on-hand, and every later row of that same part shows what the rows above it left
+            // over (previous FG - previous Left), through to the part's last row. Walked in display
+            // order, so stock is consumed oldest-delivery-first (FIFO). Goes negative on purpose —
+            // a negative FG is how much that part is short. Diff is that same subtraction shown on
+            // the row itself (= the next row's FG); TotalFg keeps the undeducted FG01 on-hand.
+            var fgBalance = new Dictionary<string, decimal>();
+            foreach (var r in ordered)
+            {
+                if (string.IsNullOrEmpty(r.ScsPart)) continue;   // no part = nothing to allocate
+                var key = $"{r.ScsCode}|{r.ScsPart}";
+                if (fgBalance.TryGetValue(key, out var carried)) r.Fg = carried;
+                r.Diff = r.Fg - r.Left;
+                fgBalance[key] = r.Diff;
+            }
+
             return new DailyDeliveryReportResult
             {
                 ReportDate = maxDate,
-                Rows = result.OrderBy(r => r.DeliveryDate).ThenBy(r => r.SoName).ToList()
+                Rows = ordered
             };
         }
     }

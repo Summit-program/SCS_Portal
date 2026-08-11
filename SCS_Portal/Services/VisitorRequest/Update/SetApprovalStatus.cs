@@ -41,6 +41,10 @@ namespace SCS_Portal.Services.VisitorRequest
                     entry.visitor_request_timing_type = timing;
                 }
 
+                // Rejected requests never become a job — mark closed so they don't linger as an "open job".
+                if (status == "rejected")
+                    entry.visitor_request_job_status = true;
+
                 await _s1context.SaveChangesAsync();
 
                 if (status == "rejected") return (true, "Request rejected.");

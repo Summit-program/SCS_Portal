@@ -1,0 +1,668 @@
+@addTagHelper *, SCS_Portal
+@model List<SCS_Portal.Services.PMCheckSheet.ManageCheckItemRow>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h4 class="mb-0">Manage Check Items</h4>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-primary" id="openCopyBtn">
+            <i class="bi bi-copy me-1"></i> Copy items to a machine
+        </button>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createItemModal">
+            <i class="bi bi-plus-circle me-1"></i> เพิ่มข้อมูล
+        </button>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+    <select class="form-select form-select-sm" id="filter-dept" style="width:auto;">
+        <option value="">-- Department --</option>
+    </select>
+    <select class="form-select form-select-sm" id="filter-machine" style="width:auto;">
+        <option value="">-- Machine --</option>
+    </select>
+    <div class="input-group input-group-sm" style="width:220px;">
+        <input type="text" class="form-control" placeholder="ค้นหา Item..." id="filter-name">
+        <span class="btn btn-dark"><i class="bi bi-search"></i></span>
+    </div>
+</div>
+
+<datatable id="manageItemTable" page-size="15">
+    <dt-thead>
+        <tr>
+            <dt-th col="1" sortable="true">Dept</dt-th>
+            <dt-th col="1" sortable="true">Machine</dt-th>
+            <dt-th col="1" sortable="true">No.</dt-th>
+            <dt-th col="3" sortable="true">Item Name</dt-th>
+            <dt-th col="2" sortable="true">Standard</dt-th>
+            <dt-th col="1">Photo</dt-th>
+            <dt-th col="1">Images</dt-th>
+            <dt-th col="1" sortable="true">Active</dt-th>
+            <dt-th col="1">Edit / Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @{
+            foreach (var item in Model)
+            {
+                <tr data-dept="@item.dept" data-machine="@item.machine_name">
+                    <td>@item.dept</td>
+                    <td>@(item.map_work_center_id == null ? "Default" : item.machine_name)</td>
+                    <td>@item.check_item_no</td>
+                    <td>@item.check_item_name</td>
+                    <td>@item.check_item_standard</td>
+                    <td class="text-center">
+                        @if (item.check_item_require_photo)
+                        {
+                            <i class="bi bi-camera-fill text-primary" title="Photo required"></i>
+                        }
+                    </td>
+                    <td class="text-center">@(item.images.Count > 0 ? item.images.Count.ToString() : "-")</td>
+                    <td>
+                        @if (item.check_item_isactive)
+                        {
+                            <span class="badge bg-success">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Inactive</span>
+                        }
+                    </td>
+                    <td class="text-center">
+                        <button class="border-0 bg-transparent p-0 me-2 edit-item-btn" data-id="@item.check_item_id">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                        <button class="border-0 bg-transparent p-0 delete-item-btn" data-id="@item.check_item_id"
+                                data-name="@item.check_item_name" data-inuse="@(item.in_use ? "1" : "0")">
+                            <i class="bi bi-trash text-danger"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="createItemModal" title="เพิ่ม Check Item" size="modal-lg" mode="create">
+    <form id="createItemForm">
+        @Html.AntiForgeryToken()
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Department <span class="text-danger">*</span></label>
+                <select class="form-select" id="create-dept" required>
+                    <option value="">-- เลือกแผนก --</option>
+                </select>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Machine</label>
+                <select class="form-select" id="create-machine" disabled>
+                    <option value="">Default (ใช้กับทุกเครื่องที่ไม่มี list ของตัวเอง)</option>
+                </select>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Item No.</label>
+                <input type="number" class="form-control" id="create-no" min="0">
+            </div>
+            <div class="col-md-9 mb-3">
+                <label class="form-label">Item Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="create-name" required placeholder="หัวข้อตรวจ">
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Standard</label>
+            <textarea class="form-control" id="create-standard" rows="2" placeholder="เกณฑ์การตรวจ"></textarea>
+        </div>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Frequency</label>
+                <input type="text" class="form-control" id="create-frequency" placeholder="เช่น Daily">
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Sort Order</label>
+                <input type="number" class="form-control" id="create-sort" min="0">
+            </div>
+            <div class="col-md-5 mb-3 d-flex align-items-end gap-4">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="create-photo">
+                    <label class="form-check-label" for="create-photo">Require Photo</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="create-active" checked>
+                    <label class="form-check-label" for="create-active">Active</label>
+                </div>
+            </div>
+        </div>
+        <div class="mb-2">
+            <label class="form-label">รูปตัวอย่าง (Example Images)</label>
+            <div id="create-newimg-list" class="d-flex flex-column gap-2 mb-2"></div>
+            <input type="file" class="form-control" id="create-file" accept="image/*" multiple>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editItemModal" title="แก้ไข Check Item" size="modal-lg" mode="update">
+    <form id="editItemForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="edit-id">
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Department <span class="text-danger">*</span></label>
+                <select class="form-select" id="edit-dept" required>
+                </select>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Machine</label>
+                <select class="form-select" id="edit-machine">
+                    <option value="">Default (ใช้กับทุกเครื่องที่ไม่มี list ของตัวเอง)</option>
+                </select>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Item No.</label>
+                <input type="number" class="form-control" id="edit-no" min="0">
+            </div>
+            <div class="col-md-9 mb-3">
+                <label class="form-label">Item Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="edit-name" required>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Standard</label>
+            <textarea class="form-control" id="edit-standard" rows="2"></textarea>
+        </div>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Frequency</label>
+                <input type="text" class="form-control" id="edit-frequency">
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Sort Order</label>
+                <input type="number" class="form-control" id="edit-sort" min="0">
+            </div>
+            <div class="col-md-5 mb-3 d-flex align-items-end gap-4">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="edit-photo">
+                    <label class="form-check-label" for="edit-photo">Require Photo</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="edit-active">
+                    <label class="form-check-label" for="edit-active">Active</label>
+                </div>
+            </div>
+        </div>
+        <div class="mb-2">
+            <label class="form-label">รูปตัวอย่าง (Example Images)</label>
+            <div id="edit-existimg-list" class="d-flex flex-column gap-2 mb-2"></div>
+            <div id="edit-newimg-list" class="d-flex flex-column gap-2 mb-2"></div>
+            <input type="file" class="form-control" id="edit-file" accept="image/*" multiple>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="copyItemModal" title="Copy Check Items ไปยังเครื่องอื่น" size="modal-md" mode="create">
+    <form id="copyItemForm">
+        @Html.AntiForgeryToken()
+        <p class="text-muted" style="font-size:13px">
+            คัดลอก check items ทั้งชุด (จาก Default ของแผนก หรือจากเครื่องอื่น) ไปยังเครื่องที่ยังไม่มีข้อมูล
+            แล้วค่อยแก้ไขรายข้อได้ตามต้องการ
+        </p>
+        <div class="mb-3">
+            <label class="form-label">Department <span class="text-danger">*</span></label>
+            <select class="form-select" id="copy-dept" required>
+                <option value="">-- เลือกแผนก --</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Copy From <span class="text-danger">*</span></label>
+            <select class="form-select" id="copy-source" required disabled>
+                <option value="">-- เลือกต้นทาง --</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Copy To (Machine) <span class="text-danger">*</span></label>
+            <select class="form-select" id="copy-target" required disabled>
+                <option value="">-- เลือกเครื่องปลายทาง --</option>
+            </select>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const ManageCheckItem = {
+            state: {
+                items: {},            // check_item_id -> row data (incl. images)
+                machinesCache: {},    // dept -> [{id, name}]
+                createNewImages: [],  // [{file, caption}]
+                editNewImages: []
+            },
+
+            data: {
+                rows: @Html.Raw(Json.Serialize(Model)),
+                urls: {
+                    create: '@Url.Action("CreateCheckItem", "PMCheckSheet")',
+                    update: '@Url.Action("UpdateCheckItem", "PMCheckSheet")',
+                    delete: '@Url.Action("DeleteCheckItem", "PMCheckSheet")',
+                    copy:   '@Url.Action("CopyCheckItems", "PMCheckSheet")'
+                }
+            },
+
+            util: {
+                esc(s) {
+                    return String(s ?? '').replace(/[&<>"']/g, c =>
+                        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                },
+                // Same normalization as CheckSheetEntry: stored paths may use backslashes, may or
+                // may not start with "Images/", and can contain Thai characters/spaces.
+                imgUrl(path) {
+                    let p = (path ?? '').replace(/\\/g, '/').replace(/^\//, '');
+                    if (p.startsWith('Images/')) p = p.substring('Images/'.length);
+                    return '/Images/' + encodeURI(p);
+                },
+                token() {
+                    return document.querySelector('input[name="__RequestVerificationToken"]').value;
+                },
+                async postForm(url, form) {
+                    const resp = await fetch(url, { method: 'POST', body: form });
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    return await resp.json();
+                },
+                handleResult(res, modalId) {
+                    if (res.success) {
+                        if (modalId) {
+                            const m = bootstrap.Modal.getInstance(document.getElementById(modalId));
+                            if (m) m.hide();
+                        }
+                        Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, timer: 1400, showConfirmButton: false })
+                            .then(() => location.reload());
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                    }
+                },
+                fail() {
+                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' });
+                }
+            },
+
+            // Departments come from the machine master (distinct, /api/pmchecksheet/departments)
+            // — not hardcoded, same source as the Entry page.
+            depts: {
+                list: [],
+                async load() {
+                    try {
+                        const resp = await fetch('/api/pmchecksheet/departments');
+                        if (resp.ok) this.list = await resp.json();
+                    } catch { this.list = []; }
+                },
+                fillAll() {
+                    const opts = this.list.map(d =>
+                        `<option value="${ManageCheckItem.util.esc(d)}">${ManageCheckItem.util.esc(d)}</option>`).join('');
+                    document.getElementById('filter-dept').innerHTML = '<option value="">-- Department --</option>' + opts;
+                    document.getElementById('create-dept').innerHTML = '<option value="">-- เลือกแผนก --</option>' + opts;
+                    document.getElementById('edit-dept').innerHTML = opts;
+                    document.getElementById('copy-dept').innerHTML = '<option value="">-- เลือกแผนก --</option>' + opts;
+                }
+            },
+
+            machines: {
+                async load(dept) {
+                    if (!dept) return [];
+                    if (ManageCheckItem.state.machinesCache[dept]) return ManageCheckItem.state.machinesCache[dept];
+                    const resp = await fetch('/api/pmchecksheet/machines?dept=' + encodeURIComponent(dept));
+                    const json = await resp.json();
+                    const list = json.success ? json.data : [];
+                    ManageCheckItem.state.machinesCache[dept] = list;
+                    return list;
+                },
+                // Fill a <select> with the Default option + the dept's machines.
+                async fill(selectEl, dept, includeDefault) {
+                    selectEl.innerHTML = includeDefault
+                        ? '<option value="">Default (ใช้กับทุกเครื่องที่ไม่มี list ของตัวเอง)</option>'
+                        : '<option value="">-- เลือกเครื่อง --</option>';
+                    if (!dept) { selectEl.disabled = true; return; }
+                    const list = await ManageCheckItem.machines.load(dept);
+                    for (const m of list) {
+                        const opt = document.createElement('option');
+                        opt.value = m.id;
+                        opt.textContent = m.name;
+                        selectEl.appendChild(opt);
+                    }
+                    selectEl.disabled = false;
+                }
+            },
+
+            filter: {
+                init() {
+                    document.getElementById('filter-dept').addEventListener('change', () => { this.fillMachines(); this.apply(); });
+                    document.getElementById('filter-machine').addEventListener('change', () => this.apply());
+                    document.getElementById('filter-name').addEventListener('input', () => this.apply());
+                },
+                // Machine filter options come from the rows themselves (incl. "Default").
+                fillMachines() {
+                    const dept = document.getElementById('filter-dept').value;
+                    const sel = document.getElementById('filter-machine');
+                    const names = new Set();
+                    for (const r of ManageCheckItem.data.rows) {
+                        if (!dept || r.dept === dept) names.add(r.map_work_center_id == null ? 'Default' : r.machine_name);
+                    }
+                    sel.innerHTML = '<option value="">-- Machine --</option>';
+                    [...names].sort().forEach(n => {
+                        const opt = document.createElement('option');
+                        opt.value = n;
+                        opt.textContent = n;
+                        sel.appendChild(opt);
+                    });
+                },
+                // Filters survive the location.reload() after create/edit/delete.
+                storageKey: 'pmManageCheckItemFilter',
+                restore() {
+                    let saved;
+                    try { saved = JSON.parse(sessionStorage.getItem(this.storageKey)); } catch { }
+                    if (!saved) return;
+                    const deptSel = document.getElementById('filter-dept');
+                    deptSel.value = saved.dept ?? '';
+                    if (deptSel.value !== (saved.dept ?? '')) deptSel.value = '';
+                    this.fillMachines();
+                    const machineSel = document.getElementById('filter-machine');
+                    machineSel.value = saved.machine ?? '';
+                    if (machineSel.value !== (saved.machine ?? '')) machineSel.value = '';
+                    document.getElementById('filter-name').value = saved.q ?? '';
+                    this.apply();
+                },
+                apply() {
+                    const dept = document.getElementById('filter-dept').value;
+                    const machine = document.getElementById('filter-machine').value;
+                    const q = document.getElementById('filter-name').value.toLowerCase();
+                    sessionStorage.setItem(this.storageKey, JSON.stringify({
+                        dept, machine, q: document.getElementById('filter-name').value
+                    }));
+                    manageItemTable_filter(function (row) {
+                        const deptMatch = !dept || row.getAttribute('data-dept') === dept;
+                        const machineMatch = !machine || (row.cells[1]?.textContent || '') === machine;
+                        const text = ((row.cells[3]?.textContent || '') + ' ' + (row.cells[4]?.textContent || '')).toLowerCase();
+                        const qMatch = !q || text.includes(q);
+                        return deptMatch && machineMatch && qMatch;
+                    });
+                }
+            },
+
+            // New-image picker shared by both modals: prefix is 'create' or 'edit'.
+            images: {
+                bind(prefix) {
+                    document.getElementById(prefix + '-file').addEventListener('change', e => {
+                        for (const f of e.target.files) ManageCheckItem.state[prefix + 'NewImages'].push({ file: f, caption: '' });
+                        e.target.value = '';
+                        this.renderNew(prefix);
+                    });
+                    document.getElementById(prefix + '-newimg-list').addEventListener('click', e => {
+                        const btn = e.target.closest('.remove-newimg-btn');
+                        if (!btn) return;
+                        ManageCheckItem.state[prefix + 'NewImages'].splice(parseInt(btn.dataset.idx), 1);
+                        this.renderNew(prefix);
+                    });
+                    document.getElementById(prefix + '-newimg-list').addEventListener('input', e => {
+                        const inp = e.target.closest('.newimg-caption');
+                        if (inp) ManageCheckItem.state[prefix + 'NewImages'][parseInt(inp.dataset.idx)].caption = inp.value;
+                    });
+                },
+                renderNew(prefix) {
+                    const list = ManageCheckItem.state[prefix + 'NewImages'];
+                    document.getElementById(prefix + '-newimg-list').innerHTML = list.map((x, i) => `
+                        <div class="d-flex align-items-center gap-2 border rounded p-1">
+                            <img src="${URL.createObjectURL(x.file)}" style="width:56px;height:56px;object-fit:cover;border-radius:4px;">
+                            <span class="badge bg-info">NEW</span>
+                            <input type="text" class="form-control form-control-sm newimg-caption" data-idx="${i}"
+                                   placeholder="คำอธิบายรูป (caption)" value="${ManageCheckItem.util.esc(x.caption)}">
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-newimg-btn" data-idx="${i}">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>`).join('');
+                },
+                renderExisting(images) {
+                    document.getElementById('edit-existimg-list').innerHTML = images.map(img => `
+                        <div class="d-flex align-items-center gap-2 border rounded p-1 existing-img-row" data-image-id="${img.image_id}">
+                            <img src="${ManageCheckItem.util.imgUrl(img.path)}" style="width:56px;height:56px;object-fit:cover;border-radius:4px;cursor:pointer;"
+                                 onclick="window.open('${ManageCheckItem.util.imgUrl(img.path)}','_blank')">
+                            <input type="text" class="form-control form-control-sm existimg-caption"
+                                   placeholder="คำอธิบายรูป (caption)" value="${ManageCheckItem.util.esc(img.caption || '')}">
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-existimg-btn">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>`).join('');
+                }
+            },
+
+            create: {
+                init() {
+                    document.getElementById('create-dept').addEventListener('change', e =>
+                        ManageCheckItem.machines.fill(document.getElementById('create-machine'), e.target.value, true));
+                    document.getElementById('createItemModal').addEventListener('show.bs.modal', () => this.reset());
+                    document.getElementById('createItemModalSaveBtn').addEventListener('click', () => this.submit());
+                    ManageCheckItem.images.bind('create');
+                },
+                reset() {
+                    document.getElementById('createItemForm').reset();
+                    document.getElementById('create-active').checked = true;
+                    document.getElementById('create-machine').disabled = true;
+                    ManageCheckItem.state.createNewImages = [];
+                    ManageCheckItem.images.renderNew('create');
+                },
+                async submit() {
+                    const form = document.getElementById('createItemForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const fd = new FormData();
+                    fd.append('__RequestVerificationToken', ManageCheckItem.util.token());
+                    fd.append('dept', document.getElementById('create-dept').value);
+                    const wc = document.getElementById('create-machine').value;
+                    if (wc) fd.append('map_work_center_id', wc);
+                    const no = document.getElementById('create-no').value;
+                    if (no) fd.append('check_item_no', no);
+                    fd.append('check_item_name', document.getElementById('create-name').value);
+                    fd.append('check_item_standard', document.getElementById('create-standard').value);
+                    fd.append('check_item_require_photo', document.getElementById('create-photo').checked);
+                    fd.append('check_item_frequency', document.getElementById('create-frequency').value);
+                    const sort = document.getElementById('create-sort').value;
+                    if (sort) fd.append('check_item_sort_order', sort);
+                    fd.append('check_item_isactive', document.getElementById('create-active').checked);
+                    for (const x of ManageCheckItem.state.createNewImages) {
+                        fd.append('new_images', x.file);
+                        fd.append('new_image_captions', x.caption);
+                    }
+                    try {
+                        ManageCheckItem.util.handleResult(await ManageCheckItem.util.postForm(ManageCheckItem.data.urls.create, fd), 'createItemModal');
+                    } catch { ManageCheckItem.util.fail(); }
+                }
+            },
+
+            edit: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-item-btn');
+                        if (btn) this.open(parseInt(btn.dataset.id));
+                    });
+                    document.getElementById('edit-dept').addEventListener('change', e =>
+                        ManageCheckItem.machines.fill(document.getElementById('edit-machine'), e.target.value, true));
+                    document.getElementById('edit-existimg-list').addEventListener('click', e => {
+                        const btn = e.target.closest('.remove-existimg-btn');
+                        if (btn) btn.closest('.existing-img-row').remove();
+                    });
+                    document.getElementById('editItemModalSaveBtn').addEventListener('click', () => this.submit());
+                    ManageCheckItem.images.bind('edit');
+                },
+                async open(id) {
+                    const item = ManageCheckItem.state.items[id];
+                    if (!item) return;
+                    document.getElementById('edit-id').value = item.check_item_id;
+                    document.getElementById('edit-dept').value = item.dept;
+                    document.getElementById('edit-no').value = item.check_item_no ?? '';
+                    document.getElementById('edit-name').value = item.check_item_name || '';
+                    document.getElementById('edit-standard').value = item.check_item_standard || '';
+                    document.getElementById('edit-frequency').value = item.check_item_frequency || '';
+                    document.getElementById('edit-sort').value = item.check_item_sort_order ?? '';
+                    document.getElementById('edit-photo').checked = item.check_item_require_photo;
+                    document.getElementById('edit-active').checked = item.check_item_isactive;
+                    ManageCheckItem.state.editNewImages = [];
+                    ManageCheckItem.images.renderNew('edit');
+                    ManageCheckItem.images.renderExisting(item.images || []);
+                    new bootstrap.Modal(document.getElementById('editItemModal')).show();
+                    const machineSel = document.getElementById('edit-machine');
+                    await ManageCheckItem.machines.fill(machineSel, item.dept, true);
+                    machineSel.value = item.map_work_center_id ?? '';
+                    // Saved machine missing from the list (e.g. removed machine):
+                    // keep it selectable so saving doesn't silently re-file the item as Default.
+                    if (item.map_work_center_id != null && machineSel.value === '') {
+                        const opt = document.createElement('option');
+                        opt.value = item.map_work_center_id;
+                        opt.textContent = `${item.machine_name} (not in machine list)`;
+                        machineSel.appendChild(opt);
+                        machineSel.value = item.map_work_center_id;
+                    }
+                },
+                async submit() {
+                    const form = document.getElementById('editItemForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const fd = new FormData();
+                    fd.append('__RequestVerificationToken', ManageCheckItem.util.token());
+                    fd.append('check_item_id', document.getElementById('edit-id').value);
+                    fd.append('dept', document.getElementById('edit-dept').value);
+                    const wc = document.getElementById('edit-machine').value;
+                    if (wc) fd.append('map_work_center_id', wc);
+                    const no = document.getElementById('edit-no').value;
+                    if (no) fd.append('check_item_no', no);
+                    fd.append('check_item_name', document.getElementById('edit-name').value);
+                    fd.append('check_item_standard', document.getElementById('edit-standard').value);
+                    fd.append('check_item_require_photo', document.getElementById('edit-photo').checked);
+                    fd.append('check_item_frequency', document.getElementById('edit-frequency').value);
+                    const sort = document.getElementById('edit-sort').value;
+                    if (sort) fd.append('check_item_sort_order', sort);
+                    fd.append('check_item_isactive', document.getElementById('edit-active').checked);
+                    document.querySelectorAll('#edit-existimg-list .existing-img-row').forEach(row => {
+                        fd.append('keep_image_ids', row.dataset.imageId);
+                        fd.append('keep_image_captions', row.querySelector('.existimg-caption').value);
+                    });
+                    for (const x of ManageCheckItem.state.editNewImages) {
+                        fd.append('new_images', x.file);
+                        fd.append('new_image_captions', x.caption);
+                    }
+                    try {
+                        ManageCheckItem.util.handleResult(await ManageCheckItem.util.postForm(ManageCheckItem.data.urls.update, fd), 'editItemModal');
+                    } catch { ManageCheckItem.util.fail(); }
+                }
+            },
+
+            del: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-item-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.name, btn.dataset.inuse === '1');
+                    });
+                },
+                confirm(id, name, inUse) {
+                    Swal.fire({
+                        title: 'ยืนยันการลบ?',
+                        text: inUse
+                            ? `"${name}" ถูกใช้ใน check sheet ที่ส่งไปแล้ว — ระบบจะปิดการใช้งาน (Inactive) แทนการลบ`
+                            : `ลบ "${name}"? ไม่สามารถย้อนกลับได้!`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: inUse ? 'ใช่, ปิดการใช้งาน' : 'ใช่, ลบเลย!',
+                        cancelButtonText: 'ยกเลิก'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(id);
+                    });
+                },
+                async execute(id) {
+                    const fd = new FormData();
+                    fd.append('id', id);
+                    fd.append('__RequestVerificationToken', ManageCheckItem.util.token());
+                    try {
+                        ManageCheckItem.util.handleResult(await ManageCheckItem.util.postForm(ManageCheckItem.data.urls.delete, fd), null);
+                    } catch { ManageCheckItem.util.fail(); }
+                }
+            },
+
+            copy: {
+                init() {
+                    document.getElementById('openCopyBtn').addEventListener('click', () => {
+                        document.getElementById('copyItemForm').reset();
+                        document.getElementById('copy-source').disabled = true;
+                        document.getElementById('copy-target').disabled = true;
+                        new bootstrap.Modal(document.getElementById('copyItemModal')).show();
+                    });
+                    document.getElementById('copy-dept').addEventListener('change', e => this.onDeptChange(e.target.value));
+                    document.getElementById('copyItemModalSaveBtn').addEventListener('click', () => this.submit());
+                },
+                async onDeptChange(dept) {
+                    const src = document.getElementById('copy-source');
+                    const tgt = document.getElementById('copy-target');
+                    src.innerHTML = '<option value="">-- เลือกต้นทาง --</option>';
+                    tgt.innerHTML = '<option value="">-- เลือกเครื่องปลายทาง --</option>';
+                    if (!dept) { src.disabled = true; tgt.disabled = true; return; }
+
+                    // Sources: dept default (if it has items) + machines that already have their own items.
+                    const hasDefault = ManageCheckItem.data.rows.some(r => r.dept === dept && r.map_work_center_id == null && r.check_item_isactive);
+                    if (hasDefault) {
+                        const opt = document.createElement('option');
+                        opt.value = 'default';
+                        opt.textContent = 'Default ของแผนก ' + dept;
+                        src.appendChild(opt);
+                    }
+                    const withItems = new Map();
+                    ManageCheckItem.data.rows.forEach(r => {
+                        if (r.dept === dept && r.map_work_center_id != null && r.check_item_isactive)
+                            withItems.set(r.map_work_center_id, r.machine_name);
+                    });
+                    for (const [id, name] of withItems) {
+                        const opt = document.createElement('option');
+                        opt.value = id;
+                        opt.textContent = name + ' (มี list ของตัวเอง)';
+                        src.appendChild(opt);
+                    }
+
+                    const machines = await ManageCheckItem.machines.load(dept);
+                    for (const m of machines) {
+                        const opt = document.createElement('option');
+                        opt.value = m.id;
+                        opt.textContent = m.name + (withItems.has(m.id) ? ' (มี list อยู่แล้ว)' : '');
+                        tgt.appendChild(opt);
+                    }
+                    src.disabled = false;
+                    tgt.disabled = false;
+                },
+                async submit() {
+                    const form = document.getElementById('copyItemForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const fd = new FormData();
+                    fd.append('__RequestVerificationToken', ManageCheckItem.util.token());
+                    fd.append('dept', document.getElementById('copy-dept').value);
+                    const source = document.getElementById('copy-source').value;
+                    if (source !== 'default') fd.append('sourceWorkCenterId', source);
+                    fd.append('targetWorkCenterId', document.getElementById('copy-target').value);
+                    try {
+                        ManageCheckItem.util.handleResult(await ManageCheckItem.util.postForm(ManageCheckItem.data.urls.copy, fd), 'copyItemModal');
+                    } catch { ManageCheckItem.util.fail(); }
+                }
+            },
+
+            async init() {
+                for (const r of this.data.rows) this.state.items[r.check_item_id] = r;
+                // Dept options must exist before filter.restore() re-selects the saved one.
+                await this.depts.load();
+                this.depts.fillAll();
+                this.filter.init();
+                this.filter.fillMachines();
+                this.filter.restore();
+                this.create.init();
+                this.edit.init();
+                this.del.init();
+                this.copy.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageCheckItem.init());
+    </script>
+}
