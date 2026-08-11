@@ -4,6 +4,15 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class SaveRemarkRequest
+    {
+        public int ExpenseId { get; set; }
+        public int MapGlDeptId { get; set; }
+        public int Year { get; set; }
+        public int Month { get; set; }
+        public string? Remark { get; set; }
+    }
+
     public partial class BudgetControlService
     {
         /// <summary>

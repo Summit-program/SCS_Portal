@@ -1,4 +1,4 @@
-namespace SCS_Portal.Models.BudgetControl
+namespace SCS_Portal.Services.BudgetControl
 {
     // One PD Plan worksheet row belonging to a single MasBudgetItem, stored in
     // MasBudgetItemRow. An item with N active records renders N rows. R is load-bearing:

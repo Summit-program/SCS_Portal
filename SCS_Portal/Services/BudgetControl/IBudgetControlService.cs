@@ -13,6 +13,9 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool IsAccounting, List<DeptDto> Departments)> GetExpensesPageDataAsync(string employeeId);
         Task<ExpensesTableResponse> GetExpensesTableAsync(ExpensesTableParams p);
 
+        // ── Budget Control version history (Expense and PD Plan only) ─────────
+        Task<BudgetHistoryResponse> GetBudgetHistoryAsync(BudgetHistoryParams p, string employeeId);
+
         // ── GL Group Summary (company-wide rollup by Odoo GL group) ───────────────
         Task<GlGroupSummaryResponse> GetGlGroupSummaryAsync(GlGroupSummaryParams p);
 

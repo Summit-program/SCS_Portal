@@ -5,6 +5,12 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class ExpensePlanFreezeRequest
+    {
+        public int Year { get; set; }
+        public bool IsPlanFrozen { get; set; }
+    }
+
     public partial class BudgetControlService
     {
         public async Task<(bool success, string message)> SetExpensePlanFreezeAsync(

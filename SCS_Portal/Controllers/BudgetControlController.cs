@@ -867,29 +867,4 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
     }
-    public class ToggleActiveRequest
-    {
-        public string AccountCode { get; set; } = string.Empty;
-        public bool IsActive { get; set; }
-    }
-
-    public class ToggleMappingActiveRequest
-    {
-        public int MapGlDeptId { get; set; }
-        public bool IsActive { get; set; }
-    }
-
-    public class ManageMappingRequest
-    {
-        public int? MapGlDeptId { get; set; }
-        public string AccountCode { get; set; } = string.Empty;
-        public string DeptCmb2Code { get; set; } = string.Empty;
-        public bool IsActive { get; set; }
-    }
-
-    public class DeleteMappingRequest
-    {
-        public int MapGlDeptId { get; set; }
-    }
-
 }

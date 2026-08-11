@@ -4,6 +4,15 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class SaveFrozenActualRequest
+    {
+        public int ExpenseId { get; set; }
+        public int MapGlDeptId { get; set; }
+        public int Year { get; set; }
+        public int Month { get; set; }
+        public decimal Actual { get; set; }
+    }
+
     public partial class BudgetControlService
     {
         public async Task<(bool success, string message)> SaveFrozenActualAsync(

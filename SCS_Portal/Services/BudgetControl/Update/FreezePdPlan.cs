@@ -4,6 +4,12 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class FreezeMonthRequest
+    {
+        public int Year { get; set; }
+        public int Month { get; set; }
+    }
+
     public partial class BudgetControlService
     {
         /// <summary>

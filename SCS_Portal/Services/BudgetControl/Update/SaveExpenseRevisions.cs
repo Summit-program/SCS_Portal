@@ -4,6 +4,22 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class SaveRevisionsRequest
+    {
+        public List<RevisionSaveItem> RevisionItems { get; set; } = new();
+        public Dictionary<int, decimal>? BudgetPlans { get; set; }
+    }
+
+    public class RevisionSaveItem
+    {
+        public int ExpenseId { get; set; }
+        public int MapGlDeptId { get; set; }
+        public int Year { get; set; }
+        public int Month { get; set; }
+        public decimal Amount { get; set; }
+        public string? Remark { get; set; }
+    }
+
     public partial class BudgetControlService
     {
         public async Task<(bool success, string message)> SaveRevisionsAsync(

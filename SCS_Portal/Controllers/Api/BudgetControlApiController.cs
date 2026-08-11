@@ -127,6 +127,16 @@ namespace SCS_Portal.Controllers.Api
             return Ok(await _service.GetPdPlanAsync(p, employeeId));
         }
 
+        // GET api/budget/history?targetType=pd-week&year=2026&month=6&weekNo=1&budgetItemId=3&budgetItemRowR=300
+        [HttpGet("history")]
+        public async Task<IActionResult> History([FromQuery] BudgetHistoryParams p)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
+
+            return Ok(await _service.GetBudgetHistoryAsync(p, employeeId));
+        }
+
         // ── Executive Summary (rollup of PD Plan — current vs comparison month) ──
         // GET api/budget/executive-summary?year=2026&month=6&compareYear=2026&compareMonth=5
         // compareYear/compareMonth omitted → previous month.

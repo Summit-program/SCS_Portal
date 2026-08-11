@@ -3,6 +3,25 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class ImportExpenseActualRequest
+    {
+        public int Year { get; set; }
+        public int Month { get; set; }
+    }
+
+    public class ExpenseActualImportResponseModel
+    {
+        public bool Success { get; set; }
+        public int Year { get; set; }
+        public int Month { get; set; }
+        public int PreviewRowCount { get; set; }
+        public int MappedRowCount { get; set; }
+        public int UpdatedRowCount { get; set; }
+        public int SkippedFrozenCount { get; set; }
+        public int SkippedNotFoundCount { get; set; }
+        public List<string> Messages { get; set; } = new();
+    }
+
     public partial class BudgetControlService
     {
         public async Task<ExpenseActualImportResponseModel> ImportExpenseActualAsync(int year, int month, string employeeId)

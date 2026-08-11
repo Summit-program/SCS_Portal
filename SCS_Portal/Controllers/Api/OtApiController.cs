@@ -49,26 +49,4 @@ namespace SCS_Portal.Controllers.Api
         }
 
     }
-
-    // ── Request body models ───────────────────────────────────────────────────
-    public class OtGroupMappingRequest
-    {
-        public int?   Id           { get; set; }
-        public string DeptCmb2Code { get; set; } = string.Empty;
-        public string ShortName    { get; set; } = string.Empty;
-        public string GroupName    { get; set; } = string.Empty;
-        public int    SortOrder    { get; set; }
-        public bool   IsActive     { get; set; }
-    }
-
-    public class OtGroupMappingDeleteRequest
-    {
-        public int Id { get; set; }
-    }
-
-    public class OtGroupMappingToggleRequest
-    {
-        public int  Id       { get; set; }
-        public bool IsActive { get; set; }
-    }
 }

@@ -6,6 +6,19 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class SummarizeCommentRequest
+    {
+        public string Comment { get; set; } = string.Empty;
+        public string? CommentType { get; set; }
+    }
+
+    public class SummarizeCommentResponse
+    {
+        public bool Success { get; set; }
+        public string? Summary { get; set; }
+        public string? Message { get; set; }
+    }
+
     public class CommentAiService : ICommentAiService
     {
         private readonly IConfiguration _configuration;

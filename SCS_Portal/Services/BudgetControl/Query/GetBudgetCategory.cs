@@ -4,6 +4,27 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl
 {
+    public class BudgetItemManagementModel
+    {
+        public int ItemId { get; set; }
+        public string ItemName { get; set; } = string.Empty;
+        public int DisplayOrder { get; set; }
+        public bool IsActive { get; set; }
+        public List<string> EditDeptCodes { get; set; } = new();
+        public int? AnchorR { get; set; }
+        public List<BudgetItemRowConfig> Rows { get; set; } = new();
+    }
+
+    public class BudgetCategoryManagementModel
+    {
+        public int CategoryId { get; set; }
+        public string CategoryName { get; set; } = string.Empty;
+        public int DisplayOrder { get; set; }
+        public bool IsActive { get; set; }
+        public string? EditDeptCode { get; set; }
+        public List<BudgetItemManagementModel> Items { get; set; } = new();
+    }
+
     public partial class BudgetControlService
     {
         public async Task<List<BudgetCategoryManagementModel>>
