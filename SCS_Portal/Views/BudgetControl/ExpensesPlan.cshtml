@@ -503,6 +503,21 @@
         </div>
     </div>
 </div>
+<div class="modal fade" id="expensesPlanHistoryModal" tabindex="-1" aria-labelledby="expensesPlanHistoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="expensesPlanHistoryModalLabel">Expense Plan History</h5>
+                    <div class="small text-muted" id="expensesPlanHistoryTarget"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="expensesPlanHistoryBody"></div>
+        </div>
+    </div>
+</div>
+
 @Html.AntiForgeryToken()
 
 @section Scripts {
@@ -677,6 +692,77 @@
                 }
             },
 
+            history: {
+                modal: null,
+
+                button(row, month) {
+                    if (!row.mapGlDeptId) return '';
+                    return `<button type="button" class="btn btn-sm btn-link p-0 mt-1"
+                                    title="View Expense Plan history" aria-label="View Expense Plan history"
+                                    onclick="ExpensesPlanPage.history.open(${Number(row.mapGlDeptId)}, ${Number(month)}); return false;">
+                                <i class="bi bi-clock-history"></i>
+                            </button>`;
+                },
+
+                async open(mapGlDeptId, month) {
+                    const year = parseInt(document.getElementById('budgetYear').value || new Date().getFullYear(), 10);
+                    const modalElement = document.getElementById('expensesPlanHistoryModal');
+                    const body = document.getElementById('expensesPlanHistoryBody');
+                    const target = document.getElementById('expensesPlanHistoryTarget');
+                    target.textContent = '';
+                    body.innerHTML = `<div class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Loading history...</div>`;
+                    this.modal ??= bootstrap.Modal.getOrCreateInstance(modalElement);
+                    this.modal.show();
+
+                    const query = new URLSearchParams({
+                        targetType: 'expense',
+                        year,
+                        month,
+                        mapGlDeptId
+                    });
+
+                    try {
+                        const response = await fetch(`/api/budget/history?${query}`);
+                        if (!response.ok) throw new Error('History request failed.');
+                        const result = await response.json();
+                        if (!result.success) throw new Error(result.message || 'History is unavailable.');
+                        target.textContent = result.targetLabel || '';
+                        body.innerHTML = this.table(result.entries || []);
+                    } catch (error) {
+                        body.innerHTML = `<div class="alert alert-danger mb-0">${ExpensesPlanPage.escapeHtml(error.message || 'Unable to load history.')}</div>`;
+                    }
+                },
+
+                table(entries) {
+                    if (!entries.length) return '<div class="text-center text-muted py-4">No saved versions yet.</div>';
+
+                    const rows = entries.map(entry => {
+                        const amount = entry.planAmount == null
+                            ? '–'
+                            : Number(entry.planAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+                        const changedDate = entry.changedDate
+                            ? new Date(entry.changedDate).toLocaleString('en-GB')
+                            : '–';
+                        return `<tr>
+                            <td class="text-center">${Number(entry.versionNo) || 0}</td>
+                            <td>${ExpensesPlanPage.escapeHtml(entry.versionType || '–')}</td>
+                            <td class="text-end">${amount}</td>
+                            <td style="white-space:pre-wrap">${ExpensesPlanPage.escapeHtml(entry.remark || '–')}</td>
+                            <td>${ExpensesPlanPage.escapeHtml(entry.changedBy || '–')}</td>
+                            <td>${ExpensesPlanPage.escapeHtml(changedDate)}</td>
+                            <td class="text-center">${entry.isCurrent ? '<span class="badge bg-success">Current</span>' : '<span class="text-muted">Previous</span>'}</td>
+                        </tr>`;
+                    }).join('');
+
+                    return `<div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead><tr><th>Version</th><th>Type</th><th class="text-end">Plan</th><th>Comment</th><th>Changed by</th><th>Changed date</th><th>Status</th></tr></thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>`;
+                }
+            },
+
             renderRows() {
                 const tbody = document.getElementById('planTableBody');
                 if (!this.rows.length) {
@@ -764,6 +850,7 @@
                             <textarea class="form-control form-control-sm plan-remark" data-month="${month}" rows="1" placeholder="" readonly>${this.escapeHtml(remarkValue)}</textarea>
                             <button type="button" class="plan-remark-ai-btn" title="AI Summary" onclick="ExpensesPlanPage.summarizePlanRemark(this)" style="display:none"><i class="bi bi-stars"></i></button>
                         </div>
+                        ${this.history.button(row, month)}
                         
                         <div class="plan-ai-summary-box mt-2" style="display:none"></div>
                     </td>

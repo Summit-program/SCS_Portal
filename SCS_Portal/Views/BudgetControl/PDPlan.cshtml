@@ -5,6 +5,21 @@
     var isAccounting  = (bool)(ViewData["isAccounting"] ?? false);
 }
 
+<div class="modal fade" id="pdpHistoryModal" tabindex="-1" aria-labelledby="pdpHistoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="pdpHistoryModalLabel">PD Plan History</h5>
+                    <div class="small text-muted" id="pdpHistoryTarget"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="pdpHistoryBody"></div>
+        </div>
+    </div>
+</div>
+
 @Html.AntiForgeryToken()
 
 <style>
@@ -193,9 +208,16 @@
        own 2 lines, leaving the cream tint short. The clamp lives on an inner span instead.
        (Same reason the th can't take it: it broke colspan/rowspan column tracking.) */
     td.pdp-desc { white-space: normal; line-height: 1.25; }
-    td.pdp-desc > .pdp-desc-clamp {
+    td.pdp-desc > .pdp-desc-line {
+        display: flex; align-items: flex-start; gap: 0.3rem; min-width: 0;
+    }
+    td.pdp-desc .pdp-desc-clamp {
+        flex: 1 1 auto; min-width: 0;
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
         overflow: hidden; text-overflow: ellipsis;
+    }
+    td.pdp-desc .pdp-history-btn {
+        flex: 0 0 auto; line-height: 1; margin-top: 0.1rem;
     }
     .pdp-unit { text-align: left; color: #93a1b0; font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; }
     .pdp-table tr.k-total td { background: #f6f8fb; font-weight: 700; }
@@ -2462,6 +2484,86 @@
             },
 
             // ── rendering ───────────────────────────────────────────────────
+            history: {
+                modal: null,
+
+                button(row) {
+                    if (row.parentItemId == null || SalePdPlan.state.tab === 'cmp') return '';
+                    return `<button type="button" class="btn btn-sm btn-link p-0 pdp-history-btn"
+                                    title="View Plan history" aria-label="View Plan history"
+                                    onclick="SalePdPlan.history.open(${Number(row.parentItemId)}, ${Number(row.r)}); return false;">
+                                <i class="bi bi-clock-history"></i>
+                            </button>`;
+                },
+
+                async open(itemId, rowR) {
+                    const tab = SalePdPlan.state.tab;
+                    if (tab === 'cmp') return;
+
+                    const data = SalePdPlan.state.data;
+                    if (!data) return;
+
+                    const modalElement = document.getElementById('pdpHistoryModal');
+                    const body = document.getElementById('pdpHistoryBody');
+                    const target = document.getElementById('pdpHistoryTarget');
+                    target.textContent = '';
+                    body.innerHTML = `<div class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Loading history...</div>`;
+                    this.modal ??= bootstrap.Modal.getOrCreateInstance(modalElement);
+                    this.modal.show();
+
+                    const query = new URLSearchParams({
+                        targetType: tab === 'm' ? 'pd-month' : 'pd-week',
+                        year: data.year,
+                        month: data.month,
+                        budgetItemId: itemId,
+                        budgetItemRowR: rowR
+                    });
+                    if (tab !== 'm') query.set('weekNo', Number(tab) + 1);
+
+                    try {
+                        const response = await fetch(`/api/budget/history?${query}`);
+                        if (!response.ok) throw new Error('History request failed.');
+                        const result = await response.json();
+                        if (!result.success) throw new Error(result.message || 'History is unavailable.');
+                        target.textContent = result.targetLabel || '';
+                        body.innerHTML = this.table(result.entries || []);
+                    } catch (error) {
+                        body.innerHTML = `<div class="alert alert-danger mb-0">${SalePdPlan.util.esc(error.message || 'Unable to load history.')}</div>`;
+                    }
+                },
+
+                table(entries) {
+                    if (!entries.length) {
+                        return '<div class="text-center text-muted py-4">No saved versions yet.</div>';
+                    }
+
+                    const rows = entries.map(entry => {
+                        const amount = entry.planAmount == null
+                            ? '–'
+                            : Number(entry.planAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+                        const changedDate = entry.changedDate
+                            ? new Date(entry.changedDate).toLocaleString('en-GB')
+                            : '–';
+                        return `<tr>
+                            <td class="text-center">${Number(entry.versionNo) || 0}</td>
+                            <td>${SalePdPlan.util.esc(entry.versionType || '–')}</td>
+                            <td class="text-end">${amount}</td>
+                            <td style="white-space:pre-wrap">${SalePdPlan.util.esc(entry.remark || '–')}</td>
+                            <td>${SalePdPlan.util.esc(entry.changedBy || '–')}</td>
+                            <td>${SalePdPlan.util.esc(changedDate)}</td>
+                            <td class="text-center">${entry.isCurrent ? '<span class="badge bg-success">Current</span>' : '<span class="text-muted">Previous</span>'}</td>
+                        </tr>`;
+                    }).join('');
+
+                    return `<div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead><tr><th>Version</th><th>Type</th><th class="text-end">Plan</th><th>Comment</th><th>Changed by</th><th>Changed date</th><th>Status</th></tr></thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>`;
+                }
+            },
+
             render: {
                 // One <select> + remove-button pair for the item-name editor's unit picker.
                 // Only Unit is user-editable — Kind/Color/Indent/R ride along unchanged in
@@ -3160,7 +3262,7 @@
 
                     return `
                         <tr class="${cls}" data-r="${row.r}">
-                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}"><span class="pdp-desc-clamp">${U.richText(labelTxt)}</span></td>
+                            <td class="pdp-desc" style="padding-left:${pad}px; color:${labelColor};" title="${U.esc(labelTxt)}"><div class="pdp-desc-line"><span class="pdp-desc-clamp">${U.richText(labelTxt)}</span>${SalePdPlan.history.button(row)}</div></td>
                             <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
                             ${beforeRevisedCells}
                             <td class="num brd" data-field="p" style="color:${tint}">${planCell}</td>

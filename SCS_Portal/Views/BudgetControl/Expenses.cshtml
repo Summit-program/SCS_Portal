@@ -746,6 +746,21 @@
     </div>
 </div>
 
+<div class="modal fade" id="expensesHistoryModal" tabindex="-1" aria-labelledby="expensesHistoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="expensesHistoryModalLabel">Expense History</h5>
+                    <div class="small text-muted" id="expensesHistoryTarget"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="expensesHistoryBody"></div>
+        </div>
+    </div>
+</div>
+
 @Html.AntiForgeryToken()
 
 @section Scripts {
@@ -935,7 +950,10 @@
                     return `<tr data-expense-id="${r.expenseId}" data-map-gl-dept-id="${r.mapGlDeptId}">
                         <td class="td-account sticky-exp-account">${u.esc(r.accountCode)}</td>
                         <td class="sticky-exp-desc">
-                            <div class="td-desc-en" id="desc_en_${u.esc(r.accountCode)}">${u.esc(r.accountDescription || r.accountCode)}</div>
+                            <div class="d-flex align-items-start justify-content-between gap-2">
+                                <div class="td-desc-en" id="desc_en_${u.esc(r.accountCode)}">${u.esc(r.accountDescription || r.accountCode)}</div>
+                                ${BudgetExpenses.history.button(r)}
+                            </div>
                             <div class="td-desc-th" id="desc_th_${u.esc(r.accountCode)}">${u.esc(r.accountDescriptionTh || '')}</div>
                         </td>
                         <td class="text-end" id="budget_td_${r.expenseId}">${u.num(r.budget)}</td>
@@ -2169,6 +2187,77 @@
                         input.disabled = false;
                         if (spinner) spinner.style.display = 'none';
                     }
+                }
+            },
+
+            history: {
+                modal: null,
+
+                button(row) {
+                    if (BudgetExpenses.state.month < 1 || BudgetExpenses.state.month > 12 || !row.mapGlDeptId)
+                        return '';
+                    return `<button type="button" class="btn btn-sm btn-link p-0 flex-shrink-0"
+                                    title="View Expense history" aria-label="View Expense history"
+                                    onclick="BudgetExpenses.history.open(${Number(row.mapGlDeptId)}); return false;">
+                                <i class="bi bi-clock-history"></i>
+                            </button>`;
+                },
+
+                async open(mapGlDeptId) {
+                    const modalElement = document.getElementById('expensesHistoryModal');
+                    const body = document.getElementById('expensesHistoryBody');
+                    const target = document.getElementById('expensesHistoryTarget');
+                    target.textContent = '';
+                    body.innerHTML = `<div class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Loading history...</div>`;
+                    this.modal ??= bootstrap.Modal.getOrCreateInstance(modalElement);
+                    this.modal.show();
+
+                    const query = new URLSearchParams({
+                        targetType: 'expense',
+                        year: BudgetExpenses.state.year,
+                        month: BudgetExpenses.state.month,
+                        mapGlDeptId
+                    });
+
+                    try {
+                        const response = await fetch(`/api/budget/history?${query}`);
+                        if (!response.ok) throw new Error('History request failed.');
+                        const result = await response.json();
+                        if (!result.success) throw new Error(result.message || 'History is unavailable.');
+                        target.textContent = result.targetLabel || '';
+                        body.innerHTML = this.table(result.entries || []);
+                    } catch (error) {
+                        body.innerHTML = `<div class="alert alert-danger mb-0">${BudgetExpenses.util.esc(error.message || 'Unable to load history.')}</div>`;
+                    }
+                },
+
+                table(entries) {
+                    if (!entries.length) return '<div class="text-center text-muted py-4">No saved versions yet.</div>';
+
+                    const rows = entries.map(entry => {
+                        const amount = entry.planAmount == null
+                            ? '–'
+                            : Number(entry.planAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+                        const changedDate = entry.changedDate
+                            ? new Date(entry.changedDate).toLocaleString('en-GB')
+                            : '–';
+                        return `<tr>
+                            <td class="text-center">${Number(entry.versionNo) || 0}</td>
+                            <td>${BudgetExpenses.util.esc(entry.versionType || '–')}</td>
+                            <td class="text-end">${amount}</td>
+                            <td style="white-space:pre-wrap">${BudgetExpenses.util.esc(entry.remark || '–')}</td>
+                            <td>${BudgetExpenses.util.esc(entry.changedBy || '–')}</td>
+                            <td>${BudgetExpenses.util.esc(changedDate)}</td>
+                            <td class="text-center">${entry.isCurrent ? '<span class="badge bg-success">Current</span>' : '<span class="text-muted">Previous</span>'}</td>
+                        </tr>`;
+                    }).join('');
+
+                    return `<div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead><tr><th>Version</th><th>Type</th><th class="text-end">Plan</th><th>Comment</th><th>Changed by</th><th>Changed date</th><th>Status</th></tr></thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>`;
                 }
             },
 
