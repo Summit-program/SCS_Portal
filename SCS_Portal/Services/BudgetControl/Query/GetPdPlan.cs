@@ -147,22 +147,20 @@ namespace SCS_Portal.Services.BudgetControl
 
             var itemIds = dbItems.Select(i => i.budget_item_id).ToList();
             var valuesByRow = await BuildPdPlanValuesAsync(itemIds, year, month);
-            var glSummary = await GetGlGroupSummaryAsync(new GlGroupSummaryParams
-            {
-                Year = year,
-                Month = month
-            });
-            var knownGlGroupNames = (await _glAccountService.GetAllAccountGroupRangesAsync())
-                .Select(r => NormalizePdPlanGlGroupName(r.GroupName))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var glGroupWarnings = ApplyPdPlanExpenseGlGroupMappings(valuesByRow, dbItems, rowConfigsByItemId, glSummary, knownGlGroupNames);
-
+            // GL Group and GL Code mappings use the same whole-company Expenses result. Load it
+            // once for this PD Plan request, then use it for both mapping paths.
             var expenseSummary = await GetExpensesTableAsync(new ExpensesTableParams
             {
                 Year = year,
                 Month = month,
                 DeptCode = null
             });
+            var glSummary = await GetGlGroupSummaryFromExpensesAsync(year, month, expenseSummary);
+            var knownGlGroupNames = (await _glAccountService.GetAllAccountGroupRangesAsync())
+                .Select(r => NormalizePdPlanGlGroupName(r.GroupName))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var glGroupWarnings = ApplyPdPlanExpenseGlGroupMappings(valuesByRow, dbItems, rowConfigsByItemId, glSummary, knownGlGroupNames);
+
             var knownAccountCodes = (await _s1context.MasMapGlDept
                     .AsNoTracking()
                     .Where(m => m.map_gl_dept_isactive)

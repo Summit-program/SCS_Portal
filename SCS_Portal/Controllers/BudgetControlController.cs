@@ -76,19 +76,6 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
-        // Company-wide rollup by Odoo GL group — Accounting only, same scope as AccountCodeManage.
-        public async Task<IActionResult> COGS()
-        {
-            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
-
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-
-            if (string.IsNullOrWhiteSpace(employeeId) || !await _budgetControlService.IsAccountingUserAsync(employeeId))
-                return RedirectToAction("Index", "Home");
-
-            return View();
-        }
-
         public IActionResult AccountCodeManage()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");

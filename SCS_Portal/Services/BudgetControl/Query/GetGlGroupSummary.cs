@@ -73,6 +73,20 @@ namespace SCS_Portal.Services.BudgetControl
                 DeptCode = null
             });
 
+            return await GetGlGroupSummaryFromExpensesAsync(p.Year, p.Month, table);
+        }
+
+        // Lets PD Plan reuse the Expenses table it already loaded for GL Code mapping, while
+        // retaining the cached public summary for the API and every other caller.
+        private async Task<GlGroupSummaryResponse> GetGlGroupSummaryFromExpensesAsync(
+            int year,
+            int month,
+            ExpensesTableResponse table)
+        {
+            var cacheKey = GlGroupSummaryCacheKey(year, month);
+            if (_cache.TryGetValue<GlGroupSummaryResponse>(cacheKey, out var cachedResponse) && cachedResponse != null)
+                return cachedResponse;
+
             List<GlAccountGroupRange> ranges;
 
             try
