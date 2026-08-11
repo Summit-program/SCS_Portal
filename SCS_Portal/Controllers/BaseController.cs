@@ -179,7 +179,7 @@ namespace SCS_Portal.Controllers
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
                 ViewData["dept"] = DeptCodeHelper.Strip(employee.Department.deptCode);   // Cmb2Code, digits stripped -> "IT"
-                ViewData["deptCode"] = employee.Department.deptCode;                      // full code — used by BudgetControl (dept scoping / accounting check)
+                ViewData["deptCode"] = employee.Department.deptCode;                     // full Cmb2Code, read by Views/BudgetControl/Expenses.cshtml
                 ViewData["position"] = employee.Employee.PositionID;
                 ViewData["group"] = employee.Employee.GroupCode;
 
@@ -196,7 +196,7 @@ namespace SCS_Portal.Controllers
                 return false;
             }
             else
-            {   
+            {
                 return true;
             }
         }
@@ -279,15 +279,8 @@ namespace SCS_Portal.Controllers
                 .Where(m => m.Items.Any() || m.SubModules.Any())
                 .ToList();
 
-            CustomizeSidebar(modules);
-
             ViewData["SidebarMenu"] = modules;
         }
-
-        /// Hook for derived controllers to reorder, filter, or synthesize their own
-        /// module's sidebar items. BaseController stays generic — it has no knowledge
-        /// of any specific feature module here.
-        protected virtual void CustomizeSidebar(List<SidebarModuleVM> modules) { }
 
         public override void OnActionExecuting(ActionExecutingContext context)
         {

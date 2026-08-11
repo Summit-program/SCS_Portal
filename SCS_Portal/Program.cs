@@ -57,11 +57,11 @@ if (!app.Environment.IsDevelopment())
 app.UseSession();
 
 app.UseHttpsRedirection();
-//app.UseStaticFiles(new StaticFileOptions
-//{
-//    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(@"D:\S1_Images"),
-//    RequestPath = "/Images"
-//});
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(@"D:\S1_Images"),
+    RequestPath = "/Images"
+});
 
 app.UseStaticFiles();
 app.UseRouting();
