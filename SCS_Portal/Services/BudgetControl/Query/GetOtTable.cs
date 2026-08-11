@@ -27,26 +27,7 @@ namespace SCS_Portal.Services.BudgetControl
                 .Where(w => monthIds.Contains(w.ot_month_id) && w.ot_week_isactive == true)
                 .ToListAsync();
 
-            // ── 2b. Load current week-level revisions (weekly tab only) ───────
-            var weekIds = weeks.Select(w => w.ot_week_id).ToList();
-            var weekVersions = (p.Week >= 1 && p.Week <= 4)
-                ? await _s1context.TrnOTWeekVersion
-                    .AsNoTracking()
-                    .Where(v => weekIds.Contains(v.ot_week_id)
-                             && v.ot_week_version_iscurrent == true
-                             && v.ot_week_version_isactive  == true)
-                    .ToListAsync()
-                : new List<TrnOTWeekVersionModel>();
-
-            // ── 3. Load current month versions ────────────────────────────────
-            var monthVersions = await _s1context.TrnOTMonthVersion
-                .AsNoTracking()
-                .Where(v => monthIds.Contains(v.ot_month_id)
-                         && v.ot_month_version_iscurrent == true
-                         && v.ot_month_version_isactive  == true)
-                .ToListAsync();
-
-            // ── 4. Load previous month data (for vs-prev tab) ─────────────────
+            // ── 3. Load previous month data (for vs-prev tab) ─────────────────
             var prevMonths = await _s1context.TrnOTMonth
                 .AsNoTracking()
                 .Where(m => m.ot_month_budget_year  == prevYear
@@ -54,10 +35,10 @@ namespace SCS_Portal.Services.BudgetControl
                          && m.ot_month_isactive == true)
                 .ToDictionaryAsync(m => m.dept_cmb2code);
 
-            // ── 5. Week configs — Accounting-owned, month-level (always 4 entries) ──
+            // ── 4. Week configs — Accounting-owned, month-level (always 4 entries) ──
             var weekConfigs = await GetOtWeekConfigsAsync(p.Year, p.Month);
 
-            // ── 6. Build rows ─────────────────────────────────────────────────
+            // ── 5. Build rows ─────────────────────────────────────────────────
             var rows = new List<OtDeptRow>();
 
             // เรียงตาม dept_cmb2code เนื่องจากไม่มี group mapping แล้ว
@@ -67,7 +48,6 @@ namespace SCS_Portal.Services.BudgetControl
             foreach (var m in orderedMonths)
             {
                 var deptWeeks = weeks.Where(w => w.ot_month_id == m.ot_month_id).ToList();
-                var version   = monthVersions.FirstOrDefault(v => v.ot_month_id == m.ot_month_id);
                 prevMonths.TryGetValue(m.dept_cmb2code, out var prevM);
 
                 // Determine plan/actual from chosen tab
@@ -100,15 +80,6 @@ namespace SCS_Portal.Services.BudgetControl
                     actAmount  = m.ot_month_actual_amount ?? 0;
                 }
 
-                // Week-level revision (weekly tab only) — current TrnOTWeekVersion for the selected week
-                TrnOTWeekVersionModel? weekVersion = null;
-                if (p.Week >= 1 && p.Week <= 4)
-                {
-                    var selectedWeek = deptWeeks.FirstOrDefault(w => w.ot_week_no == p.Week);
-                    if (selectedWeek != null)
-                        weekVersion = weekVersions.FirstOrDefault(v => v.ot_week_id == selectedWeek.ot_week_id);
-                }
-
                 // Previous month figures
                 decimal prevHours  = prevM?.ot_month_plan_hours  ?? 0m;
                 decimal prevAmount = prevM?.ot_month_plan_amount  ?? 0m;
@@ -134,18 +105,6 @@ namespace SCS_Portal.Services.BudgetControl
                     PlanOtMan     = planOtMan,
                     PlanHours     = planHours,
                     PlanAmount    = planAmount,
-
-                    RevPlanMan    = version?.ot_month_version_plan_man,
-                    RevPlanOtMan  = version?.ot_month_version_plan_manplan,
-                    RevPlanHours  = version?.ot_month_version_plan_hours,
-                    RevPlanAmount = version?.ot_month_version_plan_amount,
-                    HasRevision   = version != null,
-
-                    ReviseMan       = weekVersion?.ot_week_version_plan_man,
-                    ReviseOtMan     = weekVersion?.ot_week_version_plan_manplan,
-                    ReviseHours     = weekVersion?.ot_week_version_plan_hours,
-                    ReviseAmount    = weekVersion?.ot_week_version_plan_amount,
-                    HasWeekRevision = weekVersion != null,
 
                     ActualMan     = actMan,
                     ActualHours   = actHours,
@@ -195,16 +154,6 @@ namespace SCS_Portal.Services.BudgetControl
                 TotalPlanOtMan   = rows.Sum(r => r.PlanOtMan),
                 TotalPlanHours   = totalPlanHrs,
                 TotalPlanAmount  = totalPlanAmt,
-
-                TotalRevPlanMan    = rows.Sum(r => r.RevPlanMan    ?? r.PlanMan),
-                TotalRevPlanOtMan  = rows.Sum(r => r.RevPlanOtMan  ?? r.PlanOtMan),
-                TotalRevPlanHours  = rows.Sum(r => r.RevPlanHours  ?? r.PlanHours),
-                TotalRevPlanAmount = rows.Sum(r => r.RevPlanAmount  ?? r.PlanAmount),
-
-                TotalReviseMan     = rows.Sum(r => r.ReviseMan    ?? 0),
-                TotalReviseOtMan   = rows.Sum(r => r.ReviseOtMan  ?? 0),
-                TotalReviseHours   = rows.Sum(r => r.ReviseHours  ?? 0),
-                TotalReviseAmount  = rows.Sum(r => r.ReviseAmount ?? 0),
 
                 TotalActualMan    = rows.Sum(r => r.ActualMan),
                 TotalActualHours  = totalActHrs,

@@ -23,9 +23,7 @@ namespace SCS_Portal.Data
 
         // ── OT ────────────────────────────────────────────────────────────────
         public DbSet<TrnOTMonthModel>        TrnOTMonth        { get; set; }
-        public DbSet<TrnOTMonthVersionModel> TrnOTMonthVersion { get; set; }
         public DbSet<TrnOTWeekModel>         TrnOTWeek         { get; set; }
-        public DbSet<TrnOTWeekVersionModel>  TrnOTWeekVersion  { get; set; }
         public DbSet<MasMapOtDeptGroupModel> MasMapOtDeptGroup { get; set; }
     }
 }

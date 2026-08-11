@@ -48,20 +48,6 @@ namespace SCS_Portal.Controllers.Api
             return Ok(new { weekConfigs });
         }
 
-        // ── GET api/ot/plan-revisions ─────────────────────────────────────────
-        [HttpGet("plan-revisions")]
-        public async Task<IActionResult> GetPlanRevisions([FromQuery] int year, [FromQuery] int month)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            if (!await _service.IsHrUserAsync(employeeId) && !await _service.IsAccountingUserAsync(employeeId))
-                return Forbid();
-
-            var revisions = await _service.GetPlanRevisionsAsync(year, month);
-            return Ok(new { revisions });
-        }
-
     }
 
     // ── Request body models ───────────────────────────────────────────────────

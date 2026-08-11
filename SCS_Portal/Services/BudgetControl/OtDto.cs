@@ -27,21 +27,6 @@ namespace SCS_Portal.Services.BudgetControl
         public decimal PlanAmount    { get; set; }
     }
 
-    /// Inline weekly-tab Revise save — same key shape as OtWeekPlanSaveRow. Requires the
-    /// week to already exist (Plan first) — never auto-creates.
-    public class OtWeekReviseSaveRow
-    {
-        public int     Year          { get; set; }
-        public int     Month         { get; set; }
-        public string  DeptCode      { get; set; } = string.Empty;
-        public int     WeekNo        { get; set; }
-        public int     RevPlanMan    { get; set; }
-        public int     RevPlanOtMan  { get; set; }
-        public decimal RevPlanHours  { get; set; }
-        public decimal RevPlanAmount { get; set; }
-        public string? RevRemark     { get; set; }
-    }
-
     public class OtActualSaveRow
     {
         public int     OtWeekId      { get; set; }
@@ -134,17 +119,6 @@ namespace SCS_Portal.Services.BudgetControl
         public decimal TotalPlanHours     { get; set; }
         public decimal TotalPlanAmount    { get; set; }
 
-        public int     TotalRevPlanMan    { get; set; }
-        public int     TotalRevPlanOtMan  { get; set; }
-        public decimal TotalRevPlanHours  { get; set; }
-        public decimal TotalRevPlanAmount { get; set; }
-
-        // ── Revise (week-level, weekly tab only) ──────────────────────────────
-        public int     TotalReviseMan     { get; set; }
-        public int     TotalReviseOtMan   { get; set; }
-        public decimal TotalReviseHours   { get; set; }
-        public decimal TotalReviseAmount  { get; set; }
-
         public int     TotalActualMan     { get; set; }
         public decimal TotalActualHrsPct  { get; set; }
         public decimal TotalActualHours   { get; set; }
@@ -182,20 +156,6 @@ namespace SCS_Portal.Services.BudgetControl
         public int     PlanOtMan     { get; set; }
         public decimal PlanHours     { get; set; }
         public decimal PlanAmount    { get; set; }
-
-        // ── Revised Plan (latest version) ────────────────────────────────────
-        public int?     RevPlanMan    { get; set; }
-        public int?     RevPlanOtMan  { get; set; }
-        public decimal? RevPlanHours  { get; set; }
-        public decimal? RevPlanAmount { get; set; }
-        public bool     HasRevision   { get; set; }
-
-        // ── Revise (week-level, from TrnOTWeekVersion — weekly tab only) ─────
-        public int?     ReviseMan       { get; set; }
-        public int?     ReviseOtMan     { get; set; }
-        public decimal? ReviseHours     { get; set; }
-        public decimal? ReviseAmount    { get; set; }
-        public bool     HasWeekRevision { get; set; }
 
         // ── Actual ───────────────────────────────────────────────────────────
         public int     ActualMan      { get; set; }
@@ -260,23 +220,6 @@ namespace SCS_Portal.Services.BudgetControl
         public DateTime CreatedDate   { get; set; }
         public string?  ModifiedBy    { get; set; }
         public DateTime? ModifiedDate { get; set; }
-    }
-
-    public class OtPlanRevisionResponseDto
-    {
-        public bool HasInitial { get; set; }
-        public bool HasRevision { get; set; }
-        public List<OtPlanRevisionRowDto> InitialRows { get; set; } = new();
-        public List<OtPlanRevisionRowDto> ReviseRows { get; set; } = new();
-    }
-
-    public class OtPlanRevisionRowDto
-    {
-        public string DeptCode { get; set; } = string.Empty;
-        public int     PlanMan { get; set; }
-        public int     PlanOtMan { get; set; }
-        public decimal PlanHours { get; set; }
-        public decimal PlanAmount { get; set; }
     }
 
 }

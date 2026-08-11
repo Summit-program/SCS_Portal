@@ -44,6 +44,17 @@ namespace SCS_Portal.Services.BudgetControl
                         : (false, "No active PD Plan rows found for this period.");
                 }
 
+                // Completeness gate, mirroring FreezeMonthAsync (Expenses): freezing closes the
+                // month for every budget item at once, so a category nobody filled in would be
+                // locked at zero permanently.
+                var emptyCategories = await GetCategoriesWithZeroPdPlanAsync(request.Year, request.Month);
+                if (emptyCategories.Count > 0)
+                {
+                    return (false,
+                        "Cannot freeze: the following category(ies) have no Plan or Actual for this period: " +
+                        $"{string.Join(", ", emptyCategories)}.");
+                }
+
                 var monthIds = months.Select(m => m.budget_month_id).ToList();
                 var weeks = await _s1context.TrnBudgetWeek
                     .Where(w => monthIds.Contains(w.budget_month_id) && w.budget_week_isactive)
@@ -81,6 +92,54 @@ namespace SCS_Portal.Services.BudgetControl
             {
                 return (false, ex.InnerException?.Message ?? ex.Message);
             }
+        }
+
+        /// <summary>
+        /// Names of the active categories that have nothing entered for the period — the PD Plan
+        /// counterpart of GetDeptsWithZeroExpenseAsync. Gated at category level rather than item
+        /// level on purpose: a single item legitimately sits at zero for a month (a product with
+        /// no sale), a whole category does not. A category with no active items at all is skipped
+        /// — a freshly created, still-empty category must not block every freeze.
+        /// </summary>
+        private async Task<List<string>> GetCategoriesWithZeroPdPlanAsync(int year, int month)
+        {
+            var categoryByItemId = await _s1context.MasBudgetItem
+                .AsNoTracking()
+                .Where(i => i.budget_item_isactive)
+                .ToDictionaryAsync(i => i.budget_item_id, i => i.budget_category_id);
+
+            if (categoryByItemId.Count == 0)
+                return new List<string>();
+
+            var categoriesWithItems = categoryByItemId.Values.ToHashSet();
+
+            var activeCategories = await _s1context.MasBudgetCategory
+                .AsNoTracking()
+                .Where(c => c.budget_category_isactive)
+                .OrderBy(c => c.budget_category_displayorder)
+                .ThenBy(c => c.budget_category_name)
+                .Select(c => new { c.budget_category_id, c.budget_category_name })
+                .ToListAsync();
+
+            var monthRows = await _s1context.TrnBudgetMonth
+                .AsNoTracking()
+                .Where(m => m.budget_year == year
+                         && m.budget_month_no == month
+                         && m.budget_month_isactive)
+                .Select(m => new { m.budget_item_id, m.budget_month_plan, m.budget_month_actual })
+                .ToListAsync();
+
+            var totalByCategory = monthRows
+                .Where(m => categoryByItemId.ContainsKey(m.budget_item_id))
+                .GroupBy(m => categoryByItemId[m.budget_item_id])
+                .ToDictionary(g => g.Key,
+                              g => g.Sum(m => (m.budget_month_plan ?? 0) + (m.budget_month_actual ?? 0)));
+
+            return activeCategories
+                .Where(c => categoriesWithItems.Contains(c.budget_category_id))
+                .Where(c => !totalByCategory.TryGetValue(c.budget_category_id, out var total) || total == 0)
+                .Select(c => c.budget_category_name)
+                .ToList();
         }
 
         /// <summary>

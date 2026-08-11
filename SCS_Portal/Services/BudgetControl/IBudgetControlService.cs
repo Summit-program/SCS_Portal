@@ -45,6 +45,9 @@ namespace SCS_Portal.Services.BudgetControl
         // ── Sale & PD Plan — inline Plan save (Before Revised + current-period Plan) ──
         Task<(bool success, string message)> SavePdPlanAsync(SavePdPlanRequest request, string employeeId);
 
+        // ── Sale & PD Plan — Accounting-only Actual correction on a frozen month ──
+        Task<(bool success, string message)> SaveFrozenPdPlanActualAsync(SaveFrozenPdPlanActualRequest request, string employeeId);
+
         // ── Sale & PD Plan Week Date Config (Accounting-owned, month-level) ───
         /// Always returns four entries (Wk1–Wk4); unconfigured weeks have null dates.
         Task<List<BudgetWeekConfigDto>> GetBudgetWeekConfigsAsync(int year, int month);
@@ -57,7 +60,6 @@ namespace SCS_Portal.Services.BudgetControl
         // ── Expense Plan (department workbook preview; no database writes) ───────
         Task<(bool success, ExpensePlanImportPreview? preview, string message)> PreviewExpensePlanImportAsync(IFormFile file, int year, string loginDeptCode, List<int>? months);
         Task<(bool success, string message)> ConfirmExpensePlanImportAsync(IFormFile file, int year, string loginDeptCode, string employeeId, List<ExpensePlanImportCommentInput>? comments, List<int>? months);
-        Task<ExpensePlanTemplateExport> ExportExpensePlanTemplateAsync(int year, string loginDeptCode, string? loginDeptName);
 
         // ── PD Plan Actual (weekly Sale Forecast sync from Odoo) ───────────────
         Task<PdPlanActualSyncResponse> SyncPdPlanActualAsync(int year, int month, string employeeId);
@@ -99,7 +101,6 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> SaveOtWeekRemarkAsync(OtWeekRemarkSaveRow row, string employeeId);
 
         // ── OT Revise (inline weekly-tab save — never auto-creates) ───────────
-        Task<(bool success, string message)> SaveOtWeekReviseAsync(List<OtWeekReviseSaveRow> rows, string employeeId);
 
         // ── OT Import (budget workbook, "OT yy" sheet) ────────────────────────
         Task<(bool success, OtImportPreview? preview, string message)> PreviewOtImportAsync(IFormFile file, int year, int month);
@@ -108,9 +109,6 @@ namespace SCS_Portal.Services.BudgetControl
         // ── OT Freeze / UnFreeze ──────────────────────────────────────────────
         Task<(bool success, string message)> FreezeOtAsync(OtFreezeRequest request, string employeeId);
         Task<(bool success, string message)> UnFreezeOtAsync(OtFreezeRequest request, string employeeId);
-
-        // ── OT Plan Revisions ─────────────────────────────────────────────────
-        Task<OtPlanRevisionResponseDto> GetPlanRevisionsAsync(int year, int month);
 
         // ── OT Dept Group Mapping (admin) ─────────────────────────────────────
         Task<List<OtDeptGroupMappingDto>> GetOtDeptGroupMappingsAsync();
