@@ -43,6 +43,117 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        public async Task<IActionResult> ManageCamera()
+        {
+            if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
+            return View(await _service.GetManageCamerasAsync());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateCamera(string name, int? sort_order)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!HasPermission("Dummy.Manage"))
+                return Json(new { success = false, message = "You do not have permission to manage cameras." });
+
+            var (success, message) = await _service.CreateCameraAsync(name, sort_order, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateCamera(int camera_id, string name, int? sort_order, bool isactive)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!HasPermission("Dummy.Manage"))
+                return Json(new { success = false, message = "You do not have permission to manage cameras." });
+
+            var (success, message) = await _service.UpdateCameraAsync(camera_id, name, sort_order, isactive, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteCamera(int camera_id)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!HasPermission("Dummy.Manage"))
+                return Json(new { success = false, message = "You do not have permission to manage cameras." });
+
+            var (success, message) = await _service.DeleteCameraAsync(camera_id, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateCamReason(int camera_id, string desc)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!HasPermission("Dummy.Manage"))
+                return Json(new { success = false, message = "You do not have permission to manage cameras." });
+
+            var (success, message) = await _service.CreateCamReasonAsync(camera_id, desc, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateCamReason(int reason_cam_id, string desc, bool isactive)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!HasPermission("Dummy.Manage"))
+                return Json(new { success = false, message = "You do not have permission to manage cameras." });
+
+            var (success, message) = await _service.UpdateCamReasonAsync(reason_cam_id, desc, isactive, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteCamReason(int reason_cam_id)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!HasPermission("Dummy.Manage"))
+                return Json(new { success = false, message = "You do not have permission to manage cameras." });
+
+            var (success, message) = await _service.DeleteCamReasonAsync(reason_cam_id, employeeId);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleMachineCamera(int work_center_id, int camera_id, bool has)
+        {
+            var employeeId = HttpContext.Session.GetString(SessionKeys.EmployeeId);
+            if (string.IsNullOrEmpty(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            if (!HasPermission("Dummy.Manage"))
+                return Json(new { success = false, message = "You do not have permission to manage cameras." });
+
+            var (success, message) = await _service.ToggleMachineCameraAsync(work_center_id, camera_id, has, employeeId);
+            return Json(new { success, message });
+        }
+
         private List<SelectListItem> GetWorkCenterItems() =>
             _s1context.MasMapWorkCenter
                 .AsNoTracking()

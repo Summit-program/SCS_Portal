@@ -42,19 +42,19 @@
     <div class="tab-pane fade show active" id="g-pending" role="tabpanel">
         <datatable-server id="pendingTable" api-url="/VisitorRequest/GateDatatable"
                           api-params='{"arrivalStatus":"pending","date":"@today"}'
-                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วัตถุประสงค์:purpose, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
+                          columns="วันที่:visitor_request_visit_date, เวลา:visitor_request_time_in, แผนก:visitor_request_dept_code, บริษัท:visitor_request_company, วัตถุประสงค์:visitor_request_purpose, ผู้รับผิดชอบ:visitor_request_responsible_person, จำนวนคน:visitor_request_num_people, วัสดุ:visitor_request_has_material_takeout, จัดการ"
                           row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="g-arrived" role="tabpanel">
         <datatable-server id="arrivedTable" api-url="/VisitorRequest/GateDatatable"
                           api-params='{"arrivalStatus":"arrived","date":"@today"}'
-                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วัตถุประสงค์:purpose, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
+                          columns="วันที่:visitor_request_visit_date, เวลา:visitor_request_time_in, แผนก:visitor_request_dept_code, บริษัท:visitor_request_company, วัตถุประสงค์:visitor_request_purpose, ผู้รับผิดชอบ:visitor_request_responsible_person, จำนวนคน:visitor_request_num_people, วัสดุ:visitor_request_has_material_takeout, จัดการ"
                           row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
     </div>
     <div class="tab-pane fade" id="g-noshow" role="tabpanel">
         <datatable-server id="noshowTable" api-url="/VisitorRequest/GateDatatable"
                           api-params='{"arrivalStatus":"no_show","date":"@today"}'
-                          columns="เวลา:time_range, แผนก:dept_code, บริษัท:company, วัตถุประสงค์:purpose, ผู้รับผิดชอบ:responsible_person, จำนวนคน:num_people, วัสดุ, จัดการ"
+                          columns="วันที่:visitor_request_visit_date, เวลา:visitor_request_time_in, แผนก:visitor_request_dept_code, บริษัท:visitor_request_company, วัตถุประสงค์:visitor_request_purpose, ผู้รับผิดชอบ:visitor_request_responsible_person, จำนวนคน:visitor_request_num_people, วัสดุ:visitor_request_has_material_takeout, จัดการ"
                           row-template="renderGateRow" page-size="10" auto-load="false" enable-search="false"></datatable-server>
     </div>
 </div>
@@ -97,7 +97,8 @@
             renderRow(item) {
                 const u = VisitorGate.util;
                 const purp = u.esc(item.purpose);
-                return `<td>${u.esc(item.time_range)}</td>
+                return `<td>${u.esc(item.visit_date)}</td>
+                        <td>${u.esc(item.time_range)}</td>
                         <td>${u.esc(item.dept_code)}</td>
                         <td>${u.esc(item.company)}</td>
                         <td><span class="d-inline-block text-truncate align-middle" style="max-width:200px" title="${purp}">${purp || '-'}</span></td>
@@ -136,8 +137,11 @@
                         <div class="col-md-6"><span class="gk">บริษัท</span><div class="gv">${u.esc(d.company)}</div></div>
                         <div class="col-md-3"><span class="gk">แผนก</span><div class="gv">${u.esc(d.dept_code)}</div></div>
                         <div class="col-md-3"><span class="gk">จำนวนคน</span><div class="gv">${d.num_people}</div></div>
+                        <div class="col-md-6"><span class="gk">วันที่</span><div class="gv">${u.esc(d.visit_date)}</div></div>
                         <div class="col-md-6"><span class="gk">เวลา</span><div class="gv">${u.esc(d.time_in)} - ${u.esc(d.time_out)}</div></div>
                         <div class="col-md-6"><span class="gk">ผู้รับผิดชอบ</span><div class="gv">${u.esc(d.responsible_person)}</div></div>
+                        <div class="col-md-6"><span class="gk">ผู้สร้าง</span><div class="gv">${u.esc(d.created_by)}</div></div>
+                        <div class="col-md-6"><span class="gk">วันที่สร้าง</span><div class="gv">${u.esc(d.created_date)}</div></div>
                     </div>`;
 
                 // Arrival is only decided once, on the "รอดำเนินการ" (pending) tab. Once the visitor has

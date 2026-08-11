@@ -8,8 +8,9 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
         {
             "Status", "Sale Order", "Delivery Date", "Customer Code", "Customer Name",
             "Short Name", "Ship To", "Customer Part Name", "Ref. Customer's PO",
-            "SCS Code", "SCS Part", "Description", "Qty", "Delivery Quantity",
-            "Invoiced Quantity", "Back Order", "FM", "TP", "CT", "FI", "OS", "FG"
+            "SCS Code", "SCS Part", "Description", "Qty", "Left", "Delivery Quantity",
+            "Invoiced Quantity", "Back Order", "FM", "TP", "CT", "FI", "OS", "FG",
+            "Diff", "Total FG"
         };
 
         // Builds the xlsx from the rows the client currently shows (after on-screen filtering),
@@ -59,18 +60,26 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                 ws.Cell(row, 11).Value = r.ScsPart;
                 ws.Cell(row, 12).Value = r.Description;
                 ws.Cell(row, 13).Value = r.Qty;
-                ws.Cell(row, 14).Value = r.DeliveryQty;
-                ws.Cell(row, 15).Value = r.InvoicedQty;
-                ws.Cell(row, 16).Value = r.BackOrder;
-                ws.Cell(row, 17).Value = r.Fm;
-                ws.Cell(row, 18).Value = r.Tp;
-                ws.Cell(row, 19).Value = r.Ct;
-                ws.Cell(row, 20).Value = r.Fi;
-                ws.Cell(row, 21).Value = r.Os;
-                ws.Cell(row, 22).Value = r.Fg;
+                ws.Cell(row, 14).Value = r.Left;
+                ws.Cell(row, 15).Value = r.DeliveryQty;
+                ws.Cell(row, 16).Value = r.InvoicedQty;
+                ws.Cell(row, 17).Value = r.BackOrder;
+                ws.Cell(row, 18).Value = r.Fm;
+                ws.Cell(row, 19).Value = r.Tp;
+                ws.Cell(row, 20).Value = r.Ct;
+                ws.Cell(row, 21).Value = r.Fi;
+                ws.Cell(row, 22).Value = r.Os;
+                ws.Cell(row, 23).Value = r.Fg;
+                ws.Cell(row, 24).Value = r.Diff;
+                ws.Cell(row, 25).Value = r.TotalFg;
 
                 // Numeric columns right-aligned, like the UI (qty columns + warehouse on-hand)
-                ws.Range(row, 13, row, 22).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                ws.Range(row, 13, row, 25).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                // Negative Left / running FG / Diff in red, like the UI.
+                if (r.Left < 0) ws.Cell(row, 14).Style.Font.FontColor = XLColor.FromHtml("#DC3545");
+                if (r.Fg < 0) ws.Cell(row, 23).Style.Font.FontColor = XLColor.FromHtml("#DC3545");
+                if (r.Diff < 0) ws.Cell(row, 24).Style.Font.FontColor = XLColor.FromHtml("#DC3545");
 
                 // Row highlight, matching the on-screen colors: red (critical) over yellow (partial).
                 if (r.CriticalShortage)

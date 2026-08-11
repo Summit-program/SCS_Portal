@@ -43,9 +43,18 @@ namespace SCS_Portal.Controllers
                 .ToList();
 
             var empIds = bookings.Select(b => b.emp_id.ToString()).Distinct().ToList();
+            // Tiger HR can hold duplicate/ghost rows per PersonCode; de-dup preferring the
+            // active row so ToDictionary can't throw on a duplicate key.
             var empNames = _tigercontext.PNT_Person
                 .Where(p => p.PersonCode != null && empIds.Contains(p.PersonCode))
-                .ToDictionary(p => p.PersonCode!, p => p.FnameE + " " + p.LnameE);
+                .Select(p => new { p.PersonCode, FullName = p.FnameE + " " + p.LnameE, p.ResignStatus, p.ChkDeletePerson })
+                .AsEnumerable()
+                .GroupBy(p => p.PersonCode!)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(x => x.ChkDeletePerson)
+                          .ThenByDescending(x => x.ResignStatus)
+                          .First().FullName);
             ViewBag.EmpNames = empNames;
 
             return View(bookings);

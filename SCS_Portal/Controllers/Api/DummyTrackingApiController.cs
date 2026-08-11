@@ -107,5 +107,11 @@ namespace SCS_Portal.Controllers.Api
                 .ToList();
             return Json(data);
         }
+
+        [HttpGet("cameras")]
+        public async Task<IActionResult> GetCameras()
+        {
+            return Json(await _service.GetCamerasAsync());
+        }
     }
 }

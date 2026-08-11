@@ -18,6 +18,7 @@ namespace SCS_Portal.Data
         public DbSet<PNM_PositionModel> PNM_Position { get; set; }
         public DbSet<PNM_GroupModel> PNM_Group { get; set; }
         public DbSet<TAM_ApproveGroupModel> TAM_ApproveGroup { get; set; }
+        public DbSet<TAM_HolidayModel> TAM_Holiday { get; set; }
 
     }
 }

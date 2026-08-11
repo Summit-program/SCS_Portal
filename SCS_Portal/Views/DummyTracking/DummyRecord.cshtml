@@ -131,7 +131,9 @@ const DummyRecord = {
         editId: @(editId.HasValue ? editId.Value.ToString() : "null"),
         qrScanner: null,
         qty: null,
-        manualMode: false   // true = "No QR Code" ticked: user keys Part/Lot/Qty in manually
+        manualMode: false,  // true = "No QR Code" ticked: user keys Part/Lot/Qty in manually
+        cameras: [],        // from /api/dummy/cameras — drives the camera sections
+        lastWcId: ''        // work center the camera sections are currently rendered for
     },
 
     util: {
@@ -177,37 +179,54 @@ const DummyRecord = {
     },
 
     render: {
-        cameraSections(reasonCams) {
-            const cameras = [
-                { key: 'CCD1', label: 'CCD1', imgIdx: 1 },
-                { key: 'CCD3', label: 'CCD3', imgIdx: 2 },
-                { key: 'CCD4', label: 'CCD4', imgIdx: 3 },
-                { key: 'CCD5', label: 'CCD5', imgIdx: 4 },
-                { key: 'CCD7', label: 'CCD7', imgIdx: 5 },
-                { key: 'CCD8', label: 'CCD8', imgIdx: 6 },
-            ];
+        // Cameras for the given machine: active + not excluded. In edit mode a camera that has
+        // since been removed from the machine still shows when the saved record holds its photo
+        // or one of its reasons, so nothing on an old record gets hidden.
+        camerasForMachine(wcId, editData) {
+            return DummyRecord.state.cameras.filter(cam => {
+                const hasIt = cam.isactive && (!wcId || !cam.excluded_work_center_ids.includes(parseInt(wcId)));
+                if (hasIt) return true;
+                if (!editData) return false;
+                const savedPhoto = editData[`image${cam.image_slot}`];
+                const savedReason = (editData.reason_cam_ids || []).some(id => cam.reasons.some(r => r.reason_cam_id === id));
+                return !!savedPhoto || savedReason;
+            });
+        },
+
+        // wcId marks which cards are cameras the machine actually has — only those require a photo.
+        // A card without data-required is a legacy camera kept visible on an old record (see above),
+        // so editing that record isn't blocked by a photo it never had.
+        cameraSections(cameras, editData, wcId) {
             const html = cameras.map(cam => {
-                const camReasons = reasonCams.filter(r => r.reason_cam_name === cam.key);
+                const onMachine = cam.isactive && (!wcId || !cam.excluded_work_center_ids.includes(parseInt(wcId)));
+                // Active reasons always; an inactive reason only when the record being edited
+                // has it ticked — it stays visible/kept there but can't be picked on new records.
+                const camReasons = cam.reasons.filter(r =>
+                    r.isactive || (editData && (editData.reason_cam_ids || []).includes(r.reason_cam_id)));
                 const checkboxes = camReasons.map(r => `
-                    <label class="cam-check-label">
-                        <input type="checkbox" class="form-check-input reason-check" value="${r.reason_cam_id}" data-cam="${cam.key}">
-                        ${DummyRecord.util.esc(r.reason_cam_desc)}
+                    <label class="cam-check-label ${r.isactive ? '' : 'text-muted'}">
+                        <input type="checkbox" class="form-check-input reason-check" value="${r.reason_cam_id}" data-cam="${DummyRecord.util.esc(cam.name)}">
+                        ${DummyRecord.util.esc(r.reason_cam_desc)}${r.isactive ? '' : ' <small>(inactive)</small>'}
                     </label>`).join('');
                 return `
-                <div class="cam-card" id="camCard_${cam.key}">
-                    <div class="cam-title"><i class="bi bi-camera-fill me-1"></i>${cam.label}</div>
+                <div class="cam-card" id="camCard_${cam.camera_id}" data-cam-name="${DummyRecord.util.esc(cam.name)}"${onMachine ? ' data-required="1"' : ''}>
+                    <div class="cam-title">
+                        <i class="bi bi-camera-fill me-1"></i>${DummyRecord.util.esc(cam.name)}
+                        ${onMachine ? '<span class="text-danger">*</span>' : ''}
+                    </div>
                     <div class="cam-photo-btn">
-                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="takePhoto(${cam.imgIdx})">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="takePhoto(${cam.image_slot})">
                             <i class="bi bi-camera me-1"></i>Take Photo
                         </button>
-                        <input type="file" accept="image/*" capture="environment" id="imgFile${cam.imgIdx}"
-                            onchange="onPhotoChange(this, ${cam.imgIdx})">
+                        <input type="file" accept="image/*" capture="environment" id="imgFile${cam.image_slot}"
+                            onchange="onPhotoChange(this, ${cam.image_slot})">
                     </div>
-                    <img id="imgPreview${cam.imgIdx}" class="cam-preview" alt="${cam.label} photo">
-                    <div class="mt-2" id="checkboxes_${cam.key}">${checkboxes || '<small class="text-muted">No NG reasons defined</small>'}</div>
+                    <img id="imgPreview${cam.image_slot}" class="cam-preview" alt="${DummyRecord.util.esc(cam.name)} photo">
+                    <div class="mt-2">${checkboxes || '<small class="text-muted">No NG reasons defined</small>'}</div>
                 </div>`;
             }).join('');
-            document.getElementById('cameraSection').innerHTML = html;
+            document.getElementById('cameraSection').innerHTML =
+                html || '<small class="text-muted">No cameras for this machine</small>';
         },
 
         statusBadge(status) {
@@ -328,27 +347,20 @@ const DummyRecord = {
             if (!document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select a Work Center.' }); return; }
             if (!document.getElementById('operatorPicker').querySelector('input[type="hidden"]').value) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please select an Operator.' }); return; }
 
-            const hasPhoto = [1,2,3,4,5,6].some(i => {
-                const preview = document.getElementById(`imgPreview${i}`);
-                const input = document.getElementById(`imgFile${i}`);
-                return (preview && preview.style.display !== 'none' && preview.src) ||
-                       (input && input.files && input.files.length > 0);
-            });
-            if (!hasPhoto) { Swal.fire({ icon: 'warning', title: 'Required', text: 'Please take at least 1 photo.' }); return; }
-
-            // Block save if a camera has an NG reason selected but no photo for that same camera.
+            // Every camera this machine has must be photographed. On edit, a photo already saved in the slot
+            // counts, so changing a field doesn't force a re-shoot. This also covers the old "NG reason ticked
+            // but no photo" rule — that camera is required now regardless of its reasons.
             const camsMissingPhoto = [];
-            document.querySelectorAll('.cam-card').forEach(card => {
-                if (!card.querySelector('.reason-check:checked')) return;
+            document.querySelectorAll('.cam-card[data-required]').forEach(card => {
                 const fileInput = card.querySelector('input[type="file"]');
                 const preview = card.querySelector('.cam-preview');
                 const camHasPhoto = (fileInput && fileInput.files && fileInput.files.length > 0) ||
                                     (preview && preview.style.display !== 'none' && preview.src);
-                if (!camHasPhoto) camsMissingPhoto.push(card.querySelector('.cam-title').textContent.trim());
+                if (!camHasPhoto) camsMissingPhoto.push(card.dataset.camName);
             });
             if (camsMissingPhoto.length) {
                 Swal.fire({ icon: 'warning', title: 'Photo Required',
-                    text: `Please add a photo for ${camsMissingPhoto.join(', ')} — an NG reason is selected but no photo was taken for it.` });
+                    text: `A photo is required for every camera on this machine. Missing: ${camsMissingPhoto.join(', ')}.` });
                 return;
             }
 
@@ -405,10 +417,41 @@ const DummyRecord = {
             }
         },
 
-        async loadReasonCams() {
-            const resp = await fetch('/api/dummy/reason-cams');
-            const list = await resp.json();
-            DummyRecord.render.cameraSections(list);
+        async loadCameras() {
+            const resp = await fetch('/api/dummy/cameras');
+            DummyRecord.state.cameras = await resp.json();
+        },
+
+        // Fires when the user picks a work center — cameras differ per machine, so the
+        // section re-renders. Anything already entered below is reset, hence the confirm.
+        onWorkCenterChange() {
+            const wcId = document.getElementById('workCenterPicker').querySelector('input[type="hidden"]').value;
+            if (wcId === DummyRecord.state.lastWcId) return;
+
+            const dirty = document.querySelector('.reason-check:checked') ||
+                [1, 2, 3, 4, 5, 6].some(i => {
+                    const f = document.getElementById(`imgFile${i}`);
+                    const p = document.getElementById(`imgPreview${i}`);
+                    return (f && f.files.length > 0) || (p && p.style.display !== 'none' && p.src);
+                });
+
+            const apply = () => {
+                DummyRecord.state.lastWcId = wcId;
+                DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(wcId, null), null, wcId);
+            };
+            if (!dirty) { apply(); return; }
+
+            Swal.fire({
+                icon: 'warning',
+                title: 'Change machine?',
+                text: 'Photos and NG reasons below will be reset for the new machine.',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, change',
+                cancelButtonText: 'Cancel'
+            }).then(res => {
+                if (res.isConfirmed) apply();
+                else SearchPicker.setValue('workCenterPicker', DummyRecord.state.lastWcId || '');
+            });
         },
 
         async loadEditData() {
@@ -430,6 +473,10 @@ const DummyRecord = {
             }
 
             SearchPicker.setValue('workCenterPicker', d.map_work_center_id.toString());
+
+            // Rebuild the camera sections for this record's machine before filling photos/reasons.
+            DummyRecord.state.lastWcId = d.map_work_center_id.toString();
+            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(d.map_work_center_id, d), d, d.map_work_center_id);
 
             document.getElementById('partInput').value = d.part || '';
             document.getElementById('lotInput').value = d.lot || '';
@@ -472,11 +519,18 @@ const DummyRecord = {
     async init() {
         document.getElementById('trackingDateDisplay').value = DummyRecord.util.nowDisplay();
 
-        await DummyRecord.actions.loadReasonCams();
+        await DummyRecord.actions.loadCameras();
 
         if (DummyRecord.state.editId) {
             await DummyRecord.actions.loadEditData();
+        } else {
+            // No machine picked yet — show all active cameras (same as before); the section
+            // narrows down as soon as a work center is chosen.
+            DummyRecord.render.cameraSections(DummyRecord.render.camerasForMachine(null, null), null, null);
         }
+
+        // search-picker fires a bubbling 'change' on its hidden input when the user picks a value
+        document.getElementById('workCenterPicker').addEventListener('change', () => DummyRecord.actions.onWorkCenterChange());
 
         // Auto-focus Work Center on new record
         if (!DummyRecord.state.editId) {

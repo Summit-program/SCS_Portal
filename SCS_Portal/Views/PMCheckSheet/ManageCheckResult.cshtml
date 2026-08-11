@@ -1,0 +1,308 @@
+@addTagHelper *, SCS_Portal
+@model List<SCS_Portal.Services.PMCheckSheet.ManageCheckResultRow>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Manage Check Results</h4>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createResultModal">
+        <i class="bi bi-plus-circle me-1"></i> เพิ่มข้อมูล
+    </button>
+</div>
+
+<datatable id="manageResultTable" page-size="10">
+    <dt-thead>
+        <tr>
+            <dt-th col="1" sortable="true">Symbol</dt-th>
+            <dt-th col="2" sortable="true">Name</dt-th>
+            <dt-th col="4" sortable="true">Description</dt-th>
+            <dt-th col="2">Can Produce</dt-th>
+            <dt-th col="1" sortable="true">Sort</dt-th>
+            <dt-th col="1" sortable="true">Active</dt-th>
+            <dt-th col="1">Edit / Delete</dt-th>
+        </tr>
+    </dt-thead>
+    <dt-tbody>
+        @{
+            foreach (var r in Model)
+            {
+                <tr>
+                    <td class="text-center" style="font-size:18px">@r.check_result_symbol</td>
+                    <td>@r.check_result_name</td>
+                    <td>@r.check_result_desc</td>
+                    <td class="text-center">
+                        @if (r.check_result_can_produce == true)
+                        {
+                            <span class="badge bg-success">Yes</span>
+                        }
+                        else if (r.check_result_can_produce == false)
+                        {
+                            <span class="badge bg-danger">No</span>
+                        }
+                    </td>
+                    <td class="text-center">@r.check_result_sort_order</td>
+                    <td>
+                        @if (r.check_result_isactive)
+                        {
+                            <span class="badge bg-success">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Inactive</span>
+                        }
+                    </td>
+                    <td class="text-center">
+                        <button class="border-0 bg-transparent p-0 me-2 edit-result-btn"
+                                data-id="@r.check_result_id"
+                                data-symbol="@r.check_result_symbol"
+                                data-name="@r.check_result_name"
+                                data-desc="@r.check_result_desc"
+                                data-canproduce="@(r.check_result_can_produce == null ? "" : (r.check_result_can_produce == true ? "true" : "false"))"
+                                data-sort="@r.check_result_sort_order"
+                                data-active="@(r.check_result_isactive ? "1" : "0")"
+                                data-inuse="@(r.in_use ? "1" : "0")">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                        </button>
+                        <button class="border-0 bg-transparent p-0 delete-result-btn"
+                                data-id="@r.check_result_id" data-symbol="@r.check_result_symbol"
+                                data-inuse="@(r.in_use ? "1" : "0")">
+                            <i class="bi bi-trash text-danger"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+        }
+    </dt-tbody>
+</datatable>
+
+<data-modal id="createResultModal" title="เพิ่ม Check Result" size="modal-md" mode="create">
+    <form id="createResultForm">
+        @Html.AntiForgeryToken()
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Symbol <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="create-symbol" required maxlength="10" placeholder="เช่น ○ △ ×">
+            </div>
+            <div class="col-md-8 mb-3">
+                <label class="form-label">Name</label>
+                <input type="text" class="form-control" id="create-name" placeholder="เช่น Normal / Abnormal">
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Description</label>
+            <input type="text" class="form-control" id="create-desc" placeholder="คำอธิบายความหมายของสัญลักษณ์">
+        </div>
+        <div class="row">
+            <div class="col-md-5 mb-3">
+                <label class="form-label">Can Produce</label>
+                <select class="form-select" id="create-canproduce">
+                    <option value="">-- ไม่ระบุ --</option>
+                    <option value="true">Yes — ผลิตต่อได้</option>
+                    <option value="false">No — ห้ามผลิตต่อ</option>
+                </select>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Sort Order</label>
+                <input type="number" class="form-control" id="create-sort" min="0">
+            </div>
+            <div class="col-md-4 mb-3 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="create-active" checked>
+                    <label class="form-check-label" for="create-active">Active</label>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+<data-modal id="editResultModal" title="แก้ไข Check Result" size="modal-md" mode="update">
+    <form id="editResultForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="edit-id">
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Symbol <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="edit-symbol" required maxlength="10">
+                <div class="form-text text-warning d-none" id="edit-symbol-warn" style="font-size:12px">
+                    Symbol นี้ถูกใช้ใน check sheet แล้ว — เปลี่ยน symbol ไม่ได้ (แก้ได้เฉพาะ Name/Description)
+                </div>
+            </div>
+            <div class="col-md-8 mb-3">
+                <label class="form-label">Name</label>
+                <input type="text" class="form-control" id="edit-name">
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Description</label>
+            <input type="text" class="form-control" id="edit-desc">
+        </div>
+        <div class="row">
+            <div class="col-md-5 mb-3">
+                <label class="form-label">Can Produce</label>
+                <select class="form-select" id="edit-canproduce">
+                    <option value="">-- ไม่ระบุ --</option>
+                    <option value="true">Yes — ผลิตต่อได้</option>
+                    <option value="false">No — ห้ามผลิตต่อ</option>
+                </select>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Sort Order</label>
+                <input type="number" class="form-control" id="edit-sort" min="0">
+            </div>
+            <div class="col-md-4 mb-3 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="edit-active">
+                    <label class="form-check-label" for="edit-active">Active</label>
+                </div>
+            </div>
+        </div>
+    </form>
+</data-modal>
+
+@section Scripts {
+    <script>
+        const ManageCheckResult = {
+            data: {
+                urls: {
+                    create: '@Url.Action("CreateCheckResult", "PMCheckSheet")',
+                    update: '@Url.Action("UpdateCheckResult", "PMCheckSheet")',
+                    delete: '@Url.Action("DeleteCheckResult", "PMCheckSheet")'
+                }
+            },
+
+            util: {
+                token() {
+                    return document.querySelector('input[name="__RequestVerificationToken"]').value;
+                },
+                async postForm(url, form) {
+                    const resp = await fetch(url, { method: 'POST', body: form });
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    return await resp.json();
+                },
+                handleResult(res, modalId) {
+                    if (res.success) {
+                        if (modalId) {
+                            const m = bootstrap.Modal.getInstance(document.getElementById(modalId));
+                            if (m) m.hide();
+                        }
+                        Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, timer: 1400, showConfirmButton: false })
+                            .then(() => location.reload());
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: res.message, confirmButtonColor: '#d33' });
+                    }
+                },
+                fail() {
+                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'กรุณาติดต่อ IT Admin', confirmButtonColor: '#d33' });
+                }
+            },
+
+            create: {
+                init() {
+                    document.getElementById('createResultModal').addEventListener('show.bs.modal', () => {
+                        document.getElementById('createResultForm').reset();
+                        document.getElementById('create-active').checked = true;
+                    });
+                    document.getElementById('createResultModalSaveBtn').addEventListener('click', () => this.submit());
+                },
+                async submit() {
+                    const form = document.getElementById('createResultForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const fd = new FormData();
+                    fd.append('__RequestVerificationToken', ManageCheckResult.util.token());
+                    fd.append('check_result_symbol', document.getElementById('create-symbol').value);
+                    fd.append('check_result_name', document.getElementById('create-name').value);
+                    fd.append('check_result_desc', document.getElementById('create-desc').value);
+                    const cp = document.getElementById('create-canproduce').value;
+                    if (cp) fd.append('check_result_can_produce', cp);
+                    const sort = document.getElementById('create-sort').value;
+                    if (sort) fd.append('check_result_sort_order', sort);
+                    fd.append('check_result_isactive', document.getElementById('create-active').checked);
+                    try {
+                        ManageCheckResult.util.handleResult(await ManageCheckResult.util.postForm(ManageCheckResult.data.urls.create, fd), 'createResultModal');
+                    } catch { ManageCheckResult.util.fail(); }
+                }
+            },
+
+            edit: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.edit-result-btn');
+                        if (btn) this.open(btn);
+                    });
+                    document.getElementById('editResultModalSaveBtn').addEventListener('click', () => this.submit());
+                },
+                open(btn) {
+                    document.getElementById('edit-id').value = btn.dataset.id;
+                    document.getElementById('edit-symbol').value = btn.dataset.symbol || '';
+                    document.getElementById('edit-name').value = btn.dataset.name || '';
+                    document.getElementById('edit-desc').value = btn.dataset.desc || '';
+                    document.getElementById('edit-canproduce').value = btn.dataset.canproduce || '';
+                    document.getElementById('edit-sort').value = btn.dataset.sort || '';
+                    document.getElementById('edit-active').checked = btn.dataset.active === '1';
+                    // A symbol already recorded on sheets can't be renamed (details store the symbol text).
+                    const inUse = btn.dataset.inuse === '1';
+                    document.getElementById('edit-symbol').readOnly = inUse;
+                    document.getElementById('edit-symbol-warn').classList.toggle('d-none', !inUse);
+                    new bootstrap.Modal(document.getElementById('editResultModal')).show();
+                },
+                async submit() {
+                    const form = document.getElementById('editResultForm');
+                    if (!form.checkValidity()) { form.reportValidity(); return; }
+                    const fd = new FormData();
+                    fd.append('__RequestVerificationToken', ManageCheckResult.util.token());
+                    fd.append('check_result_id', document.getElementById('edit-id').value);
+                    fd.append('check_result_symbol', document.getElementById('edit-symbol').value);
+                    fd.append('check_result_name', document.getElementById('edit-name').value);
+                    fd.append('check_result_desc', document.getElementById('edit-desc').value);
+                    const cp = document.getElementById('edit-canproduce').value;
+                    if (cp) fd.append('check_result_can_produce', cp);
+                    const sort = document.getElementById('edit-sort').value;
+                    if (sort) fd.append('check_result_sort_order', sort);
+                    fd.append('check_result_isactive', document.getElementById('edit-active').checked);
+                    try {
+                        ManageCheckResult.util.handleResult(await ManageCheckResult.util.postForm(ManageCheckResult.data.urls.update, fd), 'editResultModal');
+                    } catch { ManageCheckResult.util.fail(); }
+                }
+            },
+
+            del: {
+                init() {
+                    document.addEventListener('click', e => {
+                        const btn = e.target.closest('.delete-result-btn');
+                        if (btn) this.confirm(btn.dataset.id, btn.dataset.symbol, btn.dataset.inuse === '1');
+                    });
+                },
+                confirm(id, symbol, inUse) {
+                    Swal.fire({
+                        title: 'ยืนยันการลบ?',
+                        text: inUse
+                            ? `"${symbol}" ถูกใช้ใน check sheet ที่ส่งไปแล้ว — ระบบจะปิดการใช้งาน (Inactive) แทนการลบ`
+                            : `ลบ "${symbol}"? ไม่สามารถย้อนกลับได้!`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: inUse ? 'ใช่, ปิดการใช้งาน' : 'ใช่, ลบเลย!',
+                        cancelButtonText: 'ยกเลิก'
+                    }).then(result => {
+                        if (result.isConfirmed) this.execute(id);
+                    });
+                },
+                async execute(id) {
+                    const fd = new FormData();
+                    fd.append('id', id);
+                    fd.append('__RequestVerificationToken', ManageCheckResult.util.token());
+                    try {
+                        ManageCheckResult.util.handleResult(await ManageCheckResult.util.postForm(ManageCheckResult.data.urls.delete, fd), null);
+                    } catch { ManageCheckResult.util.fail(); }
+                }
+            },
+
+            init() {
+                this.create.init();
+                this.edit.init();
+                this.del.init();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ManageCheckResult.init());
+    </script>
+}

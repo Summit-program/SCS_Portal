@@ -27,9 +27,14 @@ namespace SCS_Portal.Services.VisitorRequest
                              && entry.visitor_request_visit_date == today
                              && now.TimeOfDay > _digest.GetDigestRoundTime();
 
+                var name = await _employeeLookup.GetEmployeeNameAsync(employeeCode);
                 entry.visitor_request_status = "cancelled";
-                entry.modified_by   = await _employeeLookup.GetEmployeeNameAsync(employeeCode);
+                entry.modified_by   = name;
                 entry.modified_date = now;
+
+                // Cancelled → the visit won't happen; void arrival/safety/material and close the job
+                // completely so it never lingers as an "open job" anywhere.
+                VoidAndCloseJob(entry, name, now);
 
                 await _s1context.SaveChangesAsync();
 

@@ -72,6 +72,27 @@ namespace SCS_Portal.Services.DummyTracking
             if (File.Exists(disk)) File.Delete(disk);
         }
 
+        // Photo policy: every camera the machine actually has must be photographed before a record can be saved.
+        // Active cameras minus this machine's exclusions → the image slots (1-6) that are mandatory. A machine
+        // with no cameras left requires none. Mirrors DummyRecord.cshtml's client-side check.
+        private async Task<List<(int slot, string name)>> GetRequiredCameraSlotsAsync(int workCenterId)
+        {
+            var excluded = await _s1context.MasDummyCameraExclude.AsNoTracking()
+                .Where(e => e.map_work_center_id == workCenterId)
+                .Select(e => e.dummy_camera_id)
+                .ToListAsync();
+
+            var cameras = await _s1context.MasDummyCamera.AsNoTracking()
+                .Where(c => c.dummy_camera_isactive && !excluded.Contains(c.dummy_camera_id))
+                .OrderBy(c => c.dummy_camera_sort_order ?? c.dummy_camera_image_slot)
+                .Select(c => new { c.dummy_camera_image_slot, c.dummy_camera_name })
+                .ToListAsync();
+
+            return cameras
+                .Select(c => (slot: c.dummy_camera_image_slot, name: c.dummy_camera_name))
+                .ToList();
+        }
+
         private async Task<string> GetEmployeeNameAsync(string employeeId)
         {
             var person = await _tigercontext.PNT_Person

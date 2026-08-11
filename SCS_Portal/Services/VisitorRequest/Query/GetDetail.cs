@@ -52,6 +52,7 @@ namespace SCS_Portal.Services.VisitorRequest
         public bool enters_production { get; set; }
         public string? production_reason { get; set; }
         public string purpose { get; set; } = "";
+        public string? purpose_detail { get; set; }
         public string approver_email { get; set; } = "";
         public string status { get; set; } = "";
         public bool can_modify { get; set; }   // edit/cancel allowed (active + visit not ended)
@@ -71,6 +72,18 @@ namespace SCS_Portal.Services.VisitorRequest
         public bool material_returned_closed { get; set; }
         public bool job_status { get; set; }
         public string? ga_comment { get; set; }
+        // extra fields for the admin full-detail view
+        public string? timing_type { get; set; }        // normal / urgent_same_day / retroactive
+        public bool backdated { get; set; }              // visit date before submit date
+        public string? approved_datetime { get; set; }
+        public bool is_notified_line { get; set; }
+        public string? closed_datetime { get; set; }
+        public string? safety_closed_by { get; set; }
+        public string? safety_closed_time { get; set; }
+        public string? created_by { get; set; }
+        public string created_date { get; set; } = "";
+        public string? modified_by { get; set; }
+        public string? modified_date { get; set; }
         public List<VisitorDetailVisitor> visitors { get; set; } = new();
         public List<VisitorDetailMaterial> materials { get; set; } = new();
         public VisitorSheData? she { get; set; }   // SHE checklist snapshot (null if not saved yet)
@@ -99,6 +112,7 @@ namespace SCS_Portal.Services.VisitorRequest
                 enters_production  = r.visitor_request_enters_production,
                 production_reason  = r.visitor_request_production_reason,
                 purpose            = r.visitor_request_purpose,
+                purpose_detail     = r.visitor_request_purpose_detail,
                 approver_email     = r.visitor_request_approver_email,
                 status             = r.visitor_request_status,
                 can_modify         = CanModify(r),
@@ -117,6 +131,21 @@ namespace SCS_Portal.Services.VisitorRequest
                 material_returned_closed = r.visitor_request_material_returned_closed,
                 job_status         = r.visitor_request_job_status,
                 ga_comment         = r.visitor_request_ga_comment,
+                timing_type        = r.visitor_request_timing_type,
+                backdated          = r.visitor_request_visit_date < DateOnly.FromDateTime(r.created_date),
+                approved_datetime  = r.visitor_request_approved_datetime.HasValue
+                    ? r.visitor_request_approved_datetime.Value.ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) : null,
+                is_notified_line   = r.visitor_request_is_notified_line,
+                closed_datetime    = r.visitor_request_closed_datetime.HasValue
+                    ? r.visitor_request_closed_datetime.Value.ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) : null,
+                safety_closed_by   = r.visitor_request_safety_closed_by,
+                safety_closed_time = r.visitor_request_safety_closed_time.HasValue
+                    ? r.visitor_request_safety_closed_time.Value.ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) : null,
+                created_by         = r.created_by,
+                created_date       = r.created_date.ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                modified_by        = r.modified_by,
+                modified_date      = r.modified_date.HasValue
+                    ? r.modified_date.Value.ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) : null,
                 visitors = _s1context.TrnVisitorList.AsNoTracking()
                     .Where(v => v.visitor_request_id == id)
                     .OrderBy(v => v.visitor_list_id)

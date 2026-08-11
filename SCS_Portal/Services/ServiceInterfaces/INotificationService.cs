@@ -8,6 +8,7 @@ namespace SCS_Portal.Services.ServiceInterfaces
         public string Subject { get; set; } = string.Empty;
         public string Body { get; set; } = string.Empty;
         public List<string> Notifications { get; set; } = new();   // notification names, for logging
+        public List<(string name, int count)> Items { get; set; } = new();   // per-notification name + count (preview)
     }
 
     public interface INotificationService
@@ -19,5 +20,9 @@ namespace SCS_Portal.Services.ServiceInterfaces
         // count > 0, with its recipients' emails resolved from PNT_PersonDetail.
         // baseUrl ("scheme://host" from the dispatch request) builds the email's portal link.
         List<NotificationEmailDto> BuildResponsibleEmails(string baseUrl);
+
+        // Personal email list: one email per employee who has pending items in a "personal"
+        // notification (one referenced by a Personal-module menu item), computed per-user.
+        List<NotificationEmailDto> BuildPersonalEmails(string baseUrl);
     }
 }

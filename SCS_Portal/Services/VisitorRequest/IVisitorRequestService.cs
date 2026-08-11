@@ -11,6 +11,10 @@ namespace SCS_Portal.Services.VisitorRequest
         Task<(bool success, string message)> UpdateAsync(VisitorRequestEditRequest req, IFormFileCollection files, string employeeCode);
         Task<(bool success, string message, bool notify)> CancelAsync(int id, string employeeCode);
         VisitorDatatableResponse GetDatatable(VisitorDatatableParams p);
+        AllRequestsDatatableResponse GetAllRequestsDatatable(AllRequestsDatatableParams p);
+        VisitorDashboardResult GetDashboard(string? from, string? to);
+        (byte[] bytes, string fileName) ExportAllRequestsExcel(AllRequestsDatatableParams p);
+        List<string> GetDeptCodes();
         ApprovalEmailRecipients GetApprovalEmailRecipients(int id);
         string? GetRequesterEmail(int id);
         RetroactiveStatsResult GetRetroactiveStats(string? dateFrom, string? dateTo);
@@ -25,7 +29,7 @@ namespace SCS_Portal.Services.VisitorRequest
 
         // Job-closure lifecycle (§6.7–6.9)
         ClosureDatatableResponse GetClosureDatatable(ClosureDatatableParams p);
-        Task<(bool success, string message)> CloseVisitAsync(int id, string outcome, string employeeCode);
+        Task<(bool success, string message, bool notify)> CloseVisitAsync(int id, string outcome, string employeeCode);
         Task<(bool success, string message)> SetSafetyAsync(int id, bool safetyRelated, string? actionsNote, bool safetyClosed, string employeeCode);
         Task<(bool success, string message)> CloseSafetyAsync(int id, string employeeCode);
         Task<(bool success, string message)> CloseMaterialReturnAsync(int id, string employeeCode);

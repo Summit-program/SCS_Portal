@@ -14,6 +14,7 @@ namespace SCS_Portal.Services.VisitorRequest
         public DateTime? visitDate { get; set; }
         public string? dateFrom { get; set; }   // visit_date >= dateFrom
         public string? dateTo { get; set; }      // visit_date <= dateTo
+        public string? jobStatus { get; set; }   // "open" = job not closed · "closed" = job closed
     }
 
     public class VisitorRow
@@ -64,6 +65,10 @@ namespace SCS_Portal.Services.VisitorRequest
                 query = query.Where(r => r.visitor_request_visit_date >= dFrom);
             if (DateOnly.TryParse(p.dateTo, out var dTo))
                 query = query.Where(r => r.visitor_request_visit_date <= dTo);
+            if (p.jobStatus == "open")
+                query = query.Where(r => !r.visitor_request_job_status);
+            else if (p.jobStatus == "closed")
+                query = query.Where(r => r.visitor_request_job_status);
 
             var result = _dataTableService.Query(query, p.page, p.pageSize, p.sortCol ?? "visitor_request_id", p.sortDir ?? "desc");
 

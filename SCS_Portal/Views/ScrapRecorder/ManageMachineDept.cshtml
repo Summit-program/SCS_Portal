@@ -4,9 +4,15 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">Manage Machine / Department</h4>
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createMachineModal">
-        <i class="bi bi-plus-circle me-1"></i> เพิ่มข้อมูล
-    </button>
+    <div class="d-flex gap-2">
+        <a href="@Url.Action("MachineQrPdf", "ScrapRecorder")" target="_blank" class="btn btn-dark" id="downloadQrBtn"
+           title="PDF รวม QR Code ตาม filter ที่เลือก (ไม่เลือก = ทุกเครื่องทุกแผนก, สร้างสดจากข้อมูลปัจจุบัน)">
+            <i class="bi bi-qr-code me-1"></i> Download QR (PDF)
+        </a>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createMachineModal">
+            <i class="bi bi-plus-circle me-1"></i> เพิ่มข้อมูล
+        </button>
+    </div>
 </div>
 
 <div class="d-flex justify-content-end gap-2 mb-3">
@@ -114,7 +120,8 @@
                 urls: {
                     create: '@Url.Action("CreateMachine", "ScrapRecorder")',
                     update: '@Url.Action("UpdateMachine", "ScrapRecorder")',
-                    delete: '@Url.Action("DeleteMachine", "ScrapRecorder")'
+                    delete: '@Url.Action("DeleteMachine", "ScrapRecorder")',
+                    qrPdf: '@Url.Action("MachineQrPdf", "ScrapRecorder")'
                 }
             },
 
@@ -131,6 +138,12 @@
                         const deptMatch = !dept || row.getAttribute('data-dept') === dept;
                         return machineMatch && deptMatch;
                     });
+                    // Keep Download QR (PDF) in sync with the on-screen filter.
+                    const params = new URLSearchParams();
+                    if (dept) params.set('dept', dept);
+                    if (text) params.set('machine', document.getElementById('filter-machine').value.trim());
+                    const qs = params.toString();
+                    document.getElementById('downloadQrBtn').href = ManageMachine.data.urls.qrPdf + (qs ? '?' + qs : '');
                 }
             },
 
