@@ -375,6 +375,35 @@
         background: transparent;
         color: #98a4b6;
     }
+    /* Character counter — shown only while a box has focus, so the table isn't peppered with
+       numbers. Instead of covering the text, the focused box opens a strip for the chip:
+       downward for the Monthly Overview textareas, sideways for the Weekly tab's single-line
+       input. showCommentCount/hideCommentCount re-measure the textareas, whose height counts
+       that padding. */
+    .ot-table td.td-comment { position: relative; }
+    textarea.cmt-in:focus { padding-bottom: 18px; }
+    input.cmt-in:focus    { padding-right: 62px; }
+    .cmt-count {
+        position: absolute;
+        right: 14px;
+        bottom: 9px;
+        font-size: 10.5px;
+        line-height: 1;
+        color: #8a97ab;
+        background: #fff;
+        padding: 1px 2px;
+        border-radius: 3px;
+        pointer-events: none;
+        font-variant-numeric: tabular-nums;
+    }
+    /* Weekly tab: the box is one line tall, so the chip rides the right edge instead. */
+    .cmt-count.inline {
+        bottom: auto;
+        top: 50%;
+        transform: translateY(-50%);
+    }
+    .cmt-count.warn { color: #b26a00; }
+    .cmt-count.full { color: #c0392b; font-weight: 600; }
     .ot-table td.td-cell {
         padding: 10px 13px;
         font-size: 13.5px;
@@ -416,9 +445,14 @@
        keeps hover feedback alive on those rows instead of losing it. td-name is a sticky
        column and needs its own opaque background or the cells scroll through underneath. */
     .ot-table tr.has-cmt td,
-    .ot-table tr.has-cmt td.td-name { background: #fff8ec; }
+    .ot-table tr.has-cmt td.td-name { background: #dfe9fb; }
     .ot-table tr.has-cmt:hover td,
-    .ot-table tr.has-cmt:hover td.td-name { background: #fff1da; }
+    .ot-table tr.has-cmt:hover td.td-name { background: #d0dff8; }
+    /* Blue edge marker in the page's own accent, matching PD Plan's commented rows. An inset
+       box-shadow rather than a border-left: a border would widen the cell and pull the sticky
+       td-name column out of line with the header. The wash sits well clear of the plain
+       tr:hover above (#f8faff) so an annotated row still reads as annotated under the cursor. */
+    .ot-table tr.has-cmt td.td-name { box-shadow: inset 4px 0 0 #1A3FA0; }
     /* Group header row (collapsible) — matches OTPlan otp-tr-group */
     .ot-table tr.tr-group td {
         background: #f4f7fb !important;
@@ -1141,6 +1175,7 @@
             isEditActual : false,
             isEditPlan   : false,
             collapsed    : {},         // { groupKey: true/false }
+            cmtResizeTimer: null,      // debounce handle for the window-resize comment re-measure
             token        : document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '',
             kpiCols      : KPI_DEFAULT_COLS.slice()   // a copy — onKpiColChange writes into this array
         },
@@ -1987,6 +2022,40 @@
 
             autoSizeAllComments() {
                 document.querySelectorAll('#otTbody textarea.cmt-in').forEach(OTDash.render.autoSizeComment);
+            },
+
+            /// "123 / 255" for the box being typed into. The chip is built on focus and dropped
+            /// on blur — one node at a time, so a redrawn table can't leave stale chips behind
+            /// and the idle boxes cost nothing.
+            showCommentCount(el) {
+                const td = el.closest('td');
+                if (!td || td.querySelector('.cmt-count')) return;
+
+                const chip = document.createElement('span');
+                chip.className = 'cmt-count' + (el.tagName === 'INPUT' ? ' inline' : '');
+                td.appendChild(chip);
+
+                OTDash.render.updateCommentCount(el);
+                if (el.tagName === 'TEXTAREA') OTDash.render.autoSizeComment(el);
+            },
+
+            /// The limit is read off the element, so the box stays the one place it is stated
+            /// (maxlength="255", matching ot_month_remark / ot_week_remark's nvarchar(255)).
+            updateCommentCount(el) {
+                const chip = el.closest('td')?.querySelector('.cmt-count');
+                if (!chip) return;
+
+                const max = Number(el.getAttribute('maxlength')) || 255;
+                const len = el.value.length;
+
+                chip.textContent = `${len} / ${max}`;
+                chip.classList.toggle('warn', len >= max - 25 && len < max);
+                chip.classList.toggle('full', len >= max);
+            },
+
+            hideCommentCount(el) {
+                el.closest('td')?.querySelector('.cmt-count')?.remove();
+                if (el.tagName === 'TEXTAREA') OTDash.render.autoSizeComment(el);
             },
 
             /// Re-tints the Monthly Overview row a comment box belongs to. saveComment() writes
@@ -2919,16 +2988,23 @@
                 if (el.matches('.hc-in') && el.value === '0') {
                     el.value = '';
                 }
+                if (el.matches('.cmt-in')) OTDash.render.showCommentCount(el);
             });
 
             // Comment Actual (Monthly Overview) — autosaves on blur, no Save button.
             tbody.addEventListener('focusout', e => {
-                if (e.target.matches('.cmt-in')) OTDash.actions.saveComment(e.target);
+                if (!e.target.matches('.cmt-in')) return;
+                // Chip goes first: saveComment can re-measure the box, and it has to measure it
+                // without the focus padding the chip sits in.
+                OTDash.render.hideCommentCount(e.target);
+                OTDash.actions.saveComment(e.target);
             });
             // The Monthly Overview boxes follow their own text as it is typed. "input" also
             // covers paste and undo, which "keydown" would miss.
             tbody.addEventListener('input', e => {
-                if (e.target.matches('textarea.cmt-in')) OTDash.render.autoSizeComment(e.target);
+                if (!e.target.matches('.cmt-in')) return;
+                if (e.target.tagName === 'TEXTAREA') OTDash.render.autoSizeComment(e.target);
+                OTDash.render.updateCommentCount(e.target);
             });
             // Enter saves the Weekly tab's single-line comment box. The Monthly Overview
             // boxes are textareas, where Enter belongs to the text — Ctrl/Cmd+Enter saves
@@ -2941,6 +3017,21 @@
                     return;
                 }
                 e.target.blur();
+            });
+
+            // autoSizeComment measures the text's footprint once, but that footprint still moves
+            // after the boxes are sized — and nothing redraws them, so a stale height stays:
+            //   · Kanit arrives late (template.css pulls it in through a CSS import, with
+            //     display=swap), so the first layout wraps Thai in a wider fallback face than
+            //     the one finally shown — the box ends up taller than its own text.
+            //   · A narrower or wider window rewraps every comment.
+            // 'load' is the backstop for that chained import, whose font request can still be
+            // pending when fonts.ready resolves.
+            document.fonts?.ready.then(() => OTDash.render.autoSizeAllComments());
+            window.addEventListener('load', () => OTDash.render.autoSizeAllComments());
+            window.addEventListener('resize', () => {
+                clearTimeout(OTDash.state.cmtResizeTimer);
+                OTDash.state.cmtResizeTimer = setTimeout(() => OTDash.render.autoSizeAllComments(), 150);
             });
 
             OTDash.state.kpiCols = OTDash.actions.loadKpiCols();

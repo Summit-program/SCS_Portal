@@ -92,7 +92,7 @@ namespace SCS_Portal.Services.BudgetControl
                     return (false, "One or more PD Plan rows have an invalid identity.");
 
                 if (comments.Any(c => c.BudgetItemId <= 0 || c.R <= 0 ||
-                                     c.Tab is not ("m" or "0" or "1" or "2" or "3")))
+                                     c.Tab is not ("m" or "cmp" or "0" or "1" or "2" or "3")))
                     return (false, "One or more PD Plan comments have an invalid identity.");
 
                 if (comments.Any(c => (c.Remark?.Trim().Length ?? 0) > 255))
@@ -210,6 +210,17 @@ namespace SCS_Portal.Services.BudgetControl
                     {
                         monthRemarkEdits[monthRow.budget_month_id] = remark;
                         affectedPlanMonthIds.Add(monthRow.budget_month_id);
+                        continue;
+                    }
+
+                    // "This Month vs Last Month" explains the month against the previous one, so
+                    // it sits on the month row and is untouched by a plan revision — no version
+                    // upsert, and nothing for SyncBudgetMonthVersionFromWeeksAsync to carry.
+                    if (comment.Tab == "cmp")
+                    {
+                        monthRow.budget_month_remark_compare = remark;
+                        monthRow.modified_by = modifierName;
+                        monthRow.modified_date = now;
                         continue;
                     }
 

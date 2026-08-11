@@ -159,10 +159,23 @@ namespace SCS_Portal.Services.BudgetControl
             }
         }
 
+        // หน้า GLManagement บังคับให้พิมพ์ได้เฉพาะตัวเลขอยู่แล้ว แต่ JS ข้ามได้ (DevTools/Postman)
+        // จึงกันซ้ำอีกชั้นตรงนี้ — account code เป็นเลข GL ล้วน ไม่เกิน 10 หลัก
+        private static bool IsValidAccountCode(string? accountCode)
+        {
+            var code = (accountCode ?? string.Empty).Trim();
+            return code.Length is > 0 and <= 10 && code.All(char.IsAsciiDigit);
+        }
+
+        private const string InvalidAccountCodeMessage = "Account Code must contain numbers only (up to 10 digits).";
+
         public async Task<(bool success, string message)> CreateGlDeptMappingAsync(string accountCode, string deptCmb2Code, bool isActive, string employeeId)
         {
             try
             {
+                if (!IsValidAccountCode(accountCode))
+                    return (false, InvalidAccountCodeMessage);
+
                 // Validate duplicate
                 var exists = await _s1context.MasMapGlDept
                     .AnyAsync(m => m.account_code == accountCode && m.dept_cmb2code == deptCmb2Code);
@@ -196,6 +209,9 @@ namespace SCS_Portal.Services.BudgetControl
         {
             try
             {
+                if (!IsValidAccountCode(accountCode))
+                    return (false, InvalidAccountCodeMessage);
+
                 var mapping = await _s1context.MasMapGlDept
                     .FirstOrDefaultAsync(m => m.map_gl_dept_id == id);
 

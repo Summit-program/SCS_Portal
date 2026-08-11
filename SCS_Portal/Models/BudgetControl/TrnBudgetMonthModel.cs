@@ -33,6 +33,14 @@ namespace SCS_Portal.Models.BudgetControl
         [MaxLength(255)]
         public string? budget_month_remark { get; set; }
 
+        /// Free-text comment for the "This Month vs Last Month" tab (PD Plan tab "cmp"), kept
+        /// apart from Month Total's — that one is a property of the current plan revision and
+        /// lives on TrnBudgetMonthVersion.budget_month_version_remark. This one explains the
+        /// month against the previous one, so it belongs to the month itself and survives a
+        /// revision. Same column as OT's ot_month_remark_compare, same 255-char limit.
+        [MaxLength(255)]
+        public string? budget_month_remark_compare { get; set; }
+
         public bool budget_month_isfrozen { get; set; }
         public string? frozen_by { get; set; }
         public DateTime? frozen_date { get; set; }

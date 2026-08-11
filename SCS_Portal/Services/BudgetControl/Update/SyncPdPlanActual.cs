@@ -51,7 +51,35 @@ namespace SCS_Portal.Services.BudgetControl
         /// TrnBudgetWeek, and rolls the four week values into TrnBudgetMonth. The source
         /// is selected by MasBudgetItemRow.actual_source_type and MasBudgetItemRowMapping.
         /// </summary>
+        /// <remarks>
+        /// The sync fires roughly 30 Odoo calls (up to seven source types × four weeks), and a
+        /// slow one can come back as an HTML gateway-timeout page, an Odoo error page or the
+        /// login page instead of JSON. The shared RPC client parses the body as JSON either way,
+        /// so that surfaces as the raw "'&lt;' is an invalid start of a value" — a message that
+        /// names neither Odoo nor the sync. Translate it here, where the operation is known.
+        /// Odoo is read before anything is written, so a failure at that point saves nothing.
+        /// </remarks>
         public async Task<PdPlanActualSyncResponse> SyncPdPlanActualAsync(
+            int year, int month, string employeeId)
+        {
+            try
+            {
+                return await RunPdPlanActualSyncAsync(year, month, employeeId);
+            }
+            catch (JsonException)
+            {
+                return new PdPlanActualSyncResponse
+                {
+                    Year = year,
+                    Month = month,
+                    Message = "Odoo did not answer with JSON — usually a gateway timeout on one of " +
+                              "the week queries, or an Odoo error/login page. Nothing was saved; " +
+                              "try the sync again."
+                };
+            }
+        }
+
+        private async Task<PdPlanActualSyncResponse> RunPdPlanActualSyncAsync(
             int year, int month, string employeeId)
         {
             var response = new PdPlanActualSyncResponse { Year = year, Month = month };
