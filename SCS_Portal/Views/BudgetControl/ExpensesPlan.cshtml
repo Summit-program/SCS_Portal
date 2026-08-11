@@ -431,9 +431,6 @@
                             <i class="bi bi-lock-fill"></i>Freeze Annual Plan
                         </button>
                     }
-                    <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btnDownloadPlanTemplate">
-                        <i class="bi bi-download me-1"></i>Download Template
-                    </button>
                     <button type="button" class="btn btn-sm btn-outline-primary px-3" id="btnImportPlan">
                         <i class="bi bi-file-earmark-excel me-1"></i>Import Excel
                     </button>
@@ -527,10 +524,6 @@
                 document.getElementById('btnCancelPlan').addEventListener('click', () => {ExpensesPlanPage.isDirty = false; ExpensesPlanPage.setEditMode(false); ExpensesPlanPage.renderRows(); ExpensesPlanPage.renderTotals(); });
                 document.getElementById('btnSavePlan').addEventListener('click', () => {ExpensesPlanPage.create(); });
                 document.getElementById('btnTogglePlanFreeze')?.addEventListener('click', () => {ExpensesPlanPage.togglePlanFreeze(); });
-                document.getElementById('btnDownloadPlanTemplate').addEventListener('click', () => {
-                    const year = document.getElementById('budgetYear').value || new Date().getFullYear();
-                    window.location.href = `/BudgetControl/DownloadExpensePlanTemplate?year=${encodeURIComponent(year)}`;
-                });
                 document.getElementById('btnImportPlan').addEventListener('click', () => { ExpensesPlanPage.excelImport.openPicker(); });
                 document.getElementById('planImportFile').addEventListener('change', event => { ExpensesPlanPage.excelImport.onFilePicked(event.target); });
 

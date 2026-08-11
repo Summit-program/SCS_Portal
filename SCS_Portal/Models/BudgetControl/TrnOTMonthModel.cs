@@ -62,6 +62,5 @@ namespace SCS_Portal.Models.BudgetControl
 
         // ── Navigation ────────────────────────────────────────────────────────
         public ICollection<TrnOTWeekModel> Weeks { get; set; } = new List<TrnOTWeekModel>();
-        public ICollection<TrnOTMonthVersionModel> Versions { get; set; } = new List<TrnOTMonthVersionModel>();
     }
 }

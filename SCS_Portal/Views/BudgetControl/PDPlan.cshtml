@@ -891,13 +891,12 @@
                 </button>
 
                 <!-- Closing the period is the only thing that stops a later Odoo sync from
-                     moving already-reported figures (an MO cancelled after the close). -->
-                <button type="button" class="btn-set-weeks" id="pdpFreeze">
+                     moving already-reported figures (an MO cancelled after the close).
+                     One button covers both directions — render.frozenState() owns its label and
+                     its click handler, same as Expenses' #btnFreeze. Hidden until the first
+                     load() resolves, so it can never be clicked before its handler is attached. -->
+                <button type="button" class="btn-set-weeks" id="pdpFreeze" style="display:none">
                     <i class="bi bi-lock me-1"></i>Freeze
-                </button>
-
-                <button type="button" class="btn-set-weeks" id="pdpUnfreeze" style="display:none">
-                    <i class="bi bi-unlock me-1"></i>Unfreeze
                 </button>
 
                 <button type="button" class="btn-set-weeks" id="pdpEditCategories">
@@ -1122,6 +1121,14 @@
 
                 year()  { return +document.getElementById('pdpYear').value; },
                 month() { return +document.getElementById('pdpMonth').value; },
+
+                // Frozen-correction mode: once the month is closed, Accounting alone may still
+                // correct Actual — the same escape hatch Expenses gives its frozen months. Every
+                // other edit stays locked (SavePdPlanAsync rejects them), and corrections go to
+                // /BudgetControl/SaveFrozenPdPlanActual instead of /BudgetControl/SavePdPlan.
+                frozenAdjust() {
+                    return IS_ACCOUNTING && SalePdPlan.state.data?.isFrozen === true;
+                },
 
                 // Caption for the Comment column, named after whichever tab is showing — the same
                 // phrasing OT Dashboard uses, so the two pages (and the workbook they come from)
@@ -3138,9 +3145,14 @@
                     const sourceActualEditing = SalePdPlan.state.isEditActual &&
                         SalePdPlan.state.tab !== 'm' &&
                         row.actualEntryUsesSource === true;
+                    // Correcting a frozen month opens every row that structurally owns an Actual,
+                    // Month Total included, and ignores item ownership — Accounting is the only
+                    // role that gets here at all, and it corrects on every department's behalf
+                    // (Expenses drops the same ownership gate once a month is frozen).
                     const actualEditing = sourceActualEditing ||
                         (SalePdPlan.state.isEditActual &&
-                            (row.manualActual || (SalePdPlan.state.tab !== 'm' && row.actualCanEdit)) &&
+                            (SalePdPlan.util.frozenAdjust() || row.manualActual ||
+                                (SalePdPlan.state.tab !== 'm' && row.actualCanEdit)) &&
                             U.editableActual(row));
                     const actualCell = actualEditing
                         ? SalePdPlan.render.actualInput(row, tint)
@@ -3285,15 +3297,23 @@
 
                 // Edit Plan / Edit Revise / Edit Actual triggers are mutually exclusive — entering
                 // one hides the others and shows only that mode's Save/Cancel pair.
-                // Header lock badge + the Freeze/Unfreeze pair. A frozen period is closed:
-                // the server rejects Sync and Save regardless, this just stops the user
-                // getting that far.
+                // Header lock badge + the single Freeze/Unfreeze toggle. A frozen period is
+                // closed: the server rejects Sync and Save regardless, this just stops the user
+                // getting that far. The button's label and handler are rewritten here on every
+                // load rather than living in the markup, so the two directions can never both be
+                // live at once (Expenses does the same with #btnFreeze).
                 frozenState() {
                     const frozen = SalePdPlan.state.data?.isFrozen === true;
                     const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
                     set('pdpFrozenBadge', frozen);
-                    set('pdpFreeze',      IS_ACCOUNTING && !frozen);
-                    set('pdpUnfreeze',    IS_ACCOUNTING && frozen);
+                    set('pdpFreeze',      IS_ACCOUNTING);
+                    const freezeButton = document.getElementById('pdpFreeze');
+                    if (freezeButton) {
+                        freezeButton.innerHTML = frozen
+                            ? '<i class="bi bi-unlock me-1"></i>Unfreeze'
+                            : '<i class="bi bi-lock me-1"></i>Freeze';
+                        freezeButton.onclick = () => SalePdPlan.actions.setFrozen(!frozen);
+                    }
                     const sync = document.getElementById('pdpSyncActual');
                     if (sync) sync.disabled = frozen;
                 },
@@ -3305,13 +3325,26 @@
                     // A frozen period hides them for the same reason: the save would be rejected.
                     const showTriggers = !s.isEditPlan && !s.isEditRevise && !s.isEditActual
                         && s.tab !== 'cmp' && s.data?.isFrozen !== true;
+                    // …with one exception: Accounting keeps correcting Actual after the close,
+                    // on Month Total as well as Week 1-4 (the frozen endpoint accepts both).
+                    const frozenAdjust = SalePdPlan.util.frozenAdjust();
+                    const showActualTrigger = !s.isEditPlan && !s.isEditRevise && !s.isEditActual
+                        && s.tab !== 'cmp' && frozenAdjust;
                     const canEditAnySection = (s.data?.sections || []).some(sec => sec.canEdit !== false);
                     const set = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
                     // "Before Revised" only renders on Month Total, so its Edit Plan trigger is
                     // scoped to that tab too — Week 1-4 has no such column to edit.
                     set('pdpEditPlan',      showTriggers && canEditAnySection && s.tab === 'm');
                     set('pdpEditRevise',    showTriggers && canEditAnySection && s.tab !== 'm');
-                    set('pdpEditActual',    showTriggers && canEditAnySection && s.tab !== 'm');
+                    set('pdpEditActual',    (showTriggers && canEditAnySection && s.tab !== 'm') || showActualTrigger);
+                    const editActual = document.getElementById('pdpEditActual');
+                    if (editActual) {
+                        // Frozen corrections are a different act from routine Actual entry and
+                        // land on a different endpoint — the label has to say so.
+                        editActual.innerHTML = frozenAdjust
+                            ? '<i class="bi bi-pencil-square me-1"></i>Adjust Frozen Actual'
+                            : '<i class="bi bi-pencil-square me-1"></i>Edit Actual';
+                    }
                     set('pdpSaveActualBtn', s.isEditActual);
                     set('pdpCancelActual',  s.isEditActual);
                     set('pdpSavePlanBtn',   s.isEditPlan);
@@ -4163,8 +4196,13 @@
                     });
                     if (!confirm.isConfirmed) return;
 
-                    const button = document.getElementById(freeze ? 'pdpFreeze' : 'pdpUnfreeze');
-                    if (button) button.disabled = true;
+                    const button = document.getElementById('pdpFreeze');
+                    const originalLabel = button ? button.innerHTML : '';
+                    let success = false;
+                    if (button) {
+                        button.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>${freeze ? 'Freezing...' : 'Unfreezing...'}`;
+                        button.disabled = true;
+                    }
                     try {
                         const resp = await fetch(freeze ? '/BudgetControl/FreezePdPlan' : '/BudgetControl/UnfreezePdPlan', {
                             method: 'POST',
@@ -4183,13 +4221,20 @@
                             return;
                         }
 
+                        success = true;
                         Swal.fire({ icon: 'success', title: freeze ? 'Month frozen' : 'Month unfrozen', text: result.message, timer: 1800, showConfirmButton: false });
                         await SalePdPlan.actions.load();
                     } catch (error) {
                         console.error(error);
                         Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to change the freeze state.' });
                     } finally {
-                        if (button) button.disabled = false;
+                        if (button) {
+                            // On success load() has already rewritten the label through
+                            // frozenState() — restoring it here would flip it back to the stale
+                            // direction, so only a failed call puts the original back.
+                            if (!success) button.innerHTML = originalLabel;
+                            button.disabled = false;
+                        }
                     }
                 },
 
@@ -4245,21 +4290,24 @@
                     SalePdPlan.render.sections();
                 },
 
-                // "Done" only leaves edit mode — the entries stay in state.actuals. There is no
-                // Actual persistence yet, so nothing is posted; a reload still discards them.
+                // "Done" posts whatever sits in state.actuals. A frozen month goes to its own
+                // endpoint with its own payload shape — SavePdPlan rejects both a frozen row and
+                // a Month Total ("m") Actual, which is exactly what the frozen endpoint accepts.
                 async doneEditActual() {
                     const actuals = SalePdPlan.state.actuals;
                     const byR = SalePdPlan.util.byR();
+                    const frozenAdjust = SalePdPlan.util.frozenAdjust();
                     const items = Object.entries(actuals).map(([key, raw]) => {
                         const [rText, , tab] = key.split(':');
                         const row = byR[Number(rText)];
-                        return row?.parentItemId == null ? null : {
+                        if (row?.parentItemId == null) return null;
+                        const base = {
                             BudgetItemId: row.parentItemId,
                             R: row.r,
-                            Field: 'a',
                             Tab: tab,
                             Value: raw === '' ? null : SalePdPlan.util.parseNum(raw)
                         };
+                        return frozenAdjust ? base : { ...base, Field: 'a' };
                     }).filter(Boolean);
 
                     if (!items.length) {
@@ -4272,18 +4320,25 @@
                     const button = document.getElementById('pdpSaveActualBtn');
                     if (button) button.disabled = true;
                     try {
-                        const resp = await fetch('/BudgetControl/SavePdPlan', {
+                        const resp = await fetch(
+                            frozenAdjust ? '/BudgetControl/SaveFrozenPdPlanActual' : '/BudgetControl/SavePdPlan', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
                                 'RequestVerificationToken': SalePdPlan.state.token
                             },
-                            body: JSON.stringify({
-                                Year: SalePdPlan.util.year(),
-                                Month: SalePdPlan.util.month(),
-                                Items: items,
-                                Comments: []
-                            })
+                            body: frozenAdjust
+                                ? JSON.stringify({
+                                    Year: SalePdPlan.util.year(),
+                                    Month: SalePdPlan.util.month(),
+                                    Items: items
+                                })
+                                : JSON.stringify({
+                                    Year: SalePdPlan.util.year(),
+                                    Month: SalePdPlan.util.month(),
+                                    Items: items,
+                                    Comments: []
+                                })
                         });
                         const res = await resp.json();
                         if (!res.success) {
@@ -4416,7 +4471,7 @@
                 },
 
                 setCategoryEditUi(editing) {const hideWhileEditing = ['pdpTabs','pdpSetWeeks','pdpSyncActual','pdpToggleAll','pdpKpis',
-                        'pdpEditPlan','pdpEditRevise','pdpEditActual','pdpFreeze','pdpUnfreeze'];
+                        'pdpEditPlan','pdpEditRevise','pdpEditActual','pdpFreeze'];
                     hideWhileEditing.forEach(id => {const element = document.getElementById(id); if (element) {element.style.display = editing ? 'none' : '';}});
                     // Save/Cancel pairs must stay driven by isEditPlan/isEditRevise/isEditActual,
                     // not force-shown here — editButtons() is the single source of truth for them
@@ -4428,8 +4483,9 @@
                         });
                     } else {
                         SalePdPlan.render.editButtons();
-                        // The blanket display='' above would show Freeze and Unfreeze at once —
-                        // frozenState() is the single source of truth for which of the pair is live.
+                        // The blanket display='' above would show the toggle to a non-accounting
+                        // user — frozenState() is the single source of truth for its visibility,
+                        // its label and its handler.
                         SalePdPlan.render.frozenState();
                     }
                     const editButton = document.getElementById('pdpEditCategories');
@@ -5066,8 +5122,9 @@
                 document.getElementById('pdpSaveReviseBtn').addEventListener('click', () => SalePdPlan.actions.saveEditRevise());
                 document.getElementById('pdpCancelRevise').addEventListener('click', () => SalePdPlan.actions.cancelEditRevise());
                 document.getElementById('pdpSyncActual')?.addEventListener('click', () => SalePdPlan.actions.syncActual());
-                document.getElementById('pdpFreeze')?.addEventListener('click', () => SalePdPlan.actions.setFrozen(true));
-                document.getElementById('pdpUnfreeze')?.addEventListener('click', () => SalePdPlan.actions.setFrozen(false));
+                // No listener for #pdpFreeze here — render.frozenState() assigns its onclick per
+                // load so the direction always matches the label; a listener added here would
+                // fire on top of it and fight it.
                 document.getElementById('pdpSaveCategories')?.addEventListener('click',() => SalePdPlan.actions.saveCategorySettings());
                 document.getElementById('pdpCancelCategories')?.addEventListener('click',() => SalePdPlan.actions.cancelCategoryEditMode());
                 document.getElementById('pdpEditCategories')?.addEventListener('click',() => SalePdPlan.actions.enterCategoryEditMode());

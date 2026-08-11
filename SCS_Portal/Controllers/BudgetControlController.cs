@@ -379,22 +379,6 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
-        // POST /BudgetControl/SaveOtWeekRevise
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveOtWeekRevise([FromBody] List<OtWeekReviseSaveRow> rows)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Json(new { success = false, message = "Session expired." });
-
-            if (!await CanEditOtAsync(employeeId))
-                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
-
-            var (success, message) = await _budgetControlService.SaveOtWeekReviseAsync(rows, employeeId);
-            return Json(new { success, message });
-        }
-
         // POST /BudgetControl/SaveOtMonthActual
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -509,6 +493,24 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired." });
 
             var (success, message) = await _budgetControlService.SavePdPlanAsync(request, employeeId);
+            return Json(new { success, message });
+        }
+
+        // POST /BudgetControl/SaveFrozenPdPlanActual — Accounting-only Actual correction after
+        // the month is frozen. SavePdPlan rejects every write to a frozen month, so corrections
+        // come through here instead (mirrors SaveFrozenActual on Expenses).
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveFrozenPdPlanActual([FromBody] SaveFrozenPdPlanActualRequest request)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired." });
+
+            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+                return Json(new { success = false, message = "Access denied. Accounting only." });
+
+            var (success, message) = await _budgetControlService.SaveFrozenPdPlanActualAsync(request, employeeId);
             return Json(new { success, message });
         }
 
@@ -766,21 +768,6 @@ namespace SCS_Portal.Controllers
             var (success, message) = await _budgetControlService
                 .ConfirmExpensePlanImportAsync(file, year, employeeId, comments, months);
             return Json(new { success, message });
-        }
-
-        // GET /BudgetControl/DownloadExpensePlanTemplate — current department only
-        [HttpGet]
-        public async Task<IActionResult> DownloadExpensePlanTemplate(int year)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            var export = await _budgetControlService.ExportExpensePlanTemplateAsync(year, employeeId);
-            if (!export.Success || export.Bytes == null)
-                return BadRequest(export.Message);
-
-            return File(export.Bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", export.FileName);
         }
 
         // POST /BudgetControl/SetExpensePlanFreeze

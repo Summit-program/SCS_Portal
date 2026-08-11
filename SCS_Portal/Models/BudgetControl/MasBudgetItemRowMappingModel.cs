@@ -4,9 +4,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace SCS_Portal.Models.BudgetControl
 {
     // Doesn't inherit BaseModel: a mapping row is never edited in place (a changed mapping means
-    // deleting the old row and inserting a new one), so modified_by/modified_date wouldn't have a
-    // meaningful use here — the table only carries created_by/created_date, matching what
-    // 2026-07-30_MasBudgetItemRowMapping_CreateAndMigrate.sql actually created.
+    // deleting the old row and inserting a new one), so modified_by/modified_date have nothing to
+    // record here. The columns do exist on the table as of
+    // 2026-08-11_BudgetMaster_ReorderColumns.sql — they are deliberately left unmapped, and EF
+    // binds by name, so the extra columns simply stay null.
     [Table("MasBudgetItemRowMapping")]
     public class MasBudgetItemRowMappingModel
     {

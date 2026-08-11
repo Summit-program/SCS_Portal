@@ -42,7 +42,5 @@ namespace SCS_Portal.Models.BudgetControl
         // ── Navigation ────────────────────────────────────────────────────────
         [ForeignKey(nameof(ot_month_id))]
         public TrnOTMonthModel? Month { get; set; }
-
-        public ICollection<TrnOTWeekVersionModel> Versions { get; set; } = new List<TrnOTWeekVersionModel>();
     }
 }
