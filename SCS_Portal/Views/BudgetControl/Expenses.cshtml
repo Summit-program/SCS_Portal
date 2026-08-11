@@ -1428,9 +1428,15 @@
                             });
                         }
                     } else {
-                        console.error('Sync Actual error:', res.message ?? res.result);
-                        document.getElementById('hdrSync').textContent = res.message ?? 'Sync failed';
-                        Swal.fire({ icon: 'error', title: 'Error', text: res.message ?? 'Sync failed' });
+                        // res.message only comes from the controller's catch block (thrown
+                        // exceptions) — a normal abort (e.g. mappedRowCount stayed 0) returns
+                        // Success:false with the detail in result.Messages instead, so fall back to
+                        // that array's last entry before the generic text.
+                        const messages = res.result?.messages ?? res.result?.Messages ?? [];
+                        const detail = res.message ?? messages[messages.length - 1] ?? 'Sync failed';
+                        console.error('Sync Actual error:', detail, res.result);
+                        document.getElementById('hdrSync').textContent = detail;
+                        Swal.fire({ icon: 'error', title: 'Error', text: detail });
                     }
                     } catch (err) {
                         console.error('Sync Actual connection error:', err);

@@ -49,6 +49,9 @@ namespace SCS_Portal.Services.BudgetControl
             ["73006"] = ("AF", false), // Depreciation (5.3)
             ["73100"] = ("AF", false), // Depreciation (5.3)
             ["74800"] = ("AF", false), // Other expenses (5.3, item 1011) — no cost center in Odoo
+            ["51001"] = ("TC", false), // Tool used - Tool FM#3,4,5 — no cost center in Odoo
+            ["51002"] = ("TC", false), // Tool used - Tool Supply — no cost center in Odoo
+            ["51003"] = ("TC", false), // Tool used - Tool Accessory — no cost center in Odoo
         };
 
         // Accounts that always attribute to a fixed dept regardless of the Odoo source dept
@@ -182,9 +185,15 @@ namespace SCS_Portal.Services.BudgetControl
 
             var rows = new List<ExpenseActualPreviewRow>();
 
+            // Fail loud instead of silently returning empty — a malformed response here used to
+            // read identically to "Odoo genuinely has zero activity this period," which let
+            // ImportExpenseActualAsync zero out every unmapped TrnExpenses row. A thrown exception
+            // propagates to the controller's existing try/catch (success:false), aborting before
+            // any write happens, instead of masquerading as a legitimate empty sync.
             if (result.ValueKind != JsonValueKind.Array)
             {
-                return rows;
+                throw new InvalidOperationException(
+                    "Odoo returned an unexpected response for account.analytic.line — aborting sync rather than treating it as zero activity.");
             }
 
             var sourceDepts = result.EnumerateArray()
@@ -204,18 +213,27 @@ namespace SCS_Portal.Services.BudgetControl
                     new[] { "id", "name", "complete_name", "x_studio_short_name" }
                 );
 
+                // Required source, same reasoning as the account.analytic.line check above — if
+                // this comes back malformed, every analytic-line-based row would silently fail to
+                // resolve a dept short name (IsMapped=false) while the fixed MoveLineOnlyAccountConfig
+                // rows (Depreciation/GA/Planning/Import Charge) still look fine, since they don't
+                // depend on this lookup — a partial failure that previewRows/mappedRows counts alone
+                // wouldn't catch. Fail loud instead.
+                if (deptJson.ValueKind != JsonValueKind.Array)
+                {
+                    throw new InvalidOperationException(
+                        "Odoo returned an unexpected response for hr.department — aborting sync rather than resolving every department as unmapped.");
+                }
+
                 var hrDeptRows = new List<(string Name, string CompleteName, string? ShortName)>();
 
-                if (deptJson.ValueKind == JsonValueKind.Array)
+                foreach (var d in deptJson.EnumerateArray())
                 {
-                    foreach (var d in deptJson.EnumerateArray())
-                    {
-                        hrDeptRows.Add((
-                            OdooRpcClient.Str(d, "name") ?? string.Empty,
-                            OdooRpcClient.Str(d, "complete_name") ?? string.Empty,
-                            OdooRpcClient.Str(d, "x_studio_short_name")
-                        ));
-                    }
+                    hrDeptRows.Add((
+                        OdooRpcClient.Str(d, "name") ?? string.Empty,
+                        OdooRpcClient.Str(d, "complete_name") ?? string.Empty,
+                        OdooRpcClient.Str(d, "x_studio_short_name")
+                    ));
                 }
 
                 foreach (var sourceDept in sourceDepts)
@@ -346,15 +364,23 @@ namespace SCS_Portal.Services.BudgetControl
                         new[] { "account_id" }
                     );
 
-                    if (moveLineResult.ValueKind == JsonValueKind.Array)
+                    // Required source — these accounts (Depreciation/GA/Planning/Import Charge)
+                    // always get a row added below regardless of whether this call actually found
+                    // anything, so a malformed response used to silently fall back to balance=0 via
+                    // TryGetValue, indistinguishable from a genuine zero-activity period. Fail loud
+                    // instead of letting that degrade quietly.
+                    if (moveLineResult.ValueKind != JsonValueKind.Array)
                     {
-                        foreach (var group in moveLineResult.EnumerateArray())
+                        throw new InvalidOperationException(
+                            "Odoo returned an unexpected response for account.move.line — aborting sync rather than treating it as zero balance.");
+                    }
+
+                    foreach (var group in moveLineResult.EnumerateArray())
+                    {
+                        var account = ReadMany2One(group, "account_id");
+                        if (account.Id > 0)
                         {
-                            var account = ReadMany2One(group, "account_id");
-                            if (account.Id > 0)
-                            {
-                                balanceByAccountId[account.Id] = ReadDecimal(group, "balance");
-                            }
+                            balanceByAccountId[account.Id] = ReadDecimal(group, "balance");
                         }
                     }
                 }

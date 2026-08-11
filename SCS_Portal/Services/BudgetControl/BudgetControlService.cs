@@ -99,7 +99,8 @@ namespace SCS_Portal.Services.BudgetControl
             public const string ExpenseGlGroup = "ExpenseGlGroup";
             public const string ExpenseGlAccountCode = "ExpenseGlAccountCode";
             public const string OdooStockValuationLayer = "OdooStockValuationLayer";
-            public const string OdooImportChargeFg = "OdooImportChargeFg";
+            public const string OdooStockValuationUsage = "OdooStockValuationUsage";
+            public const string OdooImportCharge = "OdooImportCharge";
             public const string OdooStockValuationBeginningBalance = "OdooStockValuationBeginningBalance";
             public const string OdooStockValuationProductCode = "OdooStockValuationProductCode";
         }
@@ -112,7 +113,8 @@ namespace SCS_Portal.Services.BudgetControl
             PdPlanActualSourceType.ExpenseGlGroup,
             PdPlanActualSourceType.ExpenseGlAccountCode,
             PdPlanActualSourceType.OdooStockValuationLayer,
-            PdPlanActualSourceType.OdooImportChargeFg,
+            PdPlanActualSourceType.OdooStockValuationUsage,
+            PdPlanActualSourceType.OdooImportCharge,
             PdPlanActualSourceType.OdooStockValuationBeginningBalance,
             PdPlanActualSourceType.OdooStockValuationProductCode
         };
@@ -123,7 +125,8 @@ namespace SCS_Portal.Services.BudgetControl
         internal static readonly string[] PdPlanActualNonNegatedBahtSources =
         {
             PdPlanActualSourceType.OdooStockValuationLayer,
-            PdPlanActualSourceType.OdooImportChargeFg,
+            PdPlanActualSourceType.OdooStockValuationUsage,
+            PdPlanActualSourceType.OdooImportCharge,
             PdPlanActualSourceType.OdooStockValuationBeginningBalance,
             PdPlanActualSourceType.OdooStockValuationProductCode
         };

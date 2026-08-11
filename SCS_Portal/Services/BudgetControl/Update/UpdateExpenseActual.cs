@@ -84,6 +84,23 @@ namespace SCS_Portal.Services.BudgetControl
                     $"[UNMAPPED x{grp.Count()}] {grp.Key} — e.g. account {sample.AccountCode}, dept \"{sample.SourceDeptName}\" (short: {sample.DeptShortName ?? "?"}), amount {sample.ActualAmount:N2}.");
             }
 
+            // Abort before touching TrnExpenses at all — the zero-out loop below keys off
+            // mappedRows (via actualByMapGlDept), not previewRows, so this is the real trigger for
+            // "everything gets wiped": the 14 fixed MoveLineOnlyAccountConfig accounts always add a
+            // row regardless of whether their Odoo query found anything, so previewRows can be
+            // non-zero while every row is still wrongly unmapped/zeroed if resolution silently
+            // failed upstream. Odoo failures now throw (see GetExpenseActualPreview.cs) and get
+            // caught by the controller as success:false, but a genuinely empty/unmapped period —
+            // not an exception, just nothing matched — still needs this guard so it isn't
+            // indistinguishable from "confirmed zero everywhere."
+            if (mappedRows.Count == 0)
+            {
+                response.Success = false;
+                response.Messages.Add(
+                    "Sync aborted: Odoo returned no usable/mapped data for this period. Existing Actual values were preserved — no changes were made.");
+                return response;
+            }
+
             var importedMapGlDeptIds = actualByMapGlDept
                 .Select(x => x.MapGlDeptId)
                 .ToHashSet();
@@ -143,6 +160,7 @@ namespace SCS_Portal.Services.BudgetControl
 
             await _s1context.SaveChangesAsync();
 
+            response.Success = true;
             return response;
         }
     }

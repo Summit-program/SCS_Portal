@@ -771,6 +771,60 @@ namespace SCS_Portal.Controllers
             return Json(new { success, message });
         }
 
+        // POST /BudgetControl/PreviewExpensePlanImport — department workbook, no database writes
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PreviewExpensePlanImport(IFormFile file, int year, [FromForm] List<int>? months)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            var (deptCode, _, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
+            if (string.IsNullOrWhiteSpace(deptCode))
+                return Json(new { success = false, message = "Your department could not be identified." });
+
+            var (success, preview, message) = await _budgetControlService.PreviewExpensePlanImportAsync(file, year, deptCode, months);
+            return Json(new { success, preview, message });
+        }
+
+        // POST /BudgetControl/ConfirmExpensePlanImport — re-validates workbook then writes approved changes
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmExpensePlanImport(IFormFile file, int year, [FromForm] List<ExpensePlanImportCommentInput>? comments, [FromForm] List<int>? months)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Json(new { success = false, message = "Session expired. Please log in again." });
+
+            var (deptCode, _, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
+            if (string.IsNullOrWhiteSpace(deptCode))
+                return Json(new { success = false, message = "Your department could not be identified." });
+
+            var (success, message) = await _budgetControlService
+                .ConfirmExpensePlanImportAsync(file, year, deptCode, employeeId, comments, months);
+            return Json(new { success, message });
+        }
+
+        // GET /BudgetControl/DownloadExpensePlanTemplate — current department only
+        [HttpGet]
+        public async Task<IActionResult> DownloadExpensePlanTemplate(int year)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            var (deptCode, deptName, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
+            if (string.IsNullOrWhiteSpace(deptCode))
+                return BadRequest("Your department could not be identified.");
+
+            var export = await _budgetControlService.ExportExpensePlanTemplateAsync(year, deptCode, deptName);
+            if (!export.Success || export.Bytes == null)
+                return BadRequest(export.Message);
+
+            return File(export.Bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", export.FileName);
+        }
+
         // POST /BudgetControl/SetExpensePlanFreeze
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -846,7 +900,7 @@ namespace SCS_Portal.Controllers
                 }
 
                 var result = await _budgetControlService.ImportExpenseActualAsync(req.Year, req.Month, employeeId);
-                return Json(new { success = true, result });
+                return Json(new { success = result.Success, result });
             }
             catch (Exception ex)
             {

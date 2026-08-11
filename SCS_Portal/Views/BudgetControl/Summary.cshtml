@@ -672,8 +672,12 @@ const AccountCode = {
                 const res = await resp.json();
 
                 if (!resp.ok || !res.success) {
-                    const message = res.message ?? 'Sync failed';
-                    console.error('Sync Actual error:', message);
+                    // res.message only comes from the controller's catch block (thrown exceptions)
+                    // — a normal abort (e.g. mappedRowCount stayed 0) returns Success:false with the
+                    // detail in result.Messages instead, so fall back to that array's last entry.
+                    const messages = res.result?.messages ?? res.result?.Messages ?? [];
+                    const message = res.message ?? messages[messages.length - 1] ?? 'Sync failed';
+                    console.error('Sync Actual error:', message, res.result);
                     Swal.fire({ icon: 'error', title: 'Error', text: message });
                     return;
                 }

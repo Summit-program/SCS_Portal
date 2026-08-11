@@ -201,13 +201,13 @@
     /* WIP/FG sub-totals (Total WIP / Total FG / Total WIP & FG) — blue emphasis. */
     .pdp-table tr.k-bluetotal td { background: #eaf1fb; font-weight: 700; }
     .pdp-table tr.k-bluetotal .pdp-desc,
-    .pdp-table tr.k-bluetotal .num,
-    .pdp-table tr.k-bluetotal .pdp-pct { color: #1A3FA0 !important; }
+    .pdp-table tr.k-bluetotal .num:not(.pdp-pct) { color: #1A3FA0 !important; }
     .pdp-table tr.k-sub td {
         background: #eaf1fb; border-top: 1px solid #d7e2f2; border-bottom: 1px solid #d7e2f2;
         font-weight: 700; font-size: 0.78rem; color: #2563eb;
     }
     .pdp-actual  { color: #0f8a5f; font-weight: 600; }
+    .pdp-actual.negative { color: #c0392b; }
     .pdp-actual.empty { color: #c3ccd6; font-weight: 500; }
     .pdp-in {
         width: 100%; min-width: 84px; border: 2px solid #2563eb; border-radius: 6px; padding: 4px 7px;
@@ -499,6 +499,16 @@
         border-radius: 5px;
         color: #344054;
         width: 170px;
+    }
+
+    .pdp-item-mapping-status {
+        padding: 3px 7px;
+        border-radius: 5px;
+        background: #e8f1ff;
+        color: #2563eb;
+        font-size: .74rem;
+        font-weight: 600;
+        white-space: nowrap;
     }
 
     .pdp-item-unit-remove,
@@ -925,19 +935,12 @@
         const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
         // Mirrors BudgetControlService.BudgetItemUnitOptions — the server re-validates regardless.
         const PDP_UNIT_OPTIONS = ['Pcs','Baht','Kgs','Cost/Kgs','Cost/Pcs','Price/Pcs','%NG','% NG Rework','% NG per FM','% Cost per unit/Price (FM)','% Cost per unit/Price (TD)','% Pur TD/Sale TD','% Per cost mat /Selling price','% Ending Inv/Sale Plan(Qty)','% Per sale (Price/Unit)','% Stock Materials per sale'];
-        // Child-table-backed mapping types offered in the editor (see UpdateBudgetItemRowMapping.cs).
-        // OdooInvoiceLineNamePrefix/OdooMrpProduction are intentionally still left out — not a
-        // technical limit (both moved onto MasBudgetItemRowMapping same as these, 2026-07-31),
-        // just never added here. OdooMrpRawMaterial is also deliberately excluded: its mapping
-        // codes encode a query shape (a raw-material token plus a metric suffix like
-        // "RM-_PD_OUT_KG"), not a plain business value, so it's seeded by SQL instead of hand-edited.
-        const PDP_MAPPING_TYPE_OPTIONS = [
-            { value: 'ExpenseGlGroup', label: 'GL Group' },
-            { value: 'ExpenseGlAccountCode', label: 'Account Code' },
-            { value: 'OdooStockValuationLayer', label: 'Stock Valuation (Category)' },
-            { value: 'OdooImportChargeFg', label: 'Import Charge FG (fixed)' },
-            { value: 'OdooStockValuationBeginningBalance', label: 'Stock Valuation Beginning Balance (Category ID)' },
-            { value: 'OdooStockValuationProductCode', label: 'Stock Valuation (Product Code Prefix)' }
+        // Accounting can maintain only GL mappings. All other Odoo source types are configured
+        // by development and appear in the editor as the read-only "Odoo Sync" status.
+        const PDP_USER_MAPPING_OPTIONS = [
+            { value: '', label: 'Manual' },
+            { value: 'ExpenseGlAccountCode', label: 'GL Code' },
+            { value: 'ExpenseGlGroup', label: 'GL Group' }
         ];
 
         const SalePdPlan = {
@@ -1000,6 +1003,11 @@
                 },
                 fmtInt(v) { if (v == null) return ''; const r = Math.round(v); return (r === 0 ? 0 : r).toLocaleString('en-US'); },
                 fmtPct(v) { return (v == null) ? '–' : Math.round(v * 100) + '%'; },
+                pctPerPlanColor(row, pct, plan) {
+                    const U = SalePdPlan.util;
+                    if (pct == null || plan == null || row.pctOfSale || U.isPct(row.unit) || U.isPrice(row.unit)) return '#8593a3';
+                    return pct <= 1 ? '#0f9d76' : '#c0392b';
+                },
                 // cell = [plan, actual, pct] for the active tab. The comparison tab ('cmp') has no
                 // column of its own — its "This Month" side is Month Total, so it resolves to V.m
                 // (without this, 'w' + Number('cmp') would look up a non-existent "wNaN" key).
@@ -1661,15 +1669,71 @@
                     U.applyNgRate(allRows, enPcsRow, 'NG EN', 0.0056);
                     U.applyNgRate(allRows, pcsAtOrAfter(byLabel('PD-Plan (TP)', '3.3 PD-Plan (TP)')), 'NG TP', 0.0003);
                     U.applyNgRate(allRows, pcsAtOrAfter(byLabelContaining('PD-Plan (CT)')), 'NG CT', 0.0121);
-                    U.applyNgRate(allRows, pcsAtOrAfter(byLabelContaining('PD-Plan (FI)')), 'NG FI', 0.0062);
-                    U.applyNgRate(allRows, pcsBefore(byLabel('NG Rework')), 'NG Rework', 0.5);
+                    const fiPcsRow = pcsAtOrAfter(byLabelContaining('PD-Plan (FI)'));
+                    const ngFiRow = byLabel('NG FI');
+                    const ngReworkRow = byLabel('NG Rework');
+                    U.applyNgRate(allRows, fiPcsRow, ngFiRow, 0.0062);
+                    U.applyNgRate(allRows, pcsBefore(ngReworkRow), ngReworkRow, 0.5);
                     // The Hold NG line is the final generic "NG" Pcs row before Total NG.
                     // Resolve it structurally so it stays tied to its own blank-label Pcs base
                     // even if a user renames the Hold header or adds another NG row elsewhere.
                     const holdNgRow = rowBefore(
                         byLabel('Total NG (FM &TP&FI &Other)'),
                         row => row.unit === 'Pcs' && normalizeLabel(row.label) === 'ng');
-                    U.applyNgRate(allRows, pcsBefore(holdNgRow), holdNgRow, 0.1);
+                    const reworkPcsRow = pcsBefore(ngReworkRow);
+                    const holdPcsRow = pcsBefore(holdNgRow);
+                    U.applyNgRate(allRows, holdPcsRow, holdNgRow, 0.1);
+
+                    // FI Actuals arrive as source figures. Rework/Hold are deductions, so keep
+                    // each source value separately and calculate the displayed FI balances from
+                    // it on every render: FI Pcs = FI Pcs - Rework Pcs - Hold Pcs; NG FI follows
+                    // the same rule with the three NG rows. The three NG source figures are
+                    // manually editable in Edit Actual; the adjusted FI NG stays calculated.
+                    const fiActualRows = [fiPcsRow, ngFiRow, ngReworkRow, holdNgRow].filter(Boolean);
+                    const actualCols = ['w1', 'w2', 'w3', 'w4', 'm', 'lastM'];
+                    const captureActualSource = row => {
+                        row.actualSource ??= {};
+                        actualCols.forEach(col => {
+                            if (!Object.prototype.hasOwnProperty.call(row.actualSource, col)) {
+                                row.actualSource[col] = row.values[col]?.[1] ?? null;
+                            }
+                        });
+                    };
+                    fiActualRows.forEach(captureActualSource);
+                    [ngFiRow, ngReworkRow, holdNgRow].filter(Boolean)
+                        .forEach(row => { row.actualEntryUsesSource = true; });
+
+                    const sourceActual = (row, col) => {
+                        if (!row) return null;
+                        return Object.prototype.hasOwnProperty.call(row.actualSource || {}, col)
+                            ? row.actualSource[col]
+                            : (row.values[col]?.[1] ?? null);
+                    };
+                    const deduct = (source, rework, hold) =>
+                        (source == null && rework == null && hold == null)
+                            ? null
+                            : (source ?? 0) - (rework ?? 0) - (hold ?? 0);
+                    actualCols.forEach(col => {
+                        if (fiPcsRow) {
+                            if (!fiPcsRow.values[col]) fiPcsRow.values[col] = [null, null, null];
+                            fiPcsRow.values[col][1] = deduct(
+                                sourceActual(fiPcsRow, col),
+                                reworkPcsRow?.values[col]?.[1] ?? null,
+                                holdPcsRow?.values[col]?.[1] ?? null);
+                        }
+                        if (ngFiRow) {
+                            if (!ngFiRow.values[col]) ngFiRow.values[col] = [null, null, null];
+                            ngFiRow.values[col][1] = deduct(
+                                sourceActual(ngFiRow, col),
+                                sourceActual(ngReworkRow, col),
+                                sourceActual(holdNgRow, col));
+                        }
+                    });
+                    // Re-run the three rate helpers so their Actual %NG rows reflect the adjusted
+                    // NG FI while preserving the raw Actual source entries above.
+                    U.applyNgRate(allRows, fiPcsRow, ngFiRow, 0.0062);
+                    U.applyNgRate(allRows, reworkPcsRow, ngReworkRow, 0.5);
+                    U.applyNgRate(allRows, holdPcsRow, holdNgRow, 0.1);
                     U.applyNgTotal(allRows);
                     U.applyNgPerFm(allRows, totalUsedPcsRow, enPcsRow);
                     U.applyNetOutput(allRows, totalUsedPcsRow, enPcsRow);
@@ -1790,7 +1854,12 @@
                             const raw = S.actuals[row.r + ':a:' + tab];
                             if (raw == null) return;
                             if (!row.values[col]) row.values[col] = [null, null, null];
-                            row.values[col][1] = raw === '' ? null : SalePdPlan.util.parseNum(raw);
+                            const value = raw === '' ? null : SalePdPlan.util.parseNum(raw);
+                            if (row.actualEntryUsesSource) {
+                                row.actualSource ??= {};
+                                row.actualSource[col] = value;
+                            }
+                            row.values[col][1] = value;
                         });
                     }));
                 },
@@ -1800,7 +1869,11 @@
                     const key = row.r + ':a:' + SalePdPlan.state.tab;
                     const hasEdit = Object.prototype.hasOwnProperty.call(SalePdPlan.state.actuals, key);
                     const e = SalePdPlan.state.actuals[key];
-                    const base = SalePdPlan.util.period(row)[1];
+                    const tab = SalePdPlan.state.tab;
+                    const col = (tab === 'm' || tab === 'cmp') ? 'm' : 'w' + (Number(tab) + 1);
+                    const base = row.actualEntryUsesSource
+                        ? (row.actualSource?.[col] ?? null)
+                        : SalePdPlan.util.period(row)[1];
                     return {
                         key,
                         display: hasEdit ? e : SalePdPlan.util.fmtInt(base),
@@ -1892,6 +1965,28 @@
                     // (OdooStockValuationBeginningBalance) — no longer mirrored from Plan here.
                     // Ending (below) reads Beginning's Actual as synced.
 
+                    // Week 1 begins from the prior month's ending balance (the equivalent of
+                    // its Week 4). When no prior period exists, retain the entered opening value
+                    // so the first period can still be initialized.
+                    const carryPriorMonthEnding = (beginRow, endRow) => {
+                        if (!beginRow || !endRow) return;
+                        if (!beginRow.values.w1) beginRow.values.w1 = [null, null, null];
+                        const previousEnd = endRow.values.lastM || [null, null, null];
+                        [0, 1].forEach(slot => {
+                            if (previousEnd[slot] != null) beginRow.values.w1[slot] = previousEnd[slot];
+                        });
+                    };
+
+                    // Month Total is a reporting view: Beginning is Week 1, Ending is Week 4,
+                    // and every movement is the sum of Weeks 1-4.
+                    const setMonthFromWeeks = (row, valueForSlot) => {
+                        if (!row) return;
+                        if (!row.values.m) row.values.m = [null, null, null];
+                        [0, 1].forEach(slot => { row.values.m[slot] = valueForSlot(slot); });
+                    };
+                    const weekSum = (row, slot) => ['w1', 'w2', 'w3', 'w4']
+                        .reduce((sum, col) => add(sum, row?.values[col]?.[slot] ?? null), null);
+
                     const usedKgs = kgs(usedItem), usedBaht = baht(usedItem);
                     // Less: Used = −(Total used (Good+Setup) Kgs + PD-Plan (EN) Kgs) ; Baht = −Net Output Baht.
                     U.setDerived(usedKgs, (k, P) => neg(add(P(totalUsedKgs, k), P(enKgs, k))));
@@ -1901,15 +1996,23 @@
                     // Ending = Beginning + Add(PD) + Add(Engineer) + Used  (Used already negative).
                     U.setDerived(endKgs, (k, P) => add(add(P(kgs(beginItem), k), P(kgs(addPdItem), k)), add(P(usedKgs, k), P(kgs(addEngItem), k))));
                     U.setDerived(endBaht, (k, P) => add(add(P(baht(beginItem), k), P(baht(addPdItem), k)), add(P(usedBaht, k), P(baht(addEngItem), k))));
-                    // Weekly carry-in: Beginning[w2..w4] = prior week's Ending, so only Week 1's
-                    // Beginning is keyed by hand. The increment is Add(PD)+Add(Engineer)+Used
+                    // Weekly carry-in: Week 1 is seeded from the prior month's Ending, then
+                    // Beginning[w2..w4] = prior week's Ending. The increment is Add(PD)+Add(Engineer)+Used
                     // (Used already negative) — the same terms the Ending formula above sums onto
                     // Beginning. Overwrites the week columns setDerived just wrote with the chained
-                    // sequence; Month Total / lastM / Before Revised keep the standalone formula.
+                    // sequence; the Month Total is then replaced with its reporting formula below.
                     const incKgs  = (k, P) => add(add(P(kgs(addPdItem), k), P(kgs(addEngItem), k)), P(usedKgs, k));
                     const incBaht = (k, P) => add(add(P(baht(addPdItem), k), P(baht(addEngItem), k)), P(usedBaht, k));
+                    carryPriorMonthEnding(kgs(beginItem), endKgs);
+                    carryPriorMonthEnding(baht(beginItem), endBaht);
                     U.rollForwardWeeks(kgs(beginItem), endKgs, incKgs);
                     U.rollForwardWeeks(baht(beginItem), endBaht, incBaht);
+                    [kgs(beginItem), baht(beginItem)].forEach(row =>
+                        setMonthFromWeeks(row, slot => row.values.w1?.[slot] ?? null));
+                    [kgs(addPdItem), baht(addPdItem), kgs(addEngItem), baht(addEngItem), usedKgs, usedBaht].forEach(row =>
+                        setMonthFromWeeks(row, slot => weekSum(row, slot)));
+                    [endKgs, endBaht].forEach(row =>
+                        setMonthFromWeeks(row, slot => row.values.w4?.[slot] ?? null));
                     // Cost/Kgs = Ending Baht ÷ Ending Kgs.
                     U.setDerived(U.unitRowForItem(mat, endItem, 'Cost/Kgs'), (k, P) => div(P(endBaht, k), P(endKgs, k)));
                     // % Stock Materials per sale = Ending Baht ÷ Sale total Baht — the denominator
@@ -2157,6 +2260,10 @@
 
                     const isBeg = r => U.rowKey(r.label).startsWith('beginning');
                     const isEnd = r => U.rowKey(r.label).startsWith('ending tool');
+                    const firstToolBeginningIndex = rows.findIndex(isBeg);
+                    const firstToolEndingIndex = firstToolBeginningIndex < 0
+                        ? -1
+                        : rows.findIndex((row, index) => index > firstToolBeginningIndex && isEnd(row));
 
                     // Ending[unit] = Σ of that unit's rows from its block's nearest preceding
                     // Beginning down to just above the Ending. Wrapped so it can run twice — once
@@ -2187,12 +2294,12 @@
 
                     computeEndings(); // pass 1 — each block's Ending(Week 1)
 
-                    // Weekly carry-forward (blocks 6.1-6.4): Week 1 Beginning stays keyed by hand;
+                    // Weekly carry-forward for blocks 6.2-6.4: Week 1 Beginning stays keyed by hand;
                     // Weeks 2-4 all show this block's Ending Tool Before dead stock — its FIRST
                     // Ending row — at Week 1, i.e. one opening stock repeated across the rest of the
                     // month (Pcs & Baht, Plan & Actual). Rendered read-only via autoCols.
                     for (let bi = 0; bi < rows.length; bi++) {
-                        if (!isBeg(rows[bi])) continue;
+                        if (!isBeg(rows[bi]) || bi === firstToolBeginningIndex) continue;
                         let ei = -1;
                         for (let i = bi + 1; i < rows.length && !isBeg(rows[i]); i++) {
                             if (isEnd(rows[i])) { ei = i; break; }
@@ -2213,6 +2320,48 @@
                     }
 
                     computeEndings(); // pass 2 — Weeks 2-4 Ending now reflect the carried-forward Beginning
+                    // 6.1 Tooling follows the Materials roll-forward: Week 1 opens on the
+                    // prior month's Ending Tool, later weeks open on the prior week's ending,
+                    // and Month Total reports the opening, summed movements, and closing balance.
+                    if (firstToolBeginningIndex >= 0 && firstToolEndingIndex >= 0) {
+                        ['Pcs', 'Baht'].forEach(unit => {
+                            const beginRow = U.unitRowForItem(rows, rows[firstToolBeginningIndex], unit);
+                            const endRow = U.unitRowForItem(rows, rows[firstToolEndingIndex], unit);
+                            if (!beginRow || !endRow) return;
+
+                            const beginIndex = rows.indexOf(beginRow);
+                            const endIndex = rows.indexOf(endRow);
+                            if (beginIndex < 0 || endIndex < 0) return;
+
+                            if (!beginRow.values.w1) beginRow.values.w1 = [null, null, null];
+                            const priorMonthEnd = endRow.values.lastM || [null, null, null];
+                            [0, 1].forEach(slot => {
+                                if (priorMonthEnd[slot] != null) beginRow.values.w1[slot] = priorMonthEnd[slot];
+                            });
+
+                            const movementSum = (col, P) => {
+                                let total = null;
+                                for (let i = beginIndex + 1; i < endIndex; i++) {
+                                    if (rows[i].unit === unit) total = add(total, P(rows[i], col));
+                                }
+                                return total;
+                            };
+                            U.rollForwardWeeks(beginRow, endRow, movementSum);
+
+                            const setMonth = (row, valueForSlot) => {
+                                if (!row.values.m) row.values.m = [null, null, null];
+                                [0, 1].forEach(slot => { row.values.m[slot] = valueForSlot(slot); });
+                            };
+                            const sumWeeks = (row, slot) => ['w1', 'w2', 'w3', 'w4']
+                                .reduce((total, col) => add(total, row.values[col]?.[slot] ?? null), null);
+
+                            setMonth(beginRow, slot => beginRow.values.w1?.[slot] ?? null);
+                            for (let i = beginIndex + 1; i < endIndex; i++) {
+                                if (rows[i].unit === unit) setMonth(rows[i], slot => sumWeeks(rows[i], slot));
+                            }
+                            setMonth(endRow, slot => endRow.values.w4?.[slot] ?? null);
+                        });
+                    }
                 },
 
                 deriveAll(secs) {
@@ -2250,26 +2399,30 @@
                     const rAttr = rowConfig?.r != null ? ` data-r="${U.esc(rowConfig.r)}"` : '';
                     const rowIdAttr = rowConfig?.rowId != null ? ` data-row-id="${U.esc(rowConfig.rowId)}"` : '';
 
-                    // Mapping controls (Source type + Codes) only apply to a row that already
-                    // exists in the DB — a freshly-added row has no budget_item_row_id yet for
-                    // UpdateBudgetItemRowMapping to target, so it gets no mapping controls until
-                    // after its first Save gives it one (same save-then-reopen pattern as any
-                    // other RowId-dependent edit in this editor).
+                    // Mapping controls only apply to a row already in the DB. New rows begin as
+                    // Manual; after saving, Accounting may map them by GL Code or GL Group.
+                    // Non-GL Odoo sources remain developer-controlled and are intentionally
+                    // shown only as a read-only status.
                     let mappingHtml = '';
                     if (rowConfig?.rowId != null) {
                         const origType = rowConfig?.actualSourceType || '';
                         const origCodes = (rowConfig?.mappingCodes || []).join(', ');
-                        const typeOptions = PDP_MAPPING_TYPE_OPTIONS.map(o =>
-                            `<option value="${U.esc(o.value)}" ${o.value === origType ? 'selected' : ''}>${U.esc(o.label)}</option>`
-                        ).join('');
-                        const codesHidden = origType ? '' : ' style="display:none"';
-                        mappingHtml = `
-                            <select class="pdp-item-unit-select pdp-item-mapping-type-select" title="Odoo mapping source" data-orig-mapping-type="${U.esc(origType)}">
-                                <option value=""${origType ? '' : ' selected'}>No mapping</option>
-                                ${typeOptions}
-                            </select>
-                            <input type="text" class="pdp-item-mapping-codes-input" placeholder="Codes, comma separated"
-                                value="${U.esc(origCodes)}" data-orig-mapping-codes="${U.esc(origCodes)}"${codesHidden}>`;
+                        const isGlMapping = !origType || PDP_USER_MAPPING_OPTIONS.some(o => o.value === origType && o.value);
+                        if (!isGlMapping) {
+                            mappingHtml = `<span class="pdp-item-mapping-status" title="This Odoo source is configured by development">Odoo Sync</span>`;
+                        } else {
+                            const sourceOptions = PDP_USER_MAPPING_OPTIONS.map(o =>
+                                `<option value="${U.esc(o.value)}" ${o.value === origType ? 'selected' : ''}>${U.esc(o.label)}</option>`
+                            ).join('');
+                            const codePlaceholder = origType === 'ExpenseGlGroup' ? 'GL Group, comma separated' : 'GL Code, comma separated';
+                            const codesHidden = origType ? '' : ' style="display:none"';
+                            mappingHtml = `
+                                <select class="pdp-item-unit-select pdp-item-mapping-type-select" title="Actual data source" data-orig-mapping-type="${U.esc(origType)}">
+                                    ${sourceOptions}
+                                </select>
+                                <input type="text" class="pdp-item-mapping-codes-input" placeholder="${codePlaceholder}"
+                                    value="${U.esc(origCodes)}" data-orig-mapping-codes="${U.esc(origCodes)}"${codesHidden}>`;
+                        }
                     }
 
                     return `
@@ -2812,11 +2965,14 @@
                         const plan = per[0], actual = per[1];
                         let pct = per[2];
                         if (!row.pctOfSale && plan && actual != null) pct = actual / plan;
-                        const actualCls = actual != null ? 'pdp-actual' : 'pdp-actual empty';
+                        const actualCls = actual != null
+                            ? `pdp-actual${actual < 0 ? ' negative' : ''}`
+                            : 'pdp-actual empty';
+                        const pctColor = U.pctPerPlanColor(row, pct, plan);
                         return `
                             <td class="num brd">${plan != null ? U.fmt(plan, row.unit) : '–'}</td>
                             <td class="num"><span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span></td>
-                            <td class="num pdp-pct">${(plan != null || actual != null) ? U.fmtPct(pct) : '–'}</td>`;
+                            <td class="num pdp-pct" style="color:${pctColor}; font-weight:700">${(plan != null || actual != null) ? U.fmtPct(pct) : '–'}</td>`;
                     };
 
                     return `
@@ -2893,17 +3049,20 @@
                         ? SalePdPlan.render.input(row, 'p', tint)
                         : (per[0] != null ? U.fmt(per[0], row.unit) : '–');
 
-                    let pctColor = '#8593a3';
-                    if (pct != null && !U.isPct(row.unit) && !U.isPrice(row.unit) && per[0] != null) {
-                        pctColor = pct >= 0.98 ? '#0f9d76' : '#d98324';
-                    }
-                    const actualCls = actual != null ? 'pdp-actual' : 'pdp-actual empty';
+                    const pctColor = U.pctPerPlanColor(row, pct, per[0]);
+                    const actualCls = actual != null
+                        ? `pdp-actual${actual < 0 ? ' negative' : ''}`
+                        : 'pdp-actual empty';
                     // Item owners may correct Actual values while Edit Actual is on, even before
                     // an Odoo source is mapped. Calculated, percentage, and price rows remain read-only.
-                    const actualEditing = SalePdPlan.state.isEditActual &&
-                        (row.manualActual || (SalePdPlan.state.tab !== 'm' && row.actualCanEdit)) &&
-                        U.editable(row) &&
-                        !row.derived;
+                    const sourceActualEditing = SalePdPlan.state.isEditActual &&
+                        SalePdPlan.state.tab !== 'm' &&
+                        row.actualEntryUsesSource === true;
+                    const actualEditing = sourceActualEditing ||
+                        (SalePdPlan.state.isEditActual &&
+                            (row.manualActual || (SalePdPlan.state.tab !== 'm' && row.actualCanEdit)) &&
+                            U.editable(row) &&
+                            !row.derived);
                     const actualCell = actualEditing
                         ? SalePdPlan.render.actualInput(row, tint)
                         : `<span class="${actualCls}">${actual != null ? U.fmt(actual, row.unit) : '–'}</span>`;
@@ -3204,11 +3363,7 @@
                                 let pct = per[2];
                                 if (!row.pctOfSale && planNum && actual != null) pct = actual / planNum;
                                 pctCell.textContent = (per[0] != null || per[1] != null) ? SalePdPlan.util.fmtPct(pct) : '–';
-                                let color = '#8593a3';
-                                if (pct != null && !SalePdPlan.util.isPct(row.unit) && !SalePdPlan.util.isPrice(row.unit) && per[0] != null) {
-                                    color = pct >= 0.98 ? '#0f9d76' : '#d98324';
-                                }
-                                pctCell.style.color = color;
+                                pctCell.style.color = SalePdPlan.util.pctPerPlanColor(row, pct, per[0]);
                             }
                         }
                     }
@@ -4334,15 +4489,20 @@
                 });
             },
 
-            // No-op for a freshly-added row (it has no mapping controls yet — see itemUnitRow).
-            // Shows/hides the Codes input as the Source type selection changes.
+            // No-op for a new row or a developer-managed Odoo row. Accounting can only switch
+            // an editable row between Manual, GL Code, and GL Group.
             wireItemMappingTypeToggle(row) {
                 const typeSelect = row.querySelector('.pdp-item-mapping-type-select');
                 const codesInput = row.querySelector('.pdp-item-mapping-codes-input');
                 if (!typeSelect || !codesInput) return;
+
                 typeSelect.addEventListener('change', () => {
-                    codesInput.style.display = typeSelect.value ? '' : 'none';
-                    if (!typeSelect.value) codesInput.value = '';
+                    const isManual = !typeSelect.value;
+                    codesInput.style.display = isManual ? 'none' : '';
+                    codesInput.placeholder = typeSelect.value === 'ExpenseGlGroup'
+                        ? 'GL Group, comma separated'
+                        : 'GL Code, comma separated';
+                    if (isManual) codesInput.value = '';
                 });
             },
 
@@ -4354,9 +4514,8 @@
                         row.remove();
                     } else {
                         // Last remaining row can't be removed from the DOM (saveItemName requires
-                        // at least one), so it's kept but blanked — including its mapping, or the
-                        // old Source type/Codes would still be submitted unchanged and keep
-                        // blocking that account code/GL group from being mapped elsewhere.
+                        // at least one), so it is kept but blanked — including any editable GL
+                        // mapping, so that code/group is released for another row.
                         row.querySelector('.pdp-item-unit-select').value = '';
                         const typeSelect = row.querySelector('.pdp-item-mapping-type-select');
                         const codesInput = row.querySelector('.pdp-item-mapping-codes-input');
@@ -4388,12 +4547,8 @@
                 });
             },
 
-            // Rows whose Source type/Codes actually changed from what was loaded, keyed by their
-            // existing RowId — a freshly-added row (no RowId, no mapping controls per itemUnitRow)
-            // is skipped, same scope boundary as itemUnitRow's rendering. When the user clears
-            // Codes back to empty, the original type (if any) is reused just to pass the
-            // endpoint's MappingType validity check — UpdateBudgetItemRowMappingAsync nulls
-            // actual_source_type once MappingCodes is empty regardless of which valid type was sent.
+            // Only editable GL mappings can produce changes. Developer-managed Odoo mapping rows
+            // do not render a select/input and therefore remain untouched on every item save.
             collectItemMappingChanges(wrap) {
                 const editor = wrap.querySelector('.pdp-item-units-editor');
                 if (!editor) return [];
@@ -4406,7 +4561,7 @@
 
                     const origType = typeSelect.dataset.origMappingType || '';
                     const origCodes = codesInput.dataset.origMappingCodes || '';
-                    const newType = typeSelect.value || '';
+                    const newType = typeSelect.value;
                     const newCodesArr = codesInput.value.split(',').map(s => s.trim()).filter(Boolean);
                     const newCodes = newCodesArr.join(', ');
 

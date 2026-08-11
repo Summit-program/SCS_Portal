@@ -81,24 +81,29 @@ namespace SCS_Portal.Services.BudgetControl
                             (r.actual_source_type == PdPlanActualSourceType.OdooInvoiceLineNamePrefix ||
                              r.actual_source_type == PdPlanActualSourceType.OdooMrpProduction ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationLayer ||
-                             r.actual_source_type == PdPlanActualSourceType.OdooImportChargeFg ||
+                             r.actual_source_type == PdPlanActualSourceType.OdooStockValuationUsage ||
+                             r.actual_source_type == PdPlanActualSourceType.OdooImportCharge ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationBeginningBalance ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationProductCode ||
                              r.actual_source_type == PdPlanActualSourceType.OdooMrpRawMaterial) &&
                             (r.budget_item_unit == "Pcs" || r.budget_item_unit == "Baht" || r.budget_item_unit == "Kgs"))
                 .ToListAsync();
 
-            // Sale Forecast/MRP Production mappings are always single-value (never a pipe list),
-            // so .First() per row is the documented invariant, not a lossy shortcut — see
-            // 2026-07-31_SaleForecastMrp_MasBudgetItemRowMapping_Migrate.sql. A row with more than
-            // one child-table code here would indicate a data problem upstream, not a normal case.
+            // Most of these source types are single-value (never more than one row per
+            // budget_item_row_id — enforced server-side in UpdateBudgetItemRowMappingAsync's
+            // isSingleValueType check), so joining is a no-op for them — see
+            // 2026-07-31_SaleForecastMrp_MasBudgetItemRowMapping_Migrate.sql. OdooStockValuationLayer/
+            // OdooStockValuationUsage are the exception: a Tooling row can span more than one
+            // category, stored as one MasBudgetItemRowMapping row per category ID — joined back
+            // into a single comma-separated string here so BuildStockValuationCategoryFilter's
+            // existing comma-split parsing (SyncPdPlanActual.cs) handles both shapes identically.
             var rowIds = dbRows.Select(r => r.budget_item_row_id).ToList();
             var mappingCodeByRowId = (await _s1context.MasBudgetItemRowMapping
                     .AsNoTracking()
                     .Where(m => rowIds.Contains(m.budget_item_row_id))
                     .ToListAsync())
                 .GroupBy(m => m.budget_item_row_id)
-                .ToDictionary(g => g.Key, g => g.First().mapping_code);
+                .ToDictionary(g => g.Key, g => string.Join(",", g.Select(m => m.mapping_code)));
 
             var targets = dbRows
                 .Where(r => mappingCodeByRowId.ContainsKey(r.budget_item_row_id))
@@ -143,9 +148,15 @@ namespace SCS_Portal.Services.BudgetControl
                 .Select(t => t.OdooMappingCode)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            var stockValuationUsageCategoryNames = targets
+                .Where(t => string.Equals(t.ActualSourceType,
+                    PdPlanActualSourceType.OdooStockValuationUsage, StringComparison.OrdinalIgnoreCase))
+                .Select(t => t.OdooMappingCode)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
             var importChargeFgCodes = targets
                 .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooImportChargeFg, StringComparison.OrdinalIgnoreCase))
+                    PdPlanActualSourceType.OdooImportCharge, StringComparison.OrdinalIgnoreCase))
                 .Select(t => t.OdooMappingCode)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -204,13 +215,23 @@ namespace SCS_Portal.Services.BudgetControl
                     }
                 }
 
+                if (stockValuationUsageCategoryNames.Length > 0)
+                {
+                    var stockValuationUsageActuals = await ReadStockValuationUsageActualAsync(
+                        odoo, config.StartDate!.Value, config.EndDate!.Value, stockValuationUsageCategoryNames);
+                    foreach (var actual in stockValuationUsageActuals)
+                    {
+                        weekActuals[$"OdooStockValuationUsage:{actual.Key}"] = actual.Value;
+                    }
+                }
+
                 if (importChargeFgCodes.Length > 0)
                 {
                     var importChargeFgActuals = await ReadImportChargeFgActualAsync(
                         odoo, config.StartDate!.Value, config.EndDate!.Value, importChargeFgCodes);
                     foreach (var actual in importChargeFgActuals)
                     {
-                        weekActuals[$"OdooImportChargeFg:{actual.Key}"] = actual.Value;
+                        weekActuals[$"OdooImportCharge:{actual.Key}"] = actual.Value;
                     }
                 }
 
@@ -499,7 +520,23 @@ namespace SCS_Portal.Services.BudgetControl
             return actuals;
         }
 
-        // Purchase FG: goods-receipt stock valuation for a configured product category.
+        // mapping_code is either a category name (categ_id.name =ilike, case-insensitive exact
+        // match — the original Purchase FG convention, one category) or a comma-separated list of
+        // numeric category IDs (categ_id in [...] — added for 6.1 Tooling, which spans more than
+        // one category). Detected by whether every comma-split part parses as an int. Shared by
+        // both the GR-receipt and non-GR-usage stock valuation readers below.
+        private static object[] BuildStockValuationCategoryFilter(string categoryCode)
+        {
+            var parts = categoryCode.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var categoryIds = parts.Select(p => int.TryParse(p, out var id) ? id : (int?)null).ToList();
+            var isIdList = categoryIds.Count > 0 && categoryIds.All(id => id.HasValue);
+
+            return isIdList
+                ? new object[] { "categ_id", "in", categoryIds.Select(id => id!.Value).ToArray() }
+                : new object[] { "categ_id.name", "=ilike", categoryCode };
+        }
+
+        // Purchase FG / Tooling: goods-receipt stock valuation for a configured product category.
         // "reference =ilike GR%" and the create_date plain-date range are fixed conventions for
         // this source type (not per-row configurable) — same pattern as Sale Forecast's hardcoded
         // account_id/journal filters. Unlike Sale Forecast's Balance, this value is already a
@@ -511,22 +548,18 @@ namespace SCS_Portal.Services.BudgetControl
             IReadOnlyCollection<string> categoryNames)
         {
             var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
-            foreach (var categoryName in categoryNames)
+            foreach (var categoryCode in categoryNames)
             {
-                if (string.IsNullOrWhiteSpace(categoryName))
+                if (string.IsNullOrWhiteSpace(categoryCode))
                 {
                     continue;
                 }
 
-                // categ_id.name (related-field dot notation), not a numeric ID — Accounting
-                // configures this by category name in the mapping editor, same as GL Group.
-                // "=ilike" with no wildcard is an exact, case-insensitive match, so a capitalization
-                // typo doesn't silently fail to resolve.
                 var result = await odoo.ReadGroupAsync(
                     "stock.valuation.layer",
                     new object?[]
                     {
-                        new object[] { "categ_id.name", "=ilike", categoryName },
+                        BuildStockValuationCategoryFilter(categoryCode),
                         new object[] { "reference", "=ilike", "GR%" },
                         new object[] { "create_date", ">=", Services.Odoo.OdooRpcClient.UtcStart(startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) },
                         new object[] { "create_date", "<=", Services.Odoo.OdooRpcClient.UtcEnd(endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) }
@@ -544,17 +577,72 @@ namespace SCS_Portal.Services.BudgetControl
                     }
                 }
 
-                actuals[categoryName] = value;
+                actuals[categoryCode] = value;
             }
 
             return actuals;
         }
 
-        // "Import expenses" under "2. Purchase FG": account code and name prefix are fixed C#
-        // constants, not per-row configurable (explicit user decision — only this one item needs
-        // it today). The query itself doesn't depend on the mapping code at all, so it runs once
-        // per week and the same result is applied to every distinct code seen (in practice, just
-        // one). Baht-only; no quantity/Pcs component.
+        // "6.1 Tooling - Less: Used in Month": same category filter as
+        // ReadStockValuationActualAsync (usually the same categ_id list), but the opposite
+        // reference filter — "not like GR" (non-goods-receipt stock moves, i.e. usage/consumption)
+        // instead of "=ilike GR%" (goods receipts). Explicit user-supplied domain, kept verbatim —
+        // "not like" with no wildcard, not "=ilike"/"not ilike", matching what was given. Also a
+        // positive-cost figure, not negated (see PdPlanActualNonNegatedBahtSources).
+        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadStockValuationUsageActualAsync(
+            Services.Odoo.OdooRpcClient odoo,
+            DateTime startDate,
+            DateTime endDate,
+            IReadOnlyCollection<string> categoryNames)
+        {
+            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
+            foreach (var categoryCode in categoryNames)
+            {
+                if (string.IsNullOrWhiteSpace(categoryCode))
+                {
+                    continue;
+                }
+
+                var result = await odoo.ReadGroupAsync(
+                    "stock.valuation.layer",
+                    new object?[]
+                    {
+                        BuildStockValuationCategoryFilter(categoryCode),
+                        new object[] { "reference", "not like", "GR" },
+                        new object[] { "create_date", ">=", Services.Odoo.OdooRpcClient.UtcStart(startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) },
+                        new object[] { "create_date", "<=", Services.Odoo.OdooRpcClient.UtcEnd(endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) }
+                    },
+                    new[] { "value:sum", "quantity:sum" },
+                    Array.Empty<string>());
+
+                var value = new SaleForecastActualGroup();
+                if (result.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var group in result.EnumerateArray())
+                    {
+                        value.Balance += ReadDecimal(group, "value");
+                        value.Quantity += ReadDecimal(group, "quantity");
+                    }
+                }
+
+                actuals[categoryCode] = value;
+            }
+
+            return actuals;
+        }
+
+        // GL 65600 "Import expenses" — shared by "2. Purchase FG" and "6.1 Stock Tool". Account
+        // code is a fixed C# constant (both items post to the same GL), but the name prefix is now
+        // per-row via MasBudgetItemRowMapping.mapping_code (looked up here, not passed through
+        // verbatim, so existing rows using the old bare "ImportChargeFG" label keep working).
+        // One Odoo query per distinct mapping code. Baht-only; no quantity/Pcs component.
+        private static readonly Dictionary<string, string> ImportChargeNamePrefixByMappingCode =
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["ImportChargeFG"] = "Import Charge FG%",
+                ["ImportChargeTool"] = "Import Charge Tool%",
+            };
+
         private async Task<Dictionary<string, SaleForecastActualGroup>> ReadImportChargeFgActualAsync(
             Services.Odoo.OdooRpcClient odoo,
             DateTime startDate,
@@ -563,30 +651,35 @@ namespace SCS_Portal.Services.BudgetControl
         {
             var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
 
-            var result = await odoo.ReadGroupAsync(
-                "account.move.line",
-                new object?[]
-                {
-                    new object[] { "parent_state", "=", "posted" },
-                    new object[] { "account_id.code", "in", new[] { "65600" } },
-                    new object[] { "date", ">=", startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
-                    new object[] { "date", "<=", endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
-                    new object[] { "name", "=ilike", "Import Charge FG%" }
-                },
-                new[] { "balance:sum" },
-                Array.Empty<string>());
-
-            var value = new SaleForecastActualGroup();
-            if (result.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var group in result.EnumerateArray())
-                {
-                    value.Balance += ReadDecimal(group, "balance");
-                }
-            }
-
             foreach (var mappingCode in mappingCodes)
             {
+                if (!ImportChargeNamePrefixByMappingCode.TryGetValue(mappingCode, out var namePrefix))
+                {
+                    continue;
+                }
+
+                var result = await odoo.ReadGroupAsync(
+                    "account.move.line",
+                    new object?[]
+                    {
+                        new object[] { "parent_state", "=", "posted" },
+                        new object[] { "account_id.code", "in", new[] { "65600" } },
+                        new object[] { "date", ">=", startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                        new object[] { "date", "<=", endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                        new object[] { "name", "=ilike", namePrefix }
+                    },
+                    new[] { "balance:sum" },
+                    Array.Empty<string>());
+
+                var value = new SaleForecastActualGroup();
+                if (result.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var group in result.EnumerateArray())
+                    {
+                        value.Balance += ReadDecimal(group, "balance");
+                    }
+                }
+
                 actuals[mappingCode] = value;
             }
 

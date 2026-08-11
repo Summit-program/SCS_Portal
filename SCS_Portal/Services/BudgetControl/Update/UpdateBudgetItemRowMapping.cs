@@ -15,9 +15,8 @@ namespace SCS_Portal.Services.BudgetControl
     {
         // Replaces a row's entire mapping set atomically (delete + reinsert, matching
         // MasBudgetItemRowMappingModel's own created-only design — a mapping change is never an
-        // in-place edit). This table is the sole source of truth for all 4 mapping types as of
-        // 2026-07-31 — the legacy odoo_mapping_code column it replaced has been dropped (see
-        // 2026-07-31_odoo_mapping_code_drop.sql / 2026-07-31_odoo_mapping_code_restore_snapshot.sql).
+        // in-place edit). The table is the source of truth for every source type; this endpoint
+        // deliberately permits Accounting to maintain GL mappings only.
         public async Task<(bool success, string message)>
             UpdateBudgetItemRowMappingAsync(
                 UpdateBudgetItemRowMappingRequest request,
@@ -25,17 +24,12 @@ namespace SCS_Portal.Services.BudgetControl
         {
             try
             {
-                var isSingleValueType = request.MappingType == PdPlanActualSourceType.OdooInvoiceLineNamePrefix ||
-                    request.MappingType == PdPlanActualSourceType.OdooMrpProduction ||
-                    request.MappingType == PdPlanActualSourceType.OdooStockValuationLayer ||
-                    request.MappingType == PdPlanActualSourceType.OdooImportChargeFg ||
-                    request.MappingType == PdPlanActualSourceType.OdooStockValuationBeginningBalance ||
-                    request.MappingType == PdPlanActualSourceType.OdooStockValuationProductCode ||
-                    request.MappingType == PdPlanActualSourceType.OdooMrpRawMaterial;
-                if (!isSingleValueType &&
-                    request.MappingType != PdPlanActualSourceType.ExpenseGlGroup &&
-                    request.MappingType != PdPlanActualSourceType.ExpenseGlAccountCode)
-                    return (false, $"'{request.MappingType}' is not a mappable source type.");
+                // Accounting maintains business-facing GL mappings only. Every other Odoo
+                // source has query-specific semantics and is configured by development.
+                var isGlMapping = request.MappingType == PdPlanActualSourceType.ExpenseGlGroup ||
+                    request.MappingType == PdPlanActualSourceType.ExpenseGlAccountCode;
+                if (!isGlMapping)
+                    return (false, "Only GL Code or GL Group mappings can be changed here.");
 
                 var row = await _s1context.MasBudgetItemRow
                     .FirstOrDefaultAsync(r => r.budget_item_row_id == request.RowId);
@@ -47,12 +41,6 @@ namespace SCS_Portal.Services.BudgetControl
                     .Where(c => !string.IsNullOrEmpty(c))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
-
-                // OdooInvoiceLineNamePrefix/OdooMrpProduction/OdooMrpRawMaterial are always
-                // single-value — never a pipe list, unlike GL group/account code (see
-                // SyncPdPlanActual.cs's ActualKey, which assumes exactly one code per row).
-                if (isSingleValueType && codes.Count > 1)
-                    return (false, $"'{request.MappingType}' rows can only have one mapping code.");
 
                 var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
                 var now = DateTimeHelper.NowUnspecified;

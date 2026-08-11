@@ -54,6 +54,11 @@ namespace SCS_Portal.Services.BudgetControl
         Task<List<ExpenseActualPreviewRow>> PreviewExpenseActualAsync(int year, int month);
         Task<ExpenseActualImportResponseModel> ImportExpenseActualAsync(int year, int month, string employeeId);
 
+        // ── Expense Plan (department workbook preview; no database writes) ───────
+        Task<(bool success, ExpensePlanImportPreview? preview, string message)> PreviewExpensePlanImportAsync(IFormFile file, int year, string loginDeptCode, List<int>? months);
+        Task<(bool success, string message)> ConfirmExpensePlanImportAsync(IFormFile file, int year, string loginDeptCode, string employeeId, List<ExpensePlanImportCommentInput>? comments, List<int>? months);
+        Task<ExpensePlanTemplateExport> ExportExpensePlanTemplateAsync(int year, string loginDeptCode, string? loginDeptName);
+
         // ── PD Plan Actual (weekly Sale Forecast sync from Odoo) ───────────────
         Task<PdPlanActualSyncResponse> SyncPdPlanActualAsync(int year, int month, string employeeId);
 
