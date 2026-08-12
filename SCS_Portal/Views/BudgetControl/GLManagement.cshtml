@@ -833,6 +833,14 @@ const MappingManage = {
 
                     if (isEdit) {
                         document.getElementById('swalSelDept').value = row.deptCmb2Code || '';
+                    } else {
+                        // A <select> with no blank option auto-selects its first entry, which made
+                        // Save go through on a department the user never chose. Clearing the native
+                        // selection leaves TomSelect with no item, so it shows its placeholder and
+                        // reports '' until a department is picked. (A blank <option> would do the
+                        // same to the value, but renders as an empty zero-height item and collapses
+                        // the control, so deselecting is the version that keeps the box its size.)
+                        document.getElementById('swalSelDept').selectedIndex = -1;
                     }
                     tsDept = new TomSelect('#swalSelDept', {
                         allowEmptyOption: true,

@@ -151,25 +151,27 @@ namespace SCS_Portal.Services.BudgetControl
                     .ToListAsync())
                     .GroupBy(x => (x.map_gl_dept_id, x.expense_month))
                     .ToDictionary(x => x.Key, x => x.Sum(y => y.ActualAmount));
-                var expenses = await _s1context.TrnExpenses
+                var expenseQuery = _s1context.TrnExpenses
                     .AsNoTracking()
                     .Where(x => x.expense_isactive)
                     .Where(x => x.expense_year == year)
                     .Where(x => x.expense_month >= 1 && x.expense_month <= 12)
-                    .Where(x => mapIds.Contains(x.map_gl_dept_id))
-                    .ToListAsync();
+                    .Where(x => mapIds.Contains(x.map_gl_dept_id));
+
+                var expenses = await expenseQuery.ToListAsync();
 
                 var currentExpenseByMapMonth = expenses
                     .GroupBy(x => (x.map_gl_dept_id, x.expense_month))
                     .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.expense_id).First());
 
-                var expenseIds = currentExpenseByMapMonth.Values.Select(x => x.expense_id).ToList();
-                var versions = expenseIds.Count == 0
-                    ? new List<TrnExpenseVersionModel>()
-                    : await _s1context.TrnExpenseVersion
-                        .AsNoTracking()
-                        .Where(x => expenseIds.Contains(x.expense_id))
-                        .ToListAsync();
+                // Joined against expenseQuery rather than an id list built in memory: a `Contains`
+                // over a large list is translated to OPENJSON, which the database rejects at its
+                // compatibility level. This pulls versions for every expense in scope, a superset of
+                // the latest-per-month ids — the dictionaries below read only the ids they need.
+                var versions = await _s1context.TrnExpenseVersion
+                    .AsNoTracking()
+                    .Join(expenseQuery, v => v.expense_id, e => e.expense_id, (v, e) => v)
+                    .ToListAsync();
 
                 var originalByExpense = versions
                     .Where(x => x.expense_version_type == "Original")
