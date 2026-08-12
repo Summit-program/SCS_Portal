@@ -247,6 +247,15 @@
     /* ── Comment column (same treatment as OTDashboard's trailing Comment column) ── */
     .pdp-table th.grp-comment { background: #3d4a5e; color: #fff; }
     .pdp-table td.pdp-cmt { text-align: left; padding: 4px 8px; }
+    /* Read-only comment text (structural rows). `.pdp-table td` is nowrap so a long remark
+       would run straight past the table's right edge — wrap it inside the column instead. */
+    .pdp-cmt-text {
+        display: block;
+        max-width: 320px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.35;
+    }
     .cmt-in {
         width: 100%;
         font-size: 12.5px;
@@ -3097,7 +3106,7 @@
                         if (r.kind === 'sub') return SalePdPlan.render.subRow(r, colCount);
                         if (r.kind === 'spacer') return SalePdPlan.render.spacerRow(r, colCount);
                         return isCompare
-                            ? SalePdPlan.render.compareRow(r, sec.canEdit !== false)
+                            ? SalePdPlan.render.compareRow(r)
                             : SalePdPlan.render.dataRow(r, showBeforeRevised, sec.id, sec.canEdit !== false);
                     }).join('');
                     const head = isCompare ? SalePdPlan.render.theadCompare() : (showBeforeRevised ? SalePdPlan.render.thead() : SalePdPlan.render.theadWeek());
@@ -3132,11 +3141,10 @@
                         </thead>`;
                 },
 
-                compareRow(row, canEditSection = true) {
+                compareRow(row) {
                     const U = SalePdPlan.util;
-                    // Figures stay read-only here, but the Comment box is the same editable one as
-                    // Month Total's — gated by the same section/row permission as dataRow.
-                    const canEditRow = canEditSection && row.canEdit !== false;
+                    // Figures are read-only on this tab for everyone; the Comment box is the same
+                    // one Month Total renders, open to every department.
                     const muted = !row.label;
                     const labelTxt = row.label;
                     const pad = 10 + (row.indent + (muted ? 1 : 0)) * 24;
@@ -3169,7 +3177,7 @@
                             <td class="pdp-unit" title="${U.esc(row.unit)}">${U.esc(row.unit)}</td>
                             ${triad(row.values.lastM || [null, null, null])}
                             ${triad(row.values.m || [null, null, null])}
-                            <td class="pdp-cmt">${SalePdPlan.render.comment(row, canEditRow)}</td>
+                            <td class="pdp-cmt">${SalePdPlan.render.comment(row)}</td>
                         </tr>`;
                 },
 
@@ -3267,19 +3275,25 @@
                             <td class="num brd" data-field="p" style="color:${tint}">${planCell}</td>
                             <td class="num">${actualCell}</td>
                             <td class="num pdp-pct" style="color:${pctColor}; font-weight:700">${(per[0] != null || per[1] != null) ? U.fmtPct(pct) : '–'}</td>
-                            <td class="pdp-cmt">${SalePdPlan.render.comment(row, canEditRow)}</td>
+                            <td class="pdp-cmt">${SalePdPlan.render.comment(row)}</td>
                         </tr>`;
                 },
 
-                // Open to every viewer (no role gate) and scoped to the active tab, so a note left
-                // on Week 1 doesn't bleed into Week 2 or the Month Total.
-                comment(row, canEditSection = true) {
+                // Open to every viewer and scoped to the active tab, so a note left on Week 1
+                // doesn't bleed into Week 2 or the Month Total.
+                //
+                // No department gate on purpose: SavePdPlanAsync accepts a comment on any
+                // category from any department (the dept gate owns the *figures*), so the box
+                // has to be offered to everyone or the server rule is unreachable from the UI.
+                // Structural rows — spacer/sub, which carry no budget_month row to attach a
+                // remark to — still render as read-only text.
+                comment(row) {
                     // Every tab owns its comment, the comparison tab included — 'cmp' is stored on
                     // its own column (TrnBudgetMonth.budget_month_remark_compare), not shared with
                     // Month Total's.
                     const tab = SalePdPlan.state.tab;
                     const val = row.values.remarks?.[tab] ?? '';
-                    if (!canEditSection || row.parentItemId == null) {
+                    if (row.parentItemId == null) {
                         return `<span class="pdp-cmt-text">${SalePdPlan.util.esc(val)}</span>`;
                     }
                     // Autosave-on-blur textarea, mirroring OTDashboard. data-orig holds the persisted
