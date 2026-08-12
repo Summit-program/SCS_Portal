@@ -43,14 +43,15 @@ namespace SCS_Portal.Controllers.Api
         }
 
         // GET api/budget/account-codes?year=2026&month=6
+        // Feeds the Expense Summary page, which every department reads — the figures here are a
+        // company-wide rollup by GL account code, not a per-department view, so no Accounting
+        // check guards it. Restricting the page again is a Manage Menu change (put a permission
+        // code on its menu item), not a code change.
         [HttpGet("account-codes")]
         public async Task<IActionResult> AccountCodes([FromQuery] int? year, [FromQuery] int? month)
         {
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Forbid();
 
             if (year.HasValue && month.HasValue)
             {

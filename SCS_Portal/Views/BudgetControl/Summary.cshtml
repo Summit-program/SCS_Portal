@@ -270,9 +270,14 @@
                     }
                 </select>
             </div>
-            <button class="btn-sync-gl" id="btnSyncActual" onclick="AccountCode.report.syncActual()">
-                <i class="bi bi-arrow-repeat"></i>Sync Actual
-            </button>
+            @* Sync posts to ImportExpenseActual, which stays Accounting-only server-side —
+               hide the button from everyone else instead of letting them press it into a 403. *@
+            @if (ViewBag.AFAuth == true)
+            {
+                <button class="btn-sync-gl" id="btnSyncActual" onclick="AccountCode.report.syncActual()">
+                    <i class="bi bi-arrow-repeat"></i>Sync Actual
+                </button>
+            }
             <button class="btn-export-excel" id="btnExportExcel" onclick="AccountCode.report.exportExcel()">
                 <i class="bi bi-download"></i>Export Excel
             </button>

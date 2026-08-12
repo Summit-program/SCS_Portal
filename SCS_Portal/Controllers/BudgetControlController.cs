@@ -29,6 +29,7 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
+            ViewBag.AFAuth = HasPermission(BudgetPermissionCodes.AFAuth);
             return View();
         }
 
