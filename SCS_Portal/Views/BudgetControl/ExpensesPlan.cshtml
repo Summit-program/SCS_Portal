@@ -1,7 +1,6 @@
 @{
     ViewData["Title"] = "Expenses Plan";
     var currentYear = DateTime.Now.Year;
-    var isAccounting = (bool)(ViewData["isAccounting"] ?? false);
 }
 
 <style>
@@ -425,7 +424,7 @@
             <div class="col-md-7">
                 <div class="plan-toolbar justify-content-end">
                     <span class="badge text-bg-success align-self-center" id="planFreezeStatus">Annual Plan Open</span>
-                    @if (isAccounting)
+                    @if (ViewBag.AFAuth == true)
                     {
                         <button type="button" class="btn-freeze" id="btnTogglePlanFreeze">
                             <i class="bi bi-lock-fill"></i>Freeze Annual Plan
@@ -522,7 +521,7 @@
 
 @section Scripts {
     <script>
-        const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
+        const IS_ACCOUNTING = @((ViewBag.AFAuth == true).ToString().ToLower());
 
         const ExpensesPlanPage = {
             isEditMode: false,

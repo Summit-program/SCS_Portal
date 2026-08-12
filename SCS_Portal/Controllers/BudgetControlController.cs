@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
 using SCS_Portal.Data;
 using SCS_Portal.Models.BudgetControl;
 using SCS_Portal.Models.Shared;
@@ -22,18 +21,9 @@ namespace SCS_Portal.Controllers
             _budgetControlService = budgetControlService;
         }
 
-        // Keeps MasPersonPermission in sync with the current employee's dept every time
-        // they hit a Budget Control page, so the generic permission-based sidebar/menu
-        // filtering in BaseController (unmodified, runs on every page) shows/hides these
-        // items correctly everywhere afterwards — not only while inside this module.
-        public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (!string.IsNullOrWhiteSpace(employeeId))
-                await _budgetControlService.SyncPersonBudgetPermissionsAsync(employeeId);
-
-            await base.OnActionExecutionAsync(context, next);
-        }
+        // Who may open each page comes from the permission code on its MasMenuItem row
+        // (Manage Menu), enforced by BaseController.OnActionExecuting. Inside a page, the
+        // Accounting-only tools are gated on BudgetControl.AFAuth — see ViewBag.AFAuth below.
 
         public IActionResult Summary()
         {
@@ -46,20 +36,17 @@ namespace SCS_Portal.Controllers
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            var pageData = await _budgetControlService.GetExpensesPageDataAsync(employeeId ?? string.Empty);
-            ViewData["isAccounting"] = pageData.IsAccounting;
-            ViewData["deptList"] = pageData.Departments;
+            ViewBag.AFAuth = HasPermission(BudgetPermissionCodes.AFAuth);
+            ViewData["deptList"] = await _budgetControlService.GetExpensesPageDataAsync();
             return View();
         }
 
         // Annual expense plan grid — data (dept scoping) resolved server-side by the API.
-        public async Task<IActionResult> ExpensesPlan()
+        public IActionResult ExpensesPlan()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            ViewData["isAccounting"] = !string.IsNullOrWhiteSpace(employeeId) && await _budgetControlService.IsAccountingUserAsync(employeeId);
+            ViewBag.AFAuth = HasPermission(BudgetPermissionCodes.AFAuth);
             return View();
         }
 
@@ -77,34 +64,19 @@ namespace SCS_Portal.Controllers
             return RedirectToAction("OTDashboard");
         }
 
-        public async Task<IActionResult> OTDashboard()
+        public IActionResult OTDashboard()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            var isHr = !string.IsNullOrWhiteSpace(employeeId) && await _budgetControlService.IsHrUserAsync(employeeId);
-            var isAccounting = !string.IsNullOrWhiteSpace(employeeId) && await _budgetControlService.IsAccountingUserAsync(employeeId);
-
-            if (!isHr && !isAccounting)
-            {
-                return RedirectToAction("Index", "Home");
-            }
-
-            ViewData["isHr"] = isHr;
-            ViewData["isAccounting"] = isAccounting;
+            ViewBag.AFAuth = HasPermission(BudgetPermissionCodes.AFAuth);
             return View();
         }
 
-        public async Task<IActionResult> PDPlan()
+        public IActionResult PDPlan()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-
-            if (string.IsNullOrWhiteSpace(employeeId)) return RedirectToAction("Login", "Home");
-
-            ViewData["isAccounting"] = await _budgetControlService.IsAccountingUserAsync(employeeId);
-
+            ViewBag.AFAuth = HasPermission(BudgetPermissionCodes.AFAuth);
             return View();
         }
 
@@ -132,7 +104,8 @@ namespace SCS_Portal.Controllers
                 req.Year,
                 req.Month,
                 req.Remark,
-                employeeId);
+                employeeId,
+                HasPermission(BudgetPermissionCodes.AFAuth));
             return Json(new { success, message });
         }
 
@@ -145,7 +118,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            var (success, message) = await _budgetControlService.SaveRevisionsAsync(req.RevisionItems, employeeId, req.BudgetPlans);
+            var (success, message) = await _budgetControlService.SaveRevisionsAsync(req.RevisionItems, employeeId, HasPermission(BudgetPermissionCodes.AFAuth), req.BudgetPlans);
             return Json(new { success, message });
         }
 
@@ -158,7 +131,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.FreezeMonthAsync(req.Year, req.Month, employeeId);
@@ -174,7 +147,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.UnfreezeMonthAsync(req.Year, req.Month, employeeId);
@@ -192,7 +165,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied." });
 
             var (success, message) = await _budgetControlService.ToggleAccountCodeActiveAsync(req.AccountCode, req.IsActive, employeeId);
@@ -208,7 +181,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied." });
 
             var (success, message) = await _budgetControlService.ToggleMappingActiveAsync(req.MapGlDeptId, req.IsActive, employeeId);
@@ -224,7 +197,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied." });
 
             var (success, message) = await _budgetControlService.CreateGlDeptMappingAsync(req.AccountCode, req.DeptCmb2Code, req.IsActive, employeeId);
@@ -240,7 +213,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied." });
 
             if (!req.MapGlDeptId.HasValue)
@@ -259,7 +232,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied." });
 
             var (success, message) = await _budgetControlService.DeleteGlDeptMappingAsync(req.MapGlDeptId, employeeId);
@@ -269,13 +242,10 @@ namespace SCS_Portal.Controllers
         // ── OT Dashboard CRUD (moved from OtApiController) ──
 
         /// <summary>
-        /// OT dashboard editing is open to HR and Accounting alike — HR keys the figures in,
-        /// Accounting corrects them while closing the period. Freeze/UnFreeze and the week
-        /// date config stay Accounting-only.
+        /// OT dashboard editing used to be open to HR and Accounting alike. Both now come
+        /// through the single BudgetControl.AFAuth permission — grant it to the HR staff who
+        /// key the figures in as well as to Accounting.
         /// </summary>
-        private async Task<bool> CanEditOtAsync(string employeeId)
-            => await _budgetControlService.IsHrUserAsync(employeeId)
-            || await _budgetControlService.IsAccountingUserAsync(employeeId);
 
         // POST /BudgetControl/SaveOtWeekActual
         [HttpPost]
@@ -286,7 +256,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await CanEditOtAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekActualAsync(rows, employeeId);
@@ -302,7 +272,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.FreezeOtAsync(req, employeeId);
@@ -318,7 +288,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.UnFreezeOtAsync(req, employeeId);
@@ -338,7 +308,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.FreezePdPlanAsync(req, employeeId);
@@ -354,7 +324,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.UnfreezePdPlanAsync(req, employeeId);
@@ -372,7 +342,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await CanEditOtAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekPlanAsync(rows, employeeId);
@@ -388,7 +358,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await CanEditOtAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtMonthActualAsync(row, employeeId);
@@ -406,7 +376,7 @@ namespace SCS_Portal.Controllers
 
             // HR and Accounting both explain the month's figures, and a frozen month is still
             // commentable — freezing locks the numbers, not the explanation.
-            if (!await CanEditOtAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtMonthRemarkAsync(row, employeeId);
@@ -422,7 +392,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await CanEditOtAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekRemarkAsync(row, employeeId);
@@ -440,7 +410,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveOtWeekConfigAsync(request, employeeId);
@@ -458,7 +428,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await CanEditOtAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, preview, message) = await _budgetControlService.PreviewOtImportAsync(file, year, month);
@@ -474,7 +444,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await CanEditOtAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. HR or Accounting only." });
 
             var (success, message) = await _budgetControlService.ConfirmOtImportAsync(preview, employeeId);
@@ -507,10 +477,10 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
-            var (success, message) = await _budgetControlService.SaveFrozenPdPlanActualAsync(request, employeeId);
+            var (success, message) = await _budgetControlService.SaveFrozenPdPlanActualAsync(request, employeeId, HasPermission(BudgetPermissionCodes.AFAuth));
             return Json(new { success, message });
         }
 
@@ -525,7 +495,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveBudgetWeekConfigAsync(request, employeeId);
@@ -541,7 +511,7 @@ namespace SCS_Portal.Controllers
             {
                 return Json(new { success = false, message = "Session expired." });
             }
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
                 return Json(new { success = false, message = "Access denied. Accounting only." });
             }
@@ -569,7 +539,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired." });
             }
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
                 return Json(new { success = false, message = "Access denied. Accounting only." });
             }
@@ -594,7 +564,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired." });
             }
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
                 return Json(new { success = false, message = "Access denied. Accounting only." });
             }
@@ -618,7 +588,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired." });
             }
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
                 return Json(new { success = false, message = "Access denied. Accounting only." });
             }
@@ -642,7 +612,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired." });
             }
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
                 return Json(new { success = false, message = "Access denied. Accounting only." });
             }
@@ -666,7 +636,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired." });
             }
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
                 return Json(new { success = false, message = "Access denied. Accounting only." });
             }
@@ -690,7 +660,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired." });
             }
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
                 return Json(new { success = false, message = "Access denied. Accounting only." });
             }
@@ -714,7 +684,7 @@ namespace SCS_Portal.Controllers
                 return Json(new { success = false, message = "Session expired." });
             }
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
                 return Json(new { success = false, message = "Access denied. Accounting only." });
             }
@@ -779,13 +749,14 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Only Accounting can freeze or unfreeze the Annual Plan." });
 
             var (success, message) = await _budgetControlService.SetExpensePlanFreezeAsync(
                 request.Year,
                 request.IsPlanFrozen,
-                employeeId);
+                employeeId,
+                HasPermission(BudgetPermissionCodes.AFAuth));
 
             return Json(new { success, message });
         }
@@ -801,7 +772,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
@@ -827,7 +798,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             if (req.Year <= 0 || req.Month < 1 || req.Month > 12)
@@ -853,7 +824,7 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired. Please log in again." });
 
-            if (!await _budgetControlService.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Json(new { success = false, message = "Access denied. Accounting only." });
 
             var (success, message) = await _budgetControlService.SaveFrozenActualAsync(
@@ -862,7 +833,8 @@ namespace SCS_Portal.Controllers
                 req.Year,
                 req.Month,
                 req.Actual,
-                employeeId);
+                employeeId,
+                HasPermission(BudgetPermissionCodes.AFAuth));
 
             return Json(new { success, message });
         }

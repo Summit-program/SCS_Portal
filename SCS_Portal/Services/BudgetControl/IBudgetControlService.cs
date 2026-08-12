@@ -10,21 +10,21 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> DeleteExpenseAsync(int expense_id, string employee_id);
 
         // ── Expenses Table (report view) ──────────────────────────────────────────
-        Task<(bool IsAccounting, List<DeptDto> Departments)> GetExpensesPageDataAsync(string employeeId);
+        Task<List<DeptDto>> GetExpensesPageDataAsync();
         Task<ExpensesTableResponse> GetExpensesTableAsync(ExpensesTableParams p);
 
         // ── Budget Control version history (Expense and PD Plan only) ─────────
-        Task<BudgetHistoryResponse> GetBudgetHistoryAsync(BudgetHistoryParams p, string employeeId);
+        Task<BudgetHistoryResponse> GetBudgetHistoryAsync(BudgetHistoryParams p, string employeeId, bool afAuth);
 
         // ── GL Group Summary (company-wide rollup by Odoo GL group) ───────────────
         Task<GlGroupSummaryResponse> GetGlGroupSummaryAsync(GlGroupSummaryParams p);
 
         // ── Inline Comment ────────────────────────────────────────────────────────
-        Task<(bool success, string message)> SaveRemarkAsync(int expenseId, int mapGlDeptId, int year, int month, string? remark, string employeeId);
-        Task<(bool success, string message)> SaveFrozenActualAsync(int expenseId, int mapGlDeptId, int year, int month, decimal actual, string employeeId);
+        Task<(bool success, string message)> SaveRemarkAsync(int expenseId, int mapGlDeptId, int year, int month, string? remark, string employeeId, bool afAuth);
+        Task<(bool success, string message)> SaveFrozenActualAsync(int expenseId, int mapGlDeptId, int year, int month, decimal actual, string employeeId, bool afAuth);
 
         // ── Revisions & Freezing ──────────────────────────────────────────────────
-        Task<(bool success, string message)> SaveRevisionsAsync(List<RevisionSaveItem> revisionItems, string employeeId, Dictionary<int, decimal>? budgetPlans = null);
+        Task<(bool success, string message)> SaveRevisionsAsync(List<RevisionSaveItem> revisionItems, string employeeId, bool afAuth, Dictionary<int, decimal>? budgetPlans = null);
 
         Task<(bool success, string message)> FreezeMonthAsync(int year, int month, string employeeId);
         Task<(bool success, string message)> UnfreezeMonthAsync(int year, int month, string employeeId);
@@ -34,7 +34,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<ExpensesPlanResponse> GetExpensesPlanAsync(ExpensesPlanParams p);
         Task<(bool success, string message)> CreateExpensesPlanAsync(CreateExpensesPlan request, string employeeId);
         Task<bool> IsExpensePlanFrozenAsync(int year);
-        Task<(bool success, string message)> SetExpensePlanFreezeAsync(int year, bool isPlanFrozen, string employeeId);
+        Task<(bool success, string message)> SetExpensePlanFreezeAsync(int year, bool isPlanFrozen, string employeeId, bool afAuth);
 
         // ── Sale & PD Plan (budget-vs-actual worksheet) ───────────────────────
         Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId);
@@ -50,7 +50,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> SavePdPlanAsync(SavePdPlanRequest request, string employeeId);
 
         // ── Sale & PD Plan — Accounting-only Actual correction on a frozen month ──
-        Task<(bool success, string message)> SaveFrozenPdPlanActualAsync(SaveFrozenPdPlanActualRequest request, string employeeId);
+        Task<(bool success, string message)> SaveFrozenPdPlanActualAsync(SaveFrozenPdPlanActualRequest request, string employeeId, bool afAuth);
 
         // ── Sale & PD Plan Week Date Config (Accounting-owned, month-level) ───
         /// Always returns four entries (Wk1–Wk4); unconfigured weeks have null dates.
@@ -132,13 +132,9 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> UpdateBudgetItemRowMappingAsync(UpdateBudgetItemRowMappingRequest request, string employeeId);
         Task<(bool success, string message)> DeleteBudgetItemAsync(int itemId, string employeeId);
 
-        // ── Person Budget Role (Accounting/HR check — ใช้ร่วมโดย BudgetControlApiController & OtApiController) ──
+        // ── Person department (ใช้ scope ข้อมูลรายแผนกเท่านั้น — สิทธิ์ Accounting มาจาก
+        //    permission code BudgetControl.AFAuth ที่ controller อ่านด้วย HasPermission) ──
         Task<(string? DeptCode, string? DeptName, string? DeptNameE)> GetPersonDeptCodeAsync(string employeeId);
-        Task<bool> IsAccountingUserAsync(string employeeId);
-        Task<bool> IsHrUserAsync(string employeeId);
-
-        // ── Sidebar/menu permission sync (keeps MasPersonPermission in sync with dept) ──
-        Task SyncPersonBudgetPermissionsAsync(string employeeId);
     }
 
     // ── DTOs for Manage Account Codes ────────────────────────────────────────────
@@ -155,6 +151,7 @@ namespace SCS_Portal.Services.BudgetControl
 
         public string? DeptCmb2Code { get; set; }
         public string? DeptName { get; set; }
+        public string? DeptNameE { get; set; }
         public bool IsActive { get; set; }
         public string? CreatedBy { get; set; }
         public DateTime CreatedDate { get; set; }
@@ -166,6 +163,7 @@ namespace SCS_Portal.Services.BudgetControl
     {
         public string DeptCode { get; set; } = string.Empty;
         public string DeptName { get; set; } = string.Empty;
+        public string DeptNameE { get; set; } = string.Empty;
     }
 
     // ── Shared request DTO (used by Create / Update) ─────────────────────────────

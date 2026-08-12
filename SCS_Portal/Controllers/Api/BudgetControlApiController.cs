@@ -49,7 +49,7 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            if (!await _service.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Forbid();
 
             if (year.HasValue && month.HasValue)
@@ -66,11 +66,12 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            var (deptCode, _, _) = await _service.GetPersonDeptCodeAsync(employeeId);
-            var isAccounting = await _service.IsAccountingUserAsync(employeeId);
-
-            if (!isAccounting)
+            // Accounting authority sees every department; everyone else is pinned to their own.
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
+            {
+                var (deptCode, _, _) = await _service.GetPersonDeptCodeAsync(employeeId);
                 p.DeptCode = deptCode ?? string.Empty;
+            }
 
             var result = await _service.GetExpensesTableAsync(p);
             return Ok(result);
@@ -83,7 +84,7 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            if (!await _service.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Forbid();
 
             var result = await _service.GetGlGroupSummaryAsync(p);
@@ -134,7 +135,7 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            return Ok(await _service.GetBudgetHistoryAsync(p, employeeId));
+            return Ok(await _service.GetBudgetHistoryAsync(p, employeeId, HasPermission(BudgetPermissionCodes.AFAuth)));
         }
 
         // ── Executive Summary (rollup of PD Plan — current vs comparison month) ──
@@ -167,7 +168,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Unauthorized();
 
-            if (!await _service.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Forbid();
 
             return Ok(await _service.GetGlDeptMappingsAsync());
@@ -181,7 +182,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Unauthorized();
 
-            if (!await _service.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Forbid();
 
             return Ok(await _service.GetTigerDepartmentsAsync());
@@ -195,7 +196,7 @@ namespace SCS_Portal.Controllers.Api
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Unauthorized();
 
-            if (!await _service.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Forbid();
 
             return Ok(await _service.GetGlMappingUsageAsync(p));

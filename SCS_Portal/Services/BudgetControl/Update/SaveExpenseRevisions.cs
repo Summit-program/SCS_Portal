@@ -25,6 +25,7 @@ namespace SCS_Portal.Services.BudgetControl
         public async Task<(bool success, string message)> SaveRevisionsAsync(
             List<RevisionSaveItem> revisionItems,
             string employeeId,
+            bool afAuth,
             Dictionary<int, decimal>? budgetPlans = null)
         {
             try
@@ -97,7 +98,7 @@ namespace SCS_Portal.Services.BudgetControl
                         return (false, "One or more GL department mappings are invalid.");
                     }
 
-                    if (!await IsAccountingUserAsync(employeeId))
+                    if (!afAuth)
                     {
                         var (deptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
                         var ownsAllMappings = !string.IsNullOrWhiteSpace(deptCode) &&
@@ -271,7 +272,7 @@ namespace SCS_Portal.Services.BudgetControl
 
                 if (budgetPlans.Count > 0)
                 {
-                    if (!await IsAccountingUserAsync(employeeId))
+                    if (!afAuth)
                     {
                         return (false, "Accounting access is required to edit Budget Plan.");
                     }

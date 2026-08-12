@@ -37,14 +37,15 @@ namespace SCS_Portal.Services.BudgetControl
     {
         public async Task<BudgetHistoryResponse> GetBudgetHistoryAsync(
             BudgetHistoryParams p,
-            string employeeId)
+            string employeeId,
+            bool afAuth)
         {
             if (p.Year is < 2000 or > 2100 || p.Month is < 1 or > 12)
                 return Failure("Invalid budget period.");
 
             return p.TargetType.Trim().ToLowerInvariant() switch
             {
-                "expense" => await GetExpenseHistoryAsync(p, employeeId),
+                "expense" => await GetExpenseHistoryAsync(p, employeeId, afAuth),
                 "pd-week" => await GetPdWeekHistoryAsync(p),
                 "pd-month" => await GetPdMonthHistoryAsync(p),
                 _ => Failure("Unsupported history type.")
@@ -53,7 +54,8 @@ namespace SCS_Portal.Services.BudgetControl
 
         private async Task<BudgetHistoryResponse> GetExpenseHistoryAsync(
             BudgetHistoryParams p,
-            string employeeId)
+            string employeeId,
+            bool afAuth)
         {
             if (p.MapGlDeptId is null or <= 0)
                 return Failure("Invalid expense history target.");
@@ -65,7 +67,7 @@ namespace SCS_Portal.Services.BudgetControl
             if (mapping == null)
                 return Failure("Expense history target was not found.");
 
-            if (!await IsAccountingUserAsync(employeeId))
+            if (!afAuth)
             {
                 var (deptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
                 if (string.IsNullOrWhiteSpace(deptCode) ||

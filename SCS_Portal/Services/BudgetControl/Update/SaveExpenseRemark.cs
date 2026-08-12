@@ -25,7 +25,8 @@ namespace SCS_Portal.Services.BudgetControl
             int year,
             int month,
             string? remark,
-            string employeeId)
+            string employeeId,
+            bool afAuth)
         {
             try
             {
@@ -50,7 +51,7 @@ namespace SCS_Portal.Services.BudgetControl
                     return (false, "GL department mapping not found.");
                 }
 
-                if (!await IsAccountingUserAsync(employeeId))
+                if (!afAuth)
                 {
                     var (deptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
                     if (string.IsNullOrWhiteSpace(deptCode) ||

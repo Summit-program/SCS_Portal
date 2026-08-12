@@ -27,7 +27,7 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            if (!await _service.IsHrUserAsync(employeeId) && !await _service.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Forbid();
 
             var result = await _service.GetOtTableAsync(p);
@@ -41,7 +41,7 @@ namespace SCS_Portal.Controllers.Api
             var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
             if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
 
-            if (!await _service.IsHrUserAsync(employeeId) && !await _service.IsAccountingUserAsync(employeeId))
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
                 return Forbid();
 
             var weekConfigs = await _service.GetOtWeekConfigsAsync(year, month);

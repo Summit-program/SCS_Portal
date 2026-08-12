@@ -188,22 +188,25 @@ namespace SCS_Portal.Services.BudgetControl
                     affectedPlanMonthIds.Add(monthRow.budget_month_id);
                 }
 
+                // Comments are deliberately outside both gates the figure edits above sit behind:
+                //   · No CanEditPdPlanItem check — the department gate owns the *figures*. A
+                //     comment is commentary, and any department may leave one on any category
+                //     (PDPlan.cshtml renders the box for everyone to match).
+                //   · No frozen check — a closed month is exactly when the explanation gets
+                //     written, so the remark stays writable after the freeze even though every
+                //     figure on the same row is locked.
                 foreach (var comment in comments)
                 {
                     var commentKey = (comment.BudgetItemId, comment.R, comment.Tab);
                     if (handledCommentKeys.Contains(commentKey)) continue;
                     if (!rowsByKey.TryGetValue((comment.BudgetItemId, comment.R), out var row) || row.ParentItemId == null)
                         return (false, "One or more PD Plan comments do not match the current layout.");
-                    if (!itemById.TryGetValue(comment.BudgetItemId, out var item) ||
-                        !categoryById.TryGetValue(item.budget_category_id, out var category) ||
-                        !CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments))
-                        return (false, "You do not have permission to edit this PD Plan category.");
+                    if (!itemById.ContainsKey(comment.BudgetItemId))
+                        return (false, "One or more PD Plan comments do not match the current layout.");
                     if (row.Kind is "spacer" or "sub") continue;
 
                     var monthRow = await GetOrCreateBudgetMonthAsync(
                         row.ParentItemId.Value, row.R, year, month, modifierName, now, monthByRowKey);
-                    if (monthRow.budget_month_isfrozen)
-                        return (false, "This month is frozen — unfreeze it before changing the plan comment.");
 
                     var remark = commentsByKey[commentKey];
                     if (comment.Tab == "m")
@@ -226,8 +229,6 @@ namespace SCS_Portal.Services.BudgetControl
 
                     var weekNo = int.Parse(comment.Tab) + 1;
                     var weekRow = await GetOrCreateBudgetWeekAsync(monthRow, weekNo, modifierName, now);
-                    if (weekRow.budget_week_isfrozen)
-                        return (false, $"Week {weekNo} is frozen — unfreeze it before changing the plan comment.");
 
                     var currentWeekPlan = await _s1context.TrnBudgetWeekVersion
                         .Where(v => v.budget_week_id == weekRow.budget_week_id && v.budget_week_version_iscurrent)

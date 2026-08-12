@@ -16,14 +16,15 @@ namespace SCS_Portal.Services.BudgetControl
         public async Task<(bool success, string message)> SetExpensePlanFreezeAsync(
             int year,
             bool isPlanFrozen,
-            string employeeId)
+            string employeeId,
+            bool afAuth)
         {
             if (year <= 0)
             {
                 return (false, "Invalid Budget Year.");
             }
 
-            if (!await IsAccountingUserAsync(employeeId))
+            if (!afAuth)
             {
                 return (false, "Only Accounting can freeze or unfreeze the Annual Plan.");
             }

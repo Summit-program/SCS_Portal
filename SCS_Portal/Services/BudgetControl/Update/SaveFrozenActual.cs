@@ -21,7 +21,8 @@ namespace SCS_Portal.Services.BudgetControl
             int year,
             int month,
             decimal actual,
-            string employeeId)
+            string employeeId,
+            bool afAuth)
         {
             try
             {
@@ -30,7 +31,7 @@ namespace SCS_Portal.Services.BudgetControl
                     return (false, "Invalid expense month or GL mapping.");
                 }
 
-                if (!await IsAccountingUserAsync(employeeId))
+                if (!afAuth)
                 {
                     return (false, "Accounting access required.");
                 }

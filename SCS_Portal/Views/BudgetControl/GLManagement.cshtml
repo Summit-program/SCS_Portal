@@ -316,9 +316,14 @@ const MappingManage = {
         deptShort(deptCode) {
             return deptCode && deptCode.length >= 4 ? deptCode.substring(2, 4) : (deptCode || '');
         },
+        // หน้านี้โชว์ชื่อแผนกอังกฤษ (Cmb2NameE) — backend fallback เป็นไทยให้แล้ว
+        // เมื่อ Tiger ไม่ได้กรอกไว้ ส่วน deptName ไทยยังเก็บไว้ใช้ค้นหา
+        deptNameEn(r) {
+            return r.deptNameE || r.deptName || '';
+        },
         deptLabel(r) {
             const short = MappingManage.util.deptShort(r.deptCmb2Code);
-            const name  = r.deptName || '';
+            const name  = MappingManage.util.deptNameEn(r);
             if (short && name) return `${short} - ${name}`;
             return short || name || '—';
         }
@@ -336,7 +341,7 @@ const MappingManage = {
             for (const r of MappingManage.state.rows) {
                 const code = r.deptCmb2Code || '';
                 if (!code || seen.has(code)) continue;
-                seen.set(code, r.deptName || code);
+                seen.set(code, u.deptNameEn(r) || code);
             }
 
             const opts = [...seen.entries()]
@@ -415,13 +420,14 @@ const MappingManage = {
                        </button>`;
                 actionsCell = `<div class="d-flex justify-content-center">${actionsCell}</div>`;
 
+                // searchText เก็บทั้งชื่ออังกฤษที่โชว์และชื่อไทย — ผู้ใช้พิมพ์ค้นภาษาไหนก็เจอ
                 searchText = [r.accountCode, r.accountDescription, r.accountDescriptionTh]
-                    .concat(r.children.map(c => `${u.deptShort(c.deptCmb2Code)} ${c.deptName || ''}`))
+                    .concat(r.children.map(c => `${u.deptShort(c.deptCmb2Code)} ${u.deptNameEn(c)} ${c.deptName || ''}`))
                     .join(' ');
             } else {
-                deptCell = `<div class="td-dept">${u.esc(u.deptShort(r.deptCmb2Code))}<small>${u.esc(r.deptName || '')}</small></div>`;
+                deptCell = `<div class="td-dept">${u.esc(u.deptShort(r.deptCmb2Code))}<small>${u.esc(u.deptNameEn(r))}</small></div>`;
                 actionsCell = MappingManage.render.mappingActionsHtml(r);
-                searchText =[r.accountCode, r.accountDescription, r.accountDescriptionTh, u.deptShort(r.deptCmb2Code), r.deptName].join(' ');
+                searchText =[r.accountCode, r.accountDescription, r.accountDescriptionTh, u.deptShort(r.deptCmb2Code), u.deptNameEn(r), r.deptName].join(' ');
             }
 
             return `<tr class="mapping-row" data-id="${r.mapGlDeptId}" data-code="${u.esc(r.accountCode)}" data-active="${r.isActive ? 1 : 0}" data-search="${u.esc((searchText || '').toLowerCase())}">
@@ -444,7 +450,7 @@ const MappingManage = {
             return `<tr class="mapping-child" data-id="${r.mapGlDeptId}" data-parent-code="${u.esc(parentCode)}">
                 <td class="text-center child-marker"><i class="bi bi-arrow-return-right"></i></td>
                 <td></td>
-                <td><div class="td-dept">${u.esc(u.deptShort(r.deptCmb2Code))}<small>${u.esc(r.deptName || '')}</small></div></td>
+                <td><div class="td-dept">${u.esc(u.deptShort(r.deptCmb2Code))}<small>${u.esc(u.deptNameEn(r))}</small></div></td>
                 <td class="text-center">${MappingManage.render.statusBadge(r.isActive)}</td>
                 <td class="text-center">${MappingManage.render.mappingActionsHtml(r)}</td>
             </tr>`;
@@ -772,10 +778,11 @@ const MappingManage = {
             const isEdit = !!row;
             const u = MappingManage.util;
             const deptOptionsHtml = MappingManage.state.departments
+                // กรองด้วยชื่อไทยเสมอ — Cmb2NameE ของแผนกผู้บริหารไม่ได้สะกดตายตัว
                 .filter(d => !(d.deptName || '').includes('ผู้บริหาร'))
                 .map(d => {
                     const abbrev = d.deptCode && d.deptCode.length >= 4 ? d.deptCode.substring(2, 4) : d.deptCode;
-                    return `<option value="${u.esc(d.deptCode)}">${u.esc(abbrev)} - ${u.esc(d.deptName)}</option>`;
+                    return `<option value="${u.esc(d.deptCode)}">${u.esc(abbrev)} - ${u.esc(u.deptNameEn(d))}</option>`;
                 })
                 .join('');
             let tsDept = null;

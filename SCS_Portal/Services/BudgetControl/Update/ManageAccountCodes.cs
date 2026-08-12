@@ -45,7 +45,15 @@ namespace SCS_Portal.Services.BudgetControl
         {
             var depts = await _tigercontext.PNM_Dept
                 .AsNoTracking()
-                .ToDictionaryAsync(d => d.deptCode ?? string.Empty, d => d.deptName ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                .ToDictionaryAsync(
+                    d => d.deptCode ?? string.Empty,
+                    d => new
+                    {
+                        NameT = d.deptName ?? string.Empty,
+                        // Cmb2NameE ว่างในหลายแผนก — fallback ชื่อไทยแทนที่จะโชว์ช่องว่าง
+                        NameE = string.IsNullOrWhiteSpace(d.deptNameE) ? (d.deptName ?? string.Empty) : d.deptNameE
+                    },
+                    StringComparer.OrdinalIgnoreCase);
 
             var mappings = await _s1context.MasMapGlDept
                 .AsNoTracking()
@@ -57,9 +65,12 @@ namespace SCS_Portal.Services.BudgetControl
             foreach (var m in mappings)
             {
                 var deptName = string.Empty;
-                if (!string.IsNullOrEmpty(m.dept_cmb2code))
+                var deptNameE = string.Empty;
+                if (!string.IsNullOrEmpty(m.dept_cmb2code) &&
+                    depts.TryGetValue(m.dept_cmb2code, out var dept))
                 {
-                    depts.TryGetValue(m.dept_cmb2code, out deptName);
+                    deptName = dept.NameT;
+                    deptNameE = dept.NameE;
                 }
 
                 result.Add(new MasMapGlDeptDto
@@ -68,6 +79,7 @@ namespace SCS_Portal.Services.BudgetControl
                     AccountCode = m.account_code,
                     DeptCmb2Code = m.dept_cmb2code,
                     DeptName = deptName,
+                    DeptNameE = deptNameE,
                     IsActive = m.map_gl_dept_isactive,
                     CreatedBy = m.created_by,
                     CreatedDate = m.created_date,
@@ -125,7 +137,11 @@ namespace SCS_Portal.Services.BudgetControl
                 .Select(d => new DeptDto
                 {
                     DeptCode = d.deptCode!,
-                    DeptName = d.deptName ?? d.deptCode!
+                    DeptName = d.deptName ?? d.deptCode!,
+                    // Cmb2NameE ว่างในหลายแผนก — fallback ชื่อไทยแทนที่จะโชว์ช่องว่าง
+                    DeptNameE = string.IsNullOrWhiteSpace(d.deptNameE)
+                                  ? (d.deptName ?? d.deptCode!)
+                                  : d.deptNameE
                 })
                 .ToListAsync();
         }

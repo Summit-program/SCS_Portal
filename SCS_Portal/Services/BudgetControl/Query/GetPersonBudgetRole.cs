@@ -51,17 +51,5 @@ namespace SCS_Portal.Services.BudgetControl
 
             return (person.deptCode, person.deptName, person.deptNameE);
         }
-
-        public async Task<bool> IsAccountingUserAsync(string employeeId)
-        {
-            var (deptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
-            return deptCode != null && deptCode.Contains("AF", StringComparison.OrdinalIgnoreCase);
-        }
-
-        public async Task<bool> IsHrUserAsync(string employeeId)
-        {
-            var (deptCode, _, _) = await GetPersonDeptCodeAsync(employeeId);
-            return deptCode != null && deptCode.Contains("HR");
-        }
     }
 }

@@ -48,7 +48,7 @@ namespace SCS_Portal.Services.BudgetControl
         /// corrected — the missing-row case SaveFrozenActualAsync handles for Expenses.
         /// </summary>
         public async Task<(bool success, string message)> SaveFrozenPdPlanActualAsync(
-            SaveFrozenPdPlanActualRequest request, string employeeId)
+            SaveFrozenPdPlanActualRequest request, string employeeId, bool afAuth)
         {
             try
             {
@@ -62,7 +62,7 @@ namespace SCS_Portal.Services.BudgetControl
                 if (year <= 0 || month is < 1 or > 12)
                     return (false, "Invalid year or month.");
 
-                if (!await IsAccountingUserAsync(employeeId))
+                if (!afAuth)
                     return (false, "Accounting access required.");
 
                 if (!await IsBudgetMonthFrozenAsync(year, month))

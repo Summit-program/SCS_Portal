@@ -4,8 +4,9 @@ namespace SCS_Portal.Services.BudgetControl
 {
     public partial class BudgetControlService
     {
-        public async Task<(bool IsAccounting, List<DeptDto> Departments)> GetExpensesPageDataAsync(
-            string employeeId)
+        // Departments only — whether the caller has Accounting authority is a permission
+        // question the controller answers with HasPermission(BudgetPermissionCodes.AFAuth).
+        public async Task<List<DeptDto>> GetExpensesPageDataAsync()
         {
             var mappedDeptCodes = await _s1context.MasMapGlDept
                 .AsNoTracking()
@@ -25,10 +26,7 @@ namespace SCS_Portal.Services.BudgetControl
                 })
                 .ToListAsync();
 
-            var isAccounting = !string.IsNullOrWhiteSpace(employeeId) &&
-                await IsAccountingUserAsync(employeeId);
-
-            return (isAccounting, departments);
+            return departments;
         }
     }
 }

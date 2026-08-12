@@ -2,7 +2,6 @@
     ViewData["Title"] = "Sale & PD Plan — Budget Control";
     var currentYear   = DateTime.Now.Year;
     var currentMonth  = DateTime.Now.Month;
-    var isAccounting  = (bool)(ViewData["isAccounting"] ?? false);
 }
 
 <div class="modal fade" id="pdpHistoryModal" tabindex="-1" aria-labelledby="pdpHistoryModalLabel" aria-hidden="true">
@@ -892,7 +891,7 @@
         </div>
     </div>
 
-    @if (isAccounting)
+    @if (ViewBag.AFAuth == true)
     {
         <div id="pdpMappingWarnings" class="alert alert-warning py-2 px-3 mb-2" style="display:none;"></div>
     }
@@ -902,7 +901,7 @@
         <div class="pdp-tabs-row">
             <div class="pdp-tabs" id="pdpTabs"></div>
 
-            @if (isAccounting)
+            @if (ViewBag.AFAuth == true)
             {
                 <button type="button" class="btn-set-weeks" id="pdpSetWeeks" onclick="pdpOpenWeekConfig()">
                     <i class="bi bi-gear me-1"></i>Set Weeks
@@ -984,7 +983,7 @@
     <script>
         // ── Sale & PD Plan — behaviour ported from reference_component_logic.js ──
         // (React DCLogic prototype → vanilla JS, project Namespace-Object pattern)
-        const IS_ACCOUNTING = @isAccounting.ToString().ToLower();
+        const IS_ACCOUNTING = @((ViewBag.AFAuth == true).ToString().ToLower());
         const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
         // Short forms for the Comment column captions, worded exactly as OT Dashboard words its
         // two comment columns ("Comment Actual Aug", "Comment Aug vs Jul revised").
@@ -2621,7 +2620,7 @@
 
                 // Accounting-only — a mapping row that didn't resolve against Odoo/Expense Summary
                 // this load (a typo, or an Odoo-side rename) instead of the silent-zero it used to
-                // be. The element only exists in the DOM for Accounting (see @@if (isAccounting)),
+                // be. The element only exists in the DOM for Accounting (see @@if (ViewBag.AFAuth == true)),
                 // so this is a no-op for anyone else.
                 mappingWarnings() {
                     const el = document.getElementById('pdpMappingWarnings');
