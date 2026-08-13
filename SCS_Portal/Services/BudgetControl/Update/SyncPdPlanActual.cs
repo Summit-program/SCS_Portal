@@ -16,6 +16,14 @@ namespace SCS_Portal.Services.BudgetControl
         public int UpdatedRowCount { get; set; }
         public int UnresolvedRowCount { get; set; }
         public List<string> UnresolvedMappings { get; set; } = new();
+
+        /// <summary>
+        /// Rows whose code-side default (PdPlanActualSourceDefaults) could not be applied because
+        /// the worksheet address it names no longer resolves to a row of the expected unit. Empty
+        /// on a healthy database. Surfaced so worksheet drift is visible instead of silently
+        /// costing the row its Actual.
+        /// </summary>
+        public List<string> ConfigWarnings { get; set; } = new();
         public string SyncedAt { get; set; } = string.Empty;
         public string Message { get; set; } = string.Empty;
     }
@@ -120,10 +128,8 @@ namespace SCS_Portal.Services.BudgetControl
                             (r.budget_item_unit == "Pcs" || r.budget_item_unit == "Baht" || r.budget_item_unit == "Kgs"))
                 .ToListAsync();
 
-            // Most of these source types are single-value (never more than one row per
-            // budget_item_row_id — enforced server-side in UpdateBudgetItemRowMappingAsync's
-            // isSingleValueType check), so joining is a no-op for them — see
-            // 2026-07-31_SaleForecastMrp_MasBudgetItemRowMapping_Migrate.sql. OdooStockValuationLayer/
+            // Most of these source types are single-value — never more than one row per
+            // budget_item_row_id — so joining is a no-op for them. OdooStockValuationLayer/
             // OdooStockValuationUsage are the exception: a Tooling row can span more than one
             // category, stored as one MasBudgetItemRowMapping row per category ID — joined back
             // into a single comma-separated string here so BuildStockValuationCategoryFilter's
@@ -141,13 +147,14 @@ namespace SCS_Portal.Services.BudgetControl
                 .Select(r => new PdPlanActualTarget
                 {
                     ItemId = r.budget_item_id,
-                    RowR = r.budget_item_row_r
-                        ?? (r.budget_item_id * 100 + r.budget_item_row_order - 1),
+                    RowR = WorksheetRowR(r),
                     ActualSourceType = r.actual_source_type!.Trim(),
                     OdooMappingCode = mappingCodeByRowId[r.budget_item_row_id].Trim(),
                     Unit = r.budget_item_unit.Trim()
                 })
                 .ToList();
+
+            targets.AddRange(await BuildPdPlanDefaultTargetsAsync(response.ConfigWarnings));
 
             if (targets.Count == 0)
             {
@@ -502,7 +509,94 @@ namespace SCS_Portal.Services.BudgetControl
             response.Message = distinctUnresolved.Count > 0
                 ? $"PD Plan Odoo Actual synced for 4 weeks ({targets.Count} rows updated, {distinctUnresolved.Count} unresolved mapping(s): {string.Join(", ", distinctUnresolved)})."
                 : $"PD Plan Odoo Actual synced for 4 weeks ({targets.Count} rows updated).";
+            // Config drift can't fail the sync — the rows that did resolve are already saved — but
+            // it must not be silent either, or a row simply stops carrying an Actual with nothing
+            // on screen to say why.
+            if (response.ConfigWarnings.Count > 0)
+                response.Message += $" {response.ConfigWarnings.Count} row default(s) skipped: {string.Join(" ", response.ConfigWarnings)}";
             return response;
+        }
+
+        /// <summary>
+        /// Turns the code-side defaults into sync targets for every row the database has not wired
+        /// up itself. A row that carries its own MasBudgetItemRowMapping is left exactly as it was
+        /// — the database always wins, so Accounting's UI edits and any existing seed both survive
+        /// untouched, and this only fills the gap left by a database that never had the seed run.
+        /// </summary>
+        /// <remarks>
+        /// The default is applied only when the addressed row is active, not calculated, and
+        /// carries the unit the default expects. That last check is what keeps a worksheet edit
+        /// from quietly re-pointing a default at some unrelated row: a mismatch is reported through
+        /// <see cref="PdPlanActualSyncResponse.ConfigWarnings"/> instead of being pulled.
+        ///
+        /// Known limitation — a defaulted row cannot be switched off from the UI. "The database
+        /// wins" is read as "the row has a mapping of its own", so re-pointing a row at a GL source
+        /// suppresses its default, but clearing that mapping again does not disable the pull, it
+        /// restores the default. Switching a row off for good means removing its entry from
+        /// PdPlanActualSourceDefaults. Telling "never configured" apart from "deliberately off"
+        /// would need a third state the column does not have today.
+        /// </remarks>
+        private async Task<List<PdPlanActualTarget>> BuildPdPlanDefaultTargetsAsync(
+            List<string> configWarnings)
+        {
+            var itemIds = PdPlanActualSourceDefaults.Select(d => d.ItemId).Distinct().ToList();
+            var candidateRows = await _s1context.MasBudgetItemRow
+                .AsNoTracking()
+                .Where(r => itemIds.Contains(r.budget_item_id) &&
+                            r.budget_item_row_isactive &&
+                            !r.budget_item_iscalculated)
+                .ToListAsync();
+
+            // "The database wins" has to be asked of the mapping table itself, not of the targets
+            // already built: those come from rows filtered to the Odoo source types, so a row an
+            // operator re-pointed at ExpenseGlAccountCode or ExpenseGlGroup — the only two the
+            // mapping editor offers — is absent from them, and reading the answer off that list
+            // would apply the code default straight over their choice.
+            var candidateRowIds = candidateRows.Select(r => r.budget_item_row_id).ToList();
+            var mappedRowIds = (await _s1context.MasBudgetItemRowMapping
+                    .AsNoTracking()
+                    .Where(m => candidateRowIds.Contains(m.budget_item_row_id))
+                    .Select(m => m.budget_item_row_id)
+                    .ToListAsync())
+                .ToHashSet();
+
+            var targets = new List<PdPlanActualTarget>();
+            foreach (var def in PdPlanActualSourceDefaults)
+            {
+                var row = FindWorksheetRow(candidateRows, def.ItemId, def.RowR);
+
+                if (row == null)
+                {
+                    configWarnings.Add(
+                        $"item {def.ItemId} / R{def.RowR}: no active row at this address — " +
+                        $"{def.SourceType} default not applied.");
+                    continue;
+                }
+
+                if (!string.Equals(row.budget_item_unit.Trim(), def.Unit, StringComparison.OrdinalIgnoreCase))
+                {
+                    configWarnings.Add(
+                        $"item {def.ItemId} / R{def.RowR}: expected unit \"{def.Unit}\" but the row " +
+                        $"is \"{row.budget_item_unit.Trim()}\" — {def.SourceType} default not applied.");
+                    continue;
+                }
+
+                if (mappedRowIds.Contains(row.budget_item_row_id))
+                    continue;
+
+                targets.Add(new PdPlanActualTarget
+                {
+                    ItemId = def.ItemId,
+                    RowR = def.RowR,
+                    ActualSourceType = def.SourceType,
+                    // Same comma-joined shape the database loader produces, so every reader's
+                    // existing parsing handles a defaulted row and a mapped row identically.
+                    OdooMappingCode = string.Join(",", def.Codes),
+                    Unit = def.Unit
+                });
+            }
+
+            return targets;
         }
 
         private async Task<Dictionary<string, SaleForecastActualGroup>> ReadSaleForecastActualAsync(

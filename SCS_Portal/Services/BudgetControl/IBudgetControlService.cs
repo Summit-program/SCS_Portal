@@ -68,6 +68,7 @@ namespace SCS_Portal.Services.BudgetControl
 
         // ── PD Plan Actual (weekly Sale Forecast sync from Odoo) ───────────────
         Task<PdPlanActualSyncResponse> SyncPdPlanActualAsync(int year, int month, string employeeId);
+        Task<(bool success, string message)> BootstrapPdPlanWorksheetAsync(string employeeId);
 
         // ── Account Code List ─────────────────────────────────────────────────────
         Task<List<string>> GetAccountCodesAsync();
