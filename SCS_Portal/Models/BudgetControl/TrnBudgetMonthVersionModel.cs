@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using SCS_Portal.Models.Base;
 
 namespace SCS_Portal.Models.BudgetControl
@@ -8,7 +7,6 @@ namespace SCS_Portal.Models.BudgetControl
     /// shows for the Month Total tab, kept distinct from TrnBudgetMonth.budget_month_plan
     /// (the "Before Revised" baseline, never touched once set). Exactly one row per
     /// budget_month_id has budget_month_version_iscurrent = true at any time.
-    [Table("TrnBudgetMonthVersion")]
     public class TrnBudgetMonthVersionModel : BaseModel
     {
         [Key]
@@ -32,7 +30,6 @@ namespace SCS_Portal.Models.BudgetControl
         public bool budget_month_version_iscurrent { get; set; }
 
         // ── Navigation ────────────────────────────────────────────────────────
-        [ForeignKey(nameof(budget_month_id))]
         public TrnBudgetMonthModel? Month { get; set; }
     }
 }

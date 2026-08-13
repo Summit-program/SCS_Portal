@@ -618,8 +618,8 @@
         <div class="tbl-actions" id="tableActions" style="display:none">
             @if (ViewBag.AFAuth == true)
             {
-                var depts = ViewData["deptList"] as IEnumerable<SCS_Portal.Services.BudgetControl.DeptDto>
-                    ?? Enumerable.Empty<SCS_Portal.Services.BudgetControl.DeptDto>();
+                var depts = ViewData["deptList"] as IEnumerable<SCS_Portal.Services.BudgetControl.Shared.DeptDto>
+                    ?? Enumerable.Empty<SCS_Portal.Services.BudgetControl.Shared.DeptDto>();
 
                 <select id="fDept" class="period-select" onchange="BudgetExpenses.report.load()">
                     @foreach (var d in depts)

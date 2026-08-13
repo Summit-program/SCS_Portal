@@ -1,10 +1,8 @@
 using SCS_Portal.Models.Base;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace SCS_Portal.Models.BudgetControl
 {
-    [Table("MasBudgetItemEditDept")]
     public class MasBudgetItemEditDeptModel : BaseModel
     {
         [Key]

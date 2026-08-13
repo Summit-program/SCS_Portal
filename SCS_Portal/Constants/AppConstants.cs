@@ -40,6 +40,22 @@ namespace SCS_Portal.Constants
 
             // Per-year company holiday dates (TAM_Holiday) — suffix the year: TigerHRHolidays + "_2026"
             public const string TigerHRHolidays = "TigerHR_Holidays";
+
+            // ── Budget Control ────────────────────────────────────────────────
+            // Authenticated Odoo RPC client behind the GL lookups — the session is
+            // reused across requests rather than re-authenticating per call.
+            public const string BudgetOdooAuthClient = "BudgetControl_OdooAuthClient";
+
+            // One GL account's name/description from Odoo — suffix the account code:
+            // BudgetGlAccountName + "_74800"
+            public const string BudgetGlAccountName = "GlAccountName";
+
+            // The full GL account-group range list — one bulk fetch, not per account.
+            public const string BudgetGlAccountGroupRanges = "GlAccountGroupRanges_All";
+
+            // Company-wide GL group summary for one period — suffix year and month:
+            // BudgetGlGroupSummary + "_2026_8"
+            public const string BudgetGlGroupSummary = "BudgetGlGroupSummary";
         }
     }
 }

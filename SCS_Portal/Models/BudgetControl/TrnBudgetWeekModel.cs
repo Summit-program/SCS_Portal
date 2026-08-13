@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using SCS_Portal.Models.Base;
 
 namespace SCS_Portal.Models.BudgetControl
@@ -7,7 +6,6 @@ namespace SCS_Portal.Models.BudgetControl
     /// One week (1–4) of a budget item's month. Week dates are set via "Set Weeks"
     /// (Accounting) and stamped identically onto every budget item's matching week row,
     /// so the whole month shares one date range per week — same arrangement as TrnOTWeek.
-    [Table("TrnBudgetWeek")]
     public class TrnBudgetWeekModel : BaseModel
     {
         [Key]
@@ -37,7 +35,6 @@ namespace SCS_Portal.Models.BudgetControl
         public bool budget_week_isactive { get; set; }
 
         // ── Navigation ────────────────────────────────────────────────────────
-        [ForeignKey(nameof(budget_month_id))]
         public TrnBudgetMonthModel? Month { get; set; }
     }
 }

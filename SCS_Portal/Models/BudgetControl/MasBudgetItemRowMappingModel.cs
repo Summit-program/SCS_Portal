@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace SCS_Portal.Models.BudgetControl
 {
@@ -8,7 +7,6 @@ namespace SCS_Portal.Models.BudgetControl
     // record here. The columns do exist on the table as of
     // 2026-08-11_BudgetMaster_ReorderColumns.sql — they are deliberately left unmapped, and EF
     // binds by name, so the extra columns simply stay null.
-    [Table("MasBudgetItemRowMapping")]
     public class MasBudgetItemRowMappingModel
     {
         [Key]
@@ -25,7 +23,6 @@ namespace SCS_Portal.Models.BudgetControl
         public string? created_by { get; set; }
         public DateTime created_date { get; set; }
 
-        [ForeignKey(nameof(budget_item_row_id))]
         public MasBudgetItemRowModel? BudgetItemRow { get; set; }
     }
 }

@@ -4,7 +4,6 @@ using SCS_Portal.Models.Base;
 
 namespace SCS_Portal.Models.BudgetControl
 {
-    [Table("TrnOTMonth")]
     public class TrnOTMonthModel : BaseModel
     {
         [Key]

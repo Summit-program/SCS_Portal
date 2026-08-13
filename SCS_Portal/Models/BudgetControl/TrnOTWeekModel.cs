@@ -4,7 +4,6 @@ using SCS_Portal.Models.Base;
 
 namespace SCS_Portal.Models.BudgetControl
 {
-    [Table("TrnOTWeek")]
     public class TrnOTWeekModel : BaseModel
     {
         [Key]
@@ -40,7 +39,6 @@ namespace SCS_Portal.Models.BudgetControl
         public bool? ot_week_isactive { get; set; }
 
         // ── Navigation ────────────────────────────────────────────────────────
-        [ForeignKey(nameof(ot_month_id))]
         public TrnOTMonthModel? Month { get; set; }
     }
 }

@@ -1,20 +1,38 @@
 using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Data;
+using SCS_Portal.Filters;
 using SCS_Portal.Models.BudgetControl;
 using SCS_Portal.Services.BudgetControl;
+using SCS_Portal.Services.BudgetControl.Expenses;
+using SCS_Portal.Services.BudgetControl.CommentAi;
+using SCS_Portal.Services.BudgetControl.Executive;
+using SCS_Portal.Services.BudgetControl.Gl;
+using SCS_Portal.Services.BudgetControl.PdPlan;
+using SCS_Portal.Services.BudgetControl.Shared;
 
 namespace SCS_Portal.Controllers.Api
 {
     [Route("api/budget")]
     [ApiController]
+    [RequireSession]
     public class BudgetControlApiController : BaseController
     {
-        private readonly IBudgetControlService _service;
+        private readonly IBudgetHistoryService _historyService;
+        private readonly IExecutiveSummaryService _executiveService;
+        private readonly IGlService _glService;
+        private readonly IPdPlanService _pdPlanService;
+        private readonly IExpensesService _expensesService;
+        private readonly IBudgetScopeService _scopeService;
         private readonly IGlAccountService _glAccountService;
         private readonly ICommentAiService _commentAiService;
 
         public BudgetControlApiController(
-            IBudgetControlService service,
+            IBudgetHistoryService historyService,
+            IExecutiveSummaryService executiveService,
+            IGlService glService,
+            IPdPlanService pdPlanService,
+            IExpensesService expensesService,
+            IBudgetScopeService scopeService,
             IGlAccountService glAccountService,
             ICommentAiService commentAiService,
             IConfiguration config,
@@ -22,7 +40,12 @@ namespace SCS_Portal.Controllers.Api
             S1DigitalizeDBContext s1context)
             : base(config, tigercontext, s1context)
         {
-            _service = service;
+            _historyService = historyService;
+            _executiveService = executiveService;
+            _glService = glService;
+            _pdPlanService = pdPlanService;
+            _expensesService = expensesService;
+            _scopeService = scopeService;
             _glAccountService = glAccountService;
             _commentAiService = commentAiService;
         }
@@ -32,9 +55,6 @@ namespace SCS_Portal.Controllers.Api
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> GetAccountDescriptions([FromBody] List<string> codes, [FromQuery] bool forceRefresh = false)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
             var results = await _glAccountService.GetAccountNamesAsync(codes, forceRefresh);
             return Ok(results.ToDictionary(
                 kvp => kvp.Key,
@@ -50,45 +70,34 @@ namespace SCS_Portal.Controllers.Api
         [HttpGet("account-codes")]
         public async Task<IActionResult> AccountCodes([FromQuery] int? year, [FromQuery] int? month)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
             if (year.HasValue && month.HasValue)
             {
-                return Ok(await _service.GetAccountCodesTableAsync(year.Value, month.Value));
+                return Ok(await _expensesService.GetAccountCodesTableAsync(year.Value, month.Value));
             }
-            return Ok(await _service.GetAccountCodesAsync());
+            return Ok(await _glService.GetAccountCodesAsync());
         }
 
         // GET api/budget/expenses-table?Year=2026&Month=3&DeptCode=FIN
         [HttpGet("expenses-table")]
         public async Task<IActionResult> ExpensesTable([FromQuery] ExpensesTableParams p)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
             // Accounting authority sees every department; everyone else is pinned to their own.
             if (!HasPermission(BudgetPermissionCodes.AFAuth))
             {
-                var (deptCode, _, _) = await _service.GetPersonDeptCodeAsync(employeeId);
+                var (deptCode, _, _) = await _scopeService.GetPersonDeptCodeAsync(EmployeeId);
                 p.DeptCode = deptCode ?? string.Empty;
             }
 
-            var result = await _service.GetExpensesTableAsync(p);
+            var result = await _expensesService.GetExpensesTableAsync(p);
             return Ok(result);
         }
 
         // GET api/budget/gl-group-summary?Year=2026&Month=3
+        [RequireAccounting]
         [HttpGet("gl-group-summary")]
         public async Task<IActionResult> GlGroupSummary([FromQuery] GlGroupSummaryParams p)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Forbid();
-
-            var result = await _service.GetGlGroupSummaryAsync(p);
+            var result = await _expensesService.GetGlGroupSummaryAsync(p);
             return Ok(result);
         }
 
@@ -97,10 +106,7 @@ namespace SCS_Portal.Controllers.Api
         [HttpGet("expenses-plan")]
         public async Task<IActionResult> ExpensesPlan([FromQuery] int? year)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            var (deptCode, _, deptNameE) = await _service.GetPersonDeptCodeAsync(employeeId);
+            var (deptCode, _, deptNameE) = await _scopeService.GetPersonDeptCodeAsync(EmployeeId);
 
             var p = new ExpensesPlanParams
             {
@@ -109,7 +115,7 @@ namespace SCS_Portal.Controllers.Api
                 DeptName = deptNameE ?? string.Empty
             };
 
-            return Ok(await _service.GetExpensesPlanAsync(p));
+            return Ok(await _expensesService.GetExpensesPlanAsync(p));
         }
 
         // ── Sale & PD Plan (budget-vs-actual worksheet) ────────────────────────
@@ -117,16 +123,13 @@ namespace SCS_Portal.Controllers.Api
         [HttpGet("pd-plan")]
         public async Task<IActionResult> PdPlan([FromQuery] int? year, [FromQuery] int? month)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
             var p = new PdPlanParams
             {
                 Year = year ?? DateTime.Now.Year,
                 Month = month ?? DateTime.Now.Month
             };
 
-            return Ok(await _service.GetPdPlanAsync(p, employeeId,
+            return Ok(await _pdPlanService.GetPdPlanAsync(p, EmployeeId,
                 HasPermission(BudgetPermissionCodes.PdPlanEditAll)));
         }
 
@@ -134,10 +137,7 @@ namespace SCS_Portal.Controllers.Api
         [HttpGet("history")]
         public async Task<IActionResult> History([FromQuery] BudgetHistoryParams p)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
-            return Ok(await _service.GetBudgetHistoryAsync(p, employeeId, HasPermission(BudgetPermissionCodes.AFAuth)));
+            return Ok(await _historyService.GetBudgetHistoryAsync(p, EmployeeId, HasPermission(BudgetPermissionCodes.AFAuth)));
         }
 
         // ── Executive Summary (rollup of PD Plan — current vs comparison month) ──
@@ -147,9 +147,6 @@ namespace SCS_Portal.Controllers.Api
         public async Task<IActionResult> ExecutiveSummary([FromQuery] int? year, [FromQuery] int? month,
             [FromQuery] int? compareYear, [FromQuery] int? compareMonth)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrEmpty(employeeId)) return Unauthorized();
-
             var p = new ExecutiveSummaryParams
             {
                 Year = year ?? DateTime.Now.Year,
@@ -158,60 +155,38 @@ namespace SCS_Portal.Controllers.Api
                 CompareMonth = compareMonth
             };
 
-            return Ok(await _service.GetExecutiveSummaryAsync(p, employeeId));
+            return Ok(await _executiveService.GetExecutiveSummaryAsync(p, EmployeeId));
         }
 
         // ── Manage Mappings ───────────────────────────────────────────────────────
         // GET api/budget/manage/accounts
+        [RequireAccounting]
         [HttpGet("manage/accounts")]
         public async Task<IActionResult> GetManageAccounts()
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Forbid();
-
-            return Ok(await _service.GetGlDeptMappingsAsync());
+            return Ok(await _glService.GetGlDeptMappingsAsync());
         }
 
         // GET api/budget/manage/departments
+        [RequireAccounting]
         [HttpGet("manage/departments")]
         public async Task<IActionResult> GetManageDepartments()
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Forbid();
-
-            return Ok(await _service.GetTigerDepartmentsAsync());
+            return Ok(await _glService.GetTigerDepartmentsAsync());
         }
 
         // GET api/budget/manage/usage?accountCode=74800&mapGlDeptId=12&year=2026
+        [RequireAccounting]
         [HttpGet("manage/usage")]
         public async Task<IActionResult> GetManageUsage([FromQuery] GlMappingUsageParams p)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Forbid();
-
-            return Ok(await _service.GetGlMappingUsageAsync(p));
+            return Ok(await _expensesService.GetGlMappingUsageAsync(p));
         }
 
         [HttpPost("ai/summarize-comment")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SummarizeComment([FromBody] SummarizeCommentRequest req)
         {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Unauthorized();
-
             if (req == null || string.IsNullOrWhiteSpace(req.Comment))
             {
                 return Ok(new

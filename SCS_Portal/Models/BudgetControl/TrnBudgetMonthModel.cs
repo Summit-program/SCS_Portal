@@ -1,12 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using SCS_Portal.Models.Base;
 
 namespace SCS_Portal.Models.BudgetControl
 {
     /// Sale &amp; PD Plan figures for one budget item in one month — the PD-Plan counterpart of
     /// TrnOTMonth (keyed by budget_item_id where OT is keyed by dept_cmb2code).
-    [Table("TrnBudgetMonth")]
     public class TrnBudgetMonthModel : BaseModel
     {
         [Key]

@@ -1,6 +1,5 @@
 using SCS_Portal.Models.Base;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace SCS_Portal.Models.BudgetControl
 {
@@ -10,7 +9,7 @@ namespace SCS_Portal.Models.BudgetControl
         [Key]
         public int expense_version_id { get; set; }
 
-        /// FK → TrnExpensesModel
+        /// FK → TrnExpenseModel
         public int expense_id { get; set; }
 
         public int? expense_version_no { get; set; }
@@ -27,7 +26,6 @@ namespace SCS_Portal.Models.BudgetControl
         public bool expense_version_iscurrent { get; set; }
 
         // Navigation property (optional — for Include queries)
-        [ForeignKey(nameof(expense_id))]
-        public TrnExpensesModel? Expense { get; set; }
+        public TrnExpenseModel? Expense { get; set; }
     }
 }

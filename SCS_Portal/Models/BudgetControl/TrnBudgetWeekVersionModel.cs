@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using SCS_Portal.Models.Base;
 
 namespace SCS_Portal.Models.BudgetControl
@@ -9,7 +8,6 @@ namespace SCS_Portal.Models.BudgetControl
     /// version each roll forward independently); the month total is instead re-summed from
     /// these rows on every save. Exactly one row per budget_week_id has
     /// budget_week_version_iscurrent = true at any time.
-    [Table("TrnBudgetWeekVersion")]
     public class TrnBudgetWeekVersionModel : BaseModel
     {
         [Key]
@@ -33,7 +31,6 @@ namespace SCS_Portal.Models.BudgetControl
         public bool budget_week_version_iscurrent { get; set; }
 
         // ── Navigation ────────────────────────────────────────────────────────
-        [ForeignKey(nameof(budget_week_id))]
         public TrnBudgetWeekModel? Week { get; set; }
     }
 }

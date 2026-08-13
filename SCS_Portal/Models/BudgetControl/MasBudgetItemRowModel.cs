@@ -1,10 +1,8 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using SCS_Portal.Models.Base;
 
 namespace SCS_Portal.Models.BudgetControl
 {
-    [Table("MasBudgetItemRow")]
     public class MasBudgetItemRowModel : BaseModel
     {
         [Key]
@@ -37,7 +35,6 @@ namespace SCS_Portal.Models.BudgetControl
 
         public bool budget_item_row_isactive { get; set; }
 
-        [ForeignKey(nameof(budget_item_id))]
         public MasBudgetItemModel? BudgetItem { get; set; }
     }
 }

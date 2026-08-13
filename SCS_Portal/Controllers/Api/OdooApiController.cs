@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Services.Odoo.InvoiceReport;
 using SCS_Portal.Services.Odoo.DailyDeliveryReport;
 using SCS_Portal.Services.BudgetControl;
+using SCS_Portal.Services.BudgetControl.Gl;
 
 namespace SCS_Portal.Controllers.Api
 {

@@ -5,7 +5,7 @@ namespace SCS_Portal.Data
 {
     public partial class S1DigitalizeDBContext
     {
-        public DbSet<TrnExpensesModel>        TrnExpenses        { get; set; }
+        public DbSet<TrnExpenseModel>        TrnExpenses        { get; set; }
         public DbSet<TrnExpenseVersionModel>  TrnExpenseVersion  { get; set; }
         public DbSet<MasMapGlDeptModel>       MasMapGlDept       { get; set; }
         public DbSet<MasBudgetCategoryModel>  MasBudgetCategory  { get; set; }
@@ -24,6 +24,5 @@ namespace SCS_Portal.Data
         // ── OT ────────────────────────────────────────────────────────────────
         public DbSet<TrnOTMonthModel>        TrnOTMonth        { get; set; }
         public DbSet<TrnOTWeekModel>         TrnOTWeek         { get; set; }
-        public DbSet<MasMapOtDeptGroupModel> MasMapOtDeptGroup { get; set; }
     }
 }
