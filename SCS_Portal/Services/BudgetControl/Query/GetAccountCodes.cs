@@ -51,17 +51,19 @@ namespace SCS_Portal.Services.BudgetControl
                 })
                 .ToListAsync();
 
-            // 2b. Load all current revisions in a single batch query (replaces per-row correlated subquery)
-            var expenseIds = expenses.Select(e => e.expense_id).ToList();
-            var revisionDict = expenseIds.Count > 0
-                ? await _s1context.TrnExpenseVersion
-                    .AsNoTracking()
-                    .Where(v => expenseIds.Contains(v.expense_id)
-                             && v.expense_version_iscurrent
-                             && v.expense_version_type == "Revision")
-                    .Select(v => new { v.expense_id, v.expense_version_amount })
-                    .ToDictionaryAsync(v => v.expense_id, v => (decimal?)v.expense_version_amount)
-                : new Dictionary<int, decimal?>();
+            // 2b. Load all current revisions in a single batch query (replaces per-row correlated subquery).
+            // Joined against expenseQuery rather than an id list built in memory: a `Contains` over a
+            // large list is translated to OPENJSON, which the database rejects at its compatibility
+            // level, and it would ship thousands of ids across the wire on every page load.
+            var revisionDict = await _s1context.TrnExpenseVersion
+                .AsNoTracking()
+                .Where(v => v.expense_version_iscurrent
+                         && v.expense_version_type == "Revision")
+                .Join(expenseQuery,
+                      v => v.expense_id,
+                      e => e.expense_id,
+                      (v, e) => new { v.expense_id, v.expense_version_amount })
+                .ToDictionaryAsync(v => v.expense_id, v => (decimal?)v.expense_version_amount);
 
             // 3. Group expenses by AccountCode
             var expensesByCode = expenses

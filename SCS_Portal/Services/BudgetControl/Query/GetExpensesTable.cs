@@ -164,30 +164,26 @@ namespace SCS_Portal.Services.BudgetControl
                 })
                 .ToListAsync();
 
-            var expenseIds = expenseSummaryList
-                .Where(x => x.ExpenseId > 0)
-                .Select(x => x.ExpenseId)
-                .Distinct()
-                .ToList();
-            var versionRows = new List<ExpenseVersionRow>();
-
-            if (expenseIds.Count > 0)
-            {
-                versionRows = await _s1context.TrnExpenseVersion
-                    .AsNoTracking()
-                    .Where(x => expenseIds.Contains(x.expense_id))
-                    .Select(x => new ExpenseVersionRow
-                    {
-                        ExpenseVersionId = x.expense_version_id,
-                        ExpenseId = x.expense_id,
-                        VersionNo = x.expense_version_no ?? 0,
-                        VersionType = x.expense_version_type ?? string.Empty,
-                        BudgetRev = x.expense_version_amount,
-                        VersionRemark = x.expense_version_remark,
-                        IsCurrent = x.expense_version_iscurrent
-                    })
-                    .ToListAsync();
-            }
+            // Joined against expenseQuery rather than an id list built in memory: a `Contains` over a
+            // large list is translated to OPENJSON, which the database rejects at its compatibility
+            // level. This pulls versions for every expense in scope, a superset of the representative
+            // ids picked above — the dictionaries below are keyed by ExpenseId and read only those.
+            var versionRows = await _s1context.TrnExpenseVersion
+                .AsNoTracking()
+                .Join(expenseQuery,
+                      v => v.expense_id,
+                      e => e.expense_id,
+                      (v, e) => new ExpenseVersionRow
+                      {
+                          ExpenseVersionId = v.expense_version_id,
+                          ExpenseId = v.expense_id,
+                          VersionNo = v.expense_version_no ?? 0,
+                          VersionType = v.expense_version_type ?? string.Empty,
+                          BudgetRev = v.expense_version_amount,
+                          VersionRemark = v.expense_version_remark,
+                          IsCurrent = v.expense_version_iscurrent
+                      })
+                .ToListAsync();
 
             var originalVersionDict = versionRows
                 .Where(x => x.VersionType == "Original")

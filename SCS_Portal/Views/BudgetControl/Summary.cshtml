@@ -83,18 +83,6 @@
     .btn-export-excel:hover { background: #15803d; box-shadow: 0 2px 8px rgba(22,163,74,.35); color: #fff; }
     .btn-export-excel .bi { font-size: 0.90rem; }
 
-    .btn-sync-gl {
-        font-size: 0.82rem; font-weight: 700; padding: 6px 16px;
-        background: #fff; color: #374151;
-        border: 1px solid #d1d9e0; border-radius: 8px;
-        display: flex; align-items: center; gap: 6px;
-        transition: background .15s, border-color .15s; cursor: pointer;
-    }
-    .btn-sync-gl:hover { background: #f3f4f6; border-color: #9ca3af; }
-    .btn-sync-gl .bi { font-size: 0.90rem; }
-    .btn-sync-gl.syncing .bi { animation: spin .8s linear infinite; }
-    @@keyframes spin { to { transform: rotate(360deg); } }
-
     /* ── Table ── */
     #accountCodeTable { border-collapse: collapse; width: 100%; min-width: 1560px; }
 
@@ -270,14 +258,6 @@
                     }
                 </select>
             </div>
-            @* Sync posts to ImportExpenseActual, which stays Accounting-only server-side —
-               hide the button from everyone else instead of letting them press it into a 403. *@
-            @if (ViewBag.AFAuth == true)
-            {
-                <button class="btn-sync-gl" id="btnSyncActual" onclick="AccountCode.report.syncActual()">
-                    <i class="bi bi-arrow-repeat"></i>Sync Actual
-                </button>
-            }
             <button class="btn-export-excel" id="btnExportExcel" onclick="AccountCode.report.exportExcel()">
                 <i class="bi bi-download"></i>Export Excel
             </button>
@@ -628,89 +608,6 @@ const AccountCode = {
             
             const totalCount = AccountCode.state.rows.length;
             document.getElementById('hdrCount').textContent = query ? `${visibleCount} / ${totalCount}` : totalCount;
-        },
-
-        // Imports Actual from Odoo through the same endpoint the Expenses page uses — Actual on
-        // this page is the TrnExpense figure, so nothing else can put a number in it. (It used to
-        // POST account-descriptions?forceRefresh=true, which only refreshes GL names from Odoo,
-        // and then reported success regardless — the button always said "synced" and no amount
-        // ever moved.) Descriptions come down with the rows now, so load() alone refreshes them.
-        async syncActual() {
-            const btn = document.getElementById('btnSyncActual');
-            if (!btn) return;
-
-            // "Total" (month 0) spans the whole year — the import runs one month at a time.
-            if (AccountCode.state.month === 0) {
-                Swal.fire({ icon: 'info', title: 'Select a month', text: 'Pick a single month before syncing Actual — "Total" covers the whole year.' });
-                return;
-            }
-
-            const conf = await Swal.fire({
-                icon: 'question',
-                title: 'Sync Actual',
-                text: `Import actual expense from Odoo for month ${AccountCode.state.month} year ${AccountCode.state.year}?`,
-                showCancelButton: true,
-                confirmButtonText: 'Sync Actual',
-                cancelButtonText: 'Cancel'
-            });
-
-            if (!conf.isConfirmed) return;
-
-            btn.classList.add('syncing');
-            btn.disabled = true;
-            const orig = btn.innerHTML;
-            btn.innerHTML = `<i class="bi bi-arrow-repeat"></i>Syncing…`;
-
-            try {
-                const resp = await fetch('/BudgetControl/ImportExpenseActual', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
-                    },
-                    body: JSON.stringify({
-                        year: AccountCode.state.year,
-                        month: AccountCode.state.month
-                    })
-                });
-
-                const res = await resp.json();
-
-                if (!resp.ok || !res.success) {
-                    // res.message only comes from the controller's catch block (thrown exceptions)
-                    // — a normal abort (e.g. mappedRowCount stayed 0) returns Success:false with the
-                    // detail in result.Messages instead, so fall back to that array's last entry.
-                    const messages = res.result?.messages ?? res.result?.Messages ?? [];
-                    const message = res.message ?? messages[messages.length - 1] ?? 'Sync failed';
-                    console.error('Sync Actual error:', message, res.result);
-                    Swal.fire({ icon: 'error', title: 'Error', text: message });
-                    return;
-                }
-
-                const previewRowCount = res.result?.previewRowCount ?? 0;
-                const mappedRowCount  = res.result?.mappedRowCount ?? 0;
-
-                // Odoo answered but nothing landed — a success toast here is what made the old
-                // button look like it worked. Report each dead end on its own terms instead.
-                if (previewRowCount === 0) {
-                    Swal.fire({ icon: 'warning', title: 'Nothing to sync', text: 'No Odoo actual record found for this period.' });
-                    return;
-                }
-                if (mappedRowCount === 0) {
-                    Swal.fire({ icon: 'warning', title: 'Nothing mapped', text: 'Odoo returned rows, but no GL mapping matched — check GL Management.' });
-                    return;
-                }
-
-                await AccountCode.report.load();
-                Swal.fire({ icon: 'success', title: 'Saved!', text: `Actuals synced successfully (${mappedRowCount} rows)`, timer: 1500, showConfirmButton: false });
-            } catch (err) {
-                console.error('Sync Actual connection error:', err);
-                Swal.fire({ icon: 'error', title: 'Error', text: 'Connection error during sync' });
-            } finally {
-                btn.classList.remove('syncing');
-                btn.disabled = false;
-                btn.innerHTML = orig;
-            }
         },
 
         exportExcel() {

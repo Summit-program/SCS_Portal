@@ -105,16 +105,18 @@ namespace SCS_Portal.Services.BudgetControl
                 .Distinct()
                 .ToList();
 
+            var expenseQuery = _s1context.TrnExpenses
+                .AsNoTracking()
+                .Where(x => x.expense_isactive)
+                .Where(x => x.expense_year == p.Year)
+                .Where(x => x.expense_month >= 1 && x.expense_month <= 12)
+                .Where(x => mapGlDeptIds.Contains(x.map_gl_dept_id));
+
             var expenseRows = new List<ExpensesPlanRaw>();
 
             if (mapGlDeptIds.Count > 0)
             {
-                expenseRows = await _s1context.TrnExpenses
-                    .AsNoTracking()
-                    .Where(x => x.expense_isactive)
-                    .Where(x => x.expense_year == p.Year)
-                    .Where(x => x.expense_month >= 1 && x.expense_month <= 12)
-                    .Where(x => mapGlDeptIds.Contains(x.map_gl_dept_id))
+                expenseRows = await expenseQuery
                     .Select(x => new ExpensesPlanRaw
                     {
                         ExpenseId = x.expense_id,
@@ -125,26 +127,27 @@ namespace SCS_Portal.Services.BudgetControl
                     .ToListAsync();
             }
 
-            var expenseIds = expenseRows
-                .Select(x => x.ExpenseId)
-                .Distinct()
-                .ToList();
-
             var originalRemarkDict = new Dictionary<int, string?>();
 
-            if (expenseIds.Count > 0)
+            if (mapGlDeptIds.Count > 0)
             {
+                // Joined against expenseQuery rather than an id list built in memory: a `Contains`
+                // over a large list is translated to OPENJSON, which the database rejects at its
+                // compatibility level. Viewing every department at once puts thousands of ids in
+                // that list, so this query would fail exactly where it is needed most.
                 var originalRemarkRows = await _s1context.TrnExpenseVersion
                     .AsNoTracking()
-                    .Where(x => expenseIds.Contains(x.expense_id))
                     .Where(x => x.expense_version_type == "Original")
-                    .Select(x => new
-                    {
-                        x.expense_id,
-                        x.expense_version_id,
-                        VersionNo = x.expense_version_no ?? 0,
-                        Remark = x.expense_version_remark
-                    })
+                    .Join(expenseQuery,
+                          v => v.expense_id,
+                          e => e.expense_id,
+                          (v, e) => new
+                          {
+                              v.expense_id,
+                              v.expense_version_id,
+                              VersionNo = v.expense_version_no ?? 0,
+                              Remark = v.expense_version_remark
+                          })
                     .ToListAsync();
 
                 originalRemarkDict = originalRemarkRows

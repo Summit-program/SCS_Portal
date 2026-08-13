@@ -155,9 +155,13 @@ namespace SCS_Portal.Services.BudgetControl
             // Stock detail. PD Plan only carries these in Pcs — swap the constant and the
             // card's Unit together if a Baht row is added later.
             public const int StockWipPcs = 114, StockFgPcs = 120;                // Category 4 "Total WIP" / "Total FG"
-            // Category 5 5.1 Tool block. "Tool used PD - Adjustment" (old r126) is inactive —
-            // dropped for the same reason as the Engineer rows above.
-            public const int ToolFm = 125, ToolSupply = 127;
+            // Category 5 5.1 Tool block. Of the three Tool lines only "Tool Used" is live:
+            // "Tool used PD - Adjustment" (r126) and "Tool Supply/Tool Accessory" (r127) both have
+            // an inactive item, so PD Plan never emits them and reading either returned nothing —
+            // which nulled the whole Tool Actual, since a summed Actual is strict about missing
+            // parts. "Tool Used" carries the Tool figure on its own: its Actual resolves from the
+            // four GL codes mapped to it (51001/51002/51003/51008), not from a typed-in amount.
+            public const int ToolUsed = 125;
             public const int PlateService = 131;                                 // Category 5 "Plate service"
             public const int DirectLabor = 138, IndirectLabor = 140;             // Category 5 5.2
             public const int DirectLaborOt = 139, IndirectLaborOt = 141;         // Category 5 5.2
@@ -326,19 +330,23 @@ namespace SCS_Portal.Services.BudgetControl
             };
 
             // ── Section 4 — Expenses: Tool & Plate ──────────────────────────────
-            var toolCurPlan = SumLenient(CurPlan(ExecRow.ToolFm), CurPlan(ExecRow.ToolSupply));
-            var toolCurActual = SumStrict(CurActual(ExecRow.ToolFm), CurActual(ExecRow.ToolSupply));
-            var toolPrevPlan = SumLenient(PrevPlan(ExecRow.ToolFm), PrevPlan(ExecRow.ToolSupply));
-            var toolPrevActual = SumStrict(PrevActual(ExecRow.ToolFm), PrevActual(ExecRow.ToolSupply));
+            var toolCurPlan = CurPlan(ExecRow.ToolUsed);
+            var toolCurActual = CurActual(ExecRow.ToolUsed);
+            var toolPrevPlan = PrevPlan(ExecRow.ToolUsed);
+            var toolPrevActual = PrevActual(ExecRow.ToolUsed);
 
             var toolMom = MomPct(toolCurActual, toolPrevActual);
+            // The box compares Plan against Actual, like Plate Service beside it — the per-bar
+            // percentage the view prints under an Actual bar is that bar over the Plan bar in the
+            // same group, so a group of two Actual bars can only leave those captions empty.
+            var toolAch = AchPct(toolCurActual, toolCurPlan);
             var plateAch = AchPct(CurActual(ExecRow.PlateService), CurPlan(ExecRow.PlateService));
 
             response.Section4 = new ExecSection
             {
                 Id = "tool-plate",
                 Title = "Expenses — Tool & Plate",
-                Subtitle = "Tool (FM + Used PD + Supply/Accessory) · Plate Service",
+                Subtitle = "Tool Used · Plate Service",
                 BarLayout = "boxes",
                 TableVariant = "full",
                 BarGroups = new()
@@ -347,13 +355,13 @@ namespace SCS_Portal.Services.BudgetControl
                     {
                         Label = "Tool Total (Baht)",
                         Unit = "Baht",
-                        DeltaKind = "mom",
-                        DeltaPct = toolMom,
-                        DeltaStatus = ClassifyMom(toolMom),
+                        DeltaKind = "ach",
+                        DeltaPct = toolAch,
+                        DeltaStatus = Classify(toolAch, ExecDirection.LowerIsBetter),
                         Columns = new()
                         {
-                            new ExecBarColumn { Label = prevShort, Tone = "actual-prev", Value = toolPrevActual },
-                            new ExecBarColumn { Label = curShort, Tone = "actual-cur", Value = toolCurActual },
+                            new ExecBarColumn { Label = $"{curShort} Plan", Tone = "plan-cur", Value = toolCurPlan },
+                            new ExecBarColumn { Label = $"{curShort} Actual", Tone = "actual-cur", Value = toolCurActual },
                         },
                     },
                     new ExecBarGroup

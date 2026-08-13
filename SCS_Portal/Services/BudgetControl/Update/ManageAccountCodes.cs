@@ -132,7 +132,7 @@ namespace SCS_Portal.Services.BudgetControl
         {
             return await _tigercontext.PNM_Dept
                 .AsNoTracking()
-                .Where(d => d.deptCode != null && d.deptCode != "")
+                .Where(d => d.deptCode != null && d.deptCode != "" && d.deptCode != PlaceholderDeptCode)
                 .OrderBy(d => d.deptCode)
                 .Select(d => new DeptDto
                 {
@@ -210,12 +210,29 @@ namespace SCS_Portal.Services.BudgetControl
 
         private const string InvalidAccountCodeMessage = "Account Code must contain numbers only (up to 10 digits).";
 
+        // Tiger carries a placeholder department row whose code and both names are a single "-"
+        // (the GL Management dropdown renders it as "- - -"). It is not a department, but it is
+        // non-empty and sorts ahead of every real code, so a plain dropdown preselects it and a
+        // mapping silently lands on it. Keep it out of the list and reject it on the way in.
+        private const string PlaceholderDeptCode = "-";
+
+        private const string DeptRequiredMessage = "Department is required.";
+
+        private static bool IsValidDeptCode(string? deptCmb2Code)
+        {
+            var code = (deptCmb2Code ?? string.Empty).Trim();
+            return code.Length > 0 && code != PlaceholderDeptCode;
+        }
+
         public async Task<(bool success, string message)> CreateGlDeptMappingAsync(string accountCode, string deptCmb2Code, bool isActive, string employeeId)
         {
             try
             {
                 if (!IsValidAccountCode(accountCode))
                     return (false, InvalidAccountCodeMessage);
+
+                if (!IsValidDeptCode(deptCmb2Code))
+                    return (false, DeptRequiredMessage);
 
                 // Validate duplicate
                 var exists = await _s1context.MasMapGlDept
@@ -252,6 +269,9 @@ namespace SCS_Portal.Services.BudgetControl
             {
                 if (!IsValidAccountCode(accountCode))
                     return (false, InvalidAccountCodeMessage);
+
+                if (!IsValidDeptCode(deptCmb2Code))
+                    return (false, DeptRequiredMessage);
 
                 var mapping = await _s1context.MasMapGlDept
                     .FirstOrDefaultAsync(m => m.map_gl_dept_id == id);
