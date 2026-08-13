@@ -96,8 +96,10 @@ namespace SCS_Portal.Services.BudgetControl
                 if (layout == null)
                     return (false, null, headerError!);
 
-                // Resolved before the workbook is read: the reader validates only this
-                // department's GL rows, so it needs to know which codes those are.
+                var (readOk, excelRows, readMessage) = ReadExpensePlanTemplate(sheet, layout);
+                if (!readOk)
+                    return (false, null, readMessage);
+
                 var maps = await _s1context.MasMapGlDept
                     .AsNoTracking()
                     .Where(x => x.map_gl_dept_isactive)
@@ -113,11 +115,6 @@ namespace SCS_Portal.Services.BudgetControl
                     .GroupBy(x => x.AccountCode, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-                var (readOk, excelRows, seenAccountCodes, readMessage) = ReadExpensePlanTemplate(
-                    sheet, layout, mapByAccountCode.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase));
-                if (!readOk)
-                    return (false, null, readMessage);
-
                 var allMappedAccountCodes = (await _s1context.MasMapGlDept
                     .AsNoTracking()
                     .Where(x => x.map_gl_dept_isactive)
@@ -128,12 +125,12 @@ namespace SCS_Portal.Services.BudgetControl
 
                 // A common workbook has every GL on each department sheet. Only the current
                 // department's mapped rows participate in the import; other departments' rows
-                // are deliberately ignored, regardless of their Excel filter visibility — the
-                // reader already dropped them, so excelRows is this department's set. Counts and
-                // warnings come from seenAccountCodes, which still holds every code in the sheet.
-                var departmentExcelRows = excelRows;
-                var ignoredGlCount = seenAccountCodes.Count - departmentExcelRows.Count;
-                var unknownCodes = seenAccountCodes
+                // are deliberately ignored, regardless of their Excel filter visibility.
+                var departmentExcelRows = excelRows
+                    .Where(x => mapByAccountCode.ContainsKey(x.Key))
+                    .ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
+                var ignoredGlCount = excelRows.Count - departmentExcelRows.Count;
+                var unknownCodes = excelRows.Keys
                     .Where(code => !allMappedAccountCodes.Contains(code))
                     .OrderBy(code => code)
                     .ToList();
@@ -374,22 +371,10 @@ namespace SCS_Portal.Services.BudgetControl
                 : (null, "Invalid template: use the downloaded Plan / Revision template or the original Budget Expense template.");
         }
 
-        /// <param name="relevantAccountCodes">
-        /// The importing department's mapped GL codes. Rows outside this set are recorded in
-        /// seenAccountCodes (so IgnoredGlCount and the unknown-code warning stay accurate) but
-        /// their cells are never read. A shared workbook lists every GL on each department's
-        /// sheet, so a stray "-" or space in a GL this department does not use must not block
-        /// the import — validating it before knowing whether it mattered was the old behaviour.
-        /// </param>
-        private static (bool success, Dictionary<string, ExpensePlanTemplateRow> rows,
-                        HashSet<string> seenAccountCodes, string message)
-            ReadExpensePlanTemplate(
-                IXLWorksheet sheet,
-                ExpensePlanTemplateLayout layout,
-                IReadOnlySet<string> relevantAccountCodes)
+        private static (bool success, Dictionary<string, ExpensePlanTemplateRow> rows, string message)
+            ReadExpensePlanTemplate(IXLWorksheet sheet, ExpensePlanTemplateLayout layout)
         {
             var rows = new Dictionary<string, ExpensePlanTemplateRow>(StringComparer.OrdinalIgnoreCase);
-            var seenAccountCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var lastRow = sheet.LastRowUsed()?.RowNumber() ?? layout.FirstDataRow - 1;
 
             for (var rowNumber = layout.FirstDataRow; rowNumber <= lastRow; rowNumber++)
@@ -397,13 +382,8 @@ namespace SCS_Portal.Services.BudgetControl
                 var accountCode = sheet.Cell(rowNumber, 1).GetFormattedString().Trim();
                 if (string.IsNullOrWhiteSpace(accountCode)) continue;
 
-                seenAccountCodes.Add(accountCode);
-
-                if (!relevantAccountCodes.Contains(accountCode)) continue;
-
                 if (rows.ContainsKey(accountCode))
-                    return (false, rows, seenAccountCodes,
-                        $"Duplicate GL code \"{accountCode}\" found in row {rowNumber}.");
+                    return (false, rows, $"Duplicate GL code \"{accountCode}\" found in row {rowNumber}.");
 
                 var row = new ExpensePlanTemplateRow { AccountCode = accountCode };
                 for (var month = 0; month < layout.Months.Count; month++)
@@ -413,14 +393,11 @@ namespace SCS_Portal.Services.BudgetControl
                     var budgetRevCell = sheet.Cell(rowNumber, budgetRevColumn);
 
                     if (!TryReadExcelAmount(budgetCell, out var budget, out var budgetError))
-                        return (false, rows, seenAccountCodes,
-                            $"Invalid Plan for GL \"{accountCode}\", {layout.Months[month].Label}: {budgetError}");
+                        return (false, rows, $"Invalid Plan for GL \"{accountCode}\", {layout.Months[month].Label}: {budgetError}");
                     if (!TryReadNullableExcelAmount(budgetRevCell, out var budgetRev, out var budgetRevError))
-                        return (false, rows, seenAccountCodes,
-                            $"Invalid Revision for GL \"{accountCode}\", {layout.Months[month].Label}: {budgetRevError}");
+                        return (false, rows, $"Invalid Revision for GL \"{accountCode}\", {layout.Months[month].Label}: {budgetRevError}");
                     if (budget < 0 || (budgetRev.HasValue && budgetRev.Value < 0))
-                        return (false, rows, seenAccountCodes,
-                            $"Negative plan values are not allowed (GL \"{accountCode}\", {layout.Months[month].Label}).");
+                        return (false, rows, $"Negative plan values are not allowed (GL \"{accountCode}\", {layout.Months[month].Label}).");
 
                     row.Months.Add(new ExpensePlanTemplateMonth
                     {
@@ -435,12 +412,9 @@ namespace SCS_Portal.Services.BudgetControl
             }
 
             if (rows.Count == 0)
-                return (false, rows, seenAccountCodes,
-                    seenAccountCodes.Count == 0
-                        ? "No GL account rows were found in the worksheet."
-                        : "No GL account rows for your department were found in the worksheet.");
+                return (false, rows, "No GL account rows were found in the worksheet.");
 
-            return (true, rows, seenAccountCodes, string.Empty);
+            return (true, rows, string.Empty);
         }
 
         private static bool TryReadExcelAmount(IXLCell cell, out decimal amount, out string error)
