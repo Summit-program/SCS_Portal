@@ -822,30 +822,6 @@ namespace SCS_Portal.Controllers
             }
         }
 
-        // POST /BudgetControl/BootstrapPdPlanWorksheet — loads the worksheet baseline into a
-        // database that has never had it (Accounting only). Additive; a no-op once loaded.
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> BootstrapPdPlanWorksheet()
-        {
-            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
-            if (string.IsNullOrWhiteSpace(employeeId))
-                return Json(new { success = false, message = "Session expired. Please log in again." });
-
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied. Accounting only." });
-
-            try
-            {
-                var (success, message) = await _budgetControlService.BootstrapPdPlanWorksheetAsync(employeeId);
-                return Json(new { success, message });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
-            }
-        }
-
         // POST /BudgetControl/ImportExpenseActual — monthly Actual sync from Odoo analytic lines (Accounting only)
         [HttpPost]
         [ValidateAntiForgeryToken]

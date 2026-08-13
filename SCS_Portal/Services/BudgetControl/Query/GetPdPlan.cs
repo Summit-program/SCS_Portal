@@ -93,12 +93,6 @@ namespace SCS_Portal.Services.BudgetControl
         /// hides Sync/edit triggers — the server-side guards in SyncPdPlanActualAsync and
         /// SavePdPlanAsync are what actually enforce it.
         public bool IsFrozen { get; set; }
-
-        /// True when this database carries no worksheet at all — the state a restored
-        /// schema-only database or a wiped one is in. Surfaces the Accounting-only "Load
-        /// Worksheet" trigger for BootstrapPdPlanWorksheetAsync, which is the one moment it has
-        /// anything to do; on every normal load it stays false and the trigger never appears.
-        public bool IsWorksheetEmpty { get; set; }
     }
 
     public partial class BudgetControlService
@@ -191,9 +185,6 @@ namespace SCS_Portal.Services.BudgetControl
                 Sections = BuildSectionsFromDb(dbCategories, dbItems, rowConfigsByItemId, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments, canEditAllDepts),
                 UnresolvedMappingWarnings = glGroupWarnings.Concat(accountCodeWarnings).Concat(duplicateAccountCodeWarnings).ToList(),
                 IsFrozen = await IsBudgetMonthFrozenAsync(year, month),
-                // Read off what this load already fetched rather than asking the database again:
-                // no items means no worksheet, whatever the period.
-                IsWorksheetEmpty = dbItems.Count == 0,
             };
 
             return response;

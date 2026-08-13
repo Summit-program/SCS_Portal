@@ -920,13 +920,6 @@
                     <i class="bi bi-cloud-arrow-down me-1"></i>Sync Odoo Actual
                 </button>
 
-                @* Only ever useful on a database that has no worksheet — a restored schema-only
-                   copy, or one that was wiped. render.worksheetLoader() reveals it in exactly that
-                   case, so on a normal load nobody sees a button with nothing to do. *@
-                <button type="button" class="btn-set-weeks" id="pdpLoadWorksheet" style="display:none;">
-                    <i class="bi bi-box-arrow-in-down me-1"></i>Load Worksheet
-                </button>
-
                 <!-- Closing the period is the only thing that stops a later Odoo sync from
                      moving already-reported figures (an MO cancelled after the close).
                      One button covers both directions — render.frozenState() owns its label and
@@ -2637,16 +2630,6 @@
                 // this load (a typo, or an Odoo-side rename) instead of the silent-zero it used to
                 // be. The element only exists in the DOM for Accounting (see @@if (ViewBag.AFAuth == true)),
                 // so this is a no-op for anyone else.
-                // Accounting-only, and only on a database with no worksheet at all. Both the
-                // element and this flag are gated, so the button stays invisible on every normal
-                // load and appears on the one screen that would otherwise be blank with no way
-                // forward.
-                worksheetLoader() {
-                    const el = document.getElementById('pdpLoadWorksheet');
-                    if (!el) return;
-                    el.style.display = SalePdPlan.state.data?.isWorksheetEmpty ? '' : 'none';
-                },
-
                 mappingWarnings() {
                     const el = document.getElementById('pdpMappingWarnings');
                     if (!el) return;
@@ -3567,7 +3550,6 @@
                         SalePdPlan.render.tabs();
                         SalePdPlan.render.kpis();
                         SalePdPlan.render.mappingWarnings();
-                        SalePdPlan.render.worksheetLoader();
                         SalePdPlan.render.sections();
                     } catch {
                         host.innerHTML = '<div class="pdp-msg text-danger">Connection error</div>';
@@ -4306,47 +4288,6 @@
                     } catch (error) {
                         console.error(error);
                         Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to sync Odoo Actual.' });
-                    } finally {
-                        if (button) button.disabled = false;
-                    }
-                },
-
-                // Loads the worksheet baseline into a database that has none. The server refuses
-                // outright once any worksheet exists, so the confirm text promises only what it
-                // can deliver — this never overwrites or merges.
-                async loadWorksheet() {
-                    const confirm = await Swal.fire({
-                        icon: 'question',
-                        title: 'Load the budget worksheet?',
-                        text: 'This database has no worksheet. Loading builds the categories, items, rows and department permissions from the application baseline.',
-                        showCancelButton: true,
-                        confirmButtonText: 'Load',
-                        confirmButtonColor: '#1A3FA0'
-                    });
-                    if (!confirm.isConfirmed) return;
-
-                    const button = document.getElementById('pdpLoadWorksheet');
-                    if (button) button.disabled = true;
-                    try {
-                        const resp = await fetch('/BudgetControl/BootstrapPdPlanWorksheet', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'RequestVerificationToken': SalePdPlan.state.token
-                            }
-                        });
-                        const result = await resp.json();
-                        const message = result.message || 'Unable to load the worksheet.';
-                        if (!resp.ok || !result.success) {
-                            Swal.fire({ icon: 'error', title: 'Load failed', text: message });
-                            return;
-                        }
-
-                        Swal.fire({ icon: 'success', title: 'Worksheet loaded', text: message, timer: 2400, showConfirmButton: false });
-                        await SalePdPlan.actions.load();
-                    } catch (error) {
-                        console.error(error);
-                        Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to load the worksheet.' });
                     } finally {
                         if (button) button.disabled = false;
                     }
@@ -5295,7 +5236,6 @@
                 document.getElementById('pdpSaveReviseBtn').addEventListener('click', () => SalePdPlan.actions.saveEditRevise());
                 document.getElementById('pdpCancelRevise').addEventListener('click', () => SalePdPlan.actions.cancelEditRevise());
                 document.getElementById('pdpSyncActual')?.addEventListener('click', () => SalePdPlan.actions.syncActual());
-                document.getElementById('pdpLoadWorksheet')?.addEventListener('click', () => SalePdPlan.actions.loadWorksheet());
                 // No listener for #pdpFreeze here — render.frozenState() assigns its onclick per
                 // load so the direction always matches the label; a listener added here would
                 // fire on top of it and fight it.

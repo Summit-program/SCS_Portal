@@ -44,31 +44,6 @@ namespace SCS_Portal.Services.BudgetControl
             return new OdooRpcClient(http, baseUrl);
         }
 
-        /// <summary>
-        /// A worksheet row's R — its stable address within its item, and the half of
-        /// (item id, R) that every baseline and every seed script has always matched on.
-        /// </summary>
-        /// <remarks>
-        /// budget_item_row_r is nullable: rows that predate the column fall back to a value
-        /// derived from their item and position. Kept in one place because the fallback is now
-        /// read by the Odoo sync, its code-side defaults and the worksheet bootstrap alike — three
-        /// copies of the same arithmetic would only have to agree forever.
-        /// </remarks>
-        private static int WorksheetRowR(int itemId, int? rowR, int rowOrder)
-            => rowR ?? (itemId * 100 + rowOrder - 1);
-
-        private static int WorksheetRowR(MasBudgetItemRowModel row)
-            => WorksheetRowR(row.budget_item_id, row.budget_item_row_r, row.budget_item_row_order);
-
-        /// <summary>
-        /// The row at a worksheet address, or null if that address no longer resolves. The address
-        /// is (item id, R) — what the code-side baselines and every seed script before them have
-        /// always matched on.
-        /// </summary>
-        private static MasBudgetItemRowModel? FindWorksheetRow(
-            IEnumerable<MasBudgetItemRowModel> rows, int itemId, int rowR)
-            => rows.FirstOrDefault(r => r.budget_item_id == itemId && WorksheetRowR(r) == rowR);
-
         // Man / Man-Plan-OT are a headcount, not a running total: the month carries the figure
         // of its LAST week that reports one (a dept staffed 52,52,52,53 ends the month at 53,
         // not 209). Hrs/Baht are the opposite — those really do sum across the weeks.
