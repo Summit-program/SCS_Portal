@@ -12,6 +12,7 @@ namespace SCS_Portal.Services.BudgetControl
         // ── Expenses Table (report view) ──────────────────────────────────────────
         Task<List<DeptDto>> GetExpensesPageDataAsync();
         Task<ExpensesTableResponse> GetExpensesTableAsync(ExpensesTableParams p);
+        Task<(byte[] bytes, string fileName)> ExportExpensesAsync(ExpensesExportParams p);
 
         // ── Budget Control version history (Expense and PD Plan only) ─────────
         Task<BudgetHistoryResponse> GetBudgetHistoryAsync(BudgetHistoryParams p, string employeeId, bool afAuth);
@@ -37,7 +38,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<(bool success, string message)> SetExpensePlanFreezeAsync(int year, bool isPlanFrozen, string employeeId, bool afAuth);
 
         // ── Sale & PD Plan (budget-vs-actual worksheet) ───────────────────────
-        Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId);
+        Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId, bool canEditAllDepts = false);
 
         // ── PD Plan Freeze / Unfreeze (closes the period against further Odoo syncs) ──
         Task<(bool success, string message)> FreezePdPlanAsync(FreezeMonthRequest request, string employeeId);
@@ -47,7 +48,7 @@ namespace SCS_Portal.Services.BudgetControl
         Task<ExecutiveSummaryResponse> GetExecutiveSummaryAsync(ExecutiveSummaryParams p, string employeeId);
 
         // ── Sale & PD Plan — inline Plan save (Before Revised + current-period Plan) ──
-        Task<(bool success, string message)> SavePdPlanAsync(SavePdPlanRequest request, string employeeId);
+        Task<(bool success, string message)> SavePdPlanAsync(SavePdPlanRequest request, string employeeId, bool canEditAllDepts = false);
 
         // ── Sale & PD Plan — Accounting-only Actual correction on a frozen month ──
         Task<(bool success, string message)> SaveFrozenPdPlanActualAsync(SaveFrozenPdPlanActualRequest request, string employeeId, bool afAuth);

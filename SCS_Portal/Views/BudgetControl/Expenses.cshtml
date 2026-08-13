@@ -1627,59 +1627,21 @@
                 },
 
                 exportExcel() {
-                    const rows = BudgetExpenses.state.rows;
-                    const t = BudgetExpenses.state.totals;
+                    const deptCode = IS_ACCOUNTING
+                        ? document.getElementById('fDept')?.value
+                        : USER_DEPT_CODE;
 
-                    if (!rows || rows.length === 0) return;
+                    if (!deptCode) {
+                        Swal.fire({ icon: 'warning', title: 'Department required', text: 'Select a department before exporting.' });
+                        return;
+                    }
 
-                    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-                    const n = v => (+v || 0).toFixed(2);
-                    const hdrs = ['Account', 'Description', 'Budget', 'Budget Rev.', 'Bgt vs Rev', '%', 'Actual', 'Bgt vs Act', '%', 'Bgt rev. vs Act', '%', 'Comment'];
-                    const lines = [hdrs.map(esc).join(',')];
-
-                    rows.forEach(r => {
-                        lines.push([
-                            r.accountCode,
-                            r.accountDescription ?? r.accountCode,
-                            n(r.budget),
-                            n(r.budgetRev),
-                            n(r.bgtVsRev),
-                            r.bgtVsRevPct + '%',
-                            n(r.actual),
-                            n(r.bgtVsAct),
-                            r.bgtVsActPct + '%',
-                            n(r.bgtRevVsAct),
-                            r.bgtRevVsActPct + '%',
-                            r.comment ?? ''
-                        ].map(esc).join(','));
+                    const query = new URLSearchParams({
+                        year: String(BudgetExpenses.state.year),
+                        deptCode
                     });
 
-                    lines.push([
-                        'Total',
-                        '',
-                        n(t.totalBudget),
-                        n(t.totalBudgetRev),
-                        n(t.totalBgtVsRev),
-                        t.totalBgtVsRevPct + '%',
-                        n(t.totalActual),
-                        n(t.totalBgtVsAct),
-                        t.totalBgtVsActPct + '%',
-                        n(t.totalBgtRevVsAct),
-                        t.totalBgtRevVsActPct + '%',
-                        ''
-                    ].map(esc).join(','));
-
-                    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
-                        type: 'text/csv;charset=utf-8'
-                    });
-
-                    const a = Object.assign(document.createElement('a'), {
-                        href: URL.createObjectURL(blob),
-                        download: `Expenses_${BudgetExpenses.state.year}_${String(BudgetExpenses.state.month).padStart(2, '0')}.csv`
-                    });
-
-                    a.click();
-                    URL.revokeObjectURL(a.href);
+                    window.location.assign(`/BudgetControl/ExportExpenses?${query.toString()}`);
                 }
             },
 

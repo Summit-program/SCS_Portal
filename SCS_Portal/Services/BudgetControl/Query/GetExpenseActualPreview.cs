@@ -52,6 +52,7 @@ namespace SCS_Portal.Services.BudgetControl
             ["51001"] = ("TC", false), // Tool used - Tool FM#3,4,5 — no cost center in Odoo
             ["51002"] = ("TC", false), // Tool used - Tool Supply — no cost center in Odoo
             ["51003"] = ("TC", false), // Tool used - Tool Accessory — no cost center in Odoo
+            ["51008"] = ("TC", false), // Tool used — no cost center in Odoo, same as 51001/2/3
         };
 
         // Accounts that always attribute to a fixed dept regardless of the Odoo source dept

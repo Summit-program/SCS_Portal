@@ -114,8 +114,24 @@ namespace SCS_Portal.Services.BudgetControl
 
             return activeDeptCodes
                 .Where(code => !planByDept.TryGetValue(code, out var total) || total == 0)
+                .Select(ToDepartmentShortName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(c => c)
                 .ToList();
+        }
+
+        private static string ToDepartmentShortName(string departmentCode)
+        {
+            var code = departmentCode.Trim();
+            var shortNameStart = 0;
+            while (shortNameStart < code.Length && char.IsDigit(code[shortNameStart]))
+            {
+                shortNameStart++;
+            }
+
+            var shortName = code[shortNameStart..].TrimStart(' ', '-', '_');
+
+            return string.IsNullOrWhiteSpace(shortName) ? code : shortName;
         }
     }
 }

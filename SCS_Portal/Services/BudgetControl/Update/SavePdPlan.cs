@@ -51,7 +51,10 @@ namespace SCS_Portal.Services.BudgetControl
         /// After every affected month's weeks are saved, its TrnBudgetMonthVersion is re-synced
         /// from the current week versions, mirroring SyncMonthPlanFromWeeksAsync for OT.
         /// </summary>
-        public async Task<(bool success, string message)> SavePdPlanAsync(SavePdPlanRequest request, string employeeId)
+        public async Task<(bool success, string message)> SavePdPlanAsync(
+            SavePdPlanRequest request,
+            string employeeId,
+            bool canEditAllDepts = false)
         {
             try
             {
@@ -120,7 +123,7 @@ namespace SCS_Portal.Services.BudgetControl
                         return (false, "One or more PD Plan rows do not match the current layout.");
                     if (!itemById.TryGetValue(edit.BudgetItemId, out var item) ||
                         !categoryById.TryGetValue(item.budget_category_id, out var category) ||
-                        !CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments))
+                        (!canEditAllDepts && !CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments)))
                         return (false, "You do not have permission to edit this PD Plan category.");
                     if (row.Kind is "spacer" or "sub") continue;
                     if (IsPctUnit(row.Unit) || IsPriceUnit(row.Unit)) continue;

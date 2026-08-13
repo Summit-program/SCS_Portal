@@ -97,7 +97,7 @@ namespace SCS_Portal.Services.BudgetControl
 
     public partial class BudgetControlService
     {
-        public async Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId)
+        public async Task<PdPlanResponse> GetPdPlanAsync(PdPlanParams p, string employeeId, bool canEditAllDepts = false)
         {
             var year = p.Year > 0 ? p.Year : DateTime.Now.Year;
             var month = p.Month is >= 1 and <= 12 ? p.Month : DateTime.Now.Month;
@@ -182,13 +182,10 @@ namespace SCS_Portal.Services.BudgetControl
                 ActualsSyncedAt = await GetPdPlanActualsSyncedAtAsync(year, month),
                 Weeks = weeks,
                 WeekConfigs = weekConfigs,
-                Sections = BuildSectionsFromDb(dbCategories, dbItems, rowConfigsByItemId, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments),
+                Sections = BuildSectionsFromDb(dbCategories, dbItems, rowConfigsByItemId, activeOnly: true, valuesByRow, normalizedDeptCode, itemEditDepartments, canEditAllDepts),
                 UnresolvedMappingWarnings = glGroupWarnings.Concat(accountCodeWarnings).Concat(duplicateAccountCodeWarnings).ToList(),
                 IsFrozen = await IsBudgetMonthFrozenAsync(year, month),
             };
-
-            var otActual = await GetOtActualForPdPlanAsync(year, month);
-            ApplyOtActualToSection5(response.Sections, dbItems, otActual);
 
             return response;
         }
@@ -219,27 +216,6 @@ namespace SCS_Portal.Services.BudgetControl
             return lastSynced.HasValue
                 ? lastSynced.Value.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture)
                 : string.Empty;
-        }
-
-        // Bare "OT" item (5.3 Sale & Admin expenses) gets its Actual from the OT module instead
-        // of TrnBudgetMonth. Direct labor-OT/Indirect labor-OT (5.2) aren't covered — splitting by
-        // labor type needs a GL-group mapping that doesn't exist yet — those stay manual for now.
-        // "OT" is a single-row item (no Kgs/Baht siblings), so only the i==0 labeled row needs a value.
-        private static void ApplyOtActualToSection5(List<PdPlanSection> sections, List<MasBudgetItemModel> dbItems, OtActualBucket otActual)
-        {
-            static void SetActual(double?[] triple, decimal? actual) => triple[1] = actual.HasValue ? (double?)actual.Value : null;
-
-            var otItemId = dbItems.FirstOrDefault(i => i.budget_category_id == 5 && i.budget_item_name == "OT")?.budget_item_id;
-            if (otItemId == null) return;
-
-            foreach (var row in sections.SelectMany(s => s.Rows).Where(r => r.ParentItemId == otItemId))
-            {
-                SetActual(row.Values.W1, otActual.W1);
-                SetActual(row.Values.W2, otActual.W2);
-                SetActual(row.Values.W3, otActual.W3);
-                SetActual(row.Values.W4, otActual.W4);
-                SetActual(row.Values.M, otActual.M);
-            }
         }
 
         // Plan figures per worksheet row, keyed by (budget_item_id, budget_item_row_r) — each
@@ -690,7 +666,8 @@ namespace SCS_Portal.Services.BudgetControl
             bool activeOnly,
             Dictionary<(int ItemId, int RowR), PdPlanValues>? valuesByRow = null,
             string normalizedDeptCode = "",
-            IReadOnlyDictionary<int, HashSet<string>>? itemEditDepartments = null)
+            IReadOnlyDictionary<int, HashSet<string>>? itemEditDepartments = null,
+            bool canEditAllDepts = false)
         {
             var itemsByCategory = items
                 .GroupBy(i => i.budget_category_id)
@@ -743,7 +720,7 @@ namespace SCS_Portal.Services.BudgetControl
                             ? normalizedRows
                             : new List<BudgetItemRowConfig>();
                         if (rows.Count == 0) rows.Add(new BudgetItemRowConfig { Unit = "", Kind = "data" });
-                        var itemCanEdit = CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments);
+                        var itemCanEdit = CanEditPdPlanItem(item, category, normalizedDeptCode, itemEditDepartments, canEditAllDepts);
                         section.CanEdit |= itemCanEdit;
 
                         for (var i = 0; i < rows.Count; i++)
@@ -782,8 +759,15 @@ namespace SCS_Portal.Services.BudgetControl
             MasBudgetItemModel item,
             MasBudgetCategoryModel category,
             string normalizedDeptCode,
-            IReadOnlyDictionary<int, HashSet<string>>? itemEditDepartments = null)
+            IReadOnlyDictionary<int, HashSet<string>>? itemEditDepartments = null,
+            bool canEditAllDepts = false)
         {
+            // BudgetControl.PdAll — support/admin override over the per-category and per-item
+            // edit-department assignment. Freeze stays on AFAuth, so this can correct data but
+            // cannot reopen a closed month.
+            if (canEditAllDepts)
+                return true;
+
             if (string.Equals(normalizedDeptCode, "AF", StringComparison.OrdinalIgnoreCase))
                 return true;
 
