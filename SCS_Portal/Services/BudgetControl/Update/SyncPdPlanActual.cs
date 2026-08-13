@@ -111,6 +111,8 @@ namespace SCS_Portal.Services.BudgetControl
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationLayer ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationUsage ||
                              r.actual_source_type == PdPlanActualSourceType.OdooImportCharge ||
+                             r.actual_source_type == PdPlanActualSourceType.OdooImportChargeNeg ||
+                             r.actual_source_type == PdPlanActualSourceType.OdooMoveLineAccountCode ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationBeginningBalance ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationProductCode ||
                              r.actual_source_type == PdPlanActualSourceType.OdooMrpRawMaterial) &&
@@ -188,6 +190,18 @@ namespace SCS_Portal.Services.BudgetControl
                 .Select(t => t.OdooMappingCode)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            var importChargeNegCodes = targets
+                .Where(t => string.Equals(t.ActualSourceType,
+                    PdPlanActualSourceType.OdooImportChargeNeg, StringComparison.OrdinalIgnoreCase))
+                .Select(t => t.OdooMappingCode)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var moveLineAccountCodeLists = targets
+                .Where(t => string.Equals(t.ActualSourceType,
+                    PdPlanActualSourceType.OdooMoveLineAccountCode, StringComparison.OrdinalIgnoreCase))
+                .Select(t => t.OdooMappingCode)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
             var beginningBalanceCategoryIds = targets
                 .Where(t => string.Equals(t.ActualSourceType,
                     PdPlanActualSourceType.OdooStockValuationBeginningBalance, StringComparison.OrdinalIgnoreCase))
@@ -260,6 +274,26 @@ namespace SCS_Portal.Services.BudgetControl
                     foreach (var actual in importChargeFgActuals)
                     {
                         weekActuals[$"OdooImportCharge:{actual.Key}"] = actual.Value;
+                    }
+                }
+
+                if (importChargeNegCodes.Length > 0)
+                {
+                    var importChargeNegActuals = await ReadImportChargeFgActualAsync(
+                        odoo, config.StartDate!.Value, config.EndDate!.Value, importChargeNegCodes);
+                    foreach (var actual in importChargeNegActuals)
+                    {
+                        weekActuals[$"OdooImportChargeNeg:{actual.Key}"] = actual.Value;
+                    }
+                }
+
+                if (moveLineAccountCodeLists.Length > 0)
+                {
+                    var moveLineAccountActuals = await ReadMoveLineAccountCodeActualAsync(
+                        odoo, config.StartDate!.Value, config.EndDate!.Value, moveLineAccountCodeLists);
+                    foreach (var actual in moveLineAccountActuals)
+                    {
+                        weekActuals[$"OdooMoveLineAccountCode:{actual.Key}"] = actual.Value;
                     }
                 }
 
@@ -671,6 +705,56 @@ namespace SCS_Portal.Services.BudgetControl
                 ["ImportChargeTool"] = "Import Charge Tool%",
             };
 
+        // Weekly GL actual for PD Plan 5.1: account.move.line balance for one or more GL account
+        // codes over the week's range. mapping_code carries the codes — one MasBudgetItemRowMapping
+        // row per code, joined comma-separated by the loader, same shape as the stock-valuation
+        // category IDs. Company-wide with no cost-center filter, matching the monthly
+        // ExpenseGlAccountCode path. No partner_id condition, so this type must not be reused for
+        // the RequirePartner accounts in MoveLineOnlyAccountConfig (12100/12201). An expense debit
+        // balance is already positive — see PdPlanActualNonNegatedBahtSources.
+        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadMoveLineAccountCodeActualAsync(
+            Services.Odoo.OdooRpcClient odoo,
+            DateTime startDate,
+            DateTime endDate,
+            IReadOnlyCollection<string> accountCodeLists)
+        {
+            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var codeList in accountCodeLists)
+            {
+                var codes = codeList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (codes.Length == 0)
+                {
+                    continue;
+                }
+
+                var result = await odoo.ReadGroupAsync(
+                    "account.move.line",
+                    new object?[]
+                    {
+                        new object[] { "parent_state", "=", "posted" },
+                        new object[] { "account_id.code", "in", codes },
+                        new object[] { "date", ">=", startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                        new object[] { "date", "<=", endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }
+                    },
+                    new[] { "balance:sum" },
+                    Array.Empty<string>());
+
+                var value = new SaleForecastActualGroup();
+                if (result.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var group in result.EnumerateArray())
+                    {
+                        value.Balance += ReadDecimal(group, "balance");
+                    }
+                }
+
+                actuals[codeList] = value;
+            }
+
+            return actuals;
+        }
+
         private async Task<Dictionary<string, SaleForecastActualGroup>> ReadImportChargeFgActualAsync(
             Services.Odoo.OdooRpcClient odoo,
             DateTime startDate,
@@ -681,9 +765,13 @@ namespace SCS_Portal.Services.BudgetControl
 
             foreach (var mappingCode in mappingCodes)
             {
+                // Known keys (ImportChargeFG/ImportChargeTool) keep their legacy English prefix;
+                // anything else is used as the literal =ilike prefix, so a row can carry the real
+                // Odoo line name — including Thai — in mapping_code. Same convention as
+                // OdooInvoiceLineNamePrefix rows, which store "[PT-%" / "[FG-%" verbatim.
                 if (!ImportChargeNamePrefixByMappingCode.TryGetValue(mappingCode, out var namePrefix))
                 {
-                    continue;
+                    namePrefix = mappingCode;
                 }
 
                 var result = await odoo.ReadGroupAsync(

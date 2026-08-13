@@ -101,8 +101,19 @@ namespace SCS_Portal.Services.BudgetControl
             public const string OdooStockValuationLayer = "OdooStockValuationLayer";
             public const string OdooStockValuationUsage = "OdooStockValuationUsage";
             public const string OdooImportCharge = "OdooImportCharge";
+
+            // Same Odoo query as OdooImportCharge, with the balance negated. Import charges for
+            // Tool post as credits while FG posts as debits on the same GL (65600), so the sign is
+            // a per-row property. A second source type keeps that explicit without a schema change.
+            public const string OdooImportChargeNeg = "OdooImportChargeNeg";
             public const string OdooStockValuationBeginningBalance = "OdooStockValuationBeginningBalance";
             public const string OdooStockValuationProductCode = "OdooStockValuationProductCode";
+
+            // Weekly GL actual straight from account.move.line, matched by account code — used by
+            // 5.1, which needs per-week figures the monthly ExpenseGlAccountCode path (sourced from
+            // TrnExpense, which has no week dimension) cannot provide. Reads raw Odoo, so it does
+            // NOT reflect Accounting's corrections or the Expenses freeze.
+            public const string OdooMoveLineAccountCode = "OdooMoveLineAccountCode";
         }
 
         internal static readonly string[] PdPlanActualSourceOptions =
@@ -115,8 +126,10 @@ namespace SCS_Portal.Services.BudgetControl
             PdPlanActualSourceType.OdooStockValuationLayer,
             PdPlanActualSourceType.OdooStockValuationUsage,
             PdPlanActualSourceType.OdooImportCharge,
+            PdPlanActualSourceType.OdooImportChargeNeg,
             PdPlanActualSourceType.OdooStockValuationBeginningBalance,
-            PdPlanActualSourceType.OdooStockValuationProductCode
+            PdPlanActualSourceType.OdooStockValuationProductCode,
+            PdPlanActualSourceType.OdooMoveLineAccountCode
         };
 
         // Baht sources whose value is already a positive cost/purchase figure and must not be
@@ -128,7 +141,8 @@ namespace SCS_Portal.Services.BudgetControl
             PdPlanActualSourceType.OdooStockValuationUsage,
             PdPlanActualSourceType.OdooImportCharge,
             PdPlanActualSourceType.OdooStockValuationBeginningBalance,
-            PdPlanActualSourceType.OdooStockValuationProductCode
+            PdPlanActualSourceType.OdooStockValuationProductCode,
+            PdPlanActualSourceType.OdooMoveLineAccountCode
         };
 
     }

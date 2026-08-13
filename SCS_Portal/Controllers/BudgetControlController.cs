@@ -42,6 +42,37 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        [HttpGet]
+        public async Task<IActionResult> ExportExpenses([FromQuery] ExpensesExportParams p)
+        {
+            var employeeId = HttpContext.Session.GetString(Constants.SessionKeys.EmployeeId);
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return Unauthorized();
+
+            if (!HasPermission(BudgetPermissionCodes.AFAuth))
+            {
+                var (deptCode, _, _) = await _budgetControlService.GetPersonDeptCodeAsync(employeeId);
+                p.DeptCode = deptCode ?? string.Empty;
+            }
+
+            try
+            {
+                var (bytes, fileName) = await _budgetControlService.ExportExpensesAsync(p);
+                return File(
+                    bytes,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    fileName);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         // Annual expense plan grid — data (dept scoping) resolved server-side by the API.
         public IActionResult ExpensesPlan()
         {
@@ -463,7 +494,8 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrWhiteSpace(employeeId))
                 return Json(new { success = false, message = "Session expired." });
 
-            var (success, message) = await _budgetControlService.SavePdPlanAsync(request, employeeId);
+            var (success, message) = await _budgetControlService.SavePdPlanAsync(
+                request, employeeId, HasPermission(BudgetPermissionCodes.PdPlanEditAll));
             return Json(new { success, message });
         }
 

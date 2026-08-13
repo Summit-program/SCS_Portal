@@ -126,7 +126,8 @@ namespace SCS_Portal.Controllers.Api
                 Month = month ?? DateTime.Now.Month
             };
 
-            return Ok(await _service.GetPdPlanAsync(p, employeeId));
+            return Ok(await _service.GetPdPlanAsync(p, employeeId,
+                HasPermission(BudgetPermissionCodes.PdPlanEditAll)));
         }
 
         // GET api/budget/history?targetType=pd-week&year=2026&month=6&weekNo=1&budgetItemId=3&budgetItemRowR=300

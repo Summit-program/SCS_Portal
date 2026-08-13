@@ -11,5 +11,13 @@ namespace SCS_Portal.Services.BudgetControl
         /// read it with HasPermission() and hand the result down to the service layer.
         /// </summary>
         public const string AFAuth       = "BudgetControl.AFAuth";
+
+        /// <summary>
+        /// Edit any department's PD Plan (Plan and Actual), bypassing the per-category and
+        /// per-item edit-department assignment. Intended for the SystemAdmin role so support
+        /// can correct data. Deliberately does NOT grant freeze/unfreeze — that stays on
+        /// AFAuth, so a closed month cannot be reopened from here.
+        /// </summary>
+        public const string PdPlanEditAll = "BudgetControl.PdAll";
     }
 }
