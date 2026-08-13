@@ -108,6 +108,7 @@ namespace SCS_Portal.Services.BudgetControl
                             !r.budget_item_iscalculated &&
                             (r.actual_source_type == PdPlanActualSourceType.OdooInvoiceLineNamePrefix ||
                              r.actual_source_type == PdPlanActualSourceType.OdooMrpProduction ||
+                             r.actual_source_type == PdPlanActualSourceType.OdooMrpProductionLogNote ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationLayer ||
                              r.actual_source_type == PdPlanActualSourceType.OdooStockValuationUsage ||
                              r.actual_source_type == PdPlanActualSourceType.OdooImportCharge ||
@@ -167,6 +168,12 @@ namespace SCS_Portal.Services.BudgetControl
             var mrpMappings = targets
                 .Where(t => string.Equals(t.ActualSourceType,
                     PdPlanActualSourceType.OdooMrpProduction, StringComparison.OrdinalIgnoreCase))
+                .Select(t => t.OdooMappingCode)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var mrpLogNoteMappings = targets
+                .Where(t => string.Equals(t.ActualSourceType,
+                    PdPlanActualSourceType.OdooMrpProductionLogNote, StringComparison.OrdinalIgnoreCase))
                 .Select(t => t.OdooMappingCode)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -230,6 +237,16 @@ namespace SCS_Portal.Services.BudgetControl
                     foreach (var actual in mrpActuals)
                     {
                         weekActuals[$"OdooMrpProduction:{actual.Key}"] = actual.Value;
+                    }
+                }
+
+                if (mrpLogNoteMappings.Length > 0)
+                {
+                    var logNoteActuals = await ReadMrpProductionLogNoteActualAsync(
+                        odoo, config.StartDate!.Value, config.EndDate!.Value, mrpLogNoteMappings);
+                    foreach (var actual in logNoteActuals)
+                    {
+                        weekActuals[$"OdooMrpProductionLogNote:{actual.Key}"] = actual.Value;
                     }
                 }
 
@@ -530,6 +547,64 @@ namespace SCS_Portal.Services.BudgetControl
                 var result = await odoo.ReadGroupAsync(
                     "mrp.production",
                     domain.ToArray(),
+                    new[] { $"{valueField}:sum" },
+                    Array.Empty<string>());
+
+                var value = new SaleForecastActualGroup();
+                if (result.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var group in result.EnumerateArray())
+                    {
+                        value.Quantity += ReadDecimal(group, valueField);
+                    }
+                }
+
+                actuals[mappingCode] = value;
+            }
+
+            return actuals;
+        }
+
+        /// <summary>
+        /// "3.6 Plan Rework": the same name/origin MO population as ReadMrpProductionActualAsync,
+        /// narrowed to the runs whose log_note carries a keyword ("งานล้าง"). The NG reason_id
+        /// filter that OdooMrpProduction applies to its _NG_QTY code is deliberately absent —
+        /// every NG piece on a rework run counts.
+        /// </summary>
+        /// <remarks>
+        /// These MOs are a subset of the plain FI population, so their figures are already inside
+        /// the "3.5 PD-Plan (FI)" / "NG FI" actuals. PDPlan.cshtml's deriveSection3 subtracts them
+        /// back out (FI Pcs = FI Pcs - Rework Pcs - Hold Pcs, NG FI likewise), which is what makes
+        /// this a deduction rather than a double count.
+        /// </remarks>
+        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadMrpProductionLogNoteActualAsync(
+            Services.Odoo.OdooRpcClient odoo,
+            DateTime startDate,
+            DateTime endDate,
+            IReadOnlyCollection<string> mappingCodes)
+        {
+            var actuals = new Dictionary<string, SaleForecastActualGroup>(
+                StringComparer.OrdinalIgnoreCase);
+
+            foreach (var mappingCode in mappingCodes)
+            {
+                if (!TryParseMrpLogNoteMappingCode(mappingCode, out var partToken, out var logNote, out var valueField))
+                {
+                    continue;
+                }
+
+                var result = await odoo.ReadGroupAsync(
+                    "mrp.production",
+                    new object?[]
+                    {
+                        new object[] { "state", "=", "done" },
+                        new object[] { "date_finished", ">=", ToOdooProductionStart(startDate) },
+                        new object[] { "date_finished", "<=", ToOdooProductionEnd(endDate) },
+                        new object[] { "log_note", "ilike", logNote },
+                        "|",
+                        new object[] { "name", "ilike", partToken },
+                        new object[] { "origin", "ilike", partToken }
+                    },
                     new[] { $"{valueField}:sum" },
                     Array.Empty<string>());
 
@@ -945,6 +1020,49 @@ namespace SCS_Portal.Services.BudgetControl
             token = string.Empty;
             metric = string.Empty;
             return false;
+        }
+
+        /// <summary>
+        /// Splits "&lt;token&gt;|&lt;logNote&gt;|&lt;metric&gt;" (e.g. "FI|งานล้าง|OK_QTY") into the
+        /// name/origin token, the log_note keyword and the summed field. Pipe-delimited rather
+        /// than suffix-parsed like TryParseMrpMappingCode because the keyword is free Thai text
+        /// that can contain spaces, and only the metric part is case-folded — Odoo's ilike is
+        /// case-insensitive anyway, so the keyword is passed through exactly as configured.
+        /// </summary>
+        private static bool TryParseMrpLogNoteMappingCode(
+            string mappingCode,
+            out string partToken,
+            out string logNote,
+            out string valueField)
+        {
+            partToken = string.Empty;
+            logNote = string.Empty;
+            valueField = string.Empty;
+
+            var parts = mappingCode.Split('|');
+            if (parts.Length != 3)
+                return false;
+
+            var token = parts[0].Trim();
+            var note = parts[1].Trim();
+            var metric = parts[2].Trim().ToUpperInvariant();
+
+            var field = metric switch
+            {
+                "OK_QTY" => "ok_qty",
+                "NG_QTY" => "ng_qty",
+                _ => string.Empty
+            };
+
+            if (string.IsNullOrWhiteSpace(token) ||
+                string.IsNullOrWhiteSpace(note) ||
+                string.IsNullOrEmpty(field))
+                return false;
+
+            partToken = token;
+            logNote = note;
+            valueField = field;
+            return true;
         }
 
         private static bool TryParseMrpMappingCode(

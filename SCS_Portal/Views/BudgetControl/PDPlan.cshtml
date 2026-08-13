@@ -1841,13 +1841,12 @@
                     // just the Pcs row) editable, same pattern as the Materials rows in
                     // deriveSection4.
                     U.markManualActual(U.itemRowGroup(allRows, byLabel('3.2 PD-Plan (EN)')));
-                    U.markManualActual(U.itemRowGroup(allRows, byLabelContaining('Plan Rework')));
                     U.markManualActual(U.itemRowGroup(allRows, byLabelContaining('Hold')));
-                    // NG Rework is its own item, not part of the Plan Rework group above, and
-                    // applyNgRate has just marked it derived for its ×50% Plan. The reworked
-                    // pieces are counted by hand, so open the Actual side only — %NG Rework then
-                    // divides that entry by the same Pcs base its Plan side uses.
-                    U.markManualActualOnDerived([byLabel('NG Rework')]);
+                    // "3.6 Plan Rework" and its NG Rework row are NOT marked manual: both Actuals
+                    // come from Odoo via the OdooMrpProductionLogNote source (the FI MOs whose
+                    // log_note says งานล้าง — see SyncPdPlanActual.cs). Their Plan sides stay as
+                    // they were: Plan Rework Pcs is keyed in, NG Rework Plan is applyNgRate's ×50%,
+                    // and %NG Rework Actual now divides the synced NG by the synced Pcs base.
 
                     const netOutputItemRow = byLabel('Net Output');
                     const netOutputRow = U.pcsRowForItem(allRows, netOutputItemRow);

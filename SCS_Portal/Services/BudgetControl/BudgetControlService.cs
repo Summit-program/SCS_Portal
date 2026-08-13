@@ -90,6 +90,15 @@ namespace SCS_Portal.Services.BudgetControl
             public const string OdooMrpProduction = "OdooMrpProduction";
 
             /// <summary>
+            /// The same name/origin MO population as OdooMrpProduction, narrowed to the MOs whose
+            /// log_note carries a keyword (3.6 Plan Rework counts the "งานล้าง" runs). Kept as its
+            /// own source type because the mapping code has to carry that keyword as a third part,
+            /// and because the NG reason_id filter is deliberately not applied here — the rework
+            /// block counts every NG piece on the runs it selects.
+            /// </summary>
+            public const string OdooMrpProductionLogNote = "OdooMrpProductionLogNote";
+
+            /// <summary>
             /// FM production, identified by the MO's raw components rather than its name/origin:
             /// domain ("move_raw_ids.product_id", "ilike", &lt;token&gt;). Kept separate from
             /// OdooMrpProduction because the domain differs and the NG reason_id filter does not
@@ -109,6 +118,7 @@ namespace SCS_Portal.Services.BudgetControl
         {
             PdPlanActualSourceType.OdooInvoiceLineNamePrefix,
             PdPlanActualSourceType.OdooMrpProduction,
+            PdPlanActualSourceType.OdooMrpProductionLogNote,
             PdPlanActualSourceType.OdooMrpRawMaterial,
             PdPlanActualSourceType.ExpenseGlGroup,
             PdPlanActualSourceType.ExpenseGlAccountCode,
