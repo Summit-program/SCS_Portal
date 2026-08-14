@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 
 namespace SCS_Portal.Services.BudgetControl.Expenses
 {
@@ -11,11 +12,9 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 return (false, "Invalid month.");
             }
 
-            var now = DateTime.Now;
-            var modifier = await _tigercontext.PNT_Person
-                .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.PersonCode == employeeId);
-            var modifierName = modifier != null ? $"{modifier.FnameE} {modifier.LnameE}".Trim() : employeeId;
+            var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+            var now = DateTimeHelper.NowUnspecified;
+
             var rows = await _s1context.TrnExpenses
                 .Where(x => x.expense_year == year)
                 .Where(x => x.expense_month == month)

@@ -165,7 +165,6 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                             return (FrozenBy: latest.frozen_by, FrozenDate: latest.frozen_date);
                         });
 
-                var now = DateTimeHelper.NowUnspecified;
                 var importedRows = new List<(ExpensePlanImportPreviewRow Row, TrnExpenseModel Expense)>();
                 foreach (var row in preview.Rows)
                 {
@@ -185,8 +184,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         mapId,
                         planAmount,
                         row.ImportedBudgetRemark,
-                        employeeId,
-                        now);
+                        employeeId);
 
                     importedRows.Add((row, expense));
                 }
@@ -235,7 +233,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                             expense_version_amount = expense.expense_plan,
                             expense_version_remark = importedPlanRemark,
                             expense_version_iscurrent = currentRevision == null,
-                            created_by = employeeId,
+                            created_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
                             created_date = DateTimeHelper.NowUnspecified,
                             modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
                             modified_date = DateTimeHelper.NowUnspecified
@@ -279,7 +277,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         expense_version_amount = row.ImportedBudgetRev,
                         expense_version_remark = importedRevisionRemark,
                         expense_version_iscurrent = true,
-                        created_by = employeeId,
+                        created_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
                         created_date = DateTimeHelper.NowUnspecified,
                         modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
                         modified_date = DateTimeHelper.NowUnspecified
