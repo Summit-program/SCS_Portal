@@ -4,6 +4,18 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl.Ot
 {
+    /// Weekly Wk1-4 tab "Comment" — keyed by dept/period/week rather than OtWeekId so a
+    /// department with no plan yet still gets a comment box (the month/week rows are
+    /// auto-created, same as OtWeekPlanSaveRow).
+    public class OtWeekRemarkSaveRow
+    {
+        public int     Year     { get; set; }
+        public int     Month    { get; set; }
+        public string  DeptCode { get; set; } = string.Empty;
+        public int     WeekNo   { get; set; }
+        public string? Remark   { get; set; }
+    }
+
     public partial class OtService
     {
         /// <summary>

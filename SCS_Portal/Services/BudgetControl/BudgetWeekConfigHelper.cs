@@ -1,4 +1,4 @@
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl
 {
     /// <summary>
     /// The rules for the four week ranges stamped onto one budget month, shared by OT

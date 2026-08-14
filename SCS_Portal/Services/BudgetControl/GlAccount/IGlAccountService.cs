@@ -1,4 +1,4 @@
-namespace SCS_Portal.Services.BudgetControl.Gl
+namespace SCS_Portal.Services.BudgetControl.GlAccount
 {
     /// <summary>One GL account group's code range, as Odoo defines it.</summary>
     public class GlAccountGroupRange
@@ -11,8 +11,8 @@ namespace SCS_Portal.Services.BudgetControl.Gl
 
     /// <summary>
     /// GL account descriptions and group ranges read from Odoo. Kept apart from
-    /// <see cref="IGlService"/> — that one owns the portal's own MasMapGlDept rows, this one
-    /// owns an Odoo session, its own named HttpClient and a 24-hour cache.
+    /// <see cref="Gl.IGlService"/> — that one owns the portal's own MasMapGlDept rows, this
+    /// one owns an Odoo session, its own named HttpClient and a 24-hour cache.
     /// </summary>
     public interface IGlAccountService
     {

@@ -79,15 +79,6 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                 var now = DateTimeHelper.NowUnspecified;
                 var normalizedEditDeptCodes = PdPlanDeptOwnership.NormalizeCodes(editDeptCodes);
 
-                // A category's "Total" (and any per-block sub-total, e.g. Section 5's Tool/
-                // Labor/COGS/Sale&Admin blocks) sums the rows sitting above it — see
-                // util.section1Triplets / deriveSection5 in PDPlan.cshtml. Appending the new item
-                // after a Total would leave it out of that roll-up, so it always goes in right
-                // before the LAST Total in the category instead (for a category with several
-                // Total blocks, e.g. Section 5, this lands the new item in the final block —
-                // still a guess which block it belongs in, but never invisible to every Total).
-                // precedingSibling (the item right before the insertion point) doubles as the
-                // template for the new item's row shape.
                 var siblingIds = siblings
                     .Select(s => s.budget_item_id)
                     .ToList();
@@ -189,7 +180,7 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                     budget_item_displayorder = insertOrder,
                     budget_item_isactive = true,
                     created_by = creatorName,
-                    created_date = now,
+                    created_date = DateTimeHelper.NowUnspecified,
                     modified_by = null,
                     modified_date = null
                 };
@@ -234,7 +225,7 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                             actual_source_type = null,
                             budget_item_row_isactive = true,
                             created_by = creatorName,
-                            created_date = now
+                            created_date = DateTimeHelper.NowUnspecified
                         };
                     }));
                 await _s1context.SaveChangesAsync();
@@ -248,7 +239,7 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                             budget_item_edit_dept_code = code,
                             budget_item_edit_dept_isactive = true,
                             created_by = creatorName,
-                            created_date = now
+                            created_date = DateTimeHelper.NowUnspecified
                         }));
                     await _s1context.SaveChangesAsync();
                 }

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl.History
 {
     public class BudgetHistoryParams
     {

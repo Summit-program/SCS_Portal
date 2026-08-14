@@ -1,8 +1,18 @@
-using SCS_Portal.Services.BudgetControl.Shared;
 using Microsoft.EntityFrameworkCore;
 
 namespace SCS_Portal.Services.BudgetControl.Ot
 {
+    public class OtWeekConfigDto
+    {
+        public int       WeekNo      { get; set; }
+        public DateTime? StartDate   { get; set; }
+        public DateTime? EndDate     { get; set; }
+        public string    Label       { get; set; } = string.Empty;   // e.g. "1–12 Jul"
+
+        /// Inclusive day count of the range — 0 when the week hasn't been configured yet.
+        public int       Days        { get; set; }
+    }
+
     public partial class OtService
     {
         /// <summary>

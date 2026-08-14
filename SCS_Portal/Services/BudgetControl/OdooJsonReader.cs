@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl
 {
     /// <summary>
     /// Reading values out of an Odoo RPC response, which returns <c>false</c> for an unset field

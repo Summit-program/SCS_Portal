@@ -4,6 +4,22 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl.Ot
 {
+    /// Inline weekly-tab Plan save — keyed by Year/Month/DeptCode/WeekNo (not OtWeekId,
+    /// which may not exist yet) so the service can auto-create the month/week on first edit.
+    /// The week's date range is NOT sent by the client — it is inherited server-side from a
+    /// sibling week row of the same period (Accounting sets it via "Set Weeks").
+    public class OtWeekPlanSaveRow
+    {
+        public int     Year          { get; set; }
+        public int     Month         { get; set; }
+        public string  DeptCode      { get; set; } = string.Empty;
+        public int     WeekNo        { get; set; }
+        public int     PlanMan       { get; set; }
+        public int     PlanOtMan     { get; set; }
+        public decimal PlanHours     { get; set; }
+        public decimal PlanAmount    { get; set; }
+    }
+
     public partial class OtService
     {
         /// <summary>

@@ -1,4 +1,4 @@
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl.DeptScope
 {
     /// <summary>
     /// The question every Budget Control screen asks before it shows anything: which department

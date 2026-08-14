@@ -1,6 +1,6 @@
 using SCS_Portal.Services.Odoo;
 
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl
 {
     /// <summary>
     /// Builds the unauthenticated Odoo RPC client the Budget Control sync flows use
@@ -17,7 +17,12 @@ namespace SCS_Portal.Services.BudgetControl.Shared
         public static OdooRpcClient Build(IHttpClientFactory httpClientFactory, IConfiguration config)
         {
             var http = httpClientFactory.CreateClient("Odoo");
-            var baseUrl = config["Odoo:BaseUrl"] ?? throw new InvalidOperationException("Odoo:BaseUrl not configured");
+
+            // TrimEnd matches what the Odoo module's own services do — OdooRpcClient concatenates
+            // "{baseUrl}/web/...", so a trailing slash in config would post to a doubled path.
+            var baseUrl = (config["Odoo:BaseUrl"] ?? throw new InvalidOperationException("Odoo:BaseUrl not configured"))
+                .TrimEnd('/');
+
             return new OdooRpcClient(http, baseUrl);
         }
     }

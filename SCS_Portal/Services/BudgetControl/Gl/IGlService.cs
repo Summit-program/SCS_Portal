@@ -1,4 +1,4 @@
-using SCS_Portal.Services.BudgetControl.Shared;
+using SCS_Portal.Services.BudgetControl.GlAccount;
 namespace SCS_Portal.Services.BudgetControl.Gl
 {
     /// <summary>

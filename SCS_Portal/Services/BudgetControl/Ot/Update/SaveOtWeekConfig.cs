@@ -1,10 +1,31 @@
-using SCS_Portal.Services.BudgetControl.Shared;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl.Ot
 {
+    /// Accounting-owned week date range for one (year, month, weekNo).
+    public class OtWeekConfigSaveRow
+    {
+        public int       Year      { get; set; }
+        public int       Month     { get; set; }
+        public int       WeekNo    { get; set; }
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate   { get; set; }
+    }
+
+    /// Accounting "Set Weeks" payload. Carries the four week ranges plus the dashboard's
+    /// full dept list (DeptCodes) so the save can auto-create placeholder month/week rows
+    /// to hold the dates — week dates live on TrnOTWeek, so at least one row per dept must
+    /// exist even before any department has entered a plan.
+    public class OtWeekConfigSaveRequest
+    {
+        public int                     Year      { get; set; }
+        public int                     Month     { get; set; }
+        public List<OtWeekConfigSaveRow> Weeks   { get; set; } = new();
+        public List<string>            DeptCodes { get; set; } = new();
+    }
+
     public partial class OtService
     {
         /// <summary>

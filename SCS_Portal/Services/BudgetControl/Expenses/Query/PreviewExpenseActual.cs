@@ -2,7 +2,6 @@
 using SCS_Portal.Services.Odoo;
 using System.Globalization;
 using System.Text.Json;
-using SCS_Portal.Services.BudgetControl.Shared;
 
 namespace SCS_Portal.Services.BudgetControl.Expenses
 {

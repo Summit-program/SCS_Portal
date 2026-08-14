@@ -1,6 +1,7 @@
 using SCS_Portal.Data;
+using SCS_Portal.Services.BudgetControl.DeptScope;
 
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl.History
 {
     public partial class BudgetHistoryService : IBudgetHistoryService
     {

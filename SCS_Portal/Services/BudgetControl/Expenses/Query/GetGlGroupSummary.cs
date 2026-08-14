@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Caching.Memory;
 using SCS_Portal.Constants;
-using SCS_Portal.Services.BudgetControl.Gl;
+using SCS_Portal.Services.BudgetControl.GlAccount;
 
 namespace SCS_Portal.Services.BudgetControl.Expenses
 {

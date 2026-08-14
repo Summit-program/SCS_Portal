@@ -1,4 +1,4 @@
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl.History
 {
     /// <summary>
     /// The revision-history modal, which the Expenses, Expense Plan and PD Plan screens all open

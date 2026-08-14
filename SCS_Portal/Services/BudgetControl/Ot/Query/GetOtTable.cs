@@ -3,6 +3,105 @@ using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl.Ot
 {
+    public class OtTableParams
+    {
+        public int Year  { get; set; }
+        public int Month { get; set; }
+
+        /// 1–4 = weekly | 0 = monthly summary | -1 = vs previous month
+        public int Week  { get; set; }
+    }
+
+    public class OtTableResponse
+    {
+        public int  Year       { get; set; }
+        public int  Month      { get; set; }
+        public int  Week       { get; set; }
+
+        public List<OtDeptRow> Rows { get; set; } = new();
+
+        // ── Grand Totals ──────────────────────────────────────────────────────
+        // Summed from the untruncated per-row decimals — the UI rounds only when it prints.
+        public int     TotalPlanMan       { get; set; }
+        public int     TotalPlanOtMan     { get; set; }
+        public decimal TotalPlanHours     { get; set; }
+        public decimal TotalPlanAmount    { get; set; }
+
+        public int     TotalActualMan     { get; set; }
+        public decimal TotalActualHrsPct  { get; set; }
+        public decimal TotalActualHours   { get; set; }
+        public decimal TotalActualAmount  { get; set; }
+        public decimal TotalActualBahtPct { get; set; }
+
+        // ── Monthly extras ───────────────────────────────────────────────────
+        /// Sum of per-department AvgMan (Monthly tab only).
+        public decimal TotalAvgMan        { get; set; }
+
+        // ── vs Prev Month (week == -1) ────────────────────────────────────────
+        public decimal TotalPrevHours     { get; set; }
+        public decimal TotalPrevAmount    { get; set; }
+        public decimal TotalDeltaHours    { get; set; }
+        public decimal TotalDeltaHrsPct   { get; set; }
+        public decimal TotalDeltaAmount   { get; set; }
+        public decimal TotalDeltaAmtPct   { get; set; }
+
+        // ── Week configs for tabs ─────────────────────────────────────────────
+        public List<OtWeekConfigDto> WeekConfigs { get; set; } = new();
+
+        public bool IsFrozen { get; set; }
+    }
+
+    public class OtDeptRow
+    {
+        public int    OtMonthId      { get; set; }
+        public int?   OtWeekId       { get; set; }
+        public string DeptCode       { get; set; } = string.Empty;
+        public string DeptName       { get; set; } = string.Empty;
+        public string GroupName      { get; set; } = string.Empty;
+
+        // ── Plan ─────────────────────────────────────────────────────────────
+        public int     PlanMan       { get; set; }
+        public int     PlanOtMan     { get; set; }
+        public decimal PlanHours     { get; set; }
+        public decimal PlanAmount    { get; set; }
+
+        // ── Actual ───────────────────────────────────────────────────────────
+        public int     ActualMan      { get; set; }
+        public decimal ActualHours    { get; set; }
+        public decimal ActualAmount   { get; set; }
+
+        // ── Computed % ───────────────────────────────────────────────────────
+        public decimal ActualHrsPct   { get; set; }
+        public decimal ActualBahtPct  { get; set; }
+
+        // ── vs Prev Month ────────────────────────────────────────────────────
+        public decimal PrevHours      { get; set; }
+        public decimal PrevAmount     { get; set; }
+        public decimal DeltaHours     { get; set; }
+        public decimal DeltaHrsPct    { get; set; }
+        public decimal DeltaAmount    { get; set; }
+        public decimal DeltaAmtPct    { get; set; }
+
+        // ── Comment Actual (Monthly Overview + Plan vs Revise tabs, HR-editable) ─
+        public string? Remark         { get; set; }
+
+        // ── Comment "<MON> vs <PREV> revised" (Monthly Overview, HR-editable) ────
+        public string? RemarkCompare  { get; set; }
+
+        // ── Comment (Weekly Wk1-4 tab, HR-editable) ──────────────────────────
+        public string? WeekRemark     { get; set; }
+
+        // ── Freeze ───────────────────────────────────────────────────────────
+        public bool    IsFrozen       { get; set; }
+
+        // ── Monthly extras ───────────────────────────────────────────────────
+        /// Average Man across weeks (Monthly tab only).
+        public decimal AvgMan         { get; set; }
+
+        // ── Weeks breakdown (Monthly/vs summary) ─────────────────────────────
+        public List<OtWeekConfigDto> WeekConfigs { get; set; } = new();
+    }
+
     public partial class OtService
     {
         public async Task<OtTableResponse> GetOtTableAsync(OtTableParams p)

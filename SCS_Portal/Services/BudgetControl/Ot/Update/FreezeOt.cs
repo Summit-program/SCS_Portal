@@ -3,6 +3,15 @@ using SCS_Portal.Constants;
 
 namespace SCS_Portal.Services.BudgetControl.Ot
 {
+    public class OtFreezeRequest
+    {
+        public int Year  { get; set; }
+        public int Month { get; set; }
+
+        /// dept_cmb2code — empty = all depts for that period.
+        public string? DeptCode { get; set; }
+    }
+
     public partial class OtService
     {
         public async Task<(bool success, string message)> FreezeOtAsync(

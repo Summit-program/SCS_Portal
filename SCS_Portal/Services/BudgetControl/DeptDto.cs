@@ -1,4 +1,4 @@
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl
 {
     /// <summary>
     /// A department as Budget Control shows it — the normalized code plus both display names.

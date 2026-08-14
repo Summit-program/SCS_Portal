@@ -42,20 +42,20 @@ namespace SCS_Portal.Constants
             public const string TigerHRHolidays = "TigerHR_Holidays";
 
             // ── Budget Control ────────────────────────────────────────────────
-            // Authenticated Odoo RPC client behind the GL lookups — the session is
-            // reused across requests rather than re-authenticating per call.
+            // IMemoryCache is one store for the whole app, so every key here carries its
+            // module prefix — two modules caching "the GL account name" under the same bare
+            // string would read each other's entry with no error to show for it.
+
             public const string BudgetOdooAuthClient = "BudgetControl_OdooAuthClient";
 
             // One GL account's name/description from Odoo — suffix the account code:
-            // BudgetGlAccountName + "_74800"
-            public const string BudgetGlAccountName = "GlAccountName";
+            public const string BudgetGlAccountName = "BudgetControl_GlAccountName";
 
             // The full GL account-group range list — one bulk fetch, not per account.
-            public const string BudgetGlAccountGroupRanges = "GlAccountGroupRanges_All";
+            public const string BudgetGlAccountGroupRanges = "BudgetControl_GlAccountGroupRanges_All";
 
             // Company-wide GL group summary for one period — suffix year and month:
-            // BudgetGlGroupSummary + "_2026_8"
-            public const string BudgetGlGroupSummary = "BudgetGlGroupSummary";
+            public const string BudgetGlGroupSummary = "BudgetControl_GlGroupSummary";
         }
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SCS_Portal.Constants;
 using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl.Expenses
@@ -258,8 +259,8 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
             if (existingDict.TryGetValue((mapGlDeptId, month), out var expense))
             {
                 expense.expense_plan = planAmount;
-                expense.modified_by = employeeId;
-                expense.modified_date = now;
+                expense.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                expense.modified_date = DateTimeHelper.NowUnspecified;
 
                 return expense;
             }
@@ -279,9 +280,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 frozen_date = inheritMonthFreeze ? freezeState.FrozenDate : null,
                 expense_isactive = true,
                 created_by = employeeId,
-                created_date = now,
-                modified_by = employeeId,
-                modified_date = now
+                created_date = DateTimeHelper.NowUnspecified,
             };
 
             await _s1context.TrnExpenses.AddAsync(newExpense);
@@ -348,9 +347,9 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         expense_version_iscurrent = !hasRevision,
                         expense_version_no = 1,
                         created_by = employeeId,
-                        created_date = now,
-                        modified_by = employeeId,
-                        modified_date = now
+                        created_date = DateTimeHelper.NowUnspecified,
+                        modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                        modified_date = DateTimeHelper.NowUnspecified
                     };
 
                     _s1context.TrnExpenseVersion.Add(newOriginal);
@@ -360,8 +359,8 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 if (hasRevision)
                 {
                     original.expense_version_remark = originalRemark;
-                    original.modified_by = employeeId;
-                    original.modified_date = now;
+                    original.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                    original.modified_date = DateTimeHelper.NowUnspecified;
                     if (original.expense_version_iscurrent)
                     {
                         original.expense_version_iscurrent = false;
@@ -373,8 +372,8 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 original.expense_version_amount = expense.expense_plan;
                 original.expense_version_remark = originalRemark;
                 original.expense_version_iscurrent = true;
-                original.modified_by = employeeId;
-                original.modified_date = now;
+                original.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                original.modified_date = DateTimeHelper.NowUnspecified;
             }
         }
 

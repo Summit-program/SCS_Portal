@@ -8,7 +8,7 @@ using SCS_Portal.Services.BudgetControl.Expenses;
 using SCS_Portal.Services.BudgetControl.Gl;
 using SCS_Portal.Services.BudgetControl.Ot;
 using SCS_Portal.Services.BudgetControl.PdPlan;
-using SCS_Portal.Services.BudgetControl.Shared;
+using SCS_Portal.Services.BudgetControl.DeptScope;
 
 namespace SCS_Portal.Controllers
 {

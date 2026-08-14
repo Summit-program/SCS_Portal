@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Caching.Memory;
 using SCS_Portal.Data;
-using SCS_Portal.Services.BudgetControl.Gl;
-using SCS_Portal.Services.BudgetControl.Shared;
+using SCS_Portal.Services.BudgetControl.GlAccount;
+using SCS_Portal.Services.BudgetControl.DeptScope;
 using SCS_Portal.Services.ServiceInterfaces;
 
 namespace SCS_Portal.Services.BudgetControl.Expenses

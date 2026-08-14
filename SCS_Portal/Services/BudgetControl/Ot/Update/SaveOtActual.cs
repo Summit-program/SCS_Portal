@@ -3,6 +3,22 @@ using SCS_Portal.Constants;
 
 namespace SCS_Portal.Services.BudgetControl.Ot
 {
+    public class OtActualSaveRow
+    {
+        public int     OtWeekId      { get; set; }
+        public int     ActualMan     { get; set; }
+        public decimal ActualHours   { get; set; }
+        public decimal ActualAmount  { get; set; }
+    }
+
+    public class OtMonthActualSaveRow
+    {
+        public int     OtMonthId     { get; set; }
+        public int     ActualMan     { get; set; }
+        public decimal ActualHours   { get; set; }
+        public decimal ActualAmount  { get; set; }
+    }
+
     public partial class OtService
     {
         // ── Save Week Actual ──────────────────────────────────────────────────

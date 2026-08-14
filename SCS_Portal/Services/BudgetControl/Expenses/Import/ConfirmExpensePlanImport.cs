@@ -236,9 +236,9 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                             expense_version_remark = importedPlanRemark,
                             expense_version_iscurrent = currentRevision == null,
                             created_by = employeeId,
-                            created_date = now,
-                            modified_by = employeeId,
-                            modified_date = now
+                            created_date = DateTimeHelper.NowUnspecified,
+                            modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                            modified_date = DateTimeHelper.NowUnspecified
                         };
                         _s1context.TrnExpenseVersion.Add(original);
                         expenseVersions.Add(original);
@@ -248,8 +248,8 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         original.expense_version_amount = expense.expense_plan;
                         original.expense_version_remark = importedPlanRemark;
                         original.expense_version_iscurrent = currentRevision == null;
-                        original.modified_by = employeeId;
-                        original.modified_date = now;
+                        original.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                        original.modified_date = DateTimeHelper.NowUnspecified;
                         planChangeCount++;
                     }
 
@@ -264,8 +264,8 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                     foreach (var version in expenseVersions.Where(x => x.expense_version_iscurrent))
                     {
                         version.expense_version_iscurrent = false;
-                        version.modified_by = employeeId;
-                        version.modified_date = now;
+                        version.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                        version.modified_date = DateTimeHelper.NowUnspecified;
                     }
 
                     var nextVersionNo = expenseVersions.Count == 0
@@ -280,9 +280,9 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         expense_version_remark = importedRevisionRemark,
                         expense_version_iscurrent = true,
                         created_by = employeeId,
-                        created_date = now,
-                        modified_by = employeeId,
-                        modified_date = now
+                        created_date = DateTimeHelper.NowUnspecified,
+                        modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                        modified_date = DateTimeHelper.NowUnspecified
                     };
                     _s1context.TrnExpenseVersion.Add(revision);
                     expenseVersions.Add(revision);

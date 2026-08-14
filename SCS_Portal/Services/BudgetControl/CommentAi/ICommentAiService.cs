@@ -1,6 +1,4 @@
-﻿using SCS_Portal.Models.BudgetControl;
-
-namespace SCS_Portal.Services.BudgetControl.CommentAi
+﻿namespace SCS_Portal.Services.BudgetControl.CommentAi
 {
     public interface ICommentAiService
     {

@@ -1,4 +1,3 @@
-using SCS_Portal.Services.BudgetControl.Shared;
 using SCS_Portal.Models.BudgetControl;
 
 namespace SCS_Portal.Services.BudgetControl.Expenses

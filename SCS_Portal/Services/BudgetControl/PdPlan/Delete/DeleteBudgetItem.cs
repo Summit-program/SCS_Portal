@@ -25,12 +25,6 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                 if (item == null)
                     return (false, "Item not found.");
 
-                // "Set Weeks" (Accounting's date-range dialog) auto-creates a TrnBudgetMonth +
-                // TrnBudgetWeek row for every active item just to hold the date range — even one
-                // nobody has ever entered a Plan into. So checking "does any row exist" alone
-                // (as this used to) blocked deleting items that only ever had that placeholder,
-                // never real data. Only block when a row actually carries a saved figure: a
-                // Before-Revised plan, or a current-Plan Version row (Month or Week).
                 var monthRows = await _s1context.TrnBudgetMonth
                     .Where(m => m.budget_item_id == itemId)
                     .ToListAsync();
@@ -67,14 +61,6 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
 
                 await using var transaction = await _s1context.Database.BeginTransactionAsync();
 
-                // No real Plan data — only empty date-range placeholders (if any) — so they can
-                // safely go with the item instead of leaving them orphaned against a dropped FK.
-                // TrnBudgetMonth/TrnBudgetWeek have no navigation property back to
-                // MasBudgetItem (plain int FK column only, enforced purely at the DB level), so
-                // EF has no relationship graph to order these deletes by — batching them into one
-                // SaveChangesAsync alongside the item risked sending the item's DELETE first and
-                // hitting the very FK this is trying to avoid. Committing the children first in
-                // their own round-trip guarantees the DB sees them gone before the item's DELETE.
                 if (weekRows.Count > 0) _s1context.TrnBudgetWeek.RemoveRange(weekRows);
                 if (monthRows.Count > 0) _s1context.TrnBudgetMonth.RemoveRange(monthRows);
                 if (editDepartmentMappings.Count > 0) _s1context.MasBudgetItemEditDept.RemoveRange(editDepartmentMappings);

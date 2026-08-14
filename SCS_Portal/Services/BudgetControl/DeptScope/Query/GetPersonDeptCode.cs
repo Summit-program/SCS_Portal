@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl.DeptScope
 {
     public partial class BudgetScopeService
     {

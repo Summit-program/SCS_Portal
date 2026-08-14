@@ -1,6 +1,6 @@
 using SCS_Portal.Data;
 
-namespace SCS_Portal.Services.BudgetControl.Shared
+namespace SCS_Portal.Services.BudgetControl.DeptScope
 {
     public partial class BudgetScopeService : IBudgetScopeService
     {

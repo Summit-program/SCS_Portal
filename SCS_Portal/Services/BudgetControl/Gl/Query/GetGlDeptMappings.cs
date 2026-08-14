@@ -1,4 +1,3 @@
-using SCS_Portal.Services.BudgetControl.Shared;
 using Microsoft.EntityFrameworkCore;
 
 namespace SCS_Portal.Services.BudgetControl.Gl
