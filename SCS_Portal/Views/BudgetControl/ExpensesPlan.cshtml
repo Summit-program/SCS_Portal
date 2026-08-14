@@ -1360,6 +1360,20 @@
                         showCancelButton: rows.length > 0,
                         confirmButtonText: rows.length > 0 ? 'Confirm Import' : 'Close',
                         cancelButtonText: 'Cancel',
+                        didOpen: () => {
+                            Swal.getHtmlContainer().querySelectorAll('.import-plan-comment.is-invalid').forEach(box => {
+                                const feedback = box.nextElementSibling?.classList.contains('invalid-feedback')
+                                    ? box.nextElementSibling
+                                    : null;
+
+                                box.addEventListener('input', () => {
+                                    const filled = box.value.trim().length > 0;
+                                    box.classList.toggle('is-invalid', !filled);
+                                    feedback?.classList.toggle('d-block', !filled);
+                                    feedback?.classList.toggle('d-none', filled);
+                                });
+                            });
+                        },
                         preConfirm: rows.length > 0
                             ? async () => {
                                 try {

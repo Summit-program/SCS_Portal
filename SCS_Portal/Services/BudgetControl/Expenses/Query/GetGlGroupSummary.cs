@@ -1,6 +1,4 @@
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Caching.Memory;
-using SCS_Portal.Constants;
 using SCS_Portal.Services.BudgetControl.GlAccount;
 
 namespace SCS_Portal.Services.BudgetControl.Expenses
@@ -49,23 +47,15 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
     {
         private const string UngroupedGlGroupName = "Ungrouped";
 
-        // GL group summary is derived from the whole-company expenses table (heavy TrnExpenses
-        // aggregate + Odoo account grouping) and is read repeatedly per page: twice by the
-        // Executive Summary (current + comparison month) and once by PD Plan's Direct-labor
-        // cell. Cache it per period so those reads don't re-derive it every time. The prefix
-        // lives in AppConstants.CacheKeys, the period is appended per call.
-        // Short TTL — an expense edit becomes visible within a few minutes.
-        private static string GlGroupSummaryCacheKey(int year, int month)
-            => $"{AppConstants.CacheKeys.BudgetGlGroupSummary}_{year}_{month}";
-
-        private static readonly TimeSpan GlGroupSummaryCacheTtl = TimeSpan.FromMinutes(5);
-
+        // Deliberately not cached. The summary is derived from TrnExpenses AND MasMapGlDept, so a
+        // GL mapping change restates every historical period at once — something a per-period
+        // invalidation cannot express, and IMemoryCache cannot clear by prefix. A cache here also
+        // allowed a read that began before a write to re-store the pre-write figures afterwards.
+        // Neither risk is worth what it bought: the callers already hold the Expenses table, so
+        // what remains is an in-memory grouping plus GetAllAccountGroupRangesAsync, which has its
+        // own 24-hour cache. Financial figures now always match the data the request just read.
         public async Task<GlGroupSummaryResponse> GetGlGroupSummaryAsync(GlGroupSummaryParams p)
         {
-            var cacheKey = GlGroupSummaryCacheKey(p.Year, p.Month);
-            if (_cache.TryGetValue<GlGroupSummaryResponse>(cacheKey, out var cachedResponse) && cachedResponse != null)
-                return cachedResponse;
-
             // Company-wide: DeptCode left blank so GetExpensesTableAsync returns every department.
             var table = await GetExpensesTableAsync(new ExpensesTableParams
             {
@@ -77,17 +67,13 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
             return await GetGlGroupSummaryFromExpensesAsync(p.Year, p.Month, table);
         }
 
-        // Lets PD Plan reuse the Expenses table it already loaded for GL Code mapping, while
-        // retaining the cached public summary for the API and every other caller.
+        // Lets PD Plan reuse the Expenses table it already loaded for GL Code mapping, so the
+        // grouping costs no extra query — the reason the cache above could be dropped outright.
         public async Task<GlGroupSummaryResponse> GetGlGroupSummaryFromExpensesAsync(
             int year,
             int month,
             ExpensesTableResponse table)
         {
-            var cacheKey = GlGroupSummaryCacheKey(year, month);
-            if (_cache.TryGetValue<GlGroupSummaryResponse>(cacheKey, out var cachedResponse) && cachedResponse != null)
-                return cachedResponse;
-
             List<GlAccountGroupRange> ranges;
 
             try
@@ -167,7 +153,6 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 TotalBgtRevVsActPct = table.TotalBgtRevVsActPct
             };
 
-            _cache.Set(cacheKey, response, GlGroupSummaryCacheTtl);
             return response;
         }
 

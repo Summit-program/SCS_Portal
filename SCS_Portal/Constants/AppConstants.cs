@@ -53,9 +53,6 @@ namespace SCS_Portal.Constants
 
             // The full GL account-group range list — one bulk fetch, not per account.
             public const string BudgetGlAccountGroupRanges = "BudgetControl_GlAccountGroupRanges_All";
-
-            // Company-wide GL group summary for one period — suffix year and month:
-            public const string BudgetGlGroupSummary = "BudgetControl_GlGroupSummary";
         }
     }
 }

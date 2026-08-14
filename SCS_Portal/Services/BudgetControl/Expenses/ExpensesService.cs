@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Caching.Memory;
 using SCS_Portal.Data;
 using SCS_Portal.Services.BudgetControl.GlAccount;
 using SCS_Portal.Services.BudgetControl.DeptScope;
@@ -14,7 +13,6 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
         private readonly IBudgetScopeService _scope;
         private readonly IConfiguration _config;
         private readonly IHttpClientFactory _httpClientFactory;
-        private readonly IMemoryCache _cache;
 
         // ยังพึ่ง ApplicationDBContext ตรงๆ จุดเดียว: GetExpensesPageDataAsync ที่ต้องการ
         // รายชื่อแผนกทั้งบริษัทมาเติม dropdown — IEmployeeLookupService ยังไม่รองรับ
@@ -28,8 +26,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
             IGlAccountService glAccountService,
             IBudgetScopeService scope,
             IConfiguration config,
-            IHttpClientFactory httpClientFactory,
-            IMemoryCache cache)
+            IHttpClientFactory httpClientFactory)
         {
             _s1context = s1context;
             _tigercontext = tigercontext;
@@ -38,7 +35,6 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
             _scope = scope;
             _config = config;
             _httpClientFactory = httpClientFactory;
-            _cache = cache;
         }
     }
 }

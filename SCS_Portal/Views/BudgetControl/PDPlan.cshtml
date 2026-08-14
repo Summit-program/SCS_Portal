@@ -3250,17 +3250,30 @@
                         : 'pdp-actual empty';
                     // Item owners may correct Actual values while Edit Actual is on, even before
                     // an Odoo source is mapped. Calculated, percentage, and price rows remain read-only.
+                    // actualCanEdit is what makes "item owners" real — without it this branch let
+                    // any department type into NG FI / NG Rework / NG Hold, since it is OR'd ahead
+                    // of the ownership gate below. Accounting still reaches every row: dept AF
+                    // resolves to actualCanEdit on everything.
                     const sourceActualEditing = SalePdPlan.state.isEditActual &&
                         SalePdPlan.state.tab !== 'm' &&
+                        row.actualCanEdit &&
                         row.actualEntryUsesSource === true;
                     // Correcting a frozen month opens every row that structurally owns an Actual,
                     // Month Total included, and ignores item ownership — Accounting is the only
                     // role that gets here at all, and it corrects on every department's behalf
                     // (Expenses drops the same ownership gate once a month is frozen).
+                    // manualActual is structural — "this row's Actual is typed, not synced" — and
+                    // says nothing about who owns the row, so it has to be ANDed with
+                    // actualCanEdit rather than offered as an alternative to it. Left as an OR it
+                    // handed every department an input on every manual row (MK could edit Actual
+                    // outside its own categories while Edit Revise, gated on sec.canEdit, stayed
+                    // correct). The server rejected those saves, so the leak was in the UI only.
+                    // Manual rows keep their Month Total input; synced rows stay week-tabs-only.
                     const actualEditing = sourceActualEditing ||
                         (SalePdPlan.state.isEditActual &&
-                            (SalePdPlan.util.frozenAdjust() || row.manualActual ||
-                                (SalePdPlan.state.tab !== 'm' && row.actualCanEdit)) &&
+                            (SalePdPlan.util.frozenAdjust() ||
+                                (row.actualCanEdit &&
+                                    (row.manualActual || SalePdPlan.state.tab !== 'm'))) &&
                             U.editableActual(row));
                     const actualCell = actualEditing
                         ? SalePdPlan.render.actualInput(row, tint)
