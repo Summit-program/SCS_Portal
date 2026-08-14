@@ -299,7 +299,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
             for (var column = ExportAnnualComparisonStartColumn; column <= ExportLastColumn; column++)
                 worksheet.Column(column).Width = column is 139 or 142 ? 8 : 15;
 
-            worksheet.Range(1, 1, totalRow, ExportLastColumn).Style.Font.FontName = "Aptos Narrow";
+            worksheet.Range(1, 1, totalRow, ExportLastColumn).Style.Font.FontName = "Calibri";
             worksheet.Range(4, 1, 5, ExportLastColumn).Style.Font.FontSize = 10;
             worksheet.PageSetup.PageOrientation = XLPageOrientation.Landscape;
             worksheet.PageSetup.FitToPages(1, 0);
@@ -421,7 +421,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
         {
             worksheet.Range(totalRow, 1, totalRow, 3).Merge();
             worksheet.Cell(totalRow, 1).SetValue("Total");
-            worksheet.Cell(totalRow, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            worksheet.Cell(totalRow, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             for (var month = 0; month < 12; month++)
                 WriteExpenseExportTotalMetricFormulas(worksheet, totalRow, ExportFirstMonthColumn + (month * 10));
 

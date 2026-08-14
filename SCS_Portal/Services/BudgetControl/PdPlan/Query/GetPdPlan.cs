@@ -174,6 +174,24 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
             var duplicateAccountCodeWarnings = FindDuplicateAccountCodeMappings(dbItems, rowConfigsByItemId);
             await ApplyLastMonthPlanAsync(valuesByRow, itemIds, lastYear, lastMonth);
 
+            // Category 5's figures live in TrnExpense and are resolved per request, so unlike every
+            // other category it has no TrnBudgetMonth rows for ApplyLastMonthPlanAsync to read back
+            // — the comparison tab would show nothing for it. Load last month's expenses and fill
+            // LastM directly. Must run AFTER ApplyLastMonthPlanAsync, which replaces LastM whole.
+            // Warnings are discarded here: they would repeat the current-month pass verbatim.
+            var lastExpenseSummary = await _expenses.GetExpensesTableAsync(new ExpensesTableParams
+            {
+                Year = lastYear,
+                Month = lastMonth,
+                DeptCode = null
+            });
+            var lastGlSummary = await _expenses.GetGlGroupSummaryFromExpensesAsync(lastYear, lastMonth, lastExpenseSummary);
+
+            ApplyPdPlanExpenseGlGroupMappings(
+                valuesByRow, dbItems, rowConfigsByItemId, lastGlSummary, knownGlGroupNames, forLastMonth: true);
+            ApplyPdPlanExpenseAccountCodeMappings(
+                valuesByRow, dbItems, rowConfigsByItemId, lastExpenseSummary, knownAccountCodes, forLastMonth: true);
+
             var response = new PdPlanResponse
             {
                 Year = year,
@@ -368,7 +386,8 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
             List<MasBudgetItemModel> items,
             IReadOnlyDictionary<int, List<BudgetItemRowConfig>> rowConfigsByItemId,
             GlGroupSummaryResponse glSummary,
-            IReadOnlySet<string> knownGlGroupNames)
+            IReadOnlySet<string> knownGlGroupNames,
+            bool forLastMonth = false)
         {
             var warnings = new List<string>();
             var groupsByName = glSummary.Rows
@@ -416,8 +435,12 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                         valuesByRow[(item.budget_item_id, rowR)] = values;
                     }
 
-                    values.M[0] = (double)budgetRev;
-                    values.M[1] = (double)actual;
+                    // The comparison tab reads LastM. Category 5 has no TrnBudgetMonth rows to
+                    // read back — its figures live in TrnExpense and are resolved per request —
+                    // so the last-month pass fills that slot here instead.
+                    var target = forLastMonth ? values.LastM : values.M;
+                    target[0] = (double)budgetRev;
+                    target[1] = (double)actual;
                 }
             }
 
@@ -435,7 +458,8 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
             List<MasBudgetItemModel> items,
             IReadOnlyDictionary<int, List<BudgetItemRowConfig>> rowConfigsByItemId,
             ExpensesTableResponse expenseSummary,
-            IReadOnlySet<string> knownAccountCodes)
+            IReadOnlySet<string> knownAccountCodes,
+            bool forLastMonth = false)
         {
             var warnings = new List<string>();
             var accountsByCode = expenseSummary.Rows
@@ -493,8 +517,12 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                         valuesByRow[(item.budget_item_id, rowR)] = values;
                     }
 
-                    values.M[0] = (double)budgetRev;
-                    values.M[1] = (double)actual;
+                    // The comparison tab reads LastM. Category 5 has no TrnBudgetMonth rows to
+                    // read back — its figures live in TrnExpense and are resolved per request —
+                    // so the last-month pass fills that slot here instead.
+                    var target = forLastMonth ? values.LastM : values.M;
+                    target[0] = (double)budgetRev;
+                    target[1] = (double)actual;
                 }
             }
 
