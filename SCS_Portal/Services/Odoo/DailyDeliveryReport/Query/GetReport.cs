@@ -51,7 +51,7 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
         public async Task<DailyDeliveryReportResult> GetReportAsync(
             string? maxDate = null, string? status = null, string? customer = null,
             string? custPart = null, string? scsPart = null, string? scsCode = null,
-            int? scanMonths = null)
+            int? scanMonths = null, string? diff = null)
         {
             // Delay / Back Order are always measured against the REAL current day.
             var todayDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
@@ -409,6 +409,13 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
                 r.Diff = r.Fg - r.Left;
                 fgBalance[key] = r.Diff;
             }
+
+            // Diff filter comes last on purpose: Diff doesn't exist until the pass above has run,
+            // and that pass has to walk every row of a part or the running balance would be wrong.
+            // Diff == 0 (stock exactly covers the row) counts as positive, so every row falls in
+            // one bucket or the other — including part-less rows, whose Diff stays 0.
+            if (diff == "positive") ordered = ordered.Where(r => r.Diff >= 0m).ToList();
+            else if (diff == "negative") ordered = ordered.Where(r => r.Diff < 0m).ToList();
 
             return new DailyDeliveryReportResult
             {

@@ -41,11 +41,15 @@ namespace SCS_Portal.Services.Odoo.DailyDeliveryReport
 
         // Maps a stock location's display name to its report column via the warehouse-code name
         // prefix — e.g. "FI01/Post-Production" → FI, any "FG01/..." → FG.
+        // A "Hold" sub-location ("FG01/Hold", "FI01/Hold", …) is quarantined stock: on site but not
+        // available to ship, so it counts toward no column. Matched as a whole path segment, not a
+        // substring, so a location like "FG01/Holding Area" would still count.
         private static string ColumnForLocation(string locName)
         {
-            var slash = locName.IndexOf('/');
-            var whCode = slash > 0 ? locName[..slash] : locName;
-            return WarehouseColumns.FirstOrDefault(x => x.Code == whCode).Column ?? "";
+            var parts = locName.Split('/');
+            if (parts.Skip(1).Any(seg => seg.Trim().Equals("Hold", StringComparison.OrdinalIgnoreCase)))
+                return "";
+            return WarehouseColumns.FirstOrDefault(x => x.Code == parts[0]).Column ?? "";
         }
 
         // sale.order header fields kept while iterating lines
