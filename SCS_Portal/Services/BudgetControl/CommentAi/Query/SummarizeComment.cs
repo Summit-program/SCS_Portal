@@ -160,6 +160,20 @@ namespace SCS_Portal.Services.BudgetControl.CommentAi
                     Message = $"Unable to connect to Gemini API: {ex.Message}"
                 };
             }
+            // A 200 whose body is not JSON — a proxy login page, an HTML error, a truncated
+            // response. Without this the JsonException from the parse above escapes as a 500
+            // and the page never gets the { success, message } shape it is waiting to read.
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex,
+                    "CommentAiService: could not parse the Gemini response after {ElapsedMs}ms. ExceptionType={ExceptionType} Message={ExceptionMessage}",
+                    stopwatch.ElapsedMilliseconds, ex.GetType().Name, ex.Message);
+                return new SummarizeCommentResponse
+                {
+                    Success = false,
+                    Message = "Gemini returned a response that could not be read."
+                };
+            }
         }
     }
 }

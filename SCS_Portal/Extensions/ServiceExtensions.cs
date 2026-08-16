@@ -97,7 +97,11 @@ namespace SCS_Portal.Extensions
             // Generic configurable dropdowns (cascading groups/items)
             services.AddScoped<IDropdownService, DropdownService>();
 
-            services.AddHttpClient<ICommentAiService, CommentAiService>(c =>
+            // Named client + AddScoped rather than AddHttpClient<TClient, TImplementation>:
+            // the typed-client overload registers the service as Transient, and every service
+            // in this project is Scoped.
+            services.AddScoped<ICommentAiService, CommentAiService>();
+            services.AddHttpClient(CommentAiService.AiHttpClientName, c =>
             {
                 c.Timeout = TimeSpan.FromSeconds(30);
             });

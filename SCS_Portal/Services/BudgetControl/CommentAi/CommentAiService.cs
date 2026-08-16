@@ -6,9 +6,14 @@ namespace SCS_Portal.Services.BudgetControl.CommentAi
         private readonly HttpClient _httpClient;
         private readonly ILogger<CommentAiService> _logger;
 
-        public CommentAiService(HttpClient httpClient, IConfiguration configuration, ILogger<CommentAiService> logger)
+        /// Named HttpClient registered in ServiceExtensions with a 30-second timeout. A named
+        /// client rather than a typed one so this service can be Scoped like every other —
+        /// AddHttpClient&lt;TClient, TImplementation&gt; would register it as Transient.
+        public const string AiHttpClientName = "CommentAi";
+
+        public CommentAiService(IHttpClientFactory httpClientFactory, IConfiguration configuration, ILogger<CommentAiService> logger)
         {
-            _httpClient = httpClient;
+            _httpClient = httpClientFactory.CreateClient(AiHttpClientName);
             _configuration = configuration;
             _logger = logger;
         }
