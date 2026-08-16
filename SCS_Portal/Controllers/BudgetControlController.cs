@@ -15,9 +15,9 @@ namespace SCS_Portal.Controllers
     [RequireSession]
     public class BudgetControlController : BaseController
     {
-        private readonly ApplicationDBContext _tigercontext;
-        private readonly IConfiguration _config;
-        private readonly S1DigitalizeDBContext _s1context;
+        // No _tigercontext / _config / _s1context fields here on purpose: BaseController
+        // already owns all three, and this controller reads none of them directly — the
+        // constructor takes them only to hand them up.
         private readonly IOtService _otService;
         private readonly IGlService _glService;
         private readonly IPdPlanService _pdPlanService;
@@ -26,9 +26,6 @@ namespace SCS_Portal.Controllers
 
         public BudgetControlController(ApplicationDBContext tigercontext, IConfiguration config, S1DigitalizeDBContext s1context, IOtService otService, IGlService glService, IPdPlanService pdPlanService, IExpensesService expensesService, IBudgetScopeService scopeService) : base(config, tigercontext, s1context)
         {
-            _tigercontext = tigercontext;
-            _config = config;
-            _s1context = s1context;
             _otService = otService;
             _glService = glService;
             _pdPlanService = pdPlanService;
