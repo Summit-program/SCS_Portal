@@ -962,28 +962,18 @@
                 </div>
                 <div style="display:flex;flex-direction:column;gap:3px">
                     <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Status</label>
-                    @if (ViewBag.AFAuth == true)
-                    {
-                        <button id="btnFreezeToggle" onclick="otToggleFreeze()" style="padding:8px 16px;font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:38px;line-height:20px;outline:none;border:1px solid #bcdcc7;background:#e7f6ec;color:#1B7F4B;">🔓 Open — Click to Freeze</button>
-                    }
-                    else
-                    {
-                        <div id="lblStatus" style="padding:8px 16px;font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:38px;line-height:20px;border:1px solid #bcdcc7;background:#e7f6ec;color:#1B7F4B;">🔓 Open</div>
-                    }
+                    <button id="btnFreezeToggle" onclick="otToggleFreeze()" style="padding:8px 16px;font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:38px;line-height:20px;outline:none;border:1px solid #bcdcc7;background:#e7f6ec;color:#1B7F4B;">🔓 Open — Click to Freeze</button>
                 </div>
 
                 @* Import reads the "OT yy" sheet of the budget workbook for whichever period is
-                   selected above — HR and Accounting both may run it, but never on a frozen month. *@
-                @if (ViewBag.AFAuth == true)
-                {
-                    <div style="display:flex;flex-direction:column;gap:3px">
-                        <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Excel</label>
-                        <button type="button" class="btn-import-xls" id="btnImport" onclick="otImportPick()">
-                            <i class="bi bi-upload me-1"></i>Import
-                        </button>
-                        <input type="file" id="importFile" accept=".xlsx" style="display:none" onchange="otImportFilePicked(this)">
-                    </div>
-                }
+                   selected above — never on a frozen month. *@
+                <div style="display:flex;flex-direction:column;gap:3px">
+                    <label style="font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#98a4b6;text-transform:uppercase">Excel</label>
+                    <button type="button" class="btn-import-xls" id="btnImport" onclick="otImportPick()">
+                        <i class="bi bi-upload me-1"></i>Import
+                    </button>
+                    <input type="file" id="importFile" accept=".xlsx" style="display:none" onchange="otImportFilePicked(this)">
+                </div>
             </div>
         </div>
 
@@ -1031,14 +1021,11 @@
                 <button class="ot-tab active" onclick="otSwitchTab('overview')" id="tabOverview">Monthly Overview</button>
                 <button class="ot-tab" onclick="otSwitchTab('weekly')" id="tabWeekly">Weekly Wk1–4</button>
 
-                <!-- Week date ranges for the selected month — set by Accounting, read-only for everyone else -->
+                <!-- Week date ranges for the selected month -->
                 <div class="wk-strip" id="weekStrip"></div>
-                @if (ViewBag.AFAuth == true)
-                {
-                    <button type="button" class="btn-set-weeks" id="btnSetWeeks" onclick="otOpenWeekConfig()" style="margin-bottom:6px">
-                        <i class="bi bi-gear me-1"></i>Set Weeks
-                    </button>
-                }
+                <button type="button" class="btn-set-weeks" id="btnSetWeeks" onclick="otOpenWeekConfig()" style="margin-bottom:6px">
+                    <i class="bi bi-gear me-1"></i>Set Weeks
+                </button>
 
                 <span style="flex:1"></span>
                 <button type="button" class="btn-toggle-all" id="btnToggleAll" onclick="otToggleAllGroups()" style="margin-bottom: 6px;">
@@ -1058,28 +1045,25 @@
             <span style="flex:1"></span>
 
             <span id="editHint" style="font-size:12px;font-weight:500;margin-right:12px"></span>
-            @if (ViewBag.AFAuth == true)
-            {
-                <button class="btn-edit-actual" id="btnEditPlan" onclick="otToggleEditPlan()">
-                    <i class="bi bi-pencil me-1"></i>Edit Plan
-                </button>
-                <button class="btn-save-actual" id="btnSavePlan" style="display:none" onclick="otSavePlan()">
-                    <i class="bi bi-check-circle me-1"></i>Save Plan
-                </button>
-                <button class="btn btn-sm btn-outline-secondary ms-1" id="btnCancelPlan" style="display:none; padding:6.5px 16px; font-weight:600; border-radius:8px;" onclick="otCancelEditPlan()">
-                    <i class="bi bi-x-circle me-1"></i>Cancel
-                </button>
+            <button class="btn-edit-actual" id="btnEditPlan" onclick="otToggleEditPlan()">
+                <i class="bi bi-pencil me-1"></i>Edit Plan
+            </button>
+            <button class="btn-save-actual" id="btnSavePlan" style="display:none" onclick="otSavePlan()">
+                <i class="bi bi-check-circle me-1"></i>Save Plan
+            </button>
+            <button class="btn btn-sm btn-outline-secondary ms-1" id="btnCancelPlan" style="display:none; padding:6.5px 16px; font-weight:600; border-radius:8px;" onclick="otCancelEditPlan()">
+                <i class="bi bi-x-circle me-1"></i>Cancel
+            </button>
 
-                <button class="btn-edit-actual ms-1" id="btnEditActual" onclick="otToggleEditActual()">
-                    <i class="bi bi-pencil me-1"></i>Edit Actual
-                </button>
-                <button class="btn-save-actual" id="btnSaveActual" style="display:none" onclick="otSaveActual()">
-                    <i class="bi bi-check-circle me-1"></i>Save Actual
-                </button>
-                <button class="btn btn-sm btn-outline-secondary ms-1" id="btnCancelActual" style="display:none; padding:6.5px 16px; font-weight:600; border-radius:8px;" onclick="otCancelEditActual()">
-                    <i class="bi bi-x-circle me-1"></i>Cancel
-                </button>
-            }
+            <button class="btn-edit-actual ms-1" id="btnEditActual" onclick="otToggleEditActual()">
+                <i class="bi bi-pencil me-1"></i>Edit Actual
+            </button>
+            <button class="btn-save-actual" id="btnSaveActual" style="display:none" onclick="otSaveActual()">
+                <i class="bi bi-check-circle me-1"></i>Save Actual
+            </button>
+            <button class="btn btn-sm btn-outline-secondary ms-1" id="btnCancelActual" style="display:none; padding:6.5px 16px; font-weight:600; border-radius:8px;" onclick="otCancelEditActual()">
+                <i class="bi bi-x-circle me-1"></i>Cancel
+            </button>
         </div>
 
         <!-- TABLE -->
@@ -1108,13 +1092,10 @@
 
 @section Scripts {
 <script>
-    const IS_ACCOUNTING = @((ViewBag.AFAuth == true).ToString().ToLower());
-    // HR and Accounting share one permission code now — see BudgetPermissionCodes.AFAuth.
-    const IS_HR         = IS_ACCOUNTING;
-    // Plan / Actual / Comment are editable by both roles — HR keys the figures in,
-    // Accounting corrects them while closing the period (mirrors CanEditOtAsync server-side).
-    // Freeze/UnFreeze and "Set Weeks" stay Accounting-only — those still test IS_ACCOUNTING.
-    const CAN_EDIT      = IS_HR || IS_ACCOUNTING;
+    // No permission flags here on purpose: reaching this page already requires
+    // BudgetControl.AFAuth, so every tool renders for everyone who gets in. What a user may
+    // actually write is decided server-side ([RequireAccounting] / HasPermission on each POST).
+    // Frozen periods still hide the edit triggers — that check is about state, not permission.
     const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     const MONTH_SHORT   = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -1559,29 +1540,19 @@
                 const statusBg = frozen ? '#fbf3dc' : '#e7f6ec';
                 const statusBorder = frozen ? '#cdb36b' : '#bcdcc7';
 
-                if (IS_ACCOUNTING) {
-                    const btn = document.getElementById('btnFreezeToggle');
-                    if (btn) {
-                        btn.textContent = frozen ? '🔒 Frozen — Click to UnFreeze' : '🔓 Open — Click to Freeze';
-                        btn.style.color = statusColor;
-                        btn.style.background = statusBg;
-                        btn.style.borderColor = statusBorder;
-                    }
+                const btn = document.getElementById('btnFreezeToggle');
+                if (btn) {
+                    btn.textContent = frozen ? '🔒 Frozen — Click to UnFreeze' : '🔓 Open — Click to Freeze';
+                    btn.style.color = statusColor;
+                    btn.style.background = statusBg;
+                    btn.style.borderColor = statusBorder;
+                }
 
-                    // Week dates are part of the frozen snapshot — unfreeze before changing them.
-                    const btnWeeks = document.getElementById('btnSetWeeks');
-                    if (btnWeeks) {
-                        btnWeeks.disabled = frozen;
-                        btnWeeks.title = frozen ? 'UnFreeze the month to change the week dates' : '';
-                    }
-                } else {
-                    const lbl = document.getElementById('lblStatus');
-                    if (lbl) {
-                        lbl.textContent = frozen ? '🔒 Frozen' : '🔓 Open';
-                        lbl.style.color = statusColor;
-                        lbl.style.background = statusBg;
-                        lbl.style.borderColor = statusBorder;
-                    }
+                // Week dates are part of the frozen snapshot — unfreeze before changing them.
+                const btnWeeks = document.getElementById('btnSetWeeks');
+                if (btnWeeks) {
+                    btnWeeks.disabled = frozen;
+                    btnWeeks.title = frozen ? 'UnFreeze the month to change the week dates' : '';
                 }
 
                 // Import writes Plan + Actual for the whole period, so it is gated by the same
@@ -1602,9 +1573,9 @@
                     }
 
                     // Edit Plan / Edit Actual are mutually exclusive — hide every
-                    // "Edit X" trigger while frozen, not HR, or one of them is already active
+                    // "Edit X" trigger while frozen, or while one of them is already active
                     // (that one shows its Save/Cancel pair instead — see toggle/cancel fns).
-                    const showTrigger = (frozen || !CAN_EDIT || OTDash.actions.anyEditModeActive()) ? 'none' : 'inline-block';
+                    const showTrigger = (frozen || OTDash.actions.anyEditModeActive()) ? 'none' : 'inline-block';
 
                     ['btnEditPlan', 'btnEditActual'].forEach(id => {
                         const el = document.getElementById(id);
@@ -1765,16 +1736,12 @@
                             // with nothing to say costs one line instead of two. The text is
                             // element content here, not a value= attribute.
                             const remark = r.remark || '';
-                            const cmtCell = CAN_EDIT
-                                ? `<textarea class="cmt-in" rows="1" data-dept="${r.deptCode}" data-field="actual" data-orig="${OTDash.util.esc(remark)}" placeholder="Add comment…" maxlength="255">${OTDash.util.esc(remark)}</textarea>`
-                                : (remark ? OTDash.util.esc(remark) : '<span style="color:#c3cbd6">–</span>');
+                            const cmtCell = `<textarea class="cmt-in" rows="1" data-dept="${r.deptCode}" data-field="actual" data-orig="${OTDash.util.esc(remark)}" placeholder="Add comment…" maxlength="255">${OTDash.util.esc(remark)}</textarea>`;
 
                             // Second comment column — same box, same autosave, stored in
                             // ot_month_remark_compare instead (data-field routes it server-side).
                             const remarkCmp = r.remarkCompare || '';
-                            const cmpCell = CAN_EDIT
-                                ? `<textarea class="cmt-in" rows="1" data-dept="${r.deptCode}" data-field="compare" data-orig="${OTDash.util.esc(remarkCmp)}" placeholder="Add comment…" maxlength="255">${OTDash.util.esc(remarkCmp)}</textarea>`
-                                : (remarkCmp ? OTDash.util.esc(remarkCmp) : '<span style="color:#c3cbd6">–</span>');
+                            const cmpCell = `<textarea class="cmt-in" rows="1" data-dept="${r.deptCode}" data-field="compare" data-orig="${OTDash.util.esc(remarkCmp)}" placeholder="Add comment…" maxlength="255">${OTDash.util.esc(remarkCmp)}</textarea>`;
 
                             // Either comment tints the whole row (see .has-cmt), so an explained
                             // department is visible while scanning. saveComment() keeps this in
@@ -1801,7 +1768,7 @@
                         } else if (tab === 'weekly') {
                             const hp = r.actualHrsPct;
                             const bp = r.actualBahtPct;
-                            const rowEditable = CAN_EDIT && !frozen && !r.isFrozen;
+                            const rowEditable = !frozen && !r.isFrozen;
                             const deptLabel = OTDash.util.esc(displayName(r));
 
                             const editingActual = OTDash.state.isEditActual && rowEditable && r.otWeekId;
@@ -2075,7 +2042,7 @@
             // ── Edit-trigger visibility (Actual / Plan share one rule) ────────────
             restoreEditTriggers() {
                 const frozen = OTDash.state.data?.isFrozen;
-                const display = (frozen || !CAN_EDIT) ? 'none' : 'inline-block';
+                const display = frozen ? 'none' : 'inline-block';
                 ['btnEditPlan', 'btnEditActual'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.style.display = display;
@@ -2228,8 +2195,6 @@
             },
 
             async openWeekConfig() {
-                if (!IS_ACCOUNTING) return;
-
                 const cfgs  = OTDash.state.data?.weekConfigs || [];
                 const year  = OTDash.state.year;
                 const month = OTDash.state.month;
@@ -2508,9 +2473,8 @@
                 }
             },
 
-            // ── Accounting Role (Freeze / UnFreeze) ───────────────────────────────
+            // ── Freeze / UnFreeze ─────────────────────────────────────────────────
             async toggleFreeze() {
-                if (!IS_ACCOUNTING) return;
                 const frozen = OTDash.state.data?.isFrozen;
                 if (frozen) {
                     const conf = await Swal.fire({

@@ -115,12 +115,13 @@ namespace SCS_Portal.Controllers
             return RedirectToAction("OTDashboard");
         }
 
+        // Reaching this page already requires BudgetControl.AFAuth (menu permission), so the
+        // view renders every tool unconditionally — the writes stay guarded server-side.
         [SkipRequireSession]
         public IActionResult OTDashboard()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            ViewBag.AFAuth = HasPermission(BudgetPermissionCodes.AFAuth);
             return View();
         }
 

@@ -108,7 +108,7 @@ namespace SCS_Portal.Services.BudgetControl.Ot
         {
             // ── Determine previous month for vs-prev tab ───────────────────────
             int prevYear  = p.Month == 1 ? p.Year - 1 : p.Year;
-            int prevMonth = p.Month == 1 ? 12           : p.Month - 1;
+            int prevMonth = p.Month == 1 ? 12         : p.Month - 1;
 
             // ── 1. Load all TrnOTMonth for current month ───────────────────────
             var months = await _s1context.TrnOTMonth
