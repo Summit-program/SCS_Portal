@@ -25,11 +25,12 @@ namespace SCS_Portal.Controllers.Api
             [FromQuery] string? custPart = null,
             [FromQuery] string? scsPart = null,
             [FromQuery] string? scsCode = null,
-            [FromQuery] int? scanMonths = null)
+            [FromQuery] int? scanMonths = null,
+            [FromQuery] string? diff = null)
         {
             try
             {
-                return Ok(await _dailyDeliveryReport.GetReportAsync(maxDate, status, customer, custPart, scsPart, scsCode, scanMonths));
+                return Ok(await _dailyDeliveryReport.GetReportAsync(maxDate, status, customer, custPart, scsPart, scsCode, scanMonths, diff));
             }
             catch (Exception ex)
             {

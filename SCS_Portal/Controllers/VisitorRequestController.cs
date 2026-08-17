@@ -415,7 +415,26 @@ namespace SCS_Portal.Controllers
             if (string.IsNullOrEmpty(employeeId))
                 return Json(new { success = false, message = "Session expired. Please login again." });
 
-            var (success, message) = await _visitorService.CloseVisitAsync(id, outcome, employeeId);
+            var (success, message, notify) = await _visitorService.CloseVisitAsync(id, outcome, employeeId);
+
+            // Cancellation notice on a close-as-cancelled is DISABLED — notification quota. `notify` is still
+            // computed by CloseVisitAsync (already-announced visit, date not passed), so re-enabling is just
+            // uncommenting this block. Mirrors the CancelVisitorRequest email above. // TODO: re-enable
+            //if (success && notify)
+            //{
+            //    try
+            //    {
+            //        var body = await _digestService.BuildCancellationEmailHtmlAsync(id);
+            //        var rcp = _visitorService.GetApprovalEmailRecipients(id);
+            //        if (rcp.To.Count > 0 && !string.IsNullOrWhiteSpace(body))
+            //        {
+            //            SendEmail("ผู้เกี่ยวข้องทุกท่าน", string.Join(",", rcp.To), string.Join(",", rcp.Cc),
+            //                      $"แจ้งยกเลิกผู้เข้ามาติดต่อ #{id}", body, "Visitor Request");
+            //        }
+            //    }
+            //    catch (Exception ex) { writeEventLog($"Visitor cancel email failed (#{id}): {ex.Message}"); }
+            //}
+
             return Json(new { success, message });
         }
 

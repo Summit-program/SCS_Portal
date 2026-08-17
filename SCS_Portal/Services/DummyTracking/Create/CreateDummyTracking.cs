@@ -29,16 +29,32 @@ namespace SCS_Portal.Services.DummyTracking
 
                 var adjusterName = await GetEmployeeNameAsync(adjusterEmployeeId);
 
+                var uploads = new[]
+                {
+                    request.image1, request.image2, request.image3,
+                    request.image4, request.image5, request.image6
+                };
+
+                // Every camera on this machine needs a photo. Checked before the uploads are read so an
+                // incomplete (and potentially very large) submission is rejected without buffering it.
+                var missing = (await GetRequiredCameraSlotsAsync(request.map_work_center_id))
+                    .Where(c => c.slot < 1 || c.slot > uploads.Length
+                                || uploads[c.slot - 1] == null || uploads[c.slot - 1]!.Length == 0)
+                    .Select(c => c.name)
+                    .ToList();
+                if (missing.Any())
+                    return (false, $"A photo is required for every camera on this machine. Missing: {string.Join(", ", missing)}.");
+
                 // Read uploads into memory sequentially (IFormFile streams share one request buffer and can't be read
                 // concurrently), then encode the 6 photos in parallel — WebP encoding is the slow, CPU-heavy part.
                 var imageBytes = new[]
                 {
-                    await ReadUploadAsync(request.image1),
-                    await ReadUploadAsync(request.image2),
-                    await ReadUploadAsync(request.image3),
-                    await ReadUploadAsync(request.image4),
-                    await ReadUploadAsync(request.image5),
-                    await ReadUploadAsync(request.image6)
+                    await ReadUploadAsync(uploads[0]),
+                    await ReadUploadAsync(uploads[1]),
+                    await ReadUploadAsync(uploads[2]),
+                    await ReadUploadAsync(uploads[3]),
+                    await ReadUploadAsync(uploads[4]),
+                    await ReadUploadAsync(uploads[5])
                 };
                 var imagePaths = await Task.WhenAll(imageBytes.Select(SavePhotoAsync));
                 var (image1Path, image2Path, image3Path, image4Path, image5Path, image6Path) =

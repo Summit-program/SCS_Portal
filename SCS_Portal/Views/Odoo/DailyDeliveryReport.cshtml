@@ -17,14 +17,84 @@
         letter-spacing: .03em;
         white-space: nowrap;
     }
+
+    /* Collapsible filter header — same pattern as ScrapChecker. */
+    .filterBackground {
+        background: #dae1f2;
+        padding: 8px 10px;
+        border-radius: 4px;
+    }
+    .section-toggle { cursor: pointer; user-select: none; }
+    .section-toggle .bi-chevron-down { transition: transform .2s; }
+    .section-toggle.collapsed .bi-chevron-down { transform: rotate(-90deg); }
+
+    /* Legend popover. Colours live in classes, not inline styles, so Bootstrap's default
+       popover sanitizer (which strips style=) leaves the swatches intact. */
+    .legend-popover { max-width: 430px; }
+    .legend-popover .popover-body { font-size: .8rem; }
+    .legend-head {
+        font-size: .68rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: .05em; color: #6c757d;
+        border-bottom: 1px solid #dee2e6; padding-bottom: 2px; margin-bottom: 4px;
+    }
+    .legend-swatch {
+        display: inline-block; width: 14px; height: 14px;
+        border: 1px solid #adb5bd; vertical-align: -2px;
+    }
+    .legend-warn { background: #fff3cd; }
+    .legend-crit { background: #f2dcdb; }
 </style>
 
 <div class="mb-3">
-    <h4 class="mb-0">Daily Delivery Report</h4>
+    <h4 class="mb-0 d-flex align-items-center gap-2">
+        Daily Delivery Report
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center p-0"
+                id="legendHelp" style="width:24px;height:24px;" aria-label="How to read this report">
+            <i class="bi bi-question-lg" style="font-size:.8rem;"></i>
+        </button>
+    </h4>
     <small class="text-muted" id="subtitle">Pick a delivery date and click Apply.</small>
 </div>
 
+<!-- Popover source for the ? button above. Hidden; read via innerHTML on init. -->
+<div id="legendContent" class="d-none">
+    <div class="legend-head">Status</div>
+    <div class="mb-2">
+        <div><i class="bi bi-flag-fill text-success"></i> Delivered &amp; invoiced. Done.</div>
+        <div><i class="bi bi-exclamation-triangle-fill text-warning"></i> Delivered, but invoice still short.</div>
+        <div><i class="bi bi-fire text-danger"></i> Back order &mdash; past due, still not shipped.</div>
+    </div>
+
+    <div class="legend-head">Row colour</div>
+    <div class="mb-2">
+        <div><span class="legend-swatch legend-warn"></span> Some stock, but not enough. Due today or later.</div>
+        <div><span class="legend-swatch legend-crit"></span> No stock at all, or overdue and short.</div>
+    </div>
+
+    <div class="legend-head">Columns</div>
+    <div>
+        <div><b>Left</b> &mdash; how many still have to ship (Qty &minus; Delivery Qty).</div>
+        <div><b>FG</b> &mdash; stock left for this row after the rows above took theirs. <span class="text-danger fw-semibold">Red</span> = not enough.</div>
+        <div><b>Diff</b> &mdash; FG &minus; Left. What this row passes down to the next row.</div>
+        <div><b>Total FG</b> &mdash; the part's real FG01 stock, before any row takes from it.</div>
+    </div>
+</div>
+
 <!-- Filters -->
+<div class="d-flex justify-content-between align-items-center mb-2 filterBackground">
+    <!-- Only the title toggles the panel. Clear sits OUTSIDE the trigger element (a sibling, not a
+         child) so a click on it can never reach the collapse handler. -->
+    <h6 class="mb-0 flex-grow-1 section-toggle"
+        data-bs-toggle="collapse" data-bs-target="#filterCollapse" aria-expanded="true">
+        <i class="bi bi-funnel"></i> Filters
+        <i class="bi bi-chevron-down ms-1" style="font-size:0.75rem;"></i>
+    </h6>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearFilters()">
+        <i class="bi bi-x-circle me-1"></i>Clear
+    </button>
+</div>
+
+<div class="collapse show" id="filterCollapse">
 <div class="card shadow-sm mb-3">
     <div class="card-body">
         <div class="row g-2 align-items-end">
@@ -64,12 +134,17 @@
                     <option value="3">3 months</option>
                 </select>
             </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-semibold small mb-1">Diff</label>
+                <select id="fDiff" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="positive">Positive (&ge; 0)</option>
+                    <option value="negative">Negative (&lt; 0)</option>
+                </select>
+            </div>
             <div class="col-12 d-flex justify-content-center gap-2 mt-3">
                 <button class="btn btn-sm btn-primary px-4" id="btnApply" data-load-anim onclick="loadReport(this)">
                     <i class="bi bi-search me-1"></i>Apply
-                </button>
-                <button class="btn btn-sm btn-outline-secondary px-4" onclick="clearFilters()">
-                    <i class="bi bi-x-circle me-1"></i>Clear
                 </button>
                 <button class="btn btn-sm btn-success px-4" id="btnExport" data-load-anim onclick="exportReport(this)">
                     <i class="bi bi-file-earmark-excel-fill me-1"></i>Export
@@ -78,13 +153,6 @@
         </div>
     </div>
 </div>
-
-<div class="d-flex flex-wrap gap-3 mb-2 small text-muted">
-    <span><i class="bi bi-flag-fill text-success"></i> Delivered &amp; invoiced (Delivery = Invoiced = Qty)</span>
-    <span><i class="bi bi-exclamation-triangle-fill text-warning"></i> Delivered, invoice pending (Delivery = Qty, Invoiced &ne; Qty)</span>
-    <span><i class="bi bi-fire text-danger"></i> Back order (&gt; 0)</span>
-    <span><span class="d-inline-block border" style="width:14px;height:14px;background:#fff3cd;"></span> Partial stock (some on-hand but short, due today/later)</span>
-    <span><span class="d-inline-block border" style="width:14px;height:14px;background:#f2dcdb;"></span> Critical (no stock for a back-order, or overdue &amp; under-stocked)</span>
 </div>
 
 <div id="loading" class="text-center py-5">
@@ -113,6 +181,7 @@
                 <th>SCS Part</th>
                 <th>Description</th>
                 <th class="text-end">Qty</th>
+                <th class="text-end">Left</th>
                 <th class="text-end">Delivery Qty</th>
                 <th class="text-end">Invoiced Qty</th>
                 <th class="text-end">Back Order</th>
@@ -122,6 +191,8 @@
                 <th class="text-end">FI</th>
                 <th class="text-end">OS</th>
                 <th class="text-end">FG</th>
+                <th class="text-end">Diff</th>
+                <th class="text-end">Total FG</th>
             </tr>
         </thead>
         <tbody id="tbody"></tbody>
@@ -140,6 +211,11 @@
                 num(d) {
                     d = +d || 0;
                     return d === 0 ? '0' : (Math.round(d * 100) / 100).toString();
+                },
+                // Same as num(), but a negative value (an exhausted running FG = shortage) prints red.
+                numSigned(d) {
+                    const s = DailyDeliveryReport.util.num(d);
+                    return (+d || 0) < 0 ? `<span class="text-danger fw-semibold">${s}</span>` : s;
                 },
                 todayLocal() {
                     const d = new Date();
@@ -177,6 +253,7 @@
                         <td>${u.esc(r.scsPart)}</td>
                         <td>${u.esc(r.description)}</td>
                         <td class="text-end">${u.num(r.qty)}</td>
+                        <td class="text-end">${u.numSigned(r.left)}</td>
                         <td class="text-end">${u.num(r.deliveryQty)}</td>
                         <td class="text-end">${u.num(r.invoicedQty)}</td>
                         <td class="text-end">${u.num(r.backOrder)}</td>
@@ -185,7 +262,9 @@
                         <td class="text-end">${u.num(r.ct)}</td>
                         <td class="text-end">${u.num(r.fi)}</td>
                         <td class="text-end">${u.num(r.os)}</td>
-                        <td class="text-end">${u.num(r.fg)}</td>
+                        <td class="text-end">${u.numSigned(r.fg)}</td>
+                        <td class="text-end">${u.numSigned(r.diff)}</td>
+                        <td class="text-end">${u.num(r.totalFg)}</td>
                     </tr>`;
                 },
                 table(rows) {
@@ -219,12 +298,14 @@
                     const scsPart = document.getElementById('fScsPart').value.trim();
                     const scsCode = document.getElementById('fScsCode').value.trim();
                     const scanMonths = document.getElementById('fScanMonths').value;
+                    const diff = document.getElementById('fDiff').value;
                     if (status) params.set('status', status);
                     if (customer) params.set('customer', customer);
                     if (custPart) params.set('custPart', custPart);
                     if (scsPart) params.set('scsPart', scsPart);
                     if (scsCode) params.set('scsCode', scsCode);
                     if (scanMonths) params.set('scanMonths', scanMonths);
+                    if (diff) params.set('diff', diff);
 
                     if (btn) window.btnLoad.start(btn);
                     const loading = document.getElementById('loading');
@@ -249,11 +330,11 @@
                     }
                 },
 
-                // Clears all filters (keeps the picked date) and re-fetches.
+                // Resets the filter fields only (keeps the picked date). Does not re-fetch — the
+                // table keeps showing the last result until Apply is pressed again.
                 clear: function () {
-                    ['fStatus', 'fCustomer', 'fCustPart', 'fScsPart', 'fScsCode'].forEach(id => document.getElementById(id).value = '');
+                    ['fStatus', 'fCustomer', 'fCustPart', 'fScsPart', 'fScsCode', 'fDiff'].forEach(id => document.getElementById(id).value = '');
                     document.getElementById('fScanMonths').value = '6';
-                    this.load();
                 },
 
                 export: async function (btn) {
@@ -292,6 +373,17 @@
             init: function () {
                 // Default the required max date to today (browser-local = Bangkok).
                 document.getElementById('fMaxDate').value = this.util.todayLocal();
+
+                // Legend behind the ? button. "hover focus" = peek on desktop hover, and a
+                // click/tap focuses the button so it stays open until you click away.
+                new bootstrap.Popover(document.getElementById('legendHelp'), {
+                    html: true,
+                    trigger: 'hover focus',
+                    placement: 'bottom',
+                    customClass: 'legend-popover',
+                    title: 'How to read this report',
+                    content: () => document.getElementById('legendContent').innerHTML
+                });
 
                 // Server-side filtering; only Apply fetches. Enter in a field is treated as Apply.
                 ['fCustomer', 'fCustPart', 'fScsPart', 'fScsCode', 'fMaxDate'].forEach(id =>
