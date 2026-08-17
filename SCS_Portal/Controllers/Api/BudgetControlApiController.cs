@@ -161,22 +161,6 @@ namespace SCS_Portal.Controllers.Api
         }
 
         // ── Manage Mappings ───────────────────────────────────────────────────────
-        // GET api/budget/manage/accounts
-        [RequireAccounting]
-        [HttpGet("manage/accounts")]
-        public async Task<IActionResult> GetManageAccounts()
-        {
-            return Ok(await _glService.GetGlDeptMappingsAsync());
-        }
-
-        // GET api/budget/manage/departments
-        [RequireAccounting]
-        [HttpGet("manage/departments")]
-        public async Task<IActionResult> GetManageDepartments()
-        {
-            return Ok(await _glService.GetTigerDepartmentsAsync());
-        }
-
         // GET api/budget/manage/usage?accountCode=74800&mapGlDeptId=12&year=2026
         [RequireAccounting]
         [HttpGet("manage/usage")]

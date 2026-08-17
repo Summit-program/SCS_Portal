@@ -18,6 +18,7 @@ namespace SCS_Portal.Services.BudgetControl.Gl
 
         // ── Manage Account Codes (Accounting Only) ────────────────────────────
         Task<List<MasMapGlDeptDto>> GetGlDeptMappingsAsync();
+        Task<List<GlAccountGroupDto>> GetGlAccountGroupsAsync();
         Task<List<DeptDto>> GetTigerDepartmentsAsync();
         Task<(bool success, string message)> ToggleAccountCodeActiveAsync(string accountCode, bool isActive, string employeeId);
         Task<(bool success, string message)> ToggleMappingActiveAsync(int mapGlDeptId, bool isActive, string employeeId);

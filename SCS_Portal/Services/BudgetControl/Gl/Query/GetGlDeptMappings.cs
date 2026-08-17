@@ -24,6 +24,16 @@ namespace SCS_Portal.Services.BudgetControl.Gl
         public DateTime? ModifiedDate { get; set; }
     }
 
+    public class GlAccountGroupDto
+    {
+        public string AccountCode { get; set; } = string.Empty;
+        public string AccountDescription { get; set; } = string.Empty;
+        public string AccountDescriptionTh { get; set; } = string.Empty;
+        public List<MasMapGlDeptDto> Mappings { get; set; } = new();
+        public int ActiveMappingCount => Mappings.Count(x => x.IsActive);
+        public int InactiveMappingCount => Mappings.Count - ActiveMappingCount;
+    }
+
     public partial class GlService
     {
         // ยังพึ่ง ApplicationDBContext ตรงๆ เพราะต้องการ deptCode->deptName
@@ -111,6 +121,25 @@ namespace SCS_Portal.Services.BudgetControl.Gl
             }
 
             return result;
+        }
+
+        public async Task<List<GlAccountGroupDto>> GetGlAccountGroupsAsync()
+        {
+            var mappings = await GetGlDeptMappingsAsync();
+
+            return mappings
+                .GroupBy(x => x.AccountCode, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new GlAccountGroupDto
+                {
+                    AccountCode = group.Key,
+                    AccountDescription = group.First().AccountDescription,
+                    AccountDescriptionTh = group.First().AccountDescriptionTh,
+                    Mappings = group
+                        .OrderBy(x => x.DeptCmb2Code)
+                        .ToList()
+                })
+                .OrderBy(x => x.AccountCode)
+                .ToList();
         }
     }
 }

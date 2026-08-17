@@ -1,11 +1,12 @@
 ﻿@using SCS_Portal.Services.BudgetControl
 @using SCS_Portal.Services.BudgetControl.Gl
-@model IEnumerable<MasMapGlDeptDto>
+@model IEnumerable<GlAccountGroupDto>
 @{
     ViewData["Title"] = "Account Setup — Budget Control";
 
     var departments = ViewBag.Departments as List<DeptDto> ?? new List<DeptDto>();
-    var mappings = Model?.OrderBy(x => x.AccountCode).ThenBy(x => x.DeptCmb2Code).ToList() ?? new List<MasMapGlDeptDto>();
+    var accountGroups = Model?.OrderBy(x => x.AccountCode).ToList() ?? new List<GlAccountGroupDto>();
+    var mappings = accountGroups.SelectMany(x => x.Mappings).OrderBy(x => x.AccountCode).ThenBy(x => x.DeptCmb2Code).ToList();
 
     // deptCode is <2-char prefix><2-char department> — only the department half is worth a column
     string DeptShort(string? code) => !string.IsNullOrEmpty(code) && code.Length >= 4 ? code.Substring(2, 2) : (code ?? "");
@@ -134,6 +135,24 @@
 /* ── Table cells ── */
 #mappingTable tbody td { padding: 10px 12px; }
 #mappingTable tbody td.td-left { text-align: left; }
+#mappingTable tbody td.td-account,
+#mappingTable tbody td.td-left { vertical-align: top; }
+.gl-dept-dropdown { min-width: 180px; }
+.gl-dept-summary {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    cursor: pointer; color: #2563eb; font-size: .8rem; font-weight: 600;
+    list-style: none;
+}
+.gl-dept-summary::-webkit-details-marker { display: none; }
+.gl-dept-summary .bi-chevron-down { transition: transform .15s ease; }
+.gl-dept-dropdown[open] .bi-chevron-down { transform: rotate(180deg); }
+.gl-dept-list { border-top: 1px solid #e5eaf2; margin-top: 8px; padding-top: 8px; }
+.gl-dept-entry { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid #eef1f5; }
+.gl-dept-entry:last-child { border-bottom: 0; }
+.gl-dept-entry-label { flex: 1; min-width: 0; font-size: .78rem; font-weight: 600; color: #334155; }
+.gl-dept-entry-label small { display: block; color: #718096; font-weight: 400; }
+.gl-dept-entry-actions { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+.gl-group-actions { display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
 
 .badge-status-active {
     background-color: #d1fae5; color: #065f46; font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 12px;
@@ -207,9 +226,9 @@
         <div>
             <div class="ac-card-title">GL Account Code Master List</div>
             <div class="ac-card-sub">
-                <span id="hdrCount" class="ac-badge-count">@mappings.Count</span>
-                <span>mappings registered</span>
-                <span style="color:#9aabb8">· <span id="hdrActive">@mappings.Count(x => x.IsActive)</span> active</span>
+                <span id="hdrCount" class="ac-badge-count">@accountGroups.Count</span>
+                <span>account codes</span>
+                <span style="color:#9aabb8">· <span id="hdrMappings">@mappings.Count</span> department mappings · <span id="hdrActive">@mappings.Count(x => x.IsActive)</span> active</span>
             </div>
         </div>
         <div class="tbl-actions">
@@ -247,7 +266,7 @@
     </div>
 
     <div class="ac-card-body">
-        @if (mappings.Count == 0)
+        @if (accountGroups.Count == 0)
         {
             <div class="text-center py-5 text-muted">
                 <i class="bi bi-inbox fs-1 mb-3 d-block opacity-25"></i>
@@ -261,76 +280,106 @@
                     <tr>
                         <dt-th col="2" sortable="true">Account Code</dt-th>
                         <dt-th col="4" sortable="true">Account Description</dt-th>
-                        <dt-th col="3" sortable="true">Department</dt-th>
+                        <dt-th col="3" sortable="true">Departments</dt-th>
                         <dt-th col="1" sortable="true">Status</dt-th>
                         <dt-th col="2">Actions</dt-th>
                     </tr>
                 </dt-thead>
                 <dt-tbody>
-                    @foreach (var r in mappings)
+                    @foreach (var g in accountGroups)
                     {
-                        var deptShort = DeptShort(r.DeptCmb2Code);
-                        var deptNameEn = DeptNameEn(r);
-                        @* Both the English name shown and the Thai one go into the haystack, so a
-                           search finds the row whichever language the user types. *@
+                        var deptCount = g.Mappings.Count;
+                        var activeCount = g.ActiveMappingCount;
+                        var inactiveCount = g.InactiveMappingCount;
+                        var deptCodes = $"|{string.Join('|', g.Mappings.Select(x => x.DeptCmb2Code ?? string.Empty))}|";
                         var haystack = string.Join(' ',
-                            r.AccountCode, r.AccountDescription, r.AccountDescriptionTh,
-                            deptShort, deptNameEn, r.DeptName).ToLowerInvariant();
-
-                        <tr data-id="@r.MapGlDeptId"
-                            data-code="@r.AccountCode"
-                            data-dept="@r.DeptCmb2Code"
-                            data-active="@(r.IsActive ? 1 : 0)"
+                            g.AccountCode, g.AccountDescription, g.AccountDescriptionTh,
+                            string.Join(' ', g.Mappings.Select(x => $"{DeptShort(x.DeptCmb2Code)} {DeptNameEn(x)} {x.DeptName}")))
+                            .ToLowerInvariant();
+                        <tr data-code="@g.AccountCode"
+                            data-depts="@deptCodes"
+                            data-active-count="@activeCount"
+                            data-inactive-count="@inactiveCount"
+                            data-mapping-count="@deptCount"
                             data-search="@haystack">
-                            <td class="td-account">@r.AccountCode</td>
+                            <td class="td-account">@g.AccountCode</td>
                             <td class="td-left">
-                                <div class="td-desc-en">@(string.IsNullOrWhiteSpace(r.AccountDescription) ? r.AccountCode : r.AccountDescription)</div>
-                                <div class="td-desc-th">@r.AccountDescriptionTh</div>
+                                <div class="td-desc-en">@(string.IsNullOrWhiteSpace(g.AccountDescription) ? g.AccountCode : g.AccountDescription)</div>
+                                <div class="td-desc-th">@g.AccountDescriptionTh</div>
                             </td>
                             <td class="td-left">
-                                <div class="td-dept">@deptShort<small>@deptNameEn</small></div>
+                                <details class="gl-dept-dropdown">
+                                    <summary class="gl-dept-summary">
+                                        <i class="bi bi-chevron-down"></i>@deptCount department@(deptCount == 1 ? "" : "s")
+                                    </summary>
+                                    <div class="gl-dept-list">
+                                    @foreach (var r in g.Mappings)
+                                    {
+                                        var deptShort = DeptShort(r.DeptCmb2Code);
+                                        var deptNameEn = DeptNameEn(r);
+                                        <div class="gl-dept-entry">
+                                            <div class="gl-dept-entry-label">@deptShort<small>@deptNameEn</small></div>
+                                            @if (r.IsActive)
+                                            {
+                                                <span class="badge-status-active">Active</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge-status-inactive">Inactive</span>
+                                            }
+                                            <div class="gl-dept-entry-actions">
+                                                <button class="btn btn-sm @(r.IsActive ? "btn-outline-secondary" : "btn-outline-success") btn-edit"
+                                                        title="@(r.IsActive ? "Inactivate" : "Activate") this department mapping"
+                                                        onclick="toggleMappingActive(@r.MapGlDeptId, @((!r.IsActive).ToString().ToLowerInvariant()))">
+                                                    <i class="bi @(r.IsActive ? "bi-eye-slash-fill" : "bi-eye-fill")"></i>
+                                                </button>
+                                                <button class="btn btn-sm btn-outline-primary btn-edit" title="Edit this department mapping"
+                                                        onclick="showEditMapping(@r.MapGlDeptId)">
+                                                    <i class="bi bi-pencil-fill"></i>
+                                                </button>
+                                                <button class="btn btn-sm btn-outline-danger btn-delete" title="Delete this department mapping"
+                                                        onclick="deleteMapping(@r.MapGlDeptId)">
+                                                    <i class="bi bi-trash-fill"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
+                                    </div>
+                                </details>
                             </td>
                             <td>
-                                @if (r.IsActive)
+                                @if (inactiveCount == 0)
                                 {
                                     <span class="badge-status-active"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
                                 }
-                                else
+                                else if (activeCount == 0)
                                 {
                                     <span class="badge-status-inactive"><i class="bi bi-x-circle-fill me-1"></i>Inactive</span>
                                 }
+                                else
+                                {
+                                    <span class="badge-status-active">@activeCount / @deptCount active</span>
+                                }
                             </td>
                             <td>
-                                <div class="d-flex justify-content-center">
-                                    @if (r.IsActive)
+                                <div class="gl-group-actions">
+                                    @if (activeCount > 0)
                                     {
-                                        <button class="btn btn-sm btn-outline-secondary me-1 btn-edit" title="Inactivate for this department only"
-                                                onclick="toggleMappingActive(@r.MapGlDeptId, false)">
-                                            <i class="bi bi-eye-slash-fill"></i>
-                                        </button>
-                                        <button class="btn btn-sm btn-outline-secondary me-1 btn-edit" title="Inactivate this account code for every department"
-                                                onclick="toggleCodeActive('@r.AccountCode', false)">
+                                        <button class="btn btn-sm btn-outline-secondary btn-edit" title="Inactivate this account code for every department"
+                                                data-account-code="@g.AccountCode" onclick="toggleCodeActive(this.dataset.accountCode, false)">
                                             <i class="bi bi-eye-slash-fill me-1"></i>All
                                         </button>
                                     }
-                                    else
+                                    @if (inactiveCount > 0)
                                     {
-                                        <button class="btn btn-sm btn-outline-success me-1 btn-edit" title="Activate for this department only"
-                                                onclick="toggleMappingActive(@r.MapGlDeptId, true)">
-                                            <i class="bi bi-eye-fill"></i>
-                                        </button>
-                                        <button class="btn btn-sm btn-outline-success me-1 btn-edit" title="Activate this account code for every department"
-                                                onclick="toggleCodeActive('@r.AccountCode', true)">
+                                        <button class="btn btn-sm btn-outline-success btn-edit" title="Activate this account code for every department"
+                                                data-account-code="@g.AccountCode" onclick="toggleCodeActive(this.dataset.accountCode, true)">
                                             <i class="bi bi-eye-fill me-1"></i>All
                                         </button>
                                     }
-                                    <button class="btn btn-sm btn-outline-primary me-1 btn-edit" title="Edit this mapping"
-                                            onclick="showEditMapping(@r.MapGlDeptId)">
-                                        <i class="bi bi-pencil-fill"></i>
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-danger btn-delete" title="Delete this mapping"
-                                            onclick="deleteMapping(@r.MapGlDeptId)">
-                                        <i class="bi bi-trash-fill"></i>
+                                    <button class="btn btn-sm btn-outline-primary btn-edit" title="Add a department for this account code"
+                                            data-account-code="@g.AccountCode" onclick="showCreateMapping(this.dataset.accountCode)">
+                                        <i class="bi bi-plus-lg me-1"></i>Dept
                                     </button>
                                 </div>
                             </td>
@@ -352,11 +401,13 @@
 const MappingManage = {
     state: {
         token: document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '',
-        // Same rows the table was rendered from — the Edit dialog needs the record behind a
-        // button, and every department for the dropdown, including ones with no GL mapped yet.
+        // Groups drive the table; flat rows retain the individual mapping record needed by its
+        // per-department edit, toggle and delete actions.
+        groups: @Json.Serialize(accountGroups),
         rows: @Json.Serialize(mappings),
         departments: @Json.Serialize(departments),
-        totalCount: @mappings.Count,
+        totalCount: @accountGroups.Count,
+        mappingCount: @mappings.Count,
         activeCount: @mappings.Count(x => x.IsActive)
     },
 
@@ -392,26 +443,32 @@ const MappingManage = {
             const status = document.getElementById('selStatusFilter')?.value || '';
 
             mappingTable_filter(row => {
-                if (dept && (row.getAttribute('data-dept') || '') !== dept) return false;
+                if (dept && !(row.getAttribute('data-depts') || '').includes(`|${dept}|`)) return false;
                 if (query && !(row.getAttribute('data-search') || '').includes(query)) return false;
-                if (status === 'active'   && row.getAttribute('data-active') !== '1') return false;
-                if (status === 'inactive' && row.getAttribute('data-active') !== '0') return false;
+                if (status === 'active'   && +(row.getAttribute('data-active-count') || 0) === 0) return false;
+                if (status === 'inactive' && +(row.getAttribute('data-inactive-count') || 0) === 0) return false;
                 return true;
             });
 
             MappingManage.filter.updateCounts(dept || query || status);
         },
 
-        // Denominator stays the full list so the ratio reads the same whichever filter is on
-        // (e.g. InActive → 5 / 2791).
+        // The table now contains account-code groups. Show both the visible account count and
+        // how many department mappings those groups contain.
         updateCounts(isFiltered) {
             const st = MappingManage.state;
-            const visible = typeof mappingTable_getFilteredRows === 'function'
+            const visibleRows = typeof mappingTable_getFilteredRows === 'function'
                 ? mappingTable_getFilteredRows().length
                 : st.totalCount;
+            const visibleMappingCount = typeof mappingTable_getFilteredRows === 'function'
+                ? mappingTable_getFilteredRows().reduce((sum, row) =>
+                    sum + +(row.getAttribute('data-mapping-count') || 0), 0)
+                : st.mappingCount;
 
             document.getElementById('hdrCount').textContent =
-                isFiltered ? `${visible} / ${st.totalCount}` : `${st.totalCount}`;
+                isFiltered ? `${visibleRows} / ${st.totalCount}` : `${st.totalCount}`;
+            document.getElementById('hdrMappings').textContent =
+                isFiltered ? `${visibleMappingCount} / ${st.mappingCount}` : `${st.mappingCount}`;
             document.getElementById('hdrActive').textContent = st.activeCount;
         }
     },
@@ -535,8 +592,8 @@ const MappingManage = {
     },
 
     modal: {
-        showCreate() {
-            MappingManage.modal.showFormSwal(null);
+        showCreate(accountCode = '') {
+            MappingManage.modal.showFormSwal(null, accountCode);
         },
 
         showEdit(id) {
@@ -546,7 +603,7 @@ const MappingManage = {
             MappingManage.modal.showFormSwal(row);
         },
 
-        async showFormSwal(row) {
+        async showFormSwal(row, accountCode = '') {
             const isEdit = !!row;
             const u = MappingManage.util;
             const deptOptionsHtml = MappingManage.state.departments
@@ -572,7 +629,7 @@ const MappingManage = {
                         <label class="mapping-swal-label" for="swalAccountCode">Account Code</label>
                         <input type="text" id="swalAccountCode" class="mapping-swal-input" placeholder="e.g. 74800"
                                inputmode="numeric" maxlength="10" autocomplete="off"
-                               value="${isEdit ? u.esc(row.accountCode) : ''}">
+                               value="${isEdit ? u.esc(row.accountCode) : u.esc(accountCode)}">
 
                         <label class="mapping-swal-label" for="swalSelDept">Department</label>
                         <select id="swalSelDept">
@@ -694,7 +751,7 @@ const MappingManage = {
 };
 
 // Thin wrappers for the inline onclick handlers in the markup
-function showCreateMapping() { MappingManage.modal.showCreate(); }
+function showCreateMapping(accountCode) { MappingManage.modal.showCreate(accountCode); }
 function showEditMapping(id) { MappingManage.modal.showEdit(id); }
 function toggleMappingActive(id, isActive) { MappingManage.report.toggleMappingActive(id, isActive); }
 function toggleCodeActive(code, isActive) { MappingManage.report.toggleCodeActive(code, isActive); }

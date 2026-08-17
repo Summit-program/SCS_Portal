@@ -107,7 +107,7 @@ namespace SCS_Portal.Controllers
             // Departments feed the Add/Edit dropdown only — every department, including ones
             // with no GL mapped yet.
             ViewBag.Departments = await _glService.GetTigerDepartmentsAsync();
-            return View(await _glService.GetGlDeptMappingsAsync());
+            return View(await _glService.GetGlAccountGroupsAsync());
         }
 
         // OT Plan's functionality (create/edit/revise plan) has moved into OTDashboard — keep the old
