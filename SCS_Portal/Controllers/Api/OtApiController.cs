@@ -1,0 +1,44 @@
+using Microsoft.AspNetCore.Mvc;
+using SCS_Portal.Data;
+using SCS_Portal.Filters;
+using SCS_Portal.Services.BudgetControl;
+using SCS_Portal.Services.BudgetControl.Ot;
+
+namespace SCS_Portal.Controllers.Api
+{
+    [Route("api/ot")]
+    [ApiController]
+    [RequireSession]
+    [RequireAccounting]
+    public class OtApiController : BaseController
+    {
+        private readonly IOtService _service;
+
+        public OtApiController(
+            IOtService service,
+            IConfiguration config,
+            ApplicationDBContext tigercontext,
+            S1DigitalizeDBContext s1context)
+            : base(config, tigercontext, s1context)
+        {
+            _service = service;
+        }
+
+        // ── GET api/ot/table?year=2026&month=7&week=1 ─────────────────────────
+        [HttpGet("table")]
+        public async Task<IActionResult> GetTable([FromQuery] OtTableParams p)
+        {
+            var result = await _service.GetOtTableAsync(p);
+            return Ok(result);
+        }
+
+        // ── GET api/ot/week-config?year=2026&month=7 ──────────────────────────
+        [HttpGet("week-config")]
+        public async Task<IActionResult> GetWeekConfig([FromQuery] int year, [FromQuery] int month)
+        {
+            var weekConfigs = await _service.GetOtWeekConfigsAsync(year, month);
+            return Ok(new { weekConfigs });
+        }
+
+    }
+}

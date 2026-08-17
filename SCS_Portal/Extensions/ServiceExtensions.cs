@@ -17,6 +17,15 @@ using SCS_Portal.Services.Odoo.Customer;
 using SCS_Portal.Services.StockCount.StockCountFG;
 using SCS_Portal.Services.StockCount.StockCountWip;
 using SCS_Portal.Services.RPA_CS;
+using SCS_Portal.Services.BudgetControl.CommentAi;
+using SCS_Portal.Services.BudgetControl.Executive;
+using SCS_Portal.Services.BudgetControl.Expenses;
+using SCS_Portal.Services.BudgetControl.Gl;
+using SCS_Portal.Services.BudgetControl.GlAccount;
+using SCS_Portal.Services.BudgetControl.Ot;
+using SCS_Portal.Services.BudgetControl.PdPlan;
+using SCS_Portal.Services.BudgetControl.History;
+using SCS_Portal.Services.BudgetControl.DeptScope;
 using SCS_Portal.Services.DummyTracking;
 using SCS_Portal.Services.PMCheckSheet;
 using SCS_Portal.Services.Notification;
@@ -53,6 +62,14 @@ namespace SCS_Portal.Extensions
             services.AddScoped<IStockCountFGService, StockCountFGService>();
             services.AddScoped<IStockCountWipService, StockCountWipService>();
             services.AddScoped<IRpaCSPromptService, RpaCSPromptService>();
+            services.AddScoped<IBudgetHistoryService, BudgetHistoryService>();
+            services.AddScoped<IExecutiveSummaryService, ExecutiveSummaryService>();
+            services.AddScoped<IBudgetScopeService, BudgetScopeService>();
+            services.AddScoped<IExpensesService, ExpensesService>();
+            services.AddScoped<IPdPlanService, PdPlanService>();
+            services.AddScoped<IOtService, OtService>();
+            services.AddScoped<IGlService, GlService>();
+            services.AddScoped<IGlAccountService, GlAccountService>();
             services.AddScoped<IDummyTrackingService, DummyTrackingService>();
             services.AddScoped<IPMCheckSheetService, PMCheckSheetService>();
 
@@ -79,6 +96,26 @@ namespace SCS_Portal.Extensions
 
             // Generic configurable dropdowns (cascading groups/items)
             services.AddScoped<IDropdownService, DropdownService>();
+
+            // Named client + AddScoped rather than AddHttpClient<TClient, TImplementation>:
+            // the typed-client overload registers the service as Transient, and every service
+            // in this project is Scoped.
+            services.AddScoped<ICommentAiService, CommentAiService>();
+            services.AddHttpClient(CommentAiService.AiHttpClientName, c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(30);
+            });
+
+            // GL account names and group ranges are fetched while Summary / Expenses / GL
+            // Management are loading, so they get their own short-leashed client instead of
+            // sharing the app-wide "Odoo" one, whose 2-minute timeout exists for the far
+            // heavier invoice queries the sync flows run. With this, a slow or sleeping Odoo
+            // costs the page ten seconds and it falls back to bare account codes, rather than
+            // leaving the user staring at a spinner for minutes.
+            services.AddHttpClient(GlAccountService.OdooHttpClientName, c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(10);
+            });
         }
     }
 }

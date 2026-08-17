@@ -362,3 +362,5 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /SCS_Portal/appsettings.json
+
+SCS_Portal/Data/Sql/

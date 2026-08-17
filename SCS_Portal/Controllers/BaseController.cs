@@ -37,7 +37,20 @@ namespace SCS_Portal.Controllers
 
         protected HashSet<string> AllowedPerms { get { EnsurePermsLoaded(); return _allowedPerms!; } }
         protected HashSet<string> DeniedPerms  { get { EnsurePermsLoaded(); return _deniedPerms!;  } }
-        protected bool HasPermission(string? code) => code == null || (AllowedPerms.Contains(code) && !DeniedPerms.Contains(code));
+        /// <summary>
+        /// The signed-in employee's person code, or empty when nobody is signed in.
+        /// </summary>
+        /// <remarks>
+        /// An action guarded by <c>[RequireSession]</c> never sees the empty case — the filter has
+        /// already answered the request by then — so a body can use this directly instead of
+        /// re-reading and re-checking the session itself.
+        /// </remarks>
+        protected string EmployeeId =>
+            HttpContext.Session.GetString(SessionKeys.EmployeeId) ?? string.Empty;
+
+        // protected internal, not protected: the action filters in Filters/ enforce permissions
+        // before an action runs and need the same answer the action body would have got.
+        protected internal bool HasPermission(string? code) => code == null || (AllowedPerms.Contains(code) && !DeniedPerms.Contains(code));
         protected bool IsMenuItemBlocked(int id)   => DeniedPerms.Contains($"item:{id}");
 
         private void EnsurePermsLoaded()
@@ -179,6 +192,7 @@ namespace SCS_Portal.Controllers
                 ViewData["name_en"] = employee.Employee.FnameE + " " + employee.Employee.LnameE;
                 ViewData["employee_id"] = employee.Employee.PersonCode;
                 ViewData["dept"] = DeptCodeHelper.Strip(employee.Department.deptCode);   // Cmb2Code, digits stripped -> "IT"
+                ViewData["deptCode"] = employee.Department.deptCode;                     // full Cmb2Code, read by Views/BudgetControl/Expenses.cshtml
                 ViewData["position"] = employee.Employee.PositionID;
                 ViewData["group"] = employee.Employee.GroupCode;
 

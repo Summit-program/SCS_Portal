@@ -40,6 +40,19 @@ namespace SCS_Portal.Constants
 
             // Per-year company holiday dates (TAM_Holiday) — suffix the year: TigerHRHolidays + "_2026"
             public const string TigerHRHolidays = "TigerHR_Holidays";
+
+            // ── Budget Control ────────────────────────────────────────────────
+            // IMemoryCache is one store for the whole app, so every key here carries its
+            // module prefix — two modules caching "the GL account name" under the same bare
+            // string would read each other's entry with no error to show for it.
+
+            public const string BudgetOdooAuthClient = "BudgetControl_OdooAuthClient";
+
+            // One GL account's name/description from Odoo — suffix the account code:
+            public const string BudgetGlAccountName = "BudgetControl_GlAccountName";
+
+            // The full GL account-group range list — one bulk fetch, not per account.
+            public const string BudgetGlAccountGroupRanges = "BudgetControl_GlAccountGroupRanges_All";
         }
     }
 }

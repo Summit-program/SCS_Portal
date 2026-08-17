@@ -1,0 +1,705 @@
+﻿@using SCS_Portal.Services.BudgetControl
+@using SCS_Portal.Services.BudgetControl.Gl
+@model IEnumerable<MasMapGlDeptDto>
+@{
+    ViewData["Title"] = "Account Setup — Budget Control";
+
+    var departments = ViewBag.Departments as List<DeptDto> ?? new List<DeptDto>();
+    var mappings = Model?.OrderBy(x => x.AccountCode).ThenBy(x => x.DeptCmb2Code).ToList() ?? new List<MasMapGlDeptDto>();
+
+    // deptCode is <2-char prefix><2-char department> — only the department half is worth a column
+    string DeptShort(string? code) => !string.IsNullOrEmpty(code) && code.Length >= 4 ? code.Substring(2, 2) : (code ?? "");
+    // This page shows the English department name; the service already falls back to Thai when
+    // Tiger has no English one. The Thai name is still carried into the search text.
+    string DeptNameEn(MasMapGlDeptDto r) => !string.IsNullOrWhiteSpace(r.DeptNameE) ? r.DeptNameE! : (r.DeptName ?? "");
+}
+
+@* From jsdelivr, matching Report/CarReport.cshtml and the CDN-first convention _Layout.cshtml
+   already follows for Bootstrap, bootstrap-icons, SweetAlert2 and jQuery UI. A vendored copy
+   under wwwroot/lib rendered ~600-780 ms faster on this network, but kept the module on its own
+   loading convention; project consistency was chosen over that. *@
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+
+<style>
+/* Budget Control — rules shared by every page in the module, repeated in each view.
+   The page's own rules follow directly below, so a page keeping its own variant of a
+   selector (e.g. .period-select) still wins on source order. */
+
+#content { min-width: 0; }
+
+/* GL account columns — Summary, Expenses and GL Management render the same three cells */
+.tbl-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.td-account { font-weight: 700; color: #1a2942; font-size: 0.84rem; letter-spacing: .01em; }
+.td-desc-en { font-weight: 500; color: #1a2942; line-height: 1.35; }
+.td-desc-th { font-size: 0.73rem; color: #9aabb8; line-height: 1.35; margin-top: 2px; }
+
+/* GLManagement — page styles */
+
+/* ── Main Card ── */
+.ac-card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.07);
+    border: 1px solid #e5eaf2;
+    overflow: hidden;
+}
+
+/* ── Card Header ── */
+.ac-card-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid #eef1f5;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.ac-card-title {
+    font-size: 1.15rem; font-weight: 700; color: #1a2942; margin: 0 0 5px;
+    letter-spacing: -.01em;
+}
+.ac-card-sub {
+    font-size: 0.78rem; color: #6b7a8f; margin: 0;
+    display: flex; align-items: center; gap: 6px;
+}
+.ac-badge-count {
+    font-size: 0.74rem; font-weight: 700; padding: 2px 9px;
+    background: #eff6ff; color: #2563eb; border-radius: 20px;
+    border: 1px solid #bfdbfe;
+}
+
+.ac-card-body { padding: 8px 20px 20px; }
+
+/* ── Search Pill ── */
+.search-pill-wrap {
+    display: inline-flex; align-items: center;
+    border: 1px solid #d1d9e0; border-radius: 10px;
+    background: #f7f9fb; overflow: hidden;
+    transition: border-color .15s, box-shadow .15s;
+    padding-right: 8px;
+}
+.search-pill-wrap:focus-within {
+    border-color: #4f8ef7; box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+}
+.search-pill-icon {
+    padding: 0 8px 0 10px; color: #9aabb8; font-size: 0.82rem;
+    pointer-events: none; display: flex; align-items: center;
+}
+.search-input {
+    border: none; background: transparent; outline: none;
+    font-size: 0.83rem; font-weight: 600; color: #1a2942;
+    padding: 5px 0;
+    width: 140px;
+    transition: width .2s ease;
+}
+.search-input:focus {
+    width: 180px;
+}
+
+/* ── Status Pill Select ── */
+.status-pill-wrap {
+    display: inline-flex; align-items: center;
+    border: 1px solid #d1d9e0; border-radius: 10px;
+    background: #f7f9fb; overflow: hidden;
+    transition: border-color .15s, box-shadow .15s;
+    padding-right: 8px;
+}
+.status-pill-wrap:focus-within {
+    border-color: #4f8ef7; box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+}
+.status-pill-icon {
+    padding: 0 8px 0 10px; color: #9aabb8; font-size: 0.82rem;
+    pointer-events: none; display: flex; align-items: center;
+}
+.status-select {
+    border: none; background: transparent; outline: none; cursor: pointer;
+    font-size: 0.83rem; font-weight: 600; color: #1a2942;
+    padding: 5px 0;
+    appearance: auto;
+}
+
+/* ── Action Bar ── */
+
+.btn-add-new {
+    font-size: 0.82rem; font-weight: 700; padding: 6px 18px;
+    background: #2563eb; color: #fff; border: none; border-radius: 8px;
+    display: flex; align-items: center; gap: 6px;
+    transition: background .15s, box-shadow .15s; cursor: pointer;
+    box-shadow: 0 1px 4px rgba(37,99,235,.25);
+}
+.btn-add-new:hover { background: #1d4ed8; box-shadow: 0 2px 8px rgba(37,99,235,.35); color: #fff; }
+
+.btn-edit, .btn-delete { padding: 4px 8px; font-size: 0.80rem; border-radius: 6px; }
+
+/* ── Table cells ── */
+#mappingTable tbody td { padding: 10px 12px; }
+#mappingTable tbody td.td-left { text-align: left; }
+
+.badge-status-active {
+    background-color: #d1fae5; color: #065f46; font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 12px;
+}
+.badge-status-inactive {
+    background-color: #f3f4f6; color: #374151; font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 12px;
+}
+
+.td-dept { font-size: .8rem; font-weight: 600; color: #1a2942; }
+.td-dept small { display: block; font-weight: 500; color: #9aabb8; font-size: .7rem; margin-top: 1px; }
+
+/* ── Deactivate warning (shown inside the confirm dialog) ── */
+.usage-warn {
+    text-align: left; background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+    border-radius: 10px; padding: .65rem .85rem; font-size: .8rem;
+    margin-top: .9rem; line-height: 1.55;
+}
+.usage-warn .usage-warn-note { display: block; color: #b45309; font-size: .74rem; margin-top: .25rem; }
+
+/* ── Mapping Swal form ── */
+.mapping-swal-popup { border-radius: 16px; padding-bottom: 1.5rem; }
+.mapping-swal-title { color: #1a2942 !important; font-size: 1.2rem !important; font-weight: 700 !important; }
+.mapping-swal-form { text-align: left; }
+.mapping-swal-label {
+    display: block; font-size: 0.72rem; font-weight: 700; color: #8592a6;
+    text-transform: uppercase; letter-spacing: .03em; margin: 0 0 6px;
+}
+.mapping-swal-input {
+    width: 100% !important; margin: 0 0 1.1rem !important;
+    border: 1px solid #dbe1e8 !important; border-radius: 10px !important;
+    padding: .6rem .85rem !important; font-size: .9rem !important;
+    color: #1a2942 !important; box-shadow: none !important;
+}
+.mapping-swal-input:focus {
+    border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,.15) !important;
+}
+.mapping-swal-form .ts-wrapper {
+    display: block; width: 100%; margin: 0 0 1.1rem;
+}
+.mapping-swal-form .ts-wrapper .ts-control {
+    border: 1px solid #dbe1e8 !important; border-radius: 10px !important;
+    padding: .45rem .75rem !important; font-size: .9rem !important;
+    color: #1a2942 !important; box-shadow: none !important;
+}
+.mapping-swal-form .ts-wrapper.focus .ts-control {
+    border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,.15) !important;
+}
+.mapping-swal-switch-row {
+    display: flex; align-items: flex-start; gap: .7rem;
+    background: #f8fafc; border: 1px solid #eef1f5; border-radius: 10px; padding: .7rem .9rem;
+}
+.mapping-swal-switch-row .form-check-input { margin-top: .2rem; }
+.mapping-swal-switch-row .form-check-label { color: #1a2942; }
+.mapping-swal-hint { font-size: .72rem; color: #98a4b6; margin: .2rem 0 0; }
+.mapping-swal-confirm-btn, .mapping-swal-cancel-btn {
+    border-radius: 10px !important; font-weight: 600 !important; padding: .55rem 1.4rem !important;
+}
+.ts-dropdown { z-index: 20000 !important; }
+</style>
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+        <h4 class="mb-0 fw-bold" style="color:#1a2942; font-size:1.45rem; letter-spacing:-.02em;">
+            <i class="bi bi-gear me-2" style="color:#2563eb; font-size:1.2rem;"></i>Account Setup
+        </h4>
+    </div>
+</div>
+
+<div class="ac-card">
+    <div class="ac-card-header">
+        <div>
+            <div class="ac-card-title">GL Account Code Master List</div>
+            <div class="ac-card-sub">
+                <span id="hdrCount" class="ac-badge-count">@mappings.Count</span>
+                <span>mappings registered</span>
+                <span style="color:#9aabb8">· <span id="hdrActive">@mappings.Count(x => x.IsActive)</span> active</span>
+            </div>
+        </div>
+        <div class="tbl-actions">
+            <div class="status-pill-wrap">
+                <span class="status-pill-icon"><i class="bi bi-building"></i></span>
+                <select id="selDeptFilter" class="status-select" onchange="MappingManage.filter.apply()">
+                    <option value="">All Departments</option>
+                    @* Only departments that actually have a GL mapped — the full Tiger list is
+                       ~50 departments, most of which would filter the table to nothing. *@
+                    @foreach (var g in mappings
+                        .Where(x => !string.IsNullOrEmpty(x.DeptCmb2Code))
+                        .GroupBy(x => x.DeptCmb2Code!)
+                        .OrderBy(x => x.Key))
+                    {
+                        <option value="@g.Key">@DeptShort(g.Key) - @DeptNameEn(g.First())</option>
+                    }
+                </select>
+            </div>
+            <div class="search-pill-wrap">
+                <span class="search-pill-icon"><i class="bi bi-search"></i></span>
+                <input type="text" id="txtSearchMapping" class="search-input" placeholder="Search Mapping..." onkeyup="MappingManage.filter.apply()">
+            </div>
+            <div class="status-pill-wrap">
+                <span class="status-pill-icon"><i class="bi bi-funnel"></i></span>
+                <select id="selStatusFilter" class="status-select" onchange="MappingManage.filter.apply()">
+                    <option value="">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">InActive</option>
+                </select>
+            </div>
+            <button class="btn-add-new" onclick="showCreateMapping()">
+                <i class="bi bi-plus-lg"></i>Add New Mapping
+            </button>
+        </div>
+    </div>
+
+    <div class="ac-card-body">
+        @if (mappings.Count == 0)
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-inbox fs-1 mb-3 d-block opacity-25"></i>
+                <p class="mb-0">No account mappings found.</p>
+            </div>
+        }
+        else
+        {
+            <datatable id="mappingTable" page-size="25" enable-card-view="false">
+                <dt-thead>
+                    <tr>
+                        <dt-th col="2" sortable="true">Account Code</dt-th>
+                        <dt-th col="4" sortable="true">Account Description</dt-th>
+                        <dt-th col="3" sortable="true">Department</dt-th>
+                        <dt-th col="1" sortable="true">Status</dt-th>
+                        <dt-th col="2">Actions</dt-th>
+                    </tr>
+                </dt-thead>
+                <dt-tbody>
+                    @foreach (var r in mappings)
+                    {
+                        var deptShort = DeptShort(r.DeptCmb2Code);
+                        var deptNameEn = DeptNameEn(r);
+                        @* Both the English name shown and the Thai one go into the haystack, so a
+                           search finds the row whichever language the user types. *@
+                        var haystack = string.Join(' ',
+                            r.AccountCode, r.AccountDescription, r.AccountDescriptionTh,
+                            deptShort, deptNameEn, r.DeptName).ToLowerInvariant();
+
+                        <tr data-id="@r.MapGlDeptId"
+                            data-code="@r.AccountCode"
+                            data-dept="@r.DeptCmb2Code"
+                            data-active="@(r.IsActive ? 1 : 0)"
+                            data-search="@haystack">
+                            <td class="td-account">@r.AccountCode</td>
+                            <td class="td-left">
+                                <div class="td-desc-en">@(string.IsNullOrWhiteSpace(r.AccountDescription) ? r.AccountCode : r.AccountDescription)</div>
+                                <div class="td-desc-th">@r.AccountDescriptionTh</div>
+                            </td>
+                            <td class="td-left">
+                                <div class="td-dept">@deptShort<small>@deptNameEn</small></div>
+                            </td>
+                            <td>
+                                @if (r.IsActive)
+                                {
+                                    <span class="badge-status-active"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-status-inactive"><i class="bi bi-x-circle-fill me-1"></i>Inactive</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex justify-content-center">
+                                    @if (r.IsActive)
+                                    {
+                                        <button class="btn btn-sm btn-outline-secondary me-1 btn-edit" title="Inactivate for this department only"
+                                                onclick="toggleMappingActive(@r.MapGlDeptId, false)">
+                                            <i class="bi bi-eye-slash-fill"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-secondary me-1 btn-edit" title="Inactivate this account code for every department"
+                                                onclick="toggleCodeActive('@r.AccountCode', false)">
+                                            <i class="bi bi-eye-slash-fill me-1"></i>All
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-success me-1 btn-edit" title="Activate for this department only"
+                                                onclick="toggleMappingActive(@r.MapGlDeptId, true)">
+                                            <i class="bi bi-eye-fill"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-success me-1 btn-edit" title="Activate this account code for every department"
+                                                onclick="toggleCodeActive('@r.AccountCode', true)">
+                                            <i class="bi bi-eye-fill me-1"></i>All
+                                        </button>
+                                    }
+                                    <button class="btn btn-sm btn-outline-primary me-1 btn-edit" title="Edit this mapping"
+                                            onclick="showEditMapping(@r.MapGlDeptId)">
+                                        <i class="bi bi-pencil-fill"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger btn-delete" title="Delete this mapping"
+                                            onclick="deleteMapping(@r.MapGlDeptId)">
+                                        <i class="bi bi-trash-fill"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </dt-tbody>
+            </datatable>
+        }
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script>
+// GLManagement — page script.
+
+const MappingManage = {
+    state: {
+        token: document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '',
+        // Same rows the table was rendered from — the Edit dialog needs the record behind a
+        // button, and every department for the dropdown, including ones with no GL mapped yet.
+        rows: @Json.Serialize(mappings),
+        departments: @Json.Serialize(departments),
+        totalCount: @mappings.Count,
+        activeCount: @mappings.Count(x => x.IsActive)
+    },
+
+    util: {
+        esc(s) {
+            return (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        },
+        money(v) {
+            return (+v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+        deptShort(deptCode) {
+            return deptCode && deptCode.length >= 4 ? deptCode.substring(2, 4) : (deptCode || '');
+        },
+        deptNameEn(r) {
+            return r.deptNameE || r.deptName || '';
+        },
+        deptLabel(r) {
+            const short = MappingManage.util.deptShort(r.deptCmb2Code);
+            const name  = MappingManage.util.deptNameEn(r);
+            if (short && name) return `${short} - ${name}`;
+            return short || name || '—';
+        }
+    },
+
+    filter: {
+        // One pass through the datatable's own filter API — dept, free text and status together.
+        // The component owns showing/hiding and re-paginating; this only answers keep-or-drop.
+        apply() {
+            if (typeof mappingTable_filter !== 'function') return;
+
+            const dept   = document.getElementById('selDeptFilter')?.value || '';
+            const query  = (document.getElementById('txtSearchMapping')?.value || '').toLowerCase().trim();
+            const status = document.getElementById('selStatusFilter')?.value || '';
+
+            mappingTable_filter(row => {
+                if (dept && (row.getAttribute('data-dept') || '') !== dept) return false;
+                if (query && !(row.getAttribute('data-search') || '').includes(query)) return false;
+                if (status === 'active'   && row.getAttribute('data-active') !== '1') return false;
+                if (status === 'inactive' && row.getAttribute('data-active') !== '0') return false;
+                return true;
+            });
+
+            MappingManage.filter.updateCounts(dept || query || status);
+        },
+
+        // Denominator stays the full list so the ratio reads the same whichever filter is on
+        // (e.g. InActive → 5 / 2791).
+        updateCounts(isFiltered) {
+            const st = MappingManage.state;
+            const visible = typeof mappingTable_getFilteredRows === 'function'
+                ? mappingTable_getFilteredRows().length
+                : st.totalCount;
+
+            document.getElementById('hdrCount').textContent =
+                isFiltered ? `${visible} / ${st.totalCount}` : `${st.totalCount}`;
+            document.getElementById('hdrActive').textContent = st.activeCount;
+        }
+    },
+
+    report: {
+        // เช็คว่า GL นี้มีตัวเลขคีย์ไว้แล้วหรือยัง ก่อนจะปิด — คืน null ถ้าเช็คไม่ได้
+        // (ปล่อยให้ปิดต่อได้ ไม่บล็อกงานเพราะ endpoint เสริมล่ม)
+        async fetchUsage(queryString) {
+            try {
+                const resp = await fetch(`/api/budget/manage/usage?${queryString}`);
+                if (!resp.ok) return null;
+                return await resp.json();
+            } catch (err) {
+                console.error('Failed to check GL usage:', err);
+                return null;
+            }
+        },
+
+        usageWarnHtml(usage, note) {
+            if (!usage || !usage.hasData) return '';
+            const u = MappingManage.util;
+            const noteText = note || 'Deactivating hides them from Expenses / Summary. The data stays in the database and reappears if you activate it again.';
+            return `<div class="usage-warn">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                This GL already has <b>${usage.expenseCount}</b> expense row(s) in ${usage.year} —
+                Budget <b>${u.money(usage.totalPlan)}</b> · Actual <b>${u.money(usage.totalActual)}</b>.
+                <span class="usage-warn-note">${u.esc(noteText)}</span>
+            </div>`;
+        },
+
+        // Every write reloads the page: the rows came down with it, so re-rendering them by hand
+        // would be a second copy of the markup that has to be kept in step with the Razor one.
+        async post(url, payload, successText) {
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': MappingManage.state.token },
+                    body: JSON.stringify(payload)
+                });
+                const res = await resp.json();
+                if (res.success) {
+                    await Swal.fire({ icon: 'success', title: 'Saved!', text: successText || res.message, timer: 1500, showConfirmButton: false });
+                    location.reload();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                }
+            } catch (err) {
+                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to reach the server.' });
+            }
+        },
+
+        async toggleMappingActive(mapGlDeptId, isActive) {
+            const u = MappingManage.util;
+            const row = MappingManage.state.rows.find(r => r.mapGlDeptId === mapGlDeptId);
+            if (!row) return;
+
+            const statusText = isActive ? 'Active' : 'Inactive';
+            const warnHtml = isActive
+                ? ''
+                : MappingManage.report.usageWarnHtml(await MappingManage.report.fetchUsage(`mapGlDeptId=${mapGlDeptId}`));
+
+            const confirmed = await Swal.fire({
+                icon: isActive ? 'question' : 'warning',
+                title: `Make ${row.accountCode} ${statusText} for ${u.deptShort(row.deptCmb2Code)}?`,
+                html: `This affects <b>${u.esc(u.deptLabel(row))}</b> only — other departments keep their current status.${warnHtml}`,
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                confirmButtonText: `Yes, make ${statusText}`,
+                cancelButtonText: 'Cancel'
+            });
+            if (!confirmed.isConfirmed) return;
+
+            MappingManage.report.post('/BudgetControl/ToggleMappingActive',
+                { MapGlDeptId: mapGlDeptId, IsActive: isActive },
+                `${row.accountCode} is now ${statusText}.`);
+        },
+
+        async toggleCodeActive(accountCode, isActive) {
+            const statusText = isActive ? 'Active' : 'Inactive';
+            const warnHtml = isActive
+                ? ''
+                : MappingManage.report.usageWarnHtml(
+                    await MappingManage.report.fetchUsage(`accountCode=${encodeURIComponent(accountCode)}`));
+
+            const confirmed = await Swal.fire({
+                icon: isActive ? 'question' : 'warning',
+                title: `Make Account Code ${accountCode} ${statusText}?`,
+                html: `This will set the account code to <b>${statusText}</b> for <b>all departments</b>, overwriting any per-department setting.<br><span style="font-size:0.85rem;color:#6b7a8f">InActive codes are hidden from the Summary page.</span>${warnHtml}`,
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                confirmButtonText: `Yes, make ${statusText}`,
+                cancelButtonText: 'Cancel'
+            });
+            if (!confirmed.isConfirmed) return;
+
+            MappingManage.report.post('/BudgetControl/ToggleAccountCodeActive',
+                { AccountCode: accountCode, IsActive: isActive },
+                `Account Code ${accountCode} is now ${statusText}.`);
+        },
+
+        async deleteMapping(id) {
+            const warnHtml = MappingManage.report.usageWarnHtml(
+                await MappingManage.report.fetchUsage(`mapGlDeptId=${id}`),
+                'Deleting the mapping orphans these expense rows. Deactivate it instead if you only want to hide the GL.');
+
+            const confirmed = await Swal.fire({
+                icon: 'warning',
+                title: 'Delete this mapping?',
+                html: `This will completely remove the account code &ndash; department relationship.<br><span style="font-size:0.85rem;color:#6b7a8f">This action cannot be undone.</span>${warnHtml}`,
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Yes, delete it',
+                cancelButtonText: 'Cancel'
+            });
+            if (!confirmed.isConfirmed) return;
+
+            MappingManage.report.post('/BudgetControl/DeleteMapping',
+                { MapGlDeptId: id },
+                'The mapping has been removed.');
+        }
+    },
+
+    modal: {
+        showCreate() {
+            MappingManage.modal.showFormSwal(null);
+        },
+
+        showEdit(id) {
+            const row = MappingManage.state.rows.find(r => r.mapGlDeptId === id);
+            if (!row) return;
+
+            MappingManage.modal.showFormSwal(row);
+        },
+
+        async showFormSwal(row) {
+            const isEdit = !!row;
+            const u = MappingManage.util;
+            const deptOptionsHtml = MappingManage.state.departments
+                // กรองด้วยชื่อไทยเสมอ — Cmb2NameE ของแผนกผู้บริหารไม่ได้สะกดตายตัว
+                .filter(d => !(d.deptName || '').includes('ผู้บริหาร'))
+                .map(d => {
+                    const abbrev = d.deptCode && d.deptCode.length >= 4 ? d.deptCode.substring(2, 4) : d.deptCode;
+                    return `<option value="${u.esc(d.deptCode)}">${u.esc(abbrev)} - ${u.esc(u.deptNameEn(d))}</option>`;
+                })
+                .join('');
+            let tsDept = null;
+
+            const result = await Swal.fire({
+                title: isEdit ? 'Edit Mapping' : 'Add New Mapping',
+                customClass: {
+                    popup: 'mapping-swal-popup',
+                    title: 'mapping-swal-title',
+                    confirmButton: 'mapping-swal-confirm-btn',
+                    cancelButton: 'mapping-swal-cancel-btn'
+                },
+                html: `
+                    <div class="mapping-swal-form">
+                        <label class="mapping-swal-label" for="swalAccountCode">Account Code</label>
+                        <input type="text" id="swalAccountCode" class="mapping-swal-input" placeholder="e.g. 74800"
+                               inputmode="numeric" maxlength="10" autocomplete="off"
+                               value="${isEdit ? u.esc(row.accountCode) : ''}">
+
+                        <label class="mapping-swal-label" for="swalSelDept">Department</label>
+                        <select id="swalSelDept">
+                            ${deptOptionsHtml}
+                        </select>
+
+                        <div class="mapping-swal-switch-row">
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="swalIsActive" ${(!isEdit || row.isActive) ? 'checked' : ''}>
+                            </div>
+                            <div>
+                                <label class="form-check-label small fw-bold m-0" for="swalIsActive">Active Status</label>
+                                <p class="mapping-swal-hint">InActive account codes will be hidden from the Summary page.</p>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                didOpen: () => {
+                    // Account Code is digits only. Stripping on `input` catches typing, paste and
+                    // drag-drop in one place; the caret is put back where the text actually shrank
+                    // so cleaning a character mid-code doesn't kick the cursor to the end.
+                    const inpCode = document.getElementById('swalAccountCode');
+                    inpCode.addEventListener('input', () => {
+                        const digits = inpCode.value.replace(/\D/g, '');
+                        if (digits === inpCode.value) return;
+                        const pos = Math.max(0, (inpCode.selectionStart || 0) - (inpCode.value.length - digits.length));
+                        inpCode.value = digits;
+                        inpCode.setSelectionRange(pos, pos);
+                    });
+
+                    if (isEdit) {
+                        document.getElementById('swalSelDept').value = row.deptCmb2Code || '';
+                    } else {
+                        // A <select> with no blank option auto-selects its first entry, which made
+                        // Save go through on a department the user never chose. Clearing the native
+                        // selection leaves TomSelect with no item, so it shows its placeholder and
+                        // reports '' until a department is picked. (A blank <option> would do the
+                        // same to the value, but renders as an empty zero-height item and collapses
+                        // the control, so deselecting is the version that keeps the box its size.)
+                        document.getElementById('swalSelDept').selectedIndex = -1;
+                    }
+                    tsDept = new TomSelect('#swalSelDept', {
+                        allowEmptyOption: true,
+                        placeholder: '-- Select Department --',
+                        plugins: ['clear_button'],
+                        dropdownParent: 'body'
+                    });
+                },
+                didClose: () => {
+                    if (tsDept) {
+                        tsDept.destroy();
+                        tsDept = null;
+                    }
+                },
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                confirmButtonText: 'Save Mapping',
+                cancelButtonText: 'Cancel',
+                allowOutsideClick: false,
+                showLoaderOnConfirm: true,
+                preConfirm: async () => {
+                    const accountCode = document.getElementById('swalAccountCode').value.trim();
+                    const deptCmb2Code = document.getElementById('swalSelDept').value;
+                    const isActive = document.getElementById('swalIsActive').checked;
+
+                    if (!accountCode) {
+                        Swal.showValidationMessage('Account Code is required');
+                        return false;
+                    }
+                    // Backstop for anything the input handler can't reach (autofill, DevTools edit)
+                    if (!/^\d+$/.test(accountCode)) {
+                        Swal.showValidationMessage('Account Code must contain numbers only');
+                        return false;
+                    }
+                    if (!deptCmb2Code) {
+                        Swal.showValidationMessage('Department is required');
+                        return false;
+                    }
+
+                    const url = isEdit ? '/BudgetControl/UpdateMapping' : '/BudgetControl/CreateMapping';
+                    const payload = {
+                        AccountCode: accountCode,
+                        DeptCmb2Code: deptCmb2Code,
+                        IsActive: isActive
+                    };
+                    if (isEdit) {
+                        payload.MapGlDeptId = row.mapGlDeptId;
+                    }
+
+                    try {
+                        const resp = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': MappingManage.state.token },
+                            body: JSON.stringify(payload)
+                        });
+                        const res = await resp.json();
+                        if (!res.success) {
+                            Swal.showValidationMessage(res.message || 'Save failed');
+                            return false;
+                        }
+                        return res;
+                    } catch (err) {
+                        Swal.showValidationMessage('Unable to save the mapping.');
+                        return false;
+                    }
+                }
+            });
+
+            if (result.isConfirmed) {
+                await Swal.fire({ icon: 'success', title: 'Saved!', text: 'The mapping has been saved.', timer: 1500, showConfirmButton: false });
+                location.reload();
+            }
+        }
+    },
+
+    init() {
+        MappingManage.filter.apply();
+    }
+};
+
+// Thin wrappers for the inline onclick handlers in the markup
+function showCreateMapping() { MappingManage.modal.showCreate(); }
+function showEditMapping(id) { MappingManage.modal.showEdit(id); }
+function toggleMappingActive(id, isActive) { MappingManage.report.toggleMappingActive(id, isActive); }
+function toggleCodeActive(code, isActive) { MappingManage.report.toggleCodeActive(code, isActive); }
+function deleteMapping(id) { MappingManage.report.deleteMapping(id); }
+
+document.addEventListener('DOMContentLoaded', () => MappingManage.init());
+</script>
+}
