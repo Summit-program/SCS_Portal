@@ -7,8 +7,305 @@
     var prevMonth    = prevDate.Month;
 }
 
-<link rel="stylesheet" href="~/css/budgetcontrol/common.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/budgetcontrol/executive-summary.css" asp-append-version="true" />
+<style>
+/* Budget Control — rules shared by every page in the module, repeated in each view.
+   The page's own rules follow directly below, so a page keeping its own variant of a
+   selector (e.g. .period-select) still wins on source order. */
+
+#content { min-width: 0; }
+
+/* GL account columns — Summary, Expenses and GL Management render the same three cells */
+.tbl-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.td-account { font-weight: 700; color: #1a2942; font-size: 0.84rem; letter-spacing: .01em; }
+.td-desc-en { font-weight: 500; color: #1a2942; line-height: 1.35; }
+.td-desc-th { font-size: 0.73rem; color: #9aabb8; line-height: 1.35; margin-top: 2px; }
+
+/* ExecutiveSummary — page styles */
+
+/* ── Page Header ── */
+.es-breadcrumb {
+    font-size: 1.10rem; color: #94a3b8; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 7px;
+}
+.es-breadcrumb .bc-sep    { color: #cbd5e1; }
+.es-breadcrumb .bc-active { color: #2563eb; }
+.es-page-head { display: flex; align-items: center; gap: 11px; margin-bottom: 18px; }
+.es-page-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: #e9f0fe; color: #2563eb; font-size: 1.25rem;
+    display: flex; align-items: center; justify-content: center;
+}
+.es-page-title { font-size: 2.03rem; font-weight: 700; color: #0f172a; letter-spacing: -.4px; }
+
+/* ── Card shell — every block on this page is its own white card ── */
+.es-card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    border: 1px solid #e5e9f0;
+    margin-bottom: 18px;
+}
+
+/* ── Comparison-period bar ── */
+.es-topbar {
+    padding: 15px 22px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 14px;
+}
+.es-topbar-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.es-topbar-caption { font-size: 1.01rem; color: #64748b; font-weight: 600; }
+.es-period-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 7px 5px 14px; border-radius: 9px;
+    background: #f1f5f9; color: #0f172a;
+    font-size: 1.10rem; font-weight: 700; white-space: nowrap;
+}
+.es-period-cur {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 7px 5px 14px; border-radius: 9px;
+    background: #2563eb; color: #fff; font-size: 1.10rem; font-weight: 700;
+}
+.es-period-select {
+    appearance: none;
+    padding: 3px 22px 3px 8px;
+    border: 1px solid rgba(255,255,255,.35); border-radius: 7px;
+    background: rgba(255,255,255,.12) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" fill="none" stroke="white" stroke-width="1.4"/></svg>') no-repeat right 7px center;
+    color: #fff; font-family: inherit; font-size: 1.05rem; font-weight: 700;
+    cursor: pointer; outline: none;
+}
+.es-period-select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.es-period-select option { color: #1a2942; }
+/* Comparison-period variant — same control on the muted grey pill. */
+.es-period-select.muted {
+    border-color: #dbe2ec; color: #0f172a;
+    background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" fill="none" stroke="%23475569" stroke-width="1.4"/></svg>') no-repeat right 7px center;
+}
+.es-arrow { color: #94a3b8; font-size: 1.41rem; line-height: 1; }
+
+/* ── Legend ── */
+.es-legend { display: flex; align-items: center; gap: 18px; font-size: 0.97rem; color: #475569; flex-wrap: wrap; }
+.es-legend .sw { display: inline-flex; align-items: center; gap: 6px; }
+.es-legend .sw-box { width: 13px; height: 13px; border-radius: 3px; display: inline-block; }
+.es-legend .sw-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.es-legend .sw-div { width: 1px; height: 16px; background: #e5e9f0; }
+
+/* ── KPI hero strip ── */
+.es-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 18px; }
+.es-kpi-card { padding: 20px; }
+.es-kpi-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.es-kpi-title { font-size: 1.10rem; font-weight: 700; color: #0f172a; }
+.es-kpi-sub { font-size: 0.94rem; color: #94a3b8; }
+.es-kpi-value { font-size: 2.50rem; font-weight: 700; color: #0f172a; margin: 12px 0 2px; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.es-kpi-value.danger { color: #dc2626; }
+.es-kpi-plan { font-size: 0.97rem; color: #64748b; }
+.es-kpi-mom { display: flex; align-items: center; gap: 6px; font-size: 0.97rem; font-weight: 700; margin-top: 12px; }
+.es-kpi-mom .muted { color: #94a3b8; font-weight: 500; }
+
+/* Donut ring — conic-gradient with a punched-out white centre, no chart lib. */
+.es-donut {
+    position: relative; flex-shrink: 0;
+    width: 76px; height: 76px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+}
+.es-donut::after {
+    content: ''; position: absolute; inset: 11px; border-radius: 50%; background: #fff;
+}
+.es-donut span { position: relative; z-index: 1; font-size: 1.01rem; font-weight: 700; }
+.es-alert-badge {
+    width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0;
+    background: #fbe4e4; color: #dc2626;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.41rem; font-weight: 700;
+}
+
+/* ── Section card ── */
+.es-section { padding: 22px 24px; }
+.es-section-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.es-badge {
+    width: 34px; height: 34px; border-radius: 8px; background: #2563eb; color: #fff;
+    font-size: 1.01rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.es-section-title { font-size: 1.41rem; font-weight: 700; color: #0f172a; }
+.es-section-sub { font-size: 0.97rem; color: #64748b; }
+
+/* ── Bars (shared) ── */
+.es-bargroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 26px; margin-bottom: 22px; }
+.es-bargroups.boxes { gap: 20px; }
+.es-bargroup { min-width: 0; }
+.es-bargroup-title { font-size: 1.01rem; font-weight: 700; color: #475569; margin-bottom: 14px; }
+
+/* Boxed variant (§1) — same lift as the KPI hero cards so each metric reads
+   as its own chart rather than one wide strip of bars. */
+.es-bargroup.boxed {
+    background: #fff; border: 1px solid #e5e9f0; border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    padding: 18px 20px 20px;
+}
+.es-bargroup.boxed .es-bargroup-title {
+    font-size: 1.10rem; color: #0f172a; font-weight: 700;
+    padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid #eef1f5;
+}
+
+.es-bars { display: flex; align-items: flex-end; gap: 14px; padding-bottom: 4px; }
+.es-bar-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.es-bar-track { width: 100%; height: 150px; display: flex; align-items: flex-end; justify-content: center; }
+.es-bar-val { font-size: 0.97rem; font-weight: 700; color: #334155; white-space: nowrap; }
+.es-bar { width: 62%; border-radius: 5px 5px 0 0; min-height: 3px; background: #bfdbfe; }
+.es-bar.plan-prev   { background: #bfdbfe; }
+.es-bar.actual-prev { background: #93b4e6; }
+.es-bar.plan-cur    { background: #bfdbfe; }
+.es-bar.actual-cur  { background: #2563eb; }
+.es-bar.ng.plan-prev   { background: #fecaca; }
+.es-bar.ng.actual-prev { background: #f19a9a; }
+.es-bar.ng.plan-cur    { background: #fecaca; }
+.es-bar.ng.actual-cur  { background: #dc2626; }
+.es-bar-label { font-size: 0.90rem; color: #64748b; white-space: nowrap; }
+/* Per-bar Achievement % (Actual÷Plan, or 100% on a Plan bar), under each bar. */
+.es-bar-pct { font-size: 0.86rem; font-weight: 700; color: #2563eb; white-space: nowrap; min-height: 18px; }
+/* Achievement % readout under a §1/§2 bar group. */
+.es-chart-pct { text-align: center; font-size: 0.97rem; font-weight: 700; color: #475569; margin-top: 12px; }
+
+/* ── Floating per-bar hover note ── */
+.es-tooltip {
+    position: fixed; z-index: 3000; pointer-events: none;
+    max-width: 260px; padding: 8px 11px; border-radius: 8px;
+    background: #0f172a; color: #fff; font-size: 0.94rem; line-height: 1.45;
+    white-space: pre-line; box-shadow: 0 6px 20px rgba(15,23,42,.28);
+}
+.es-bar { cursor: default; }
+
+/* Compact density (§2) — three groups share one row, so the bars step down. */
+.es-bars.compact { gap: 10px; }
+.es-bars.compact .es-bar-col   { gap: 6px; }
+.es-bars.compact .es-bar-track { height: 130px; }
+.es-bars.compact .es-bar       { width: 58%; border-radius: 4px 4px 0 0; }
+.es-bars.compact .es-bar-val   { font-size: 0.86rem; }
+/* §2 spells its months out in full ("May Plan"), same as §1, but fits three groups across
+   one row — so between the 1100px stacking breakpoint and a wide desktop the label can be
+   wider than its column. Wrapping to a second line keeps it readable there; on a wide
+   screen there is room for one line and it reads identically to §1.
+   The two-line min-height is reserved whether or not it wraps: "May Plan" fits on one line
+   where "May Actual" doesn't, and without it the Ach. % underneath would sit a line lower
+   on some bars than its neighbours. */
+.es-bars.compact .es-bar-label {
+    font-size: 0.83rem; white-space: normal; text-align: center;
+    line-height: 1.25; min-height: 2.5em;
+}
+.es-bars.compact .es-bar-pct   { font-size: 0.79rem; min-height: 16px; }
+
+/* Two-bar comparison (§4) — wide bars, centred in their panel. */
+.es-bars.center { gap: 26px; justify-content: center; }
+.es-bars.center .es-bar-col   { max-width: 120px; }
+.es-bars.center .es-bar-track { height: 120px; }
+.es-bars.center .es-bar       { width: 70%; }
+.es-bars.center .es-bar-val   { font-size: 1.01rem; }
+.es-bars.center .es-bar-label { font-size: 0.94rem; }
+.es-bars.center .es-bar-pct   { font-size: 0.94rem; }
+
+/* ── Panel (§4 boxes, §5 grouped chart, NG target widget) ── */
+.es-panel { background: #fbfcfe; border: 1px solid #eef1f5; border-radius: 11px; padding: 18px; }
+.es-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.es-panel-title { font-size: 1.01rem; font-weight: 700; color: #475569; }
+.es-delta { text-align: center; font-size: 1.01rem; font-weight: 700; margin-top: 12px; }
+
+/* ── §5 grouped chart ── */
+.es-grouped { display: flex; align-items: flex-end; gap: 18px; }
+.es-gcol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.es-gpair { display: flex; align-items: flex-end; gap: 8px; height: 240px; }
+/* The pair has no track element — the column itself is the 240px scale, so its
+   bars size as a percentage of it. The column is wider than its 46px bar so the
+   full-precision value caption above it has room without spilling into its neighbour. */
+.es-gpair .es-bar-col { width: 64px; flex: none; height: 100%; justify-content: flex-end; gap: 7px; }
+.es-gpair .es-bar { width: 46px; border-radius: 5px 5px 0 0; }
+.es-gpair .es-bar-val { font-size: 0.97rem; font-weight: 400; color: #64748b; }
+/* On the shared scale the pair reads as one category, so the prior month keeps
+   the light Plan tint rather than the mid-blue used against a Plan bar. */
+.es-gpair .es-bar.actual-prev { background: #bfdbfe; }
+.es-gcat { font-size: 1.10rem; font-weight: 600; color: #0f172a; text-align: center; }
+.es-gdelta { font-size: 1.01rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ── Stat cards (§3) ── */
+.es-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+.es-stat-row.wide { grid-template-columns: 1fr; }
+.es-stat-row.detail { grid-template-columns: 1.4fr 1fr 1fr; }
+.es-stat-card { background: #fbfcfe; border: 1px solid #eef1f5; border-radius: 11px; padding: 16px; }
+.es-stat-card.hl {
+    background: #f2f6fe; border-color: #d3e2fb; padding: 16px 18px;
+    display: flex; justify-content: space-between; align-items: center; gap: 18px;
+}
+.es-stat-label { font-size: 0.94rem; color: #64748b; margin-bottom: 6px; }
+.es-stat-value { font-size: 1.72rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+.es-stat-card.hl .es-stat-value { font-size: 2.03rem; }
+.es-stat-sub { font-size: 0.94rem; color: #64748b; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.es-stat-card .es-donut { width: 84px; height: 84px; }
+.es-stat-card .es-donut::after { inset: 12px; }
+.es-stat-card .es-donut span { font-size: 1.10rem; }
+
+/* ── NG target widget (§2) ── */
+.es-target-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.es-target-row:last-of-type { margin-bottom: 0; }
+.es-target-name { width: 64px; font-size: 0.97rem; color: #64748b; }
+.es-target-track { position: relative; flex: 1; height: 20px; background: #eef1f5; border-radius: 6px; }
+.es-target-fill { height: 100%; border-radius: 6px; background: #f87171; }
+/* The whole bar is one light red — %NG is never good news. Only the slice past the
+   black target line darkens, so the overshoot itself carries the verdict. */
+.es-target-over {
+    position: absolute; top: 0; height: 100%;
+    background: #dc2626; border-radius: 0 6px 6px 0;
+}
+.es-target-tick { position: absolute; top: -3px; width: 2px; height: 26px; background: #0f172a; }
+.es-target-val { width: 64px; text-align: right; font-size: 0.97rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+.es-target-val.over, .es-target-val.under { color: #dc2626; }
+.es-target-hint { font-size: 0.90rem; color: #94a3b8; margin-top: 10px; }
+
+/* ── Table ── */
+.es-table-wrap { overflow-x: auto; }
+.es-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 1.01rem; }
+.es-table th {
+    padding: 10px 12px; font-weight: 700;
+    color: #94a3b8; background: #f5f7fa; text-align: right; white-space: nowrap;
+}
+.es-table th:first-child { text-align: left; border-radius: 8px 0 0 8px; color: #475569; }
+.es-table th:last-child  { text-align: center; border-radius: 0 8px 8px 0; color: #475569; }
+.es-table th .strong { color: #0f172a; }
+.es-table th .label  { color: #475569; }
+.es-table td {
+    padding: 11px 12px; text-align: right; border-bottom: 1px solid #eef1f5; color: #0f172a;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.es-table tbody tr:last-child td { border-bottom: none; }
+.es-table td:first-child { text-align: left; font-weight: 600; }
+.es-table td:last-child  { text-align: center; }
+.es-table td.strong { font-weight: 700; }
+.es-table td.pos { color: #16a34a; font-weight: 700; }
+.es-table td.neg { color: #dc2626; font-weight: 700; }
+.es-table td.warn { color: #b45309; font-weight: 700; }
+.es-table td.neutral { color: #64748b; font-weight: 700; }
+.dash { color: #cbd5e1; }
+
+/* ── Status pills ── */
+.es-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 0.94rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.es-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
+.es-pill.good  { background: #e8f6ee; color: #16a34a; } .es-pill.good::before  { background: #16a34a; }
+.es-pill.watch { background: #fef3c7; color: #b45309; } .es-pill.watch::before { background: #d97706; }
+.es-pill.alert { background: #fbe4e4; color: #dc2626; } .es-pill.alert::before { background: #dc2626; }
+.es-pill.data  { background: #e0e9f7; color: #1d4ed8; } .es-pill.data::before  { background: #2563eb; }
+.es-pill.flat  { background: #e0e9f7; color: #1d4ed8; } .es-pill.flat::before  { background: #2563eb; }
+
+.es-footer { text-align: center; font-size: 0.94rem; color: #94a3b8; padding: 4px 0 20px; }
+
+#esLoading, #esEmpty { padding: 60px 0; }
+
+@@media (max-width: 1100px) {
+    .es-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .es-bargroups { grid-template-columns: 1fr; }
+    .es-stat-row { grid-template-columns: repeat(2, 1fr); }
+    .es-stat-row.detail { grid-template-columns: 1fr; }
+    .es-grouped { flex-wrap: wrap; row-gap: 20px; }
+    .es-grouped .es-gcol { flex: 0 0 30%; }
+}
+</style>
 
 <div class="es-page-head">
     <span class="es-page-icon"><i class="bi bi-bar-chart-fill"></i></span>
@@ -80,7 +377,605 @@
 
 @section Scripts {
 <script>
-    window.BcPage = { year: @currentYear, month: @currentMonth, prevYear: @prevYear, prevMonth: @prevMonth };
+// ExecutiveSummary — page script.
+
+const ExecSummary = {
+    state: {
+        year: @currentYear,
+        month: @currentMonth,
+        prevYear: @prevYear,
+        prevMonth: @prevMonth,
+        // Until the user picks a comparison period, it trails the current one.
+        prevTouched: false,
+        data: null,
+        // Monotonic request stamp — see load(); guards against out-of-order responses.
+        reqSeq: 0,
+    },
+
+    util: {
+        esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
+        isNull(v) { return v === null || v === undefined; },
+
+        // Full-precision figure for table cells — the mockup shows raw grouped digits.
+        num(v) {
+            if (ExecSummary.util.isNull(v)) return '—';
+            return Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+        },
+        // Abbreviated figure for bar/KPI captions (฿61.54M, 2.15M, 504.9K). Two decimals
+        // on every scale, so the caption no longer rounds a figure up past what the data
+        // says. Trailing zeros are trimmed — a genuinely round figure still reads ฿61.5M
+        // rather than ฿61.50M.
+        compact(v, unit) {
+            if (ExecSummary.util.isNull(v)) return '—';
+            const trim = s => s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+            const abs = Math.abs(v);
+            let out;
+            if (abs >= 1_000_000) out = trim((v / 1_000_000).toFixed(2)) + 'M';
+            else if (abs >= 1_000) out = trim((v / 1_000).toFixed(2)) + 'K';
+            else out = Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 });
+            return unit === 'Baht' ? '฿' + out : out;
+        },
+        pct(v, digits) {
+            return ExecSummary.util.isNull(v) ? '—' : Number(v).toFixed(digits ?? 1) + '%';
+        },
+        signedPct(v) {
+            if (ExecSummary.util.isNull(v)) return '—';
+            const s = v > 0 ? '+' : (v < 0 ? '−' : '');
+            return s + Math.abs(v).toFixed(1) + '%';
+        },
+        // Auto-generated hover note for a single bar — built purely from the bar's own
+        // figures (no stored comment field exists). First line names the metric + bar,
+        // second gives the compact and full value.
+        barNote(groupLabel, col, unit) {
+            const u = ExecSummary.util;
+            const head = [groupLabel, col.label].filter(Boolean).join(' · ');
+            return u.isNull(col.value)
+                ? `${head}\nNo data`
+                : `${head}\n${u.compact(col.value, unit)} (${u.num(col.value)})`;
+        },
+        statusColor(status) {
+            switch (status) {
+                case 'Good':  return '#16a34a';
+                case 'Watch': return '#e0900f';
+                case 'Alert': return '#dc2626';
+                default:      return '#2563eb';
+            }
+        },
+        statusCellClass(status) {
+            switch (status) {
+                case 'Good':  return 'pos';
+                case 'Watch': return 'warn';
+                case 'Alert': return 'neg';
+                case 'Flat':  return 'neutral';
+                default:      return 'neutral';
+            }
+        },
+        pill(status) {
+            const s = String(status || 'Data');
+            return `<span class="es-pill ${s.toLowerCase()}">${ExecSummary.util.esc(s)}</span>`;
+        },
+        // Ring geometry: a conic-gradient sweep clamped to 0–100% of the circle.
+        donut(pct, color, text) {
+            const u = ExecSummary.util;
+            const swept = u.isNull(pct) ? 0 : Math.max(0, Math.min(100, pct));
+            const bg = u.isNull(pct)
+                ? '#e9edf3'
+                : `conic-gradient(${color} 0% ${swept}%, #e9edf3 ${swept}% 100%)`;
+            return `<div class="es-donut" style="background:${bg}"><span style="color:${color}">${u.esc(text)}</span></div>`;
+        },
+    },
+
+    // ── Rendering ─────────────────────────────────────────────────────────
+    render: {
+        all(data) {
+            document.getElementById('esKpis').innerHTML = (data.kpis || []).map(ExecSummary.render.kpi).join('');
+            document.getElementById('esSections').innerHTML =
+                [data.section1, data.section2, data.section3, data.section4, data.section5]
+                    .map((s, i) => ExecSummary.render.section(s, i + 1))
+                    .join('');
+        },
+
+        kpi(k) {
+            const u = ExecSummary.util;
+            const color = u.statusColor(k.status);
+            const isRatio = k.unit === '%';
+
+            // The defect-ratio card swaps the ring for an alert chip and reads its
+            // headline against a target rather than a plan.
+            const ring = isRatio
+                ? (k.status === 'Alert'
+                    ? `<div class="es-alert-badge">!</div>`
+                    : u.donut(k.achievementPct, color, u.pct(k.value, 2)))
+                : u.donut(k.achievementPct, color,
+                    u.isNull(k.achievementPct) ? '—' : Math.round(k.achievementPct) + '%');
+
+            const value = isRatio ? u.pct(k.value, 2) : u.compact(k.value, k.unit);
+
+            const planLine = isRatio
+                ? `Target ≤ ${u.pct(k.planValue, 2)}`
+                : `Plan ${u.compact(k.planValue, k.unit)} · Actual ${u.compact(k.value, k.unit)}${k.unit && k.unit !== 'Baht' ? ' ' + u.esc(k.unit) : ''}`;
+
+            let momLine;
+            if (isRatio) {
+                const over = u.isNull(k.achievementPct) ? null : k.achievementPct - 100;
+                momLine = u.isNull(over)
+                    ? `<span class="muted">No target comparison</span>`
+                    : (over > 0
+                        ? `<span style="color:#dc2626">▲ Over target +${Math.round(over)}%</span>`
+                        : `<span style="color:#16a34a">▼ Under target ${Math.round(over)}%</span>`);
+            } else if (u.isNull(k.momPct)) {
+                momLine = `<span class="muted">No prior-month actual</span>`;
+            } else {
+                const up = k.momPct > 0;
+                // A metric with no better/worse direction (Ending Inventory) reports its
+                // move in grey — colouring it would imply a judgement the data can't make.
+                const trend = k.status === 'Data' || k.momPct === 0 ? '#64748b' : (up ? '#16a34a' : '#dc2626');
+                momLine = `<span style="color:${trend}">${up ? '▲' : '▼'} ${u.signedPct(k.momPct)}</span>`
+                    + ` <span class="muted">vs ${u.esc(ExecSummary.state.data.prevPeriodShort)} ${u.compact(k.prevValue, k.unit)}</span>`;
+            }
+
+            return `
+                <div class="es-card es-kpi-card">
+                    <div class="es-kpi-head">
+                        <div>
+                            <div class="es-kpi-title">${u.esc(k.title)}</div>
+                            <div class="es-kpi-sub">${u.esc(k.subtitle)}</div>
+                        </div>
+                        ${ring}
+                    </div>
+                    <div class="es-kpi-value${isRatio && k.status === 'Alert' ? ' danger' : ''}">${value}</div>
+                    <div class="es-kpi-plan">${planLine}</div>
+                    <div class="es-kpi-mom">${momLine}</div>
+                </div>`;
+        },
+
+        // A bar's height is its share of the tallest bar on the same scale, so an
+        // all-null group collapses to stubs rather than dividing by zero.
+        bars(columns, unit, isNg, scaleMax, density, groupLabel) {
+            const u = ExecSummary.util;
+            const max = scaleMax || Math.max(1, ...columns.map(c => c.value || 0));
+            // Per-bar achievement %: a Plan bar reads 100% (its own baseline), an Actual
+            // bar reads Actual÷Plan of the same month. Groups without the matching Plan
+            // bar (§4 tooling / §5 pairs) leave their Actual bars blank rather than guess.
+            const planPrev = (columns.find(c => c.tone === 'plan-prev') || {}).value;
+            const planCur  = (columns.find(c => c.tone === 'plan-cur')  || {}).value;
+            const barPct = c => {
+                if (u.isNull(c.value)) return null;
+                if (c.tone === 'plan-prev' || c.tone === 'plan-cur') return 100;
+                if (c.tone === 'actual-prev') return (u.isNull(planPrev) || planPrev === 0) ? null : (c.value / planPrev) * 100;
+                if (c.tone === 'actual-cur')  return (u.isNull(planCur)  || planCur  === 0) ? null : (c.value / planCur)  * 100;
+                return null;
+            };
+            const cols = columns.map(c => {
+                const h = c.value ? Math.max(3, (c.value / max) * 100) : 2;
+                const p = barPct(c);
+                return `
+                    <div class="es-bar-col">
+                        <div class="es-bar-val">${u.compact(c.value, unit)}</div>
+                        <div class="es-bar-track">
+                            <div class="es-bar ${u.esc(c.tone)}${isNg ? ' ng' : ''}" style="height:${h}%" data-note="${u.esc(u.barNote(groupLabel, c, unit))}"></div>
+                        </div>
+                        <div class="es-bar-label">${u.esc(c.label)}</div>
+                        <div class="es-bar-pct">${p === null ? '' : u.pct(p)}</div>
+                    </div>`;
+            }).join('');
+            return `<div class="es-bars${density ? ' ' + density : ''}">${cols}</div>`;
+        },
+
+        // §1/§2 — one titled bar group per metric, side by side. "panels" draws each
+        // group inside its own bordered card so the metrics don't read as one chart.
+        barColumns(section, boxed) {
+            const u = ExecSummary.util;
+            // Three groups on one row (§2) get the compact bar scale; two groups keep
+            // the full-size one so §1 stays the page's most legible chart.
+            const density = section.barGroups.length > 2 ? 'compact' : '';
+            // Per-bar Achievement % now renders under each bar (see render.bars), so the
+            // group no longer carries a single combined Ach. readout.
+            return `<div class="es-bargroups">` + section.barGroups.map(g => `
+                <div class="es-bargroup${boxed ? ' boxed' : ''}">
+                    <div class="es-bargroup-title">${u.esc(g.label)}</div>
+                    ${ExecSummary.render.bars(g.columns, g.unit, g.isNg, null, density, g.label)}
+                </div>`).join('') + `</div>`;
+        },
+
+        // §4 — each group gets its own panel with a delta caption underneath.
+        barBoxes(section) {
+            const u = ExecSummary.util;
+            return `<div class="es-bargroups boxes">` + section.barGroups.map(g => {
+                const color = u.statusColor(g.deltaStatus);
+                let caption = '';
+                if (!u.isNull(g.deltaPct)) {
+                    caption = g.deltaKind === 'mom'
+                        ? `${g.deltaPct > 0 ? '▲' : '▼'} ${u.signedPct(g.deltaPct)} ${g.deltaPct > 0 ? 'higher' : 'lower'}`
+                        : `${u.pct(g.deltaPct)} ${g.deltaPct > 100 ? 'over plan' : 'under plan'}`;
+                }
+                return `
+                    <div class="es-bargroup es-panel">
+                        <div class="es-bargroup-title">${u.esc(g.label)}</div>
+                        ${ExecSummary.render.bars(g.columns, g.unit, g.isNg, null, 'center', g.label)}
+                        <div class="es-delta" style="color:${color}">${caption}</div>
+                    </div>`;
+            }).join('') + `</div>`;
+        },
+
+        // §5 — every category's prev/cur pair inside one panel, on a shared scale so
+        // the categories stay visually comparable against each other.
+        barGrouped(section) {
+            const u = ExecSummary.util;
+            const data = ExecSummary.state.data;
+            const all = section.barGroups.flatMap(g => g.columns.map(c => c.value || 0));
+            const max = Math.max(1, ...all);
+
+            const cols = section.barGroups.map(g => {
+                const pair = g.columns.map(c => {
+                    const h = c.value ? Math.max(3, (c.value / max) * 100) : 2;
+                    return `
+                        <div class="es-bar-col">
+                            <div class="es-bar-val">${u.compact(c.value, g.unit)}</div>
+                            <div class="es-bar ${u.esc(c.tone)}" style="height:${h}%" data-note="${u.esc(u.barNote(g.label, c, g.unit))}"></div>
+                        </div>`;
+                }).join('');
+                // Cost categories: only a fall is an improvement worth colouring —
+                // a rise stays grey and lets the Status pill carry the verdict.
+                const color = g.deltaPct < 0 ? '#16a34a' : '#64748b';
+                return `
+                    <div class="es-gcol">
+                        <div class="es-gpair">${pair}</div>
+                        <div class="es-gcat">${u.esc(g.label)}</div>
+                        <div class="es-gdelta" style="color:${color}">${u.signedPct(g.deltaPct)}</div>
+                    </div>`;
+            }).join('');
+
+            return `
+                <div class="es-panel" style="margin-bottom:22px;padding:18px 20px">
+                    <div class="es-panel-head">
+                        <div class="es-panel-title">${u.esc(section.barPanelTitle)}</div>
+                        <div class="es-legend">
+                            <span class="sw"><span class="sw-box" style="background:#bfdbfe"></span>${u.esc(data.prevPeriodShort)}</span>
+                            <span class="sw"><span class="sw-box" style="background:#2563eb"></span>${u.esc(data.periodShort)}</span>
+                        </div>
+                    </div>
+                    <div class="es-grouped">${cols}</div>
+                </div>`;
+        },
+
+        statCards(section) {
+            const u = ExecSummary.util;
+            const plain = section.statCards.filter(c => !c.highlight && c.subKind !== 'mom');
+            const hl = section.statCards.filter(c => c.highlight);
+            const mom = section.statCards.filter(c => c.subKind === 'mom');
+
+            const card = k => {
+                const hasAch = !u.isNull(k.achievementPct);
+                const achTail = hasAch
+                    ? ` · <span style="color:${u.statusColor(k.status)};font-weight:700">${u.pct(k.achievementPct)}</span>`
+                    : '';
+                const unitSuffix = k.highlight && k.unit && k.unit !== 'Baht' ? ` <span style="font-size:1.10rem;color:#64748b;font-weight:600">${u.esc(k.unit)}</span>` : '';
+
+                // Stock detail reads against the comparison month; everything else reads
+                // against Plan — and without an achievement figure the card names the
+                // period instead, so the sub-line never implies a comparison it can't make.
+                const momTail = u.isNull(k.momPct)
+                    ? ` · <span class="dash">—</span>`
+                    : ` · <span style="color:${k.momPct < 0 ? '#16a34a' : '#64748b'};font-weight:700">${u.signedPct(k.momPct)}</span>`;
+
+                const sub = k.subKind === 'mom'
+                    ? `${u.esc(ExecSummary.state.data.prevPeriodShort)} ${u.compact(k.prevValue, k.unit)}${momTail}`
+                    : (k.highlight
+                        ? `Plan ${u.compact(k.planValue, k.unit)} · Actual ${u.compact(k.value, k.unit)}${achTail}`
+                        : (hasAch
+                            ? `Plan ${u.compact(k.planValue, k.unit)}${achTail}`
+                            : `Actual ${u.esc(ExecSummary.state.data.periodShort)} · Plan ${u.compact(k.planValue, k.unit)}`));
+
+                const body = `
+                    <div>
+                        <div class="es-stat-label">${u.esc(k.title)}</div>
+                        <div class="es-stat-value">${u.compact(k.value, k.unit)}${unitSuffix}</div>
+                        <div class="es-stat-sub">${sub}</div>
+                    </div>`;
+
+                return k.highlight
+                    ? `<div class="es-stat-card hl">${body}${u.donut(k.achievementPct, '#2563eb', u.isNull(k.achievementPct) ? '—' : Math.round(k.achievementPct) + '%')}</div>`
+                    : `<div class="es-stat-card">${body}</div>`;
+            };
+
+            let html = '';
+            if (plain.length) html += `<div class="es-stat-row">${plain.map(card).join('')}</div>`;
+            // The total-stock card shares its row with the stock detail, keeping the
+            // widest figure on the left and its breakdown beside it.
+            if (hl.length || mom.length) {
+                const rowClass = mom.length ? 'es-stat-row detail' : 'es-stat-row wide';
+                html += `<div class="${rowClass}">${hl.concat(mom).map(card).join('')}</div>`;
+            }
+            return html;
+        },
+
+        ngTarget(w) {
+            const u = ExecSummary.util;
+            const data = ExecSummary.state.data;
+            const scale = w.scaleMax || 5;
+            const tick = u.isNull(w.targetPct) ? null : Math.min(100, (w.targetPct / scale) * 100);
+
+            const row = (name, val, isCur) => {
+                const fill = u.isNull(val) ? 0 : Math.min(100, (val / scale) * 100);
+                // The bar itself is always light red; only the segment past the black target
+                // line is overlaid dark. A missing value or unset target has no verdict to draw.
+                const state = u.isNull(val) || u.isNull(w.targetPct)
+                    ? ''
+                    : (val > w.targetPct ? ' over' : ' under');
+                const overlay = state === ' over'
+                    ? `<div class="es-target-over" style="left:${tick}%;width:${fill - tick}%"></div>`
+                    : '';
+                return `
+                    <div class="es-target-row">
+                        <div class="es-target-name">${u.esc(name)}</div>
+                        <div class="es-target-track">
+                            <div class="es-target-fill" style="width:${fill}%"></div>
+                            ${overlay}
+                            ${tick === null ? '' : `<div class="es-target-tick" style="left:${tick}%"></div>`}
+                        </div>
+                        <div class="es-target-val${state}">${u.pct(val, 2)}</div>
+                    </div>`;
+            };
+
+            return `
+                <div class="es-panel" style="margin-bottom:22px">
+                    <div class="es-panel-title" style="margin-bottom:12px">%NG per FM vs Target (≤ ${u.pct(w.targetPct, 2)})</div>
+                    ${row(data.prevPeriodShort, w.prevPct, false)}
+                    ${row(data.periodShort, w.curPct, true)}
+                    <div class="es-target-hint">Black line = target ${u.pct(w.targetPct, 2)} · Bar = actual %NG (full scale ${scale}%)</div>
+                </div>`;
+        },
+
+        // Column set differs per section: §1–§4 carry a per-month achievement readout
+        // right after each month's Actual, §5 instead carries a single MoM move.
+        table(section) {
+            const u = ExecSummary.util;
+            const data = ExecSummary.state.data;
+            const prev = u.esc(data.prevPeriodShort);
+            const cur = u.esc(data.periodShort);
+            const isPctRow = r => r.item.includes('%');
+            const dash = `<span class="dash">—</span>`;
+            const fmt = (r, v) => u.isNull(v) ? dash : (isPctRow(r) ? u.pct(v, 2) : u.num(v));
+
+            // The Ach. columns carry the percentage and nothing else — an Alert used to spell
+            // its verdict out here ("Over target", "…% over plan"), which the Status pill and
+            // the cell's own colour already say, at the cost of a column that no longer lined
+            // up figure under figure.
+            const ach = (pct) => u.isNull(pct) ? dash : u.pct(pct);
+            const achText = r => ach(r.achPct);
+            const prevAchText = r => ach(r.prevAchPct);
+            const momText = r => u.isNull(r.momPct) ? dash : u.signedPct(r.momPct);
+
+            let heads, cells;
+            if (section.tableVariant === 'mom') {
+                heads = [`Item`, `${prev} Plan`, `${prev} Actual`, `${cur} Plan`, `<span class="strong">${cur} Actual</span>`, `<span class="label">MoM</span>`, `Status`];
+                cells = r => `
+                    <td>${u.esc(r.item)}</td>
+                    <td>${fmt(r, r.prevPlan)}</td>
+                    <td>${fmt(r, r.prevActual)}</td>
+                    <td>${fmt(r, r.curPlan)}</td>
+                    <td class="strong">${fmt(r, r.curActual)}</td>
+                    <td class="${u.statusCellClass(r.status)}">${momText(r)}</td>
+                    <td>${u.pill(r.status)}</td>`;
+            } else {
+                heads = [`Item`, `${prev} Plan`, `${prev} Actual`, `<span class="label">Ach. (${prev})</span>`, `${cur} Plan`, `<span class="strong">${cur} Actual</span>`, `<span class="label">Ach. (${cur})</span>`, `Status`];
+                cells = r => `
+                    <td>${u.esc(r.item)}</td>
+                    <td>${fmt(r, r.prevPlan)}</td>
+                    <td>${fmt(r, r.prevActual)}</td>
+                    <td class="${u.statusCellClass(r.prevStatus)}">${prevAchText(r)}</td>
+                    <td>${fmt(r, r.curPlan)}</td>
+                    <td class="strong${isPctRow(r) && r.status === 'Alert' ? ' neg' : ''}">${fmt(r, r.curActual)}</td>
+                    <td class="${u.statusCellClass(r.status)}">${achText(r)}</td>
+                    <td>${u.pill(r.status)}</td>`;
+            }
+
+            return `
+                <div class="es-table-wrap">
+                    <table class="es-table">
+                        <thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+                        <tbody>${section.rows.map(r => `<tr>${cells(r)}</tr>`).join('')}</tbody>
+                    </table>
+                </div>`;
+        },
+
+        section(section, index) {
+            const u = ExecSummary.util;
+            let charts = '';
+            if (section.barLayout === 'columns') charts = ExecSummary.render.barColumns(section, false);
+            else if (section.barLayout === 'panels') charts = ExecSummary.render.barColumns(section, true);
+            else if (section.barLayout === 'boxes') charts = ExecSummary.render.barBoxes(section);
+            else if (section.barLayout === 'grouped') charts = ExecSummary.render.barGrouped(section);
+            // §3 has stat cards, no bar chart — surface the highlighted metric's achievement
+            // as an under-section % so every section carries a % readout.
+            else if (section.statCards && section.statCards.length) {
+                const hero = section.statCards.find(c => c.highlight)
+                    || section.statCards.find(c => !u.isNull(c.achievementPct));
+                if (hero) charts = `<div class="es-chart-pct" style="text-align:left;margin:0 0 20px">${u.esc(hero.title)} — Ach. ${u.pct(hero.achievementPct)}</div>`;
+            }
+
+            const stats = (section.statCards && section.statCards.length) ? ExecSummary.render.statCards(section) : '';
+            const target = section.ngTarget ? ExecSummary.render.ngTarget(section.ngTarget) : '';
+
+            return `
+                <div class="es-card es-section">
+                    <div class="es-section-head">
+                        <span class="es-badge">${index}</span>
+                        <div>
+                            <div class="es-section-title">${u.esc(section.title)}</div>
+                            <div class="es-section-sub">${u.esc(section.subtitle)}</div>
+                        </div>
+                    </div>
+                    ${stats}
+                    ${charts}
+                    ${target}
+                    ${ExecSummary.render.table(section)}
+                </div>`;
+        },
+    },
+
+    // ── Data ──────────────────────────────────────────────────────────────
+    onPeriodChange() {
+        const s = ExecSummary.state;
+        const newMonth = +document.getElementById('esMonth').value;
+        const newYear = +document.getElementById('esYear').value;
+        // A user-set comparison period must stay distinct from the current one — comparing a
+        // month against itself is meaningless. Block the change and keep the last valid pick.
+        if (s.prevTouched && newYear === s.prevYear && newMonth === s.prevMonth) {
+            document.getElementById('esMonth').value = s.month;
+            document.getElementById('esYear').value = s.year;
+            Swal.fire({ icon: 'warning', title: 'เดือนซ้ำกัน', text: 'เดือนปัจจุบันต้องต่างจากเดือนเปรียบเทียบ' });
+            return;
+        }
+        s.month = newMonth;
+        s.year = newYear;
+        if (!s.prevTouched) ExecSummary.syncPrevToPreviousMonth();
+        ExecSummary.load();
+    },
+
+    onComparePeriodChange() {
+        const s = ExecSummary.state;
+        const newPrevMonth = +document.getElementById('esPrevMonth').value;
+        const newPrevYear = +document.getElementById('esPrevYear').value;
+        // Same rule from the comparison side: reject a pick equal to the current period and
+        // restore the previous valid comparison month/year.
+        if (newPrevYear === s.year && newPrevMonth === s.month) {
+            document.getElementById('esPrevMonth').value = s.prevMonth;
+            ExecSummary.ensureYearOption(document.getElementById('esPrevYear'), s.prevYear);
+            document.getElementById('esPrevYear').value = s.prevYear;
+            Swal.fire({ icon: 'warning', title: 'เดือนซ้ำกัน', text: 'เดือนเปรียบเทียบต้องต่างจากเดือนปัจจุบัน' });
+            return;
+        }
+        s.prevMonth = newPrevMonth;
+        s.prevYear = newPrevYear;
+        s.prevTouched = true;
+        ExecSummary.load();
+    },
+
+    // Add `year` to a year <select> if it isn't already an option, keeping the list in
+    // descending order. The comparison list is wider than the current one but is still a
+    // fixed window, and assigning a value outside it silently blanks the select — the
+    // control would then disagree with the state it is supposed to display.
+    ensureYearOption(sel, year) {
+        if ([...sel.options].some(o => +o.value === year)) return;
+        const opt = new Option(year, year);
+        const after = [...sel.options].find(o => +o.value < year);
+        sel.add(opt, after || null);
+    },
+
+    // Drag the comparison selects to the month before the current period.
+    syncPrevToPreviousMonth() {
+        const s = ExecSummary.state;
+        const d = new Date(s.year, s.month - 1, 1);
+        d.setMonth(d.getMonth() - 1);
+        s.prevYear = d.getFullYear();
+        s.prevMonth = d.getMonth() + 1;
+
+        const mSel = document.getElementById('esPrevMonth');
+        const ySel = document.getElementById('esPrevYear');
+        mSel.value = s.prevMonth;
+        ExecSummary.ensureYearOption(ySel, s.prevYear);
+        ySel.value = s.prevYear;
+    },
+
+    uiShow(mode, message) {
+        document.getElementById('esLoading').style.display = mode === 'loading' ? 'block' : 'none';
+        document.getElementById('esBody').style.display = mode === 'body' ? 'block' : 'none';
+
+        // "empty" and "error" share one placeholder but must not read the same: a failed
+        // request is not a period without data, and telling the user "no data" for a
+        // dropped connection sends them looking in the wrong place.
+        const empty = document.getElementById('esEmpty');
+        const isEmpty = mode === 'empty', isError = mode === 'error';
+        empty.style.display = (isEmpty || isError) ? 'block' : 'none';
+        if (isEmpty || isError) {
+            empty.querySelector('i').className = isError
+                ? 'bi bi-exclamation-triangle fs-1 mb-3 d-block opacity-50'
+                : 'bi bi-inbox fs-1 mb-3 d-block opacity-25';
+            empty.querySelector('p').textContent =
+                message || (isError ? 'Could not load this report' : 'No data for this period');
+        }
+    },
+
+    async load() {
+        // Period selects can be changed faster than the API answers. Stamp each request
+        // and drop any response that is not the newest one, so a slow earlier reply can
+        // never paint over the period the user is actually looking at.
+        const reqId = ++ExecSummary.state.reqSeq;
+        const isStale = () => reqId !== ExecSummary.state.reqSeq;
+
+        ExecSummary.uiShow('loading');
+        try {
+            const s = ExecSummary.state;
+            const resp = await fetch(`/api/budget/executive-summary?year=${s.year}&month=${s.month}&compareYear=${s.prevYear}&compareMonth=${s.prevMonth}`);
+            if (isStale()) return;
+
+            // The API answers 401 once the session lapses. Landing the user back on the
+            // login page beats leaving them staring at an "empty" report they have no
+            // way to tell apart from a genuinely unplanned month.
+            if (resp.status === 401) {
+                window.location.href = '/Home/Login';
+                return;
+            }
+            if (!resp.ok) throw new Error(`API request failed (${resp.status})`);
+
+            const data = await resp.json();
+            if (isStale()) return;
+
+            ExecSummary.state.data = data;
+            ExecSummary.render.all(data);
+            ExecSummary.uiShow('body');
+        } catch (err) {
+            if (isStale()) return;
+            console.error('Error loading executive summary:', err);
+            ExecSummary.uiShow('error', 'Could not load this report. Please try again.');
+        }
+    },
+
+    // One shared floating tooltip, driven by delegation so it survives every re-render.
+    // Any `.es-bar[data-note]` (all bar charts) shows its auto-generated note on hover.
+    initTooltip() {
+        const tip = document.createElement('div');
+        tip.className = 'es-tooltip';
+        tip.style.display = 'none';
+        document.body.appendChild(tip);
+
+        const move = e => {
+            const pad = 14;
+            let x = e.clientX + pad, y = e.clientY + pad;
+            const r = tip.getBoundingClientRect();
+            if (x + r.width > window.innerWidth) x = e.clientX - pad - r.width;
+            if (y + r.height > window.innerHeight) y = e.clientY - pad - r.height;
+            tip.style.left = x + 'px';
+            tip.style.top = y + 'px';
+        };
+
+        document.addEventListener('mouseover', e => {
+            const bar = e.target.closest('.es-bar[data-note]');
+            if (!bar) return;
+            tip.textContent = bar.getAttribute('data-note');
+            tip.style.display = 'block';
+            move(e);
+        });
+        document.addEventListener('mousemove', e => {
+            if (tip.style.display === 'block' && e.target.closest('.es-bar[data-note]')) move(e);
+        });
+        document.addEventListener('mouseout', e => {
+            if (e.target.closest('.es-bar[data-note]')) tip.style.display = 'none';
+        });
+    },
+
+    init() {
+        ExecSummary.initTooltip();
+        ExecSummary.load();
+    },
+};
+
+// Thin global wrappers for the inline onchange handlers in the markup.
+function esPeriodChanged() { ExecSummary.onPeriodChange(); }
+function esComparePeriodChanged() { ExecSummary.onComparePeriodChange(); }
+
+document.addEventListener('DOMContentLoaded', () => ExecSummary.init());
 </script>
-<script src="~/js/budgetcontrol/executive-summary.js" asp-append-version="true"></script>
 }
