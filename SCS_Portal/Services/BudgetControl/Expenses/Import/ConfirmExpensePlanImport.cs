@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Models.BudgetControl;
 
@@ -165,7 +165,12 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                             return (FrozenBy: latest.frozen_by, FrozenDate: latest.frozen_date);
                         });
 
+                // Resolved once, above both loops: the person code does not vary across an
+                // import, so this was one Tiger HR round trip per row per audit column.
+                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+
                 var importedRows = new List<(ExpensePlanImportPreviewRow Row, TrnExpenseModel Expense)>();
+                var skippedFrozenMonths = new SortedSet<int>();
                 foreach (var row in preview.Rows)
                 {
                     var mapId = mapByAccountCode[row.AccountCode];
@@ -184,7 +189,16 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         mapId,
                         planAmount,
                         row.ImportedBudgetRemark,
-                        employeeId);
+                        modifierName);
+
+                    // null = the month is frozen and was left as it stands. Skipping the row
+                    // here also keeps it out of the version loop below, so neither the Original
+                    // nor the Revision rows of a closed month are rewritten.
+                    if (expense == null)
+                    {
+                        skippedFrozenMonths.Add(row.Month);
+                        continue;
+                    }
 
                     importedRows.Add((row, expense));
                 }
@@ -233,9 +247,9 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                             expense_version_amount = expense.expense_plan,
                             expense_version_remark = importedPlanRemark,
                             expense_version_iscurrent = currentRevision == null,
-                            created_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                            created_by = modifierName,
                             created_date = DateTimeHelper.NowUnspecified,
-                            modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                            modified_by = modifierName,
                             modified_date = DateTimeHelper.NowUnspecified
                         };
                         _s1context.TrnExpenseVersion.Add(original);
@@ -246,7 +260,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         original.expense_version_amount = expense.expense_plan;
                         original.expense_version_remark = importedPlanRemark;
                         original.expense_version_iscurrent = currentRevision == null;
-                        original.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                        original.modified_by = modifierName;
                         original.modified_date = DateTimeHelper.NowUnspecified;
                         planChangeCount++;
                     }
@@ -262,7 +276,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                     foreach (var version in expenseVersions.Where(x => x.expense_version_iscurrent))
                     {
                         version.expense_version_iscurrent = false;
-                        version.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                        version.modified_by = modifierName;
                         version.modified_date = DateTimeHelper.NowUnspecified;
                     }
 
@@ -277,9 +291,9 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         expense_version_amount = row.ImportedBudgetRev,
                         expense_version_remark = importedRevisionRemark,
                         expense_version_iscurrent = true,
-                        created_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                        created_by = modifierName,
                         created_date = DateTimeHelper.NowUnspecified,
-                        modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                        modified_by = modifierName,
                         modified_date = DateTimeHelper.NowUnspecified
                     };
                     _s1context.TrnExpenseVersion.Add(revision);
@@ -291,9 +305,12 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 await transaction.CommitAsync();
 
                 return (true,
-                    $"Imported {preview.Rows.Count} changed GL/month row(s). " +
+                    $"Imported {importedRows.Count} changed GL/month row(s). " +
                     $"Plan/Plan Note updates: {planChangeCount}. Revision updates: {revisionChangeCount}." +
-                    (preview.ResetToZeroCount > 0 ? $" Missing GL/month values reset to 0: {preview.ResetToZeroCount}." : string.Empty));
+                    (preview.ResetToZeroCount > 0 ? $" Missing GL/month values reset to 0: {preview.ResetToZeroCount}." : string.Empty) +
+                    (skippedFrozenMonths.Count > 0
+                        ? $" Skipped {preview.Rows.Count - importedRows.Count} row(s) in frozen month(s): {string.Join(", ", skippedFrozenMonths)}."
+                        : string.Empty));
             }
             catch (Exception ex)
             {

@@ -33,17 +33,35 @@ namespace SCS_Portal.Filters
 
         public void OnActionExecuting(ActionExecutingContext context)
         {
-            // Every Budget Control controller derives from BaseController, which owns the
-            // per-request permission set — a controller that does not simply is not gated here.
-            if (context.Controller is not BaseController controller) return;
+            // The permission set lives on BaseController. A controller that does not derive from
+            // it cannot answer the question, so it is refused rather than waved through — an
+            // ungated action behind an attribute that reads as a gate is the worse of the two.
+            if (context.Controller is not BaseController controller)
+            {
+                context.Result = Denied(context);
+                return;
+            }
+
             if (controller.HasPermission(BudgetPermissionCodes.AFAuth)) return;
+
+            context.Result = Denied(context);
+        }
+
+        // API callers get a real 403 with the message in the body. ForbidResult cannot be used
+        // here: it writes no status of its own, it hands off to the cookie authentication
+        // handler, and that redirects (302) to AccessDeniedPath — which this app never
+        // configures and has no action for, so a fetch followed it all the way to a 404 and
+        // never saw either the status or the reason.
+        private static IActionResult Denied(ActionExecutingContext context)
+        {
+            var body = new { success = false, message = AccessDeniedMessage };
 
             var isApi = context.Controller.GetType()
                 .GetCustomAttributes(typeof(ApiControllerAttribute), inherit: true).Length > 0;
 
-            context.Result = isApi
-                ? new ForbidResult()
-                : new JsonResult(new { success = false, message = AccessDeniedMessage });
+            return isApi
+                ? new ObjectResult(body) { StatusCode = StatusCodes.Status403Forbidden }
+                : new JsonResult(body);
         }
 
         public void OnActionExecuted(ActionExecutedContext context) { }

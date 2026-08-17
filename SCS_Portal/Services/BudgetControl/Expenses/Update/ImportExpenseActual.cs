@@ -133,13 +133,16 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 .Select(x => x.MapGlDeptId)
                 .ToHashSet();
 
+            // Resolved once, above both loops — the person code is the same for every row.
+            var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+
             foreach (var expense in expenses)
             {
                 if (expense.expense_isfrozen) continue;
                 if (importedMapGlDeptIds.Contains(expense.map_gl_dept_id)) continue;
 
                 expense.expense_actual = 0;
-                expense.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                expense.modified_by = modifierName;
                 expense.modified_date = DateTimeHelper.NowUnspecified;
 
                 response.Messages.Add($"ExpenseId {expense.expense_id}: actual reset to 0 because no Odoo row was returned.");
@@ -160,9 +163,9 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         expense_isfrozen = false,
                         expense_isactive = true,
                         expense_remark = null,
-                        created_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                        created_by = modifierName,
                         created_date = DateTimeHelper.NowUnspecified,
-                        modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                        modified_by = modifierName,
                         modified_date = DateTimeHelper.NowUnspecified
                     };
                     _s1context.TrnExpenses.Add(expense);
@@ -179,7 +182,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 }
 
                 expense.expense_actual = item.ActualAmount;
-                expense.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                expense.modified_by = modifierName;
                 expense.modified_date = DateTimeHelper.NowUnspecified;
 
                 response.UpdatedRowCount++;

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using SCS_Portal.Data;
 using SCS_Portal.Filters;
 using SCS_Portal.Models.BudgetControl;
@@ -96,12 +96,18 @@ namespace SCS_Portal.Controllers
             return View();
         }
 
+        // Master data, so the rows come down with the page and the table is the client-side
+        // <datatable> — the two api/budget/manage/* GETs it used to call on load are no longer
+        // part of rendering this page.
         [SkipRequireSession]
-        public IActionResult GLManagement()
+        public async Task<IActionResult> GLManagement()
         {
             if (SetLoginNameInViewData()) return RedirectToAction("Login", "Home");
 
-            return View();
+            // Departments feed the Add/Edit dropdown only — every department, including ones
+            // with no GL mapped yet.
+            ViewBag.Departments = await _glService.GetTigerDepartmentsAsync();
+            return View(await _glService.GetGlDeptMappingsAsync());
         }
 
         // OT Plan's functionality (create/edit/revise plan) has moved into OTDashboard — keep the old
@@ -189,49 +195,41 @@ namespace SCS_Portal.Controllers
         // ── Manage Account Codes CRUD (moved from BudgetControlApiController) ──
 
         // POST /BudgetControl/ToggleAccountCodeActive
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleAccountCodeActive([FromBody] ToggleActiveRequest req)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied." });
-
             var (success, message) = await _glService.ToggleAccountCodeActiveAsync(req.AccountCode, req.IsActive, EmployeeId);
             return Json(new { success, message });
         }
 
         // POST /BudgetControl/ToggleMappingActive — ปิด/เปิดเฉพาะแผนกเดียว (mapping ใบเดียว)
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleMappingActive([FromBody] ToggleMappingActiveRequest req)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied." });
-
             var (success, message) = await _glService.ToggleMappingActiveAsync(req.MapGlDeptId, req.IsActive, EmployeeId);
             return Json(new { success, message });
         }
 
         // POST /BudgetControl/CreateMapping
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateMapping([FromBody] ManageMappingRequest req)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied." });
-
             var (success, message) = await _glService.CreateGlDeptMappingAsync(req.AccountCode, req.DeptCmb2Code, req.IsActive, EmployeeId);
             return Json(new { success, message });
         }
 
         // POST /BudgetControl/UpdateMapping
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateMapping([FromBody] ManageMappingRequest req)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied." });
-
             if (!req.MapGlDeptId.HasValue)
                 return Json(new { success = false, message = "Mapping ID is required." });
 
@@ -240,13 +238,11 @@ namespace SCS_Portal.Controllers
         }
 
         // POST /BudgetControl/DeleteMapping
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteMapping([FromBody] DeleteMappingRequest req)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied." });
-
             var (success, message) = await _glService.DeleteGlDeptMappingAsync(req.MapGlDeptId, EmployeeId);
             return Json(new { success, message });
         }
@@ -260,13 +256,11 @@ namespace SCS_Portal.Controllers
         /// </summary>
 
         // POST /BudgetControl/SaveOtWeekActual
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveOtWeekActual([FromBody] List<OtActualSaveRow> rows)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
-
             var (success, message) = await _otService.SaveOtWeekActualAsync(rows, EmployeeId);
             return Json(new { success, message });
         }
@@ -318,51 +312,43 @@ namespace SCS_Portal.Controllers
         // ── OT Plan / Revise (inline weekly-tab editing) ──────────────────────
 
         // POST /BudgetControl/SaveOtWeekPlan
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveOtWeekPlan([FromBody] List<OtWeekPlanSaveRow> rows)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
-
             var (success, message) = await _otService.SaveOtWeekPlanAsync(rows, EmployeeId);
             return Json(new { success, message });
         }
 
         // POST /BudgetControl/SaveOtMonthActual
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveOtMonthActual([FromBody] OtMonthActualSaveRow row)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
-
             var (success, message) = await _otService.SaveOtMonthActualAsync(row, EmployeeId);
             return Json(new { success, message });
         }
 
         // POST /BudgetControl/SaveOtMonthRemark — Monthly Overview "Comment Actual" autosave
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveOtMonthRemark([FromBody] OtMonthRemarkSaveRow row)
         {
             // HR and Accounting both explain the month's figures, and a frozen month is still
             // commentable — freezing locks the numbers, not the explanation.
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
-
             var (success, message) = await _otService.SaveOtMonthRemarkAsync(row, EmployeeId);
             return Json(new { success, message });
         }
 
         // POST /BudgetControl/SaveOtWeekRemark — Weekly Wk1-4 tab "Comment" autosave
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveOtWeekRemark([FromBody] OtWeekRemarkSaveRow row)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
-
             var (success, message) = await _otService.SaveOtWeekRemarkAsync(row, EmployeeId);
             return Json(new { success, message });
         }
@@ -382,25 +368,21 @@ namespace SCS_Portal.Controllers
         // ── OT Import (budget workbook) — HR and Accounting, never on a frozen period ──
 
         // POST /BudgetControl/PreviewOtImport
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> PreviewOtImport(IFormFile file, int year, int month)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
-
             var (success, preview, message) = await _otService.PreviewOtImportAsync(file, year, month);
             return Json(new { success, preview, message });
         }
 
         // POST /BudgetControl/ConfirmOtImport
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ConfirmOtImport([FromBody] OtImportPreview preview)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Access denied. HR or Accounting only." });
-
             var (success, message) = await _otService.ConfirmOtImportAsync(preview, EmployeeId);
             return Json(new { success, message });
         }
@@ -587,13 +569,11 @@ namespace SCS_Portal.Controllers
         }
 
         // POST /BudgetControl/SetExpensePlanFreeze
+        [RequireAccounting]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SetExpensePlanFreeze([FromBody] ExpensePlanFreezeRequest request)
         {
-            if (!HasPermission(BudgetPermissionCodes.AFAuth))
-                return Json(new { success = false, message = "Only Accounting can freeze or unfreeze the Annual Plan." });
-
             var (success, message) = await _expensesService.SetExpensePlanFreezeAsync(
                 request.Year,
                 request.IsPlanFrozen,

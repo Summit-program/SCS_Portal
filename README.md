@@ -11,7 +11,6 @@ Internal web portal for SCS employees. Built with **ASP.NET Core 10 MVC**, serve
 - [Adding a New Module — Step by Step](#adding-a-new-module--step-by-step)
 - [Models](#models)
 - [Database — EF Core Conventions](#database--ef-core-conventions)
-- [Database Scripts](#database-scripts)
 - [Services](#services)
 - [Controllers](#controllers)
 - [API Controllers](#api-controllers)
@@ -296,41 +295,6 @@ View models (not stored in DB) go in the same `Models/<Domain>/` folder. No nami
 **NoTracking:** `ApplicationDBContext` has `QueryTrackingBehavior.NoTracking` set globally. For `S1DigitalizeDBContext`, add `.AsNoTracking()` on read-only queries explicitly.
 
 **Enum columns** stored as strings need a configuration class with `HasConversion<string>()`. Without it, EF stores the integer value.
-
----
-
-## Database Scripts
-
-There are **no EF Migrations** in this project and nothing in code calls `EnsureCreated()` or
-`Database.Migrate()`. Schema is created by running T-SQL by hand in SSMS, and the scripts are
-kept **outside the repository on purpose** — `.gitignore` excludes `SCS_Portal/Data/Sql/`, and no
-`.sql` file is tracked anywhere here.
-
-Ask the module owner for the scripts before deploying a module to a new database. The Budget
-Control set, for example, lives in `Work/BudgetControl/File SQL/` and runs in this order:
-
-| # | File | What it does |
-|---|---|---|
-| 1 | `01_create_budgetcontrol_tables.sql` | DDL for all Budget Control tables — required |
-| 2 | `02_seed_pdplan_worksheet.sql` | Sale & PD Plan worksheet rows |
-| 3 | `03_seed_gl_dept_mapping.sql` | `MasMapGlDept` — skip it and every Expense page renders empty |
-| 4 | `04_menu_and_permission.sql` | Menu module, permissions, menu items — required, or the menu never appears |
-
-Conventions these scripts follow, and that a new set should too:
-
-- **Idempotent per row** (`IF NOT EXISTS` / `WHERE NOT EXISTS`), never per table — a re-run skips
-  rows that already exist instead of overwriting values edited from the web UI.
-- **No `USE` statement** — the database name differs per machine; pick it in SSMS first.
-- **UTF-8 without BOM.** Running one through `sqlcmd` needs `-f i:65001`, or Thai text is read as
-  ANSI and the insert fails with "String or binary data would be truncated":
-
-  ```
-  sqlcmd -S "(localdb)\MSSQLLocalDB" -d "<database>" -f i:65001 -i 01_create_budgetcontrol_tables.sql
-  ```
-
-  In SSMS nothing extra is needed.
-- **`SET QUOTED_IDENTIFIER ON`** at the top — SSMS sets it, `sqlcmd` does not, and a filtered
-  index cannot be created without it.
 
 ---
 

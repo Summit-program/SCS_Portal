@@ -69,6 +69,13 @@ namespace SCS_Portal.Services.BudgetControl.Ot
                                                && m.dept_cmb2code         == r.DeptCode
                                                && m.ot_month_isactive     == true);
 
+                    // Row-scoped, like the Actual path: OT freezes one department at a time, so
+                    // this asks whether *this* department's month is closed, not the period.
+                    // A month that does not exist yet cannot be frozen, so only the found row
+                    // needs the test.
+                    if (otMonth?.ot_month_isfrozen == true)
+                        return (false, "This month is frozen — unfreeze it before changing the plan.");
+
                     if (otMonth == null)
                     {
                         otMonth = new TrnOTMonthModel

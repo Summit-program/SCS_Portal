@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
@@ -173,72 +173,20 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                 _config["Odoo:Username"] ?? throw new InvalidOperationException("Odoo:Username not configured"),
                 _config["Odoo:Password"] ?? throw new InvalidOperationException("Odoo:Password not configured"));
 
-            var namePrefixes = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooInvoiceLineNamePrefix, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var mrpMappings = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooMrpProduction, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var mrpLogNoteMappings = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooMrpProductionLogNote, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var stockValuationCategoryNames = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooStockValuationLayer, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var stockValuationUsageCategoryNames = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooStockValuationUsage, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var importChargeFgCodes = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooImportCharge, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var importChargeNegCodes = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooImportChargeNeg, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var moveLineAccountCodeLists = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooMoveLineAccountCode, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var beginningBalanceCategoryIds = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooStockValuationBeginningBalance, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var productCodePrefixes = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooStockValuationProductCode, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var rawMaterialMappings = targets
-                .Where(t => string.Equals(t.ActualSourceType,
-                    PdPlanActualSourceType.OdooMrpRawMaterial, StringComparison.OrdinalIgnoreCase))
-                .Select(t => t.OdooMappingCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+            // The mapping codes each source type has to query, in one pass over the targets.
+            var codesBySourceType = targets
+                .GroupBy(t => t.ActualSourceType, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(t => t.OdooMappingCode)
+                          .Distinct(StringComparer.OrdinalIgnoreCase)
+                          .ToArray(),
+                    StringComparer.OrdinalIgnoreCase);
+
+            var rawMaterialMappings =
+                codesBySourceType.TryGetValue(PdPlanActualSourceType.OdooMrpRawMaterial, out var rawCodes)
+                    ? rawCodes
+                    : Array.Empty<string>();
 
             var actualByWeek = new Dictionary<int, Dictionary<string, SaleForecastActualGroup>>();
             foreach (var config in weekConfigs.OrderBy(c => c.WeekNo))
@@ -246,106 +194,22 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                 var weekActuals = new Dictionary<string, SaleForecastActualGroup>(
                     StringComparer.OrdinalIgnoreCase);
 
-                if (namePrefixes.Length > 0)
+                foreach (var source in PdPlanOdooActualSources)
                 {
-                    var saleActuals = await ReadSaleForecastActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, namePrefixes);
-                    foreach (var actual in saleActuals)
+                    if (!codesBySourceType.TryGetValue(source.SourceType, out var codes) || codes.Length == 0)
                     {
-                        weekActuals[$"OdooInvoiceLineNamePrefix:{actual.Key}"] = actual.Value;
+                        continue;
+                    }
+
+                    var sourceActuals = await ReadOdooActualAsync(
+                        odoo, source, codes, config.StartDate!.Value, config.EndDate!.Value);
+                    foreach (var actual in sourceActuals)
+                    {
+                        weekActuals[$"{source.SourceType}:{actual.Key}"] = actual.Value;
                     }
                 }
 
-                if (mrpMappings.Length > 0)
-                {
-                    var mrpActuals = await ReadMrpProductionActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, mrpMappings);
-                    foreach (var actual in mrpActuals)
-                    {
-                        weekActuals[$"OdooMrpProduction:{actual.Key}"] = actual.Value;
-                    }
-                }
-
-                if (mrpLogNoteMappings.Length > 0)
-                {
-                    var logNoteActuals = await ReadMrpProductionLogNoteActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, mrpLogNoteMappings);
-                    foreach (var actual in logNoteActuals)
-                    {
-                        weekActuals[$"OdooMrpProductionLogNote:{actual.Key}"] = actual.Value;
-                    }
-                }
-
-                if (stockValuationCategoryNames.Length > 0)
-                {
-                    var stockValuationActuals = await ReadStockValuationActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, stockValuationCategoryNames);
-                    foreach (var actual in stockValuationActuals)
-                    {
-                        weekActuals[$"OdooStockValuationLayer:{actual.Key}"] = actual.Value;
-                    }
-                }
-
-                if (stockValuationUsageCategoryNames.Length > 0)
-                {
-                    var stockValuationUsageActuals = await ReadStockValuationUsageActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, stockValuationUsageCategoryNames);
-                    foreach (var actual in stockValuationUsageActuals)
-                    {
-                        weekActuals[$"OdooStockValuationUsage:{actual.Key}"] = actual.Value;
-                    }
-                }
-
-                if (importChargeFgCodes.Length > 0)
-                {
-                    var importChargeFgActuals = await ReadImportChargeFgActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, importChargeFgCodes);
-                    foreach (var actual in importChargeFgActuals)
-                    {
-                        weekActuals[$"OdooImportCharge:{actual.Key}"] = actual.Value;
-                    }
-                }
-
-                if (importChargeNegCodes.Length > 0)
-                {
-                    var importChargeNegActuals = await ReadImportChargeFgActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, importChargeNegCodes);
-                    foreach (var actual in importChargeNegActuals)
-                    {
-                        weekActuals[$"OdooImportChargeNeg:{actual.Key}"] = actual.Value;
-                    }
-                }
-
-                if (moveLineAccountCodeLists.Length > 0)
-                {
-                    var moveLineAccountActuals = await ReadMoveLineAccountCodeActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, moveLineAccountCodeLists);
-                    foreach (var actual in moveLineAccountActuals)
-                    {
-                        weekActuals[$"OdooMoveLineAccountCode:{actual.Key}"] = actual.Value;
-                    }
-                }
-
-                if (beginningBalanceCategoryIds.Length > 0)
-                {
-                    var beginningBalanceActuals = await ReadStockValuationBeginningBalanceActualAsync(
-                        odoo, config.StartDate!.Value, beginningBalanceCategoryIds);
-                    foreach (var actual in beginningBalanceActuals)
-                    {
-                        weekActuals[$"OdooStockValuationBeginningBalance:{actual.Key}"] = actual.Value;
-                    }
-                }
-
-                if (productCodePrefixes.Length > 0)
-                {
-                    var productCodeActuals = await ReadStockValuationProductCodeActualAsync(
-                        odoo, config.StartDate!.Value, config.EndDate!.Value, productCodePrefixes);
-                    foreach (var actual in productCodeActuals)
-                    {
-                        weekActuals[$"OdooStockValuationProductCode:{actual.Key}"] = actual.Value;
-                    }
-                }
-
+                // OdooMrpRawMaterial is not in PdPlanOdooActualSources — see the note there.
                 if (rawMaterialMappings.Length > 0)
                 {
                     var rawActuals = await ReadMrpRawMaterialActualAsync(
@@ -517,158 +381,6 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
             return response;
         }
 
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadSaleForecastActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime startDate,
-            DateTime endDate,
-            IReadOnlyCollection<string> namePrefixes)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
-            foreach (var namePrefix in namePrefixes)
-            {
-                var result = await odoo.ReadGroupAsync(
-                    "account.move.line",
-                    new object?[]
-                    {
-                        new object[] { "parent_state", "=", "posted" },
-                        new object[] { "journal_id.type", "=", "sale" },
-                        new object[] { "display_type", "=", "product" },
-                        new object[] { "account_id", "in", new[] { 1626, 1627, 1628 } },
-                        new object[] { "date", ">=", startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
-                        new object[] { "date", "<=", endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
-                        new object[] { "name", "=like", namePrefix }
-                    },
-                    new[] { "balance:sum", "quantity:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Balance += OdooJsonReader.ReadDecimal(group, "balance");
-                        value.Quantity += OdooJsonReader.ReadDecimal(group, "quantity");
-                    }
-                }
-
-                actuals[namePrefix] = value;
-            }
-
-            return actuals;
-        }
-
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadMrpProductionActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime startDate,
-            DateTime endDate,
-            IReadOnlyCollection<string> mappingCodes)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(
-                StringComparer.OrdinalIgnoreCase);
-
-            foreach (var mappingCode in mappingCodes)
-            {
-                if (!TryParseMrpMappingCode(mappingCode, out var partToken, out var valueField))
-                {
-                    continue;
-                }
-
-                var domain = new List<object?>
-                {
-                    new object[] { "state", "=", "done" },
-                    new object[] { "date_finished", ">=", ToOdooProductionStart(startDate) },
-                    new object[] { "date_finished", "<=", ToOdooProductionEnd(endDate) },
-                    "|",
-                    new object[] { "name", "ilike", partToken },
-                    new object[] { "origin", "ilike", partToken }
-                };
-
-                if (string.Equals(valueField, "ng_qty", StringComparison.Ordinal))
-                {
-                    domain.Add("|");
-                    domain.Add(new object[] { "reason_id", "=", false });
-                    domain.Add(new object[] { "reason_id", "!=", 47 });
-                }
-
-                var result = await odoo.ReadGroupAsync(
-                    "mrp.production",
-                    domain.ToArray(),
-                    new[] { $"{valueField}:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Quantity += OdooJsonReader.ReadDecimal(group, valueField);
-                    }
-                }
-
-                actuals[mappingCode] = value;
-            }
-
-            return actuals;
-        }
-
-        /// <summary>
-        /// "3.6 Plan Rework": the same name/origin MO population as ReadMrpProductionActualAsync,
-        /// narrowed to the runs whose log_note carries a keyword ("งานล้าง"). The NG reason_id
-        /// filter that OdooMrpProduction applies to its _NG_QTY code is deliberately absent —
-        /// every NG piece on a rework run counts.
-        /// </summary>
-        /// <remarks>
-        /// These MOs are a subset of the plain FI population, so their figures are already inside
-        /// the "3.5 PD-Plan (FI)" / "NG FI" actuals. PDPlan.cshtml's deriveSection3 subtracts them
-        /// back out (FI Pcs = FI Pcs - Rework Pcs - Hold Pcs, NG FI likewise), which is what makes
-        /// this a deduction rather than a double count.
-        /// </remarks>
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadMrpProductionLogNoteActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime startDate,
-            DateTime endDate,
-            IReadOnlyCollection<string> mappingCodes)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(
-                StringComparer.OrdinalIgnoreCase);
-
-            foreach (var mappingCode in mappingCodes)
-            {
-                if (!TryParseMrpLogNoteMappingCode(mappingCode, out var partToken, out var logNote, out var valueField))
-                {
-                    continue;
-                }
-
-                var result = await odoo.ReadGroupAsync(
-                    "mrp.production",
-                    new object?[]
-                    {
-                        new object[] { "state", "=", "done" },
-                        new object[] { "date_finished", ">=", ToOdooProductionStart(startDate) },
-                        new object[] { "date_finished", "<=", ToOdooProductionEnd(endDate) },
-                        new object[] { "log_note", "ilike", logNote },
-                        "|",
-                        new object[] { "name", "ilike", partToken },
-                        new object[] { "origin", "ilike", partToken }
-                    },
-                    new[] { $"{valueField}:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Quantity += OdooJsonReader.ReadDecimal(group, valueField);
-                    }
-                }
-
-                actuals[mappingCode] = value;
-            }
-
-            return actuals;
-        }
-
         // mapping_code is either a category name (categ_id.name =ilike, case-insensitive exact
         // match — the original Purchase FG convention, one category) or a comma-separated list of
         // numeric category IDs (categ_id in [...] — added for 6.1 Tooling, which spans more than
@@ -685,101 +397,6 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                 : new object[] { "categ_id.name", "=ilike", categoryCode };
         }
 
-        // Purchase FG / Tooling: goods-receipt stock valuation for a configured product category.
-        // "reference =ilike GR%" and the create_date plain-date range are fixed conventions for
-        // this source type (not per-row configurable) — same pattern as Sale Forecast's hardcoded
-        // account_id/journal filters. Unlike Sale Forecast's Balance, this value is already a
-        // positive purchase cost and must not be negated (see PdPlanActualNonNegatedBahtSources).
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadStockValuationActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime startDate,
-            DateTime endDate,
-            IReadOnlyCollection<string> categoryNames)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
-            foreach (var categoryCode in categoryNames)
-            {
-                if (string.IsNullOrWhiteSpace(categoryCode))
-                {
-                    continue;
-                }
-
-                var result = await odoo.ReadGroupAsync(
-                    "stock.valuation.layer",
-                    new object?[]
-                    {
-                        BuildStockValuationCategoryFilter(categoryCode),
-                        new object[] { "reference", "=ilike", "GR%" },
-                        new object[] { "create_date", ">=", Services.Odoo.OdooRpcClient.UtcStart(startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) },
-                        new object[] { "create_date", "<=", Services.Odoo.OdooRpcClient.UtcEnd(endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) }
-                    },
-                    new[] { "value:sum", "quantity:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Balance += OdooJsonReader.ReadDecimal(group, "value");
-                        value.Quantity += OdooJsonReader.ReadDecimal(group, "quantity");
-                    }
-                }
-
-                actuals[categoryCode] = value;
-            }
-
-            return actuals;
-        }
-
-        // "6.1 Tooling - Less: Used in Month": same category filter as
-        // ReadStockValuationActualAsync (usually the same categ_id list), but the opposite
-        // reference filter — "not like GR" (non-goods-receipt stock moves, i.e. usage/consumption)
-        // instead of "=ilike GR%" (goods receipts). Explicit user-supplied domain, kept verbatim —
-        // "not like" with no wildcard, not "=ilike"/"not ilike", matching what was given. Also a
-        // positive-cost figure, not negated (see PdPlanActualNonNegatedBahtSources).
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadStockValuationUsageActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime startDate,
-            DateTime endDate,
-            IReadOnlyCollection<string> categoryNames)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
-            foreach (var categoryCode in categoryNames)
-            {
-                if (string.IsNullOrWhiteSpace(categoryCode))
-                {
-                    continue;
-                }
-
-                var result = await odoo.ReadGroupAsync(
-                    "stock.valuation.layer",
-                    new object?[]
-                    {
-                        BuildStockValuationCategoryFilter(categoryCode),
-                        new object[] { "reference", "not like", "GR" },
-                        new object[] { "create_date", ">=", Services.Odoo.OdooRpcClient.UtcStart(startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) },
-                        new object[] { "create_date", "<=", Services.Odoo.OdooRpcClient.UtcEnd(endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) }
-                    },
-                    new[] { "value:sum", "quantity:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Balance += OdooJsonReader.ReadDecimal(group, "value");
-                        value.Quantity += OdooJsonReader.ReadDecimal(group, "quantity");
-                    }
-                }
-
-                actuals[categoryCode] = value;
-            }
-
-            return actuals;
-        }
-
         // GL 65600 "Import expenses" — shared by "2. Purchase FG" and "6.1 Stock Tool". Account
         // code is a fixed C# constant (both items post to the same GL), but the name prefix is now
         // per-row via MasBudgetItemRowMapping.mapping_code (looked up here, not passed through
@@ -791,202 +408,6 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                 ["ImportChargeFG"] = "Import Charge FG%",
                 ["ImportChargeTool"] = "Import Charge Tool%",
             };
-
-        // Weekly GL actual for PD Plan 5.1: account.move.line balance for one or more GL account
-        // codes over the week's range. mapping_code carries the codes — one MasBudgetItemRowMapping
-        // row per code, joined comma-separated by the loader, same shape as the stock-valuation
-        // category IDs. Company-wide with no cost-center filter, matching the monthly
-        // ExpenseGlAccountCode path. No partner_id condition, so this type must not be reused for
-        // the RequirePartner accounts in MoveLineOnlyAccountConfig (12100/12201). An expense debit
-        // balance is already positive — see PdPlanActualNonNegatedBahtSources.
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadMoveLineAccountCodeActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime startDate,
-            DateTime endDate,
-            IReadOnlyCollection<string> accountCodeLists)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var codeList in accountCodeLists)
-            {
-                var codes = codeList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                if (codes.Length == 0)
-                {
-                    continue;
-                }
-
-                var result = await odoo.ReadGroupAsync(
-                    "account.move.line",
-                    new object?[]
-                    {
-                        new object[] { "parent_state", "=", "posted" },
-                        new object[] { "account_id.code", "in", codes },
-                        new object[] { "date", ">=", startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
-                        new object[] { "date", "<=", endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }
-                    },
-                    new[] { "balance:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Balance += OdooJsonReader.ReadDecimal(group, "balance");
-                    }
-                }
-
-                actuals[codeList] = value;
-            }
-
-            return actuals;
-        }
-
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadImportChargeFgActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime startDate,
-            DateTime endDate,
-            IReadOnlyCollection<string> mappingCodes)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var mappingCode in mappingCodes)
-            {
-                // Known keys (ImportChargeFG/ImportChargeTool) keep their legacy English prefix;
-                // anything else is used as the literal =ilike prefix, so a row can carry the real
-                // Odoo line name — including Thai — in mapping_code. Same convention as
-                // OdooInvoiceLineNamePrefix rows, which store "[PT-%" / "[FG-%" verbatim.
-                if (!ImportChargeNamePrefixByMappingCode.TryGetValue(mappingCode, out var namePrefix))
-                {
-                    namePrefix = mappingCode;
-                }
-
-                var result = await odoo.ReadGroupAsync(
-                    "account.move.line",
-                    new object?[]
-                    {
-                        new object[] { "parent_state", "=", "posted" },
-                        new object[] { "account_id.code", "in", new[] { "65600" } },
-                        new object[] { "date", ">=", startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
-                        new object[] { "date", "<=", endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
-                        new object[] { "name", "=ilike", namePrefix }
-                    },
-                    new[] { "balance:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Balance += OdooJsonReader.ReadDecimal(group, "balance");
-                    }
-                }
-
-                actuals[mappingCode] = value;
-            }
-
-            return actuals;
-        }
-
-        // "-Beginning raw material" (Category 4, Materials): unlike every other source above,
-        // this is a per-week cumulative snapshot, not a weekly delta — each week's value is the
-        // stock.valuation.layer balance as of that week's own start, using create_date <= the
-        // Thailand-day boundary just before the week begins (reusing the same TH->UTC boundary
-        // convention as MRP Production, since a point-in-time cutoff needs it far more than a
-        // week-long range does). Matched by category ID, not name — explicit user decision
-        // (IDs are less likely to be renamed in Odoo than display names). Quantity is divided by
-        // 1000 to convert into Kgs; Baht uses value as-is (see PdPlanActualNonNegatedBahtSources).
-        // Month Total for this source type is Week 1's value only, not summed — see the
-        // isBeginningBalance branch in the main sync loop.
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadStockValuationBeginningBalanceActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime weekStartDate,
-            IReadOnlyCollection<string> categoryIds)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
-            var cutoff = ToOdooProductionEnd(weekStartDate.Date.AddDays(-1));
-
-            foreach (var categoryId in categoryIds)
-            {
-                if (!int.TryParse(categoryId, out var categId))
-                {
-                    continue;
-                }
-
-                var result = await odoo.ReadGroupAsync(
-                    "stock.valuation.layer",
-                    new object?[]
-                    {
-                        new object[] { "categ_id", "=", categId },
-                        new object[] { "create_date", "<=", cutoff }
-                    },
-                    new[] { "quantity:sum", "value:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Quantity += OdooJsonReader.ReadDecimal(group, "quantity") / 1000m;
-                        value.Balance += OdooJsonReader.ReadDecimal(group, "value");
-                    }
-                }
-
-                actuals[categoryId] = value;
-            }
-
-            return actuals;
-        }
-
-        // "Add: Purchase in Month PD" (Category 4, Materials): a weekly delta, like Purchase FG's
-        // OdooStockValuationLayer, but matched by product code prefix
-        // (product_id.default_code =ilike, e.g. "RM%") instead of category name/ID — configurable
-        // per row, same as Sale Forecast's name-prefix pattern. "reference =ilike GR%" is a fixed
-        // C# convention, not per-row, matching Purchase FG. Quantity is divided by 1000 for Kgs;
-        // Baht uses value as-is (see PdPlanActualNonNegatedBahtSources).
-        private async Task<Dictionary<string, SaleForecastActualGroup>> ReadStockValuationProductCodeActualAsync(
-            Services.Odoo.OdooRpcClient odoo,
-            DateTime startDate,
-            DateTime endDate,
-            IReadOnlyCollection<string> productCodePrefixes)
-        {
-            var actuals = new Dictionary<string, SaleForecastActualGroup>(StringComparer.OrdinalIgnoreCase);
-            foreach (var productCodePrefix in productCodePrefixes)
-            {
-                if (string.IsNullOrWhiteSpace(productCodePrefix))
-                {
-                    continue;
-                }
-
-                var result = await odoo.ReadGroupAsync(
-                    "stock.valuation.layer",
-                    new object?[]
-                    {
-                        new object[] { "product_id.default_code", "=ilike", productCodePrefix },
-                        new object[] { "reference", "=ilike", "GR%" },
-                        new object[] { "create_date", ">=", Services.Odoo.OdooRpcClient.UtcStart(startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) },
-                        new object[] { "create_date", "<=", Services.Odoo.OdooRpcClient.UtcEnd(endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) }
-                    },
-                    new[] { "quantity:sum", "value:sum" },
-                    Array.Empty<string>());
-
-                var value = new SaleForecastActualGroup();
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var group in result.EnumerateArray())
-                    {
-                        value.Quantity += OdooJsonReader.ReadDecimal(group, "quantity") / 1000m;
-                        value.Balance += OdooJsonReader.ReadDecimal(group, "value");
-                    }
-                }
-
-                actuals[productCodePrefix] = value;
-            }
-
-            return actuals;
-        }
 
         /// <summary>
         /// FM actuals, keyed off the MO's raw components (product_id ilike "RM-") rather than its
@@ -1027,8 +448,8 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                     new object?[]
                     {
                         new object[] { "state", "=", "done" },
-                        new object[] { "date_finished", ">=", ToOdooProductionStart(startDate) },
-                        new object[] { "date_finished", "<=", ToOdooProductionEnd(endDate) },
+                        new object[] { "date_finished", ">=", Services.Odoo.OdooRpcClient.UtcStart(startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) },
+                        new object[] { "date_finished", "<=", Services.Odoo.OdooRpcClient.UtcEnd(endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) },
                         new object[] { "move_raw_ids.product_id", "ilike", token }
                     },
                     new[]
@@ -1192,13 +613,5 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
             valueField = string.Empty;
             return false;
         }
-
-        private static string ToOdooProductionStart(DateTime date)
-            => date.Date.AddDays(-1).AddHours(17)
-                .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-
-        private static string ToOdooProductionEnd(DateTime date)
-            => date.Date.AddHours(16).AddMinutes(59).AddSeconds(59)
-                .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
     }
 }

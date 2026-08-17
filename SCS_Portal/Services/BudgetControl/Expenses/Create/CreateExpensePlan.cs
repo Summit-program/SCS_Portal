@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SCS_Portal.Constants;
 using SCS_Portal.Models.BudgetControl;
 
@@ -162,9 +162,24 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         g => g.Sum(x => x.ActualAmount)
                     );
 
+                // Resolved once here, not inside UpsertExpensePlanAsync: that runs 12 times per
+                // item, and the person code never varies within a save — so this used to be
+                // Items.Count x 12 identical round trips to Tiger HR.
+                var modifierName = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+
                 var touchedExpenses = new List<TrnExpenseModel>();
                 var remarkDict = new Dictionary<(int MapGlDeptId, int Month), string?>();
                 var commentRequiredFields = new List<string>();
+                var skippedFrozenMonths = new SortedSet<int>();
+
+                // UpsertExpensePlanAsync returns null for a month that is already frozen. Those
+                // are recorded and named in the result rather than written over — the rest of
+                // the year still saves, so a closed month does not block the whole plan.
+                void AddTouched(TrnExpenseModel? saved, int month)
+                {
+                    if (saved == null) skippedFrozenMonths.Add(month);
+                    else touchedExpenses.Add(saved);
+                }
 
                 foreach (var item in request.Items)
                 {
@@ -207,18 +222,18 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                     remarkDict[(item.MapGlDeptId, 11)] = item.Month11Remark?.Trim();
                     remarkDict[(item.MapGlDeptId, 12)] = item.Month12Remark?.Trim();
 
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 1, item.MapGlDeptId, item.Month1, item.Month1Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 2, item.MapGlDeptId, item.Month2, item.Month2Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 3, item.MapGlDeptId, item.Month3, item.Month3Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 4, item.MapGlDeptId, item.Month4, item.Month4Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 5, item.MapGlDeptId, item.Month5, item.Month5Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 6, item.MapGlDeptId, item.Month6, item.Month6Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 7, item.MapGlDeptId, item.Month7, item.Month7Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 8, item.MapGlDeptId, item.Month8, item.Month8Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 9, item.MapGlDeptId, item.Month9, item.Month9Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 10, item.MapGlDeptId, item.Month10, item.Month10Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 11, item.MapGlDeptId, item.Month11, item.Month11Remark, employeeId));
-                    touchedExpenses.Add(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 12, item.MapGlDeptId, item.Month12, item.Month12Remark, employeeId));
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 1, item.MapGlDeptId, item.Month1, item.Month1Remark, modifierName), 1);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 2, item.MapGlDeptId, item.Month2, item.Month2Remark, modifierName), 2);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 3, item.MapGlDeptId, item.Month3, item.Month3Remark, modifierName), 3);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 4, item.MapGlDeptId, item.Month4, item.Month4Remark, modifierName), 4);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 5, item.MapGlDeptId, item.Month5, item.Month5Remark, modifierName), 5);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 6, item.MapGlDeptId, item.Month6, item.Month6Remark, modifierName), 6);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 7, item.MapGlDeptId, item.Month7, item.Month7Remark, modifierName), 7);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 8, item.MapGlDeptId, item.Month8, item.Month8Remark, modifierName), 8);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 9, item.MapGlDeptId, item.Month9, item.Month9Remark, modifierName), 9);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 10, item.MapGlDeptId, item.Month10, item.Month10Remark, modifierName), 10);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 11, item.MapGlDeptId, item.Month11, item.Month11Remark, modifierName), 11);
+                    AddTouched(await UpsertExpensePlanAsync(existingDict, frozenMonthStates, request.Year, 12, item.MapGlDeptId, item.Month12, item.Month12Remark, modifierName), 12);
                 }
 
                 if (commentRequiredFields.Any())
@@ -231,11 +246,11 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
 
                 await _s1context.SaveChangesAsync();
 
-                await SyncOriginalExpenseVersionsAsync(touchedExpenses, remarkDict, employeeId);
+                await SyncOriginalExpenseVersionsAsync(touchedExpenses, remarkDict, modifierName);
 
                 await _s1context.SaveChangesAsync();
 
-                return (true, "บันทึกแผนเรียบร้อยแล้ว");
+                return (true, BuildPlanSavedMessage(skippedFrozenMonths));
             }
             catch (Exception ex)
             {
@@ -243,7 +258,39 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
             }
         }
 
-        private async Task<TrnExpenseModel> UpsertExpensePlanAsync(
+        private static readonly string[] ThaiMonthAbbr =
+        {
+            "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+            "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+        };
+
+        // Names the months that were left alone so the user is told rather than left to notice
+        // later that one column did not move. Unchanged wording when nothing was skipped.
+        private static string BuildPlanSavedMessage(IEnumerable<int> skippedFrozenMonths)
+        {
+            var months = skippedFrozenMonths
+                .Where(m => m >= 1 && m <= 12)
+                .Select(m => ThaiMonthAbbr[m - 1])
+                .ToList();
+
+            return months.Count == 0
+                ? "บันทึกแผนเรียบร้อยแล้ว"
+                : $"บันทึกแผนเรียบร้อยแล้ว (ข้ามเดือนที่ปิดงวดแล้ว: {string.Join(", ", months)})";
+        }
+
+        /// <summary>
+        /// Writes one GL/month plan cell. Returns <c>null</c> when the row is frozen and was
+        /// therefore left alone — the caller records the month so it can be named in the result.
+        /// </summary>
+        /// <remarks>
+        /// The guard is on the row's own <c>expense_isfrozen</c>, not on the year-level
+        /// <c>IsExpensePlanFrozenAsync</c> the callers already check. Those answer different
+        /// questions: freezing a month (FreezeMonthAsync) never touches the annual
+        /// MasExpensePlanFreeze flag, so the year check cannot see a closed month, and this page
+        /// posts all twelve months of a GL row at once. SaveRevisionsAsync has always checked
+        /// per month; this brings the plan path in line with it.
+        /// </remarks>
+        private async Task<TrnExpenseModel?> UpsertExpensePlanAsync(
             Dictionary<(int MapGlDeptId, int Month), TrnExpenseModel> existingDict,
             IReadOnlyDictionary<int, (string? FrozenBy, DateTime? FrozenDate)> frozenMonthStates,
             int year,
@@ -251,13 +298,18 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
             int mapGlDeptId,
             decimal planAmount,
             string? remark,
-            string employeeId)
+            string modifierName)
         {
             remark = remark?.Trim();
             if (existingDict.TryGetValue((mapGlDeptId, month), out var expense))
             {
+                if (expense.expense_isfrozen)
+                {
+                    return null;
+                }
+
                 expense.expense_plan = planAmount;
-                expense.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                expense.modified_by = modifierName;
                 expense.modified_date = DateTimeHelper.NowUnspecified;
 
                 return expense;
@@ -277,7 +329,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 frozen_by = inheritMonthFreeze ? freezeState.FrozenBy : null,
                 frozen_date = inheritMonthFreeze ? freezeState.FrozenDate : null,
                 expense_isactive = true,
-                created_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                created_by = modifierName,
                 created_date = DateTimeHelper.NowUnspecified,
             };
 
@@ -290,7 +342,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
         private async Task SyncOriginalExpenseVersionsAsync(
             List<TrnExpenseModel> expenses,
             Dictionary<(int MapGlDeptId, int Month), string?> remarkDict,
-            string employeeId)
+            string modifierName)
         {
             var expenseDict = expenses
                 .Where(x => x.expense_id > 0)
@@ -343,9 +395,9 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                         expense_version_remark = originalRemark,
                         expense_version_iscurrent = !hasRevision,
                         expense_version_no = 1,
-                        created_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                        created_by = modifierName,
                         created_date = DateTimeHelper.NowUnspecified,
-                        modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId),
+                        modified_by = modifierName,
                         modified_date = DateTimeHelper.NowUnspecified
                     };
 
@@ -356,7 +408,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 if (hasRevision)
                 {
                     original.expense_version_remark = originalRemark;
-                    original.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                    original.modified_by = modifierName;
                     original.modified_date = DateTimeHelper.NowUnspecified;
                     if (original.expense_version_iscurrent)
                     {
@@ -369,7 +421,7 @@ namespace SCS_Portal.Services.BudgetControl.Expenses
                 original.expense_version_amount = expense.expense_plan;
                 original.expense_version_remark = originalRemark;
                 original.expense_version_iscurrent = true;
-                original.modified_by = await _employeeLookup.GetEmployeeNameAsync(employeeId);
+                original.modified_by = modifierName;
                 original.modified_date = DateTimeHelper.NowUnspecified;
             }
         }

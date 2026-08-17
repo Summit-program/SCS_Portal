@@ -94,6 +94,20 @@ namespace SCS_Portal.Services.BudgetControl.PdPlan
                 if (edits.Any(e => e.BudgetItemId <= 0 || e.R <= 0))
                     return (false, "One or more PD Plan rows have an invalid identity.");
 
+                // Asked once for the whole period, before any row is touched. The per-row guards
+                // further down read budget_month_isfrozen off the row GetOrCreateBudgetMonthAsync
+                // returns — and when the cell was still blank at freeze time there is no row, so
+                // it creates one with isfrozen = false and the guard reads its own default and
+                // passes. FreezePdPlanAsync only flips the flag on rows that already exist, so
+                // every cell left empty at close stayed writable afterwards. The period-level
+                // answer does not have that hole, and it is the same check SyncPdPlanActualAsync,
+                // SaveBudgetWeekConfigAsync and GetPdPlanAsync already use.
+                //
+                // Comments are deliberately exempt (see the block above the comment loop below):
+                // freezing locks the numbers, not the explanation of them.
+                if (edits.Count > 0 && await IsBudgetMonthFrozenAsync(year, month))
+                    return (false, "This month is frozen — unfreeze it before changing the plan.");
+
                 if (comments.Any(c => c.BudgetItemId <= 0 || c.R <= 0 ||
                                      c.Tab is not ("m" or "cmp" or "0" or "1" or "2" or "3")))
                     return (false, "One or more PD Plan comments have an invalid identity.");
