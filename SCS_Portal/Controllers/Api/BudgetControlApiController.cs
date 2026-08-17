@@ -4,7 +4,6 @@ using SCS_Portal.Filters;
 using SCS_Portal.Models.BudgetControl;
 using SCS_Portal.Services.BudgetControl;
 using SCS_Portal.Services.BudgetControl.Expenses;
-using SCS_Portal.Services.BudgetControl.CommentAi;
 using SCS_Portal.Services.BudgetControl.Executive;
 using SCS_Portal.Services.BudgetControl.Gl;
 using SCS_Portal.Services.BudgetControl.GlAccount;
@@ -26,7 +25,6 @@ namespace SCS_Portal.Controllers.Api
         private readonly IExpensesService _expensesService;
         private readonly IBudgetScopeService _scopeService;
         private readonly IGlAccountService _glAccountService;
-        private readonly ICommentAiService _commentAiService;
 
         public BudgetControlApiController(
             IBudgetHistoryService historyService,
@@ -36,7 +34,6 @@ namespace SCS_Portal.Controllers.Api
             IExpensesService expensesService,
             IBudgetScopeService scopeService,
             IGlAccountService glAccountService,
-            ICommentAiService commentAiService,
             IConfiguration config,
             ApplicationDBContext tigercontext,
             S1DigitalizeDBContext s1context)
@@ -49,7 +46,6 @@ namespace SCS_Portal.Controllers.Api
             _expensesService = expensesService;
             _scopeService = scopeService;
             _glAccountService = glAccountService;
-            _commentAiService = commentAiService;
         }
 
         // POST api/budget/account-descriptions?forceRefresh=true
@@ -168,31 +164,5 @@ namespace SCS_Portal.Controllers.Api
         {
             return Ok(await _expensesService.GetGlMappingUsageAsync(p));
         }
-
-        [HttpPost("ai/summarize-comment")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SummarizeComment([FromBody] SummarizeCommentRequest req)
-        {
-            if (req == null || string.IsNullOrWhiteSpace(req.Comment))
-            {
-                return Ok(new
-                {
-                    success = false,
-                    message = "Please enter a comment first."
-                });
-            }
-
-            var result = await _commentAiService.SummarizeCommentAsync(
-                req.Comment, req.CommentType, HttpContext.RequestAborted
-            );
-
-            return Ok(new
-            {
-                success = result.Success,
-                summary = result.Summary,
-                message = result.Message
-            });
-        }
-
     }
 }

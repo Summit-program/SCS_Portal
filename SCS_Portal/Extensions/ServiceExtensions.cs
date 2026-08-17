@@ -17,7 +17,6 @@ using SCS_Portal.Services.Odoo.Customer;
 using SCS_Portal.Services.StockCount.StockCountFG;
 using SCS_Portal.Services.StockCount.StockCountWip;
 using SCS_Portal.Services.RPA_CS;
-using SCS_Portal.Services.BudgetControl.CommentAi;
 using SCS_Portal.Services.BudgetControl.Executive;
 using SCS_Portal.Services.BudgetControl.Expenses;
 using SCS_Portal.Services.BudgetControl.Gl;
@@ -96,15 +95,6 @@ namespace SCS_Portal.Extensions
 
             // Generic configurable dropdowns (cascading groups/items)
             services.AddScoped<IDropdownService, DropdownService>();
-
-            // Named client + AddScoped rather than AddHttpClient<TClient, TImplementation>:
-            // the typed-client overload registers the service as Transient, and every service
-            // in this project is Scoped.
-            services.AddScoped<ICommentAiService, CommentAiService>();
-            services.AddHttpClient(CommentAiService.AiHttpClientName, c =>
-            {
-                c.Timeout = TimeSpan.FromSeconds(30);
-            });
 
             // GL account names and group ranges are fetched while Summary / Expenses / GL
             // Management are loading, so they get their own short-leashed client instead of

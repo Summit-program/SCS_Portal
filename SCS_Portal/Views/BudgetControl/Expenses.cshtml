@@ -412,9 +412,6 @@
         font-style: italic;
     }
 
-.comment-textarea-wrap {
-    position: relative;
-}
 .comment-textarea {
     width: 100%;
     min-height: 52px;
@@ -423,29 +420,7 @@
     border: 1px solid #2563eb;
     border-radius: 5px;
     padding: 4px 6px;
-    padding-right: 32px;
     outline: none;
-}
-
-.comment-ai-btn {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 22px;
-    height: 22px;
-    border: 0;
-    border-radius: 999px;
-    background: #eff6ff;
-    color: #2563eb;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    padding: 0;
-}
-
-.comment-ai-btn:hover {
-    background: #dbeafe;
 }
 
 .actual-comment-input {
@@ -560,17 +535,6 @@
     word-break: break-word;
     overflow-wrap: anywhere;
 }
-
-.ai-summary-box {
-    width: 100%;
-    min-width: 320px;
-}
-
-    .ai-summary-box .small.border {
-        white-space: pre-wrap;
-        min-height: 72px;
-        font-size: 0.82rem;
-    }
 </style>
 
 <div class="d-flex justify-content-between align-items-start mb-3">
@@ -907,15 +871,10 @@ const BudgetExpenses = {
             const canRevise = BudgetExpenses.permission.canRevise();
             const actualRowKey = r.mapGlDeptId;
             const revisionCommentHtml = BudgetExpenses.state.isRevising && canRevise && !BudgetExpenses.state.isMonthFrozen
-                ? `<div class="comment-textarea-wrap">
-                       <textarea class="comment-textarea form-control form-control-sm revision-comment-input"
-                                 data-expense-id="${r.expenseId}"
-                                 data-map-gl-dept-id="${r.mapGlDeptId}"
-                                 data-original="${u.esc(r.revisionComment || '')}">${u.esc(r.revisionComment || '')}</textarea>
-                       <button type="button" class="comment-ai-btn" title="AI Summary"
-                               onclick="BudgetExpenses.comment.summarizeRevisionByMapId(${r.mapGlDeptId}, this)"><i class="bi bi-stars"></i></button>
-                   </div>
-                   <div id="aiSummaryBox_revision_${r.mapGlDeptId}" class="ai-summary-box mt-2" style="display:none"></div>`
+                ? `<textarea class="comment-textarea form-control form-control-sm revision-comment-input"
+                             data-expense-id="${r.expenseId}"
+                             data-map-gl-dept-id="${r.mapGlDeptId}"
+                             data-original="${u.esc(r.revisionComment || '')}">${u.esc(r.revisionComment || '')}</textarea>`
                 : `<span class="revision-comment-display${!r.revisionComment ? ' empty' : ''}">${u.esc(r.revisionComment || '–')}</span>`;
             const budgetCommentHtml = `<span class="budget-comment-display${!r.budgetComment ? ' empty' : ''}">${u.esc(r.budgetComment || '–')}</span>`;
             const isFullYear = (BudgetExpenses.state.month === 0);
@@ -1755,87 +1714,6 @@ const BudgetExpenses = {
             return BudgetExpenses.comment.saveActual(ta);
         },
 
-        summarizeRevisionByMapId(mapGlDeptId, button) {
-            const ta = document.querySelector(`.revision-comment-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
-            if (!ta) return;
-            return BudgetExpenses.comment.requestSummary({
-                expenseId: ta.dataset.expenseId,
-                textarea: ta,
-                button,
-                commentType: 'RevisionComment',
-                boxId: `aiSummaryBox_revision_${mapGlDeptId}`
-            });
-        },
-
-        summarizeActualByMapId(mapGlDeptId, button) {
-            const ta = document.querySelector(`.actual-comment-input[data-map-gl-dept-id="${mapGlDeptId}"]`);
-            if (!ta) return;
-            return BudgetExpenses.comment.requestSummary({
-                expenseId: ta.dataset.expenseId,
-                textarea: ta,
-                button,
-                commentType: 'ActualComment',
-                boxId: `aiSummaryBox_actual_${mapGlDeptId}`
-            });
-        },
-
-        async requestSummary({ expenseId, textarea, button, commentType, boxId }) {
-            if (button?.disabled) return;
-
-            const originalText = textarea.value.trim();
-            if (!originalText) {
-                Swal.fire({ icon: 'warning', title: 'Error', text: 'Please enter a comment first.' });
-                return;
-            }
-
-            const box = document.getElementById(boxId);
-            if (!box) return;
-
-            if (button) button.disabled = true;
-
-            box.style.display = '';
-            box.innerHTML = `
-                <div class="border rounded p-2 bg-light">
-                    <div class="fw-semibold mb-1">AI Summary Preview</div>
-                    <div class="text-muted small">Generating summary...</div>
-                </div>`;
-
-            try {
-                const resp = await fetch('/api/budget/ai/summarize-comment', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': BudgetExpenses.state.token
-                    },
-                    body: JSON.stringify({
-                        comment: originalText,
-                        commentType
-                    })
-                });
-
-                const json = await resp.json();
-
-                if (!json.success || !json.summary) {
-                    box.style.display = 'none';
-                    Swal.fire({ icon: 'error', title: 'Error', text: json.message || 'Unable to summarize comment. Please try again.' });
-                    return;
-                }
-
-                BudgetExpenses.comment.renderSummaryChoice({
-                    box,
-                    textarea,
-                    originalText,
-                    summaryText: json.summary
-                });
-            } catch (err) {
-                console.error('AI summary error:', err);
-                box.style.display = 'none';
-                Swal.fire({ icon: 'error', title: 'Error', text: 'Unable to summarize comment. Please try again.' });
-            } finally {
-                if (button) button.disabled = false;
-            }
-        },
-
         startActualEdit(mapGlDeptId) {
             const cell = document.querySelector(`tr[data-map-gl-dept-id="${mapGlDeptId}"] .actual-comment-cell`);
             if (!cell) return;
@@ -1855,13 +1733,9 @@ const BudgetExpenses = {
 
             editor.style.display = '';
             editor.innerHTML = `
-                <div class="comment-textarea-wrap">
-                    <textarea class="comment-textarea form-control form-control-sm actual-comment-input"
-                                data-expense-id="${expenseId}"
-                                data-map-gl-dept-id="${mapGlDeptId}"></textarea>
-                    <button type="button" class="comment-ai-btn" title="AI Summary"
-                            onclick="BudgetExpenses.comment.summarizeActualByMapId(${mapGlDeptId}, this)"><i class="bi bi-stars"></i></button>
-                </div>
+                <textarea class="comment-textarea form-control form-control-sm actual-comment-input"
+                          data-expense-id="${expenseId}"
+                          data-map-gl-dept-id="${mapGlDeptId}"></textarea>
                 <div class="d-flex align-items-center gap-2 mt-1">
                     <button type="button"
                             class="btn btn-sm btn-primary"
@@ -1874,8 +1748,7 @@ const BudgetExpenses = {
                         Cancel
                     </button>
                     <span id="cmtSpinner_${mapGlDeptId}" class="spinner-border spinner-border-sm" style="display:none"></span>
-                </div>
-                <div id="aiSummaryBox_actual_${mapGlDeptId}" class="ai-summary-box mt-2" style="display:none"></div>`;
+                </div>`;
 
             const ta = editor.querySelector('.actual-comment-input');
             if (ta) {
@@ -1883,47 +1756,6 @@ const BudgetExpenses = {
                 ta.dataset.original = originalText;
                 ta.focus();
             }
-        },
-
-        renderSummaryChoice({ box, textarea, originalText, summaryText }) {
-            box.style.display = '';
-            box.innerHTML = `
-                <div class="border rounded p-2 bg-light">
-                    <div class="fw-semibold mb-2">AI Summary Preview</div>
-
-                    <div class="mb-2">
-                        <div class="small text-muted">Original</div>
-                        <div class="small border rounded bg-white p-2">${BudgetExpenses.util.esc(originalText)}</div>
-                    </div>
-
-                    <div class="mb-2">
-                        <div class="small text-muted">AI Summary</div>
-                        <div class="small border rounded bg-white p-2">${BudgetExpenses.util.esc(summaryText)}</div>
-                    </div>
-
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary js-ai-use-original">Use Original</button>
-                        <button type="button" class="btn btn-sm btn-primary js-ai-use-summary">Use AI Summary</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger js-ai-close">Close</button>
-                    </div>
-                </div>`;
-
-            box.querySelector('.js-ai-use-original')?.addEventListener('click', () => {
-                textarea.value = originalText;
-                box.style.display = 'none';
-                box.innerHTML = '';
-            });
-
-            box.querySelector('.js-ai-use-summary')?.addEventListener('click', () => {
-                textarea.value = summaryText;
-                box.style.display = 'none';
-                box.innerHTML = '';
-            });
-
-            box.querySelector('.js-ai-close')?.addEventListener('click', () => {
-                box.style.display = 'none';
-                box.innerHTML = '';
-            });
         },
 
         cancelActual(mapGlDeptId) {

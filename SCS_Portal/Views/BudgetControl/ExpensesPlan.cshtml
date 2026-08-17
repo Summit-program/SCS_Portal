@@ -334,11 +334,6 @@
     white-space: normal !important;
 }
 
-.plan-remark-wrap {
-    position: relative;
-    margin-top: 4px;
-}
-
 .plan-remark {
     width: 160px;
     min-width: 160px;
@@ -350,33 +345,6 @@
     overflow: auto;
     white-space: pre-wrap;
     word-break: break-word;
-    padding-right: 32px;
-}
-
-.plan-remark-ai-btn {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 22px;
-    height: 22px;
-    border: 0;
-    border-radius: 999px;
-    background: #eff6ff;
-    color: #2563eb;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    padding: 0;
-}
-
-.plan-remark-ai-btn:hover {
-    background: #dbeafe;
-}
-
-.plan-ai-summary-box {
-    min-width: 160px;
-    max-width: 320px;
 }
 
     .plan-remark[readonly] {
@@ -859,13 +827,8 @@ const ExpensesPlanPage = {
                     step="0.01"
                     readonly
                 />
-                <div class="plan-remark-wrap">
-                    <textarea class="form-control form-control-sm plan-remark" data-month="${month}" rows="1" placeholder="" readonly>${this.escapeHtml(remarkValue)}</textarea>
-                    <button type="button" class="plan-remark-ai-btn" title="AI Summary" onclick="ExpensesPlanPage.summarizePlanRemark(this)" style="display:none"><i class="bi bi-stars"></i></button>
-                </div>
+                <textarea class="form-control form-control-sm plan-remark" data-month="${month}" rows="1" placeholder="" readonly>${this.escapeHtml(remarkValue)}</textarea>
                 ${this.history.button(row, month)}
-                
-                <div class="plan-ai-summary-box mt-2" style="display:none"></div>
             </td>
         `;
     },
@@ -901,10 +864,6 @@ const ExpensesPlanPage = {
             } else {
                 textarea.setAttribute('readonly', 'readonly');
             }
-        });
-
-        document.querySelectorAll('.plan-remark-ai-btn').forEach(btn => {
-                btn.style.display = this.isEditMode ? '' : 'none';
         });
 
         this.updatePlanFreezeUi();
@@ -992,106 +951,6 @@ const ExpensesPlanPage = {
         } finally {
             if (button) button.disabled = false;
         }
-    },
-
-    async summarizePlanRemark(button) {
-        if (button.disabled) return;
-
-        const cell = button.closest('.plan-month-cell');
-        const textarea = cell?.querySelector('.plan-remark');
-        const box = cell?.querySelector('.plan-ai-summary-box');
-
-        if (!textarea || !box || textarea.hasAttribute('readonly')) {
-            return;
-        }
-
-        const originalText = textarea.value.trim();
-        if (!originalText) {
-            Swal.fire({ icon: 'warning', title: 'Comment required', text: 'Please enter a comment first.' });
-            return;
-        }
-
-        button.disabled = true;
-
-        box.style.display = '';
-        box.innerHTML = `
-            <div class="border rounded p-2 bg-light">
-                <div class="fw-semibold mb-1">AI Summary Preview</div>
-                <div class="text-muted small">Generating summary...</div>
-            </div>`;
-        try {
-             const resp = await fetch('/api/budget/ai/summarize-comment', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
-                },
-                body: JSON.stringify({
-                    comment: originalText,
-                    commentType: 'PlanComment'
-                })
-            });
-            const json = await resp.json();
-
-            if (!json.success || !json.summary) {
-                box.style.display = 'none';
-                Swal.fire({ icon: 'error', title: 'Error', text: json.message || 'Unable to summarize comment. Please try again.' });
-                return;
-            }
-
-            this.renderPlanSummaryChoice({
-                box,
-                textarea,
-                originalText,
-                summaryText: json.summary
-            });
-        } catch (err) {
-            console.error('AI summary error:', err);
-            box.style.display = 'none';
-            Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Unable to summarize comment. Please try again.' });
-        } finally {
-            button.disabled = false;
-        }
-    },
-    renderPlanSummaryChoice({ box, textarea, originalText, summaryText }) {
-        box.style.display = '';
-        box.innerHTML = `
-            <div class="border rounded p-2 bg-light">
-                <div class="fw-semibold mb-2">AI Summary Preview</div>
-
-                <div class="mb-2">
-                    <div class="small text-muted">Original</div>
-                    <div class="small border rounded bg-white p-2">${this.escapeHtml(originalText)}</div>
-                </div>
-
-                <div class="mb-2">
-                    <div class="small text-muted">AI Summary</div>
-                    <div class="small border rounded bg-white p-2">${this.escapeHtml(summaryText)}</div>
-                </div>
-
-                <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary js-ai-use-original">Use Original</button>
-                    <button type="button" class="btn btn-sm btn-primary js-ai-use-summary">Use AI Summary</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger js-ai-close">Close</button>
-                </div>
-            </div>`;
-
-        box.querySelector('.js-ai-use-original')?.addEventListener('click', () => {
-            textarea.value = originalText;
-            box.style.display = 'none';
-            box.innerHTML = '';
-        });
-
-        box.querySelector('.js-ai-use-summary')?.addEventListener('click', () => {
-            textarea.value = summaryText;
-            box.style.display = 'none';
-            box.innerHTML = '';
-        });
-
-        box.querySelector('.js-ai-close')?.addEventListener('click', () => {
-            box.style.display = 'none';
-            box.innerHTML = '';
-        });
     },
 
     updateRowTotal(rowElement) {
